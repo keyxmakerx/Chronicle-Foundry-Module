@@ -79,6 +79,10 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   'creature_add.',
   'roll.',
   'cutscene.',
+  // A page tracker changed (no payload), and a Homebrew ask was made or
+  // answered (the run id and state only): screens read the lists again.
+  'trackers.',
+  'homebrew.',
   // A campaign entry was made, saved or deleted: the field only, Directors and keys only.
   'system_entry.',
   // A shop's wares changed: the shop page id only, no payload.

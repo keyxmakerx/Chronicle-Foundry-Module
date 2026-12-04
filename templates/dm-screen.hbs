@@ -123,6 +123,9 @@
         <button type="button" role="tab" aria-selected="false" data-action="dmsTab" data-tab="encounters">{{localize "CHRONICLE.Encounters.Tab"}}</button>
         <button type="button" role="tab" aria-selected="false" data-action="dmsTab" data-tab="cast">{{localize "CHRONICLE.DMScreen.Cast.Tab"}}</button>
         <button type="button" role="tab" aria-selected="false" data-action="dmsTab" data-tab="party">{{localize "CHRONICLE.DMScreen.Party.Tab"}}</button>
+        <button type="button" role="tab" aria-selected="false" data-action="dmsTab" data-tab="tables">{{localize "CHRONICLE.Tables.Tab"}}</button>
+        <button type="button" role="tab" aria-selected="false" data-action="dmsTab" data-tab="trackers">{{localize "CHRONICLE.Trackers.Tab"}}</button>
+        <button type="button" role="tab" aria-selected="false" data-action="dmsTab" data-tab="waiting">{{localize "CHRONICLE.HomebrewAsk.Tab"}}<span class="dms-badge" data-dms-badge hidden></span></button>
       </div>
       {{#if hasRules}}
         <div class="dms-blk" data-dms-pane="rules">
@@ -153,6 +156,9 @@
       <div class="dms-blk" data-dms-pane="encounters" data-dms-enc hidden></div>
       <div class="dms-blk" data-dms-pane="cast" data-dms-cast hidden></div>
       <div class="dms-blk" data-dms-pane="party" data-dms-partytab hidden></div>
+      <div class="dms-blk" data-dms-pane="tables" data-dms-tables hidden></div>
+      <div class="dms-blk" data-dms-pane="trackers" data-dms-trackers hidden></div>
+      <div class="dms-blk" data-dms-pane="waiting" data-dms-waiting-tab hidden></div>
     </section>
   </div>
 {{/if}}

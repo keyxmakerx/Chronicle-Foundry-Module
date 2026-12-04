@@ -13,7 +13,9 @@
  * Nothing loops. GM only; the key is the GM's own sync key. Its Encounters
  * tab (encounters.mjs) loads a planned fight as a roster for the scene, Cast
  * (dm-cast.mjs) lists the scene's NPCs and Party (dm-party.mjs) shows the
- * shared stashes and the shops.
+ * shared stashes and the shops. Tables (dm-tables.mjs) rolls Chronicle's
+ * rolling tables, Trackers (dm-trackers.mjs) shows the page trackers and
+ * Waiting (dm-waiting.mjs) answers the Homebrew asks, with a count on its tab.
  */
 
 import { getSetting } from './settings.mjs';
@@ -23,6 +25,10 @@ import { downtimeNotice, errorKey, screenContext } from './_dm-screen-view.mjs';
 import { EncountersPane } from './encounters.mjs';
 import { CastPane } from './dm-cast.mjs';
 import { PartyPane } from './dm-party.mjs';
+import { TablesPane } from './dm-tables.mjs';
+import { TrackersPane } from './dm-trackers.mjs';
+import { WaitingPane } from './dm-waiting.mjs';
+import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -107,6 +113,10 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     this._encounters = new EncountersPane(getApi);
     this._cast = new CastPane();
     this._party = new PartyPane();
+    this._tables = new TablesPane(getApi);
+    this._trackers = new TrackersPane(getApi);
+    this._waiting = new WaitingPane();
+    this._asksHook = Hooks.on(ASKS_HOOK, () => this._badge());
     this._fx = { anims: [], nodes: [], raf: 0, playing: false, onKey: null };
   }
 
@@ -146,6 +156,13 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     if (cast) this._cast.mount(cast);
     const party = root.querySelector('[data-dms-partytab]');
     if (party) this._party.mount(party);
+    const tables = root.querySelector('[data-dms-tables]');
+    if (tables) this._tables.mount(tables);
+    const trackers = root.querySelector('[data-dms-trackers]');
+    if (trackers) this._trackers.mount(trackers);
+    const waiting = root.querySelector('[data-dms-waiting-tab]');
+    if (waiting) this._waiting.mount(waiting);
+    this._badge();
     if (options.isFirstRender && !this._error) this._playOpening(root);
     else this._refreshParty();
   }
@@ -160,6 +177,16 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     const tab = this._tab && root.querySelector(`[data-action="dmsTab"][data-tab="${this._tab}"]`);
     if (tab) selectTab(root, tab);
+  }
+
+  /** The count of waiting asks on the Waiting tab. */
+  _badge() {
+    const badge = this.element?.querySelector('[data-dms-badge]');
+    if (!badge) return;
+    const n = getHomebrewAsks()?.asks.length ?? 0;
+    badge.hidden = n === 0;
+    badge.textContent = String(n);
+    badge.setAttribute('aria-label', game.i18n.format('CHRONICLE.HomebrewAsk.Count', { n }));
   }
 
   _refreshParty() {
@@ -379,6 +406,10 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     this._encounters.destroy();
     this._cast.destroy();
     this._party.destroy();
+    this._tables.destroy();
+    this._trackers.destroy();
+    this._waiting.destroy();
+    Hooks.off(ASKS_HOOK, this._asksHook);
     super._onClose?.(options);
   }
 
@@ -476,7 +507,7 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-const WIDE_TABS = ['encounters', 'cast'];
+const WIDE_TABS = ['encounters', 'cast', 'tables', 'trackers', 'waiting'];
 
 function selectTab(root, tab) {
   const name = tab.dataset.tab;

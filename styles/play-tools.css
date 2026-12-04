@@ -1,0 +1,50 @@
+/* Chronicle's page trackers, rolling-table rolls and Homebrew asks in the
+   module's windows (scripts/_tracker-view.mjs, dm-tables.mjs,
+   homebrew-asks.mjs). Everything is drawn on the shared tokens
+   (styles/tokens.css) so it follows Foundry's light and dark themes. */
+
+/* One tracker, read-only: shared by the DM Screen's Trackers tab and the
+   Satchel's. The amber edge means only the Director sees it. */
+.cs-trk-list { display: grid; gap: 14px; align-content: start; color: var(--cs-text); }
+.cs-trk-group { display: grid; gap: 8px; }
+.cs-trk-page { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cs-text-muted); border: 0; }
+.cs-trk { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--cs-line); border-radius: 6px; background: var(--cs-surface); }
+.cs-trk.is-dm { border-left: 3px solid var(--cs-warn); }
+.cs-trk-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cs-trk-top > b { font-weight: 600; overflow-wrap: anywhere; }
+.cs-trk-who { font-size: 11.5px; color: var(--cs-text-muted); }
+.cs-trk.is-dm .cs-trk-who { color: var(--cs-warn); }
+.cs-trk-val { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cs-trk-now { font-size: 12.5px; color: var(--cs-text-2); overflow-wrap: anywhere; }
+.cs-trk-clock { display: flex; align-items: center; gap: 10px; }
+.cs-trk-ring { width: 32px; height: 32px; flex: none; }
+.cs-trk-ring .cs-trk-on { fill: var(--cs-accent); }
+.cs-trk-ring .cs-trk-off { fill: var(--cs-accent-soft); }
+.cs-trk-bar { display: flex; gap: 3px; }
+.cs-trk-bar > i { flex: 1; height: 6px; border-radius: 3px; background: var(--cs-accent-soft); }
+.cs-trk-bar > i.cs-trk-on { background: var(--cs-accent); }
+.cs-trk-steps { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11.5px; }
+.cs-trk-steps > span { padding: 2px 8px; border: 1px solid var(--cs-line); border-radius: 10px; color: var(--cs-text-muted); }
+.cs-trk-steps > span.cs-trk-on { border-color: var(--cs-accent); color: var(--cs-text); }
+.cs-trk-steps > span.is-current { background: var(--cs-accent); border-color: transparent; color: var(--cs-on-accent); font-weight: 600; }
+.cs-trk-link { justify-self: start; font-size: 12px; color: var(--cs-text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.cs-trk-link:hover, .cs-trk-link:focus-visible { color: var(--cs-text); }
+
+/* The Satchel's Trackers tab. */
+.cs-satchel-trackers .cs-trk-list { padding-top: 8px; }
+
+/* The whispered GM card for an ask, and the chat message for a table roll.
+   Buttons keep Foundry's own look; only layout and colour come from here. */
+.chronicle-hb-card, .chronicle-roll-card { display: flex; flex-direction: column; gap: 4px; }
+.chronicle-hb-title { font-weight: 600; }
+.chronicle-hb-rule, .chronicle-hb-after, .chronicle-roll-foot, .chronicle-roll-brief { font-size: 12px; color: var(--cs-text-muted); }
+.chronicle-hb-actions { display: flex; gap: 6px; }
+.chronicle-hb-actions button { flex: 1; }
+.chronicle-hb-actions .chronicle-hb-yes { border-color: var(--cs-ok); color: var(--cs-ok); }
+.chronicle-hb-reply { display: flex; gap: 6px; }
+.chronicle-hb-reply[hidden] { display: none; }
+.chronicle-hb-reply input { flex: 1; min-width: 0; }
+.chronicle-hb-answer { font-weight: 600; }
+.chronicle-hb-yes.chronicle-hb-answer, .chronicle-hb-answer.chronicle-hb-yes { color: var(--cs-ok); }
+.chronicle-hb-answer.chronicle-hb-gone, .chronicle-hb-answer.chronicle-hb-taken_back { color: var(--cs-text-muted); }
+.chronicle-roll-entry { font-size: 13.5px; }

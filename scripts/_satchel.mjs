@@ -4,7 +4,7 @@
  */
 
 /** The Satchel's tabs, in the order they are drawn. */
-export const SATCHEL_TABS = ['notebook', 'quests', 'stash', 'crafting', 'cutscenes'];
+export const SATCHEL_TABS = ['notebook', 'quests', 'stash', 'crafting', 'cutscenes', 'trackers'];
 
 /** A known tab, or the notebook for anything else. */
 export function satchelTab(tab) {
@@ -36,4 +36,14 @@ export function stashActor(user, actors, { linked, allowed }) {
  */
 export function showCutscenesTab({ available, remembered }) {
   return !!available || remembered > 0;
+}
+
+/**
+ * Whether the Trackers tab is offered: to players, whose view of the board
+ * comes through the GM's client. A GM reads them in the DM Screen.
+ * @param {{isGM: boolean}} user
+ * @returns {boolean}
+ */
+export function showTrackersTab(user) {
+  return !user?.isGM;
 }

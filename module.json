@@ -32,6 +32,7 @@
     "styles/dice-mat.css",
     "styles/crafting.css",
     "styles/dm-screen.css",
+    "styles/play-tools.css",
     "styles/quests.css",
     "styles/sky-clock.css",
     "styles/chronicle-sheet.css",

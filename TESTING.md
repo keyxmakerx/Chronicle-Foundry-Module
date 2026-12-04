@@ -672,6 +672,27 @@ GM only. Needs a Chronicle that serves its DM Screen (Chronicle's own name for i
 - [ ] **Cast** lists the scene's tokens that belong to a Chronicle page and no player, hidden ones marked Hidden. Spotlight, Talk as (then Stop talking) and Page do what the token's own buttons do; a player's hero never appears
 - [ ] **Party** shows each shared stash with its money and items, **Move things** opens a hero's Stashes window, and each shop's **Open** opens its shop room. With stashes off in Chronicle, it says so
 
+### GM Screen: Tables, Trackers and Waiting
+
+GM only, owner's or a co-DM's key. Needs a Chronicle with page trackers, rolling tables and Homebrew asks, one page with trackers (a clock, a count, one Director-only, one shown to chosen players), a few tables (one Director only) and a Homebrew rule with an "Ask the Director" step; two player clients linked to Chronicle members.
+
+- [ ] The tab row ends **Tables**, **Trackers**, **Waiting**; opening any widens the right-hand panel and the opening animation is unchanged
+- [ ] **Tables**: **Find a table** narrows the list; each row shows its line count and, for the Director-only table, an amber **Director only**
+- [ ] **Roll** on a normal table: the result shows in **Last roll** ("shown to players") and a public chat message appears for everyone saying it was rolled in Chronicle; **Roll for me only** (eye button) posts the same only to the GM; a Director-only table's **Roll** is whispered to the GM too, and a player never sees it
+- [ ] **Roll again** rolls the same table the same way; with Chronicle unreachable a notice says no result came and the list stays
+- [ ] **Trackers**: grouped by page; the clock reads "4 of 6" with a segmented ring, a bounded count has a segmented bar, steps are chips with the current one filled; the Director-only one has an amber edge and "Director only"; the chosen-players one says "Shown to N players"; **Change in Chronicle** opens the page
+- [ ] Change a tracker in Chronicle -> the open tab updates by itself within a second
+- [ ] **Waiting**: a Homebrew rule that asks makes the tab's count badge show 1 and the ask appear with **Yes**, **No** and **Other**; **Other** opens a reply box, **Send** with it empty also works
+- [ ] The same ask arrives as a chat card whispered to the GMs only (check as a player: nothing appears); answering on the card marks the card answered and clears the ask from **Waiting**; answering in **Waiting** or in Chronicle does the same to the card; reload Foundry mid-wait -> no second card for the same ask
+- [ ] With two GMs logged in, only one card is posted per ask
+
+### Satchel: Trackers (players)
+
+- [ ] A player's Satchel has a **Trackers** tab; the GM's Satchel has none
+- [ ] It lists, from every page, exactly the trackers that player may see in Chronicle (everyone's, and the ones naming them), read-only, with no Director-only tracker; the Director's own view shows more
+- [ ] Change a tracker in Chronicle while the tab is open -> it updates by itself
+- [ ] A player not linked to a Chronicle member sees "Your GM hasn't linked you to Chronicle yet"; with the GM logged out the tab says "Trackers show while your GM is in the game", and fills in when the GM returns
+
 ## Encounters (GM Screen tab)
 
 GM only. Needs a Chronicle that serves encounters, a key for the campaign owner or a co-DM, creature sync on (so creature pages have actors), and a scene with a grid open. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one planned "arrives later".

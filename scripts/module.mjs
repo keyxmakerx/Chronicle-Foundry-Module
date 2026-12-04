@@ -57,6 +57,9 @@ import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
 import { questLive, registerQuestBoard } from './quest-board.mjs';
 import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
+import { HomebrewAsks } from './homebrew-asks.mjs';
+import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
+import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { removedFolder } from './_set-aside.mjs';
@@ -217,6 +220,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(diceLookSync);
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
+  syncManager.registerModule(new TrackersRelay());
+  syncManager.registerModule(new HomebrewAsks());
 
   // Create UI first so it's always available, even if start() fails.
   dashboard = new SyncDashboard();
@@ -285,6 +290,14 @@ Hooks.once('ready', async () => {
     registerCutscenes();
   } catch (err) {
     console.warn('Chronicle Sync | Cut scenes unavailable', err);
+  }
+  try {
+    // Players' Trackers tab asks the active GM's client, which reads the
+    // board for their own member; asks for the Director get a GM-only card.
+    registerTrackers();
+    registerHomebrewAsksChat();
+  } catch (err) {
+    console.warn('Chronicle Sync | Trackers and asks unavailable', err);
   }
   try {
     // The dice button by the chat box, for every user; needs no connection.
