@@ -447,6 +447,35 @@ test('a class picked in Chronicle is noted on the actor for its player and never
   await closeWorld(world);
 }, { settings: ON }));
 
+test('a level raised in Chronicle on a built hero is noted for its player and never written to the class item, and the note goes once the sheet matches', () => scenario('chr-class-change', async ({ seed, world }) => {
+  await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+  const e = await chronicleCharacter(seed, 'Orla', 10);
+  await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+  await settle();
+  const actor = actorFor(world, e.id);
+
+  // A built hero: the class item is there and Chronicle agrees with it.
+  await actor.createEmbeddedDocuments('Item', [{ name: 'Fury', type: 'class', system: { level: 2, levels: 2 } }], { chronicleSyncApply: true });
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { class: 'Fury', level: 2 } });
+  await waitFor(() => actor.getFlag(FLAG, 'classSeen'), 10000, 'class recorded');
+  await settle();
+  assert.ok(!actor.getFlag(FLAG, 'classChange'), 'nothing to change while Chronicle and the sheet agree');
+
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { level: 3 } });
+  await waitFor(() => actor.getFlag(FLAG, 'classChange'), 10000, 'level change noted');
+  assert.deepEqual(actor.getFlag(FLAG, 'classChange'), { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 });
+  const item = actor.items.find((i) => i.type === 'class');
+  assert.equal(item.system.levels, 2, 'sync never writes the class item');
+
+  // The player levels up in Foundry; the next Chronicle change clears the note.
+  await item.update({ system: { level: 3, levels: 3 } }, { chronicleSyncApply: true });
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 8 } });
+  await waitFor(() => actor.system.hp === 8, 10000, 'hp applied');
+  await settle();
+  assert.ok(!actor.getFlag(FLAG, 'classChange'), 'the sheet matches');
+  await closeWorld(world);
+}, { settings: ON }));
+
 test('a kit the GM swaps in Foundry survives a later Chronicle edit to another field', () => scenario('chr-identity-gm-swap', async ({ seed, world }) => {
   const modules = { modules: ['journals', 'actors', 'items'] };
   await openWorld(world, modules);
