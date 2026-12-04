@@ -5,7 +5,7 @@
  * `GET /decks/hand` and `GET /decks/screen` (API-CONTRACT.md) are read
  * defensively and kept to what is drawn. A face-down card keeps only its id,
  * its deck and that it is face down, so nothing about it can be shown even if
- * a reply carried more. tools/test-deck-view.mjs pins it.
+ * a reply carried more. tools/test-decks-relay.mjs pins it.
  */
 
 import { escapeHtml } from './_escape-html.mjs';

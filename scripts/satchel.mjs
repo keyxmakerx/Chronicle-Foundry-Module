@@ -280,7 +280,6 @@ class SatchelWindow extends ApplicationV2 {
 
   _showTrackers() {
     this._closeTrackers();
-    this._closeCards();
     this._trackers = mountTrackersTab(this._panes.trackers);
   }
 
@@ -314,6 +313,7 @@ class SatchelWindow extends ApplicationV2 {
     this._closeCrafting();
     this._closeCutscenes();
     this._closeTrackers();
+    this._closeCards();
     if (this._scenesHook !== null) Hooks.off(CHANGED_HOOK, this._scenesHook);
     this._scenesHook = null;
     this._notebook?.destroy();

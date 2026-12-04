@@ -135,6 +135,8 @@ test('wiring: sealed answers, GM-only notices, the tab is the player\'s', () => 
   assert.ok(SATCHEL_TABS.includes('cards'));
   const satchel = read('scripts/satchel.mjs');
   assert.ok(satchel.includes("cards.hidden = !showTrackersTab(game.user)"));
+  // Closing the window stops the tab's hooks, so no ask goes out for a closed window.
+  assert.match(satchel, /_onClose\(options\) \{[\s\S]*?this\._closeCards\(\);[\s\S]*?super\._onClose/);
   const lang = JSON.parse(read('lang/en.json'));
   for (const k of ['Tab', 'TurnOver', 'Play', 'AskToPlay', 'Show', 'Draw', 'Deal', 'ToTable', 'PutBack', 'GMOff']) {
     assert.equal(typeof lang.CHRONICLE.Decks[k], 'string', k);
