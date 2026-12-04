@@ -1,9 +1,11 @@
 /**
  * Where a map page's local pins are kept (`_local-pins.mjs` has the rules):
- * shared ones in the page flags, unshared ones in this client's own setting.
+ * shared ones in the page flags, unshared ones in this client's own setting
+ * until they are saved in Chronicle (or for good, on a page with no linked
+ * Chronicle map).
  */
 import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
-import { splitPins, mergePins, pinsOfPage, withPagePins } from './_local-pins.mjs';
+import { splitPins, mergePins, pinsOfPage, withPagePins, pinMarkerKey, pinToDmOnlyMarker } from './_local-pins.mjs';
 
 const SETTING = 'gmLocalPins';
 
@@ -63,4 +65,42 @@ export async function moveUnsharedPinsOut(page) {
 /** How many local pins a page has for this user, shared or not. */
 export function pageHasPins(page) {
   return pagePins(page, true).length > 0;
+}
+
+/**
+ * Save every unshared pin of a page (this client's and any an older version
+ * left in the flags) through `push`, then remove the ones Chronicle now holds.
+ * A pin stays on this client until its push is confirmed, and one left in the
+ * flags is moved to this client first, so it is never readable by players.
+ * @param {JournalEntryPage} page
+ * @param {{push: function(object): Promise<boolean>, existing: object[]}} io
+ *   push saves one marker payload; existing is the map's markers as known.
+ * @returns {Promise<{pushed: number, failed: number}>}
+ */
+export async function migrateUnsharedPins(page, { push, existing }) {
+  const flagged = page.getFlag(FLAG_SCOPE, 'pins');
+  const inFlags = splitPins(flagged);
+  const pins = mergePins(kept(page), inFlags.gmOnly);
+  if (!pins.length) return { pushed: 0, failed: 0 };
+  if (inFlags.gmOnly.length) {
+    await keep(page, pins);
+    await page.setFlag(FLAG_SCOPE, 'pins', inFlags.open);
+  }
+
+  const held = new Set((Array.isArray(existing) ? existing : []).map((m) => m?.foundry_id));
+  const done = new Set();
+  let pushed = 0;
+  let failed = 0;
+  for (const pin of pins) {
+    if (held.has(pinMarkerKey(pin))) { done.add(pin.id); continue; }
+    try {
+      if (await push(pinToDmOnlyMarker(pin))) { done.add(pin.id); pushed++; } else failed++;
+    } catch (err) {
+      console.warn('Chronicle: a private pin could not be saved to Chronicle', err);
+      failed++;
+    }
+  }
+  // Re-read: a pin added while the pushes ran is not in `pins`.
+  if (done.size) await keep(page, kept(page).filter((p) => !done.has(p.id)));
+  return { pushed, failed };
 }

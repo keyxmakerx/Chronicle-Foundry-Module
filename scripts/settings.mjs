@@ -182,8 +182,10 @@ export function registerSettings() {
     type: Object,
     default: {},
   });
-  // Map pins their author did not share, by page id (local-pins.mjs). Client
-  // scope for the same reason: a page flag would reach every player.
+  // Map pins their author did not share, by page id (local-pins.mjs): held
+  // until Chronicle has them as Director-only markers, and kept for good on a
+  // page with no linked map. Client scope because a page flag would reach
+  // every player.
   game.settings.register(MODULE_ID, 'gmLocalPins', {
     scope: 'client',
     config: false,

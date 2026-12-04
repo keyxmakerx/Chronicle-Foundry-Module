@@ -2694,7 +2694,11 @@ export class ActorSync {
       await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
       return true;
     }
-    await this._putFieldsMerged(entityId, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)), null, actor);
+    // A pick Chronicle refused is not offered again; the player's item stays
+    // in Foundry and the GM was already told why.
+    const fields = this._withoutLayered(actor, this._adapter.toChronicleFields(actor));
+    for (const key of this._heldNotices.heldKeys(actor.id)) delete fields[key];
+    await this._putFieldsMerged(entityId, fields, null, actor);
     if (await this._pushPictures(actor, entityId)) await this._refreshChronicleVersion(actor, entityId);
     await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
     console.debug(`Chronicle: Re-pushed actor "${actor.name}" → entity ${entityId}`);

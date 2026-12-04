@@ -45,3 +45,15 @@ test('the same refusal is told once per actor; a different one, or a clean push 
   assert.equal(n.shouldTell('act1', []), false);
   assert.equal(n.shouldTell('act1', [{ key: 'class', reason: 'y' }]), true);
 });
+
+test('the keys recorded as held for an actor are remembered until a clean push clears them', () => {
+  const n = new HeldNotices();
+  assert.deepEqual([...n.heldKeys('act1')], []);
+  n.shouldTell('act1', [{ key: 'class', reason: 'x' }, { key: 'kit', reason: 'y' }]);
+  assert.deepEqual([...n.heldKeys('act1')].sort(), ['class', 'kit']);
+  assert.deepEqual([...n.heldKeys('act2')], [], 'another actor is untouched');
+  n.shouldTell('act1', [{ key: 'class', reason: 'x' }]);
+  assert.deepEqual([...n.heldKeys('act1')], ['class'], 'a told-again answer replaces the earlier keys');
+  n.shouldTell('act1', []);
+  assert.deepEqual([...n.heldKeys('act1')], []);
+});

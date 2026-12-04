@@ -200,3 +200,19 @@ test('a failed read keeps the adapter in hand, and a module started without one 
   assert.equal(await sync.refreshAdapter(), false);
   assert.equal(sync._adapter, null, 'its hooks were never registered, so no adapter is slipped in');
 });
+
+test('a re-push leaves out the picks Chronicle was recorded as holding for that actor', async () => {
+  const { sync, puts } = await syncWith(defs(PROJECTION_NEW), defs(PROJECTION_NEW));
+  await sync.repushActor('a1');
+  assert.ok('abilities_json' in puts.at(-1)[1].fields_data, 'sent when nothing is held');
+
+  sync._heldNotices.shouldTell('a1', [{ key: 'abilities_json', reason: 'not on the list' }]);
+  await sync.repushActor('a1');
+  const sent = puts.at(-1)[1].fields_data;
+  assert.equal('abilities_json' in sent, false, 'the held pick is not sent again');
+  assert.equal(sent.pronouns, 'she/her', 'what Chronicle holds rides along untouched');
+
+  sync._heldNotices.shouldTell('a1', []);
+  await sync.repushActor('a1');
+  assert.ok('abilities_json' in puts.at(-1)[1].fields_data, 'sent again once a push is clean');
+});

@@ -24,7 +24,8 @@
  * player's machine reads only the page flags the GM client wrote.
  */
 
-import { moveUnsharedPinsOut, pageHasPins } from './local-pins.mjs';
+import { PIN_ICONS } from './_pin-icons.mjs';
+import { moveUnsharedPinsOut, pageHasPins, migrateUnsharedPins } from './local-pins.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { getSetting } from './settings.mjs';
@@ -87,18 +88,8 @@ const ITEM_FLAGS = Object.freeze({
   marker: 'chronicleMarkers', drawing: 'chronicleDrawings', token: 'chronicleTokens', layer: 'chronicleLayers',
 });
 
-/**
- * Pin category → Foundry icon and color mapping.
- * Re-exported for backward compatibility with map-viewer.mjs which uses
- * the same icon set for local-pin rendering.
- */
-export const PIN_ICONS = {
-  location: { icon: 'icons/svg/village.svg', color: '#3B82F6', faIcon: 'fa-map-pin' },
-  danger:   { icon: 'icons/svg/skull.svg',   color: '#EF4444', faIcon: 'fa-skull' },
-  treasure: { icon: 'icons/svg/chest.svg',   color: '#F59E0B', faIcon: 'fa-gem' },
-  quest:    { icon: 'icons/svg/book.svg',    color: '#8B5CF6', faIcon: 'fa-scroll' },
-  note:     { icon: 'icons/svg/eye.svg',     color: '#6B7280', faIcon: 'fa-map-pin' },
-};
+/** Pin category → Foundry icon and colour; the viewer draws local pins from it too. */
+export { PIN_ICONS };
 
 /**
  * Convert a Chronicle map's image fields to a usable image src for Foundry.
@@ -175,6 +166,9 @@ export class MapSync {
      * @type {{ campaignFrame: string, icons: string[] }|null}
      */
     this._look = null;
+
+    /** Maps whose private pins are being pushed now, so a refresh inside the push doesn't start a second one. @type {Set<string>} */
+    this._pinPushing = new Set();
 
     /** Pending token-position flag writes keyed by mapId. */
     this._tokenFlagTimers = new Map();
@@ -1086,6 +1080,37 @@ export class MapSync {
   }
 
   /**
+   * Save this client's unshared pins for a map as Director-only markers in
+   * Chronicle, then drop the local copies. Create-only: nothing already in
+   * Chronicle is changed or deleted. A pin that can't be sent stays on this
+   * client (never in the page flags) and is tried again on the next sync.
+   * @param {string} mapId
+   * @returns {Promise<{pushed: number, failed: number}>}
+   */
+  async pushPrivatePins(mapId) {
+    const none = { pushed: 0, failed: 0 };
+    if (!game.user.isGM || !this._api || !mapId || this._pinPushing.has(mapId)) return none;
+    // Same gate as any marker write: a map set to flow from Chronicle only is not written to.
+    if (this._syncManager?.pushGate?.('maps') === 'drop') return none;
+    const page = this.findPageByMapId(mapId);
+    if (!page) return none;
+    this._pinPushing.add(mapId);
+    try {
+      const result = await migrateUnsharedPins(page, {
+        existing: this._cache.get(mapId)?.markers || [],
+        push: async (payload) => !!(await this._api.post(`/maps/${mapId}/markers`, payload))?.id,
+      });
+      if (result.pushed) await this._refreshSubResources(mapId);
+      return result;
+    } catch (err) {
+      console.warn(`Chronicle: private pins for map ${mapId} not saved to Chronicle`, err);
+      return none;
+    } finally {
+      this._pinPushing.delete(mapId);
+    }
+  }
+
+  /**
    * Build a deep-link URL to the Chronicle web editor for a map.
    * @param {string} mapId
    * @returns {string|null}
@@ -1429,6 +1454,10 @@ export class MapSync {
       layersKnown: layersR !== FETCH_FAILED,
     });
     if (drawingsKnown) await this._noteShadows(mapId, drawings);
+    // Pins kept on this client move into Chronicle once the cache can tell
+    // whether a marker for them already exists.
+    if (failures === 0) await this.pushPrivatePins(mapId);
+
     return { complete: failures === 0 };
   }
 

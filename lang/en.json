@@ -922,6 +922,7 @@
       "PinDeleteConfirm": "Delete this pin?",
       "LocalPinShared": "Personal annotation, visible to all players in this world",
       "LocalPinGmOnly": "Personal annotation, GM only",
+      "PrivatePinKeptHere": "The private pin could not be saved to Chronicle. It stays on this computer and is tried again on the next sync.",
       "MarkerAudienceEveryone": "Chronicle marker, visible to everyone",
       "MarkerAudienceDm": "Chronicle marker, GM only",
       "PlaceChronicleMarker": "Place Chronicle marker",

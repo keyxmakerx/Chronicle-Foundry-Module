@@ -27,7 +27,7 @@ import { getUserMappings } from './settings.mjs';
 import { _isAllowedImageHost, _describeRejection } from './_url-validation.mjs';
 import { confirmDialog } from './_dialogs.mjs';
 import { userCanSeeMarker } from './_map-flag-filter.mjs';
-import { socketPinNote } from './_local-pins.mjs';
+import { socketPinNote, splitPins } from './_local-pins.mjs';
 import { pagePins, savePagePins, moveUnsharedPinsOut } from './local-pins.mjs';
 import {
   sanitizeLook, markerIconClass, pinMetrics, pinShapeSvg, frameInitial, frameRest, groupIconCatalog,
@@ -778,9 +778,15 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     return pagePins(this.document, game.user.isGM).slice();
   }
 
-  // Unshared pins stay on this client; only shared ones go in the page.
+  // Shared pins go in the page; an unshared one is saved in Chronicle as a
+  // Director-only marker when the page is linked, and waits on this client
+  // meanwhile (or for good on a page with no linked map).
   async _savePins(pins) {
     await savePagePins(this.document, pins);
+    const mapId = this.document.getFlag(FLAG_SCOPE, 'mapId');
+    if (!game.user.isGM || !mapId || !splitPins(pins).gmOnly.length) return;
+    const { failed } = (await _getMapSync()?.pushPrivatePins(mapId)) || {};
+    if (failed) ui.notifications.warn(game.i18n.localize('CHRONICLE.MapViewer.PrivatePinKeptHere'));
   }
 
   async _placeLocalPin(event) {

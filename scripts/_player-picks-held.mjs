@@ -53,11 +53,23 @@ export function describeHeld(held) {
  * Tracks which held answer each actor's GM was already told, so a later push
  * that re-sends the same item (every mapped edit re-sends the item-derived
  * fields) does not repeat the notice, while a different refusal still shows.
+ * It also remembers which keys are held, so a full re-push can leave them out.
  */
 export class HeldNotices {
   constructor() {
     /** @type {Map<string, string>} */
     this._told = new Map();
+    /** @type {Map<string, Set<string>>} */
+    this._keys = new Map();
+  }
+
+  /**
+   * The keys the last answer for this actor held.
+   * @param {string} actorId
+   * @returns {Set<string>}
+   */
+  heldKeys(actorId) {
+    return new Set(this._keys.get(actorId) ?? []);
   }
 
   /**
@@ -68,8 +80,10 @@ export class HeldNotices {
   shouldTell(actorId, held) {
     if (!held.length) {
       this._told.delete(actorId);
+      this._keys.delete(actorId);
       return false;
     }
+    this._keys.set(actorId, new Set(held.map((h) => h.key)));
     const signature = JSON.stringify(held);
     if (this._told.get(actorId) === signature) return false;
     this._told.set(actorId, signature);
