@@ -38,6 +38,7 @@ import { planEntryAbilities } from './_entry-abilities.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, ownsCharacter } from './_change-author.mjs';
 import { ASK, askModel, sameName } from './_player-asks.mjs';
 import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices } from './_player-picks-held.mjs';
+import { reviewKeysOf, entityWithOnly, ReviewNotices } from './_sheet-review.mjs';
 import { getPlayerAsks, playerName } from './player-asks.mjs';
 import { planLayerEffects, layeredFieldKeys, storedLayers, LAYER_FLAG } from './_layer-effects.mjs';
 import { bringsInActor } from './_actor-catch-up.mjs';
@@ -153,6 +154,7 @@ export class ActorSync {
     this._warnedOwnerOnly = new Set();
     /** Picks Chronicle held from a player's change, told to the GM once per distinct refusal. */
     this._heldNotices = new HeldNotices();
+    this._reviewNotices = new ReviewNotices();
     /** @type {Map<string, object>} Diffs whose push is in flight, by actor id. */
     this._pushingChanges = new Map();
     // Actors whose Foundry pictures are being sent: a pull meanwhile leaves their pictures alone.
@@ -1990,7 +1992,9 @@ export class ActorSync {
       let wrote = false;
       if (fields && Object.keys(fields).length > 0) {
         const answer = await this._putFieldsMerged(entityId, fields, acting, actor);
-        this._tellHeld(actor, heldKeysOf(answer));
+        const held = heldKeysOf(answer);
+        this._tellHeld(actor, held.filter((h) => !h.forReview));
+        await this._sendForReview(actor, entityId, reviewKeysOf(held), fields, players);
         wrote = true;
       }
       if (change[PICTURES_CHANGED] && (await this._pushPictures(actor, entityId, acting))) wrote = true;
@@ -2153,6 +2157,52 @@ export class ActorSync {
       actor: noticeText(actor.name),
       reasons: noticeText(describeHeld(held)),
     }));
+  }
+
+  /**
+   * Chronicle filed these numbers for the GM's review instead of storing
+   * them: put the sheet back to the number Chronicle holds, so Foundry never
+   * shows one Chronicle does not, and tell the player once that the change
+   * went to their GM. The approved number arrives through the ordinary pull.
+   * A failed reset is logged and the GM told, never thrown: the push itself
+   * has already landed.
+   * @param {Actor} actor
+   * @param {string} entityId
+   * @param {string[]} keys - the keys Chronicle held for review.
+   * @param {object} sent - the fields this push sent, by key.
+   * @param {Set<string>|undefined} players - Foundry user ids behind the burst.
+   * @private
+   */
+  async _sendForReview(actor, entityId, keys, sent, players) {
+    if (!keys.length) return;
+    try {
+      const entity = await this._api.get(`/entities/${entityId}`);
+      if (!entity || !this._aimsAt(actor, entityId)) return;
+      const changes = planActorApply({
+        update: this._adapter.fromChronicleFields(entityWithOnly(entity, keys)),
+        actor,
+      });
+      if (Object.keys(changes).length > 0) {
+        await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+      }
+    } catch (err) {
+      console.error(`Chronicle: could not put "${actor.name}" back after sending a change for review`, err);
+      ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ReviewResetFailed', { actor: noticeText(actor.name) }));
+    }
+    const fresh = this._reviewNotices.fresh(actor.id, keys, sent);
+    if (!fresh.length) return;
+    const text = game.i18n.format('CHRONICLE.ActorSync.SentForReview', {
+      actor: noticeText(actor.name),
+      fields: noticeText(fresh.join(', ')),
+    });
+    const to = [...(players ?? [])].filter((id) => game.users?.get(id) && !game.users.get(id).isGM);
+    if (to.length) {
+      try {
+        await ChatMessage.create({ content: `<p>${text}</p>`, whisper: to, speaker: { alias: 'Chronicle' } });
+      } catch (err) {
+        console.warn('Chronicle: could not tell the player their change went for review', err);
+      }
+    }
   }
 
   /**

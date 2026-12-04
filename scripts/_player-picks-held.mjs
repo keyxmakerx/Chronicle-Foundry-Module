@@ -30,13 +30,18 @@ export function actingMemberOf(players, memberFor) {
  * The held keys of a fields answer, cleaned for use. An older Chronicle
  * answers without `held`, which reads as nothing held.
  * @param {any} answer
- * @returns {Array<{key: string, reason: string}>}
+ * @returns {Array<{key: string, reason: string, forReview?: boolean}>}
  */
 export function heldKeysOf(answer) {
   if (!Array.isArray(answer?.held)) return [];
   return answer.held
     .filter((h) => h && typeof h.key === 'string' && h.key)
-    .map((h) => ({ key: h.key, reason: typeof h.reason === 'string' ? h.reason : '' }))
+    .map((h) => ({
+      key: h.key,
+      reason: typeof h.reason === 'string' ? h.reason : '',
+      // Chronicle filed the change for the GM's review (_sheet-review.mjs).
+      ...(h.forReview === true ? { forReview: true } : {}),
+    }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
