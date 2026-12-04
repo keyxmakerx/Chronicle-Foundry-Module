@@ -875,7 +875,12 @@ export class JournalSync {
       console.warn(`Chronicle: could not move "${journal.name}" to its folder`, err);
     }
 
-    await this._syncImagePage(journal, entity);
+    // A failed picture write must not stop the text sync below.
+    try {
+      await this._syncImagePage(journal, entity);
+    } catch (err) {
+      console.warn(`Chronicle: could not sync the Image page of "${journal.name}"`, err);
+    }
 
     // Split entity content into pages and sync them.
     await this._syncPagesToJournal(journal, await this._pullHtml(entity.id, entity.entry_html), entity.id);
@@ -2579,6 +2584,17 @@ export class JournalSync {
   }
 
   /**
+   * Whether a page's picture must stay out of world files: the copy is
+   * readable by every player, so any page not plainly public keeps it home.
+   * @private
+   */
+  _keepsPictureHome(entity) {
+    return !!entity.is_private
+      || (!!entity.visibility && entity.visibility !== 'default')
+      || inDmOnlyCategory(entity, this._tree?.types);
+  }
+
+  /**
    * The src for a page's Image page. Chronicle stores the picture as a media
    * id, shown from the world's own copy; a URL or path keeps the host check.
    * A private page's picture is never copied: the copy is a file any player
@@ -2592,7 +2608,7 @@ export class JournalSync {
     if (direct) return direct;
     const id = mediaId(entity?.image_path);
     if (!id || !this._pictures) return '';
-    if (entity.is_private || (entity.visibility && entity.visibility !== 'default')) return '';
+    if (this._keepsPictureHome(entity)) return '';
     const local = await this._pictures.ensure([id]);
     return local.get(id) || '';
   }
@@ -2607,7 +2623,10 @@ export class JournalSync {
    */
   async _syncImagePage(journal, entity) {
     if (!this._holdsLink(journal, entity.id)) return;
-    const existing = journal.pages.find((p) => p.type === 'image' && p.getFlag(FLAG_SCOPE, IMAGE_PAGE_FLAG))
+    const flagged = journal.pages.find((p) => p.type === 'image' && p.getFlag(FLAG_SCOPE, IMAGE_PAGE_FLAG));
+    // An unflagged "Image" page may be the GM's own: adopt it to show the
+    // picture, but never delete it.
+    const existing = flagged
       ?? journal.pages.find((p) => p.type === 'image' && p.name === 'Image' && p.sort === 0);
     const src = await this._entityImageSrc(entity);
     if (src) {
@@ -2616,16 +2635,17 @@ export class JournalSync {
           name: 'Image', type: 'image', src, sort: 0,
           flags: { [FLAG_SCOPE]: { [IMAGE_PAGE_FLAG]: true } },
         }], syncOptions());
+      } else if (!flagged) {
+        await existing.update({ src, [`flags.${FLAG_SCOPE}.${IMAGE_PAGE_FLAG}`]: true }, syncOptions());
       } else if (existing.src !== src) {
         await existing.update({ src }, syncOptions());
       }
       return;
     }
     // No src because the copy failed (a picture is wanted and allowed) keeps the page.
-    const wanted = mediaId(entity.image_path)
-      && !entity.is_private && (!entity.visibility || entity.visibility === 'default');
-    if (existing && !wanted) {
-      await journal.deleteEmbeddedDocuments('JournalEntryPage', [existing.id], syncOptions());
+    const wanted = mediaId(entity.image_path) && !this._keepsPictureHome(entity);
+    if (flagged && !wanted) {
+      await journal.deleteEmbeddedDocuments('JournalEntryPage', [flagged.id], syncOptions());
     }
   }
 

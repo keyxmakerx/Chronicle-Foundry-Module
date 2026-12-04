@@ -144,3 +144,71 @@ test('_applyEntityUpdated syncs the Image page', async () => {
   await js._applyEntityUpdated({ id: 'e1', name: 'N', image_path: ID });
   assert.equal(synced, 'e1');
 });
+
+test('a page in a DM-only category gets no copy and no Image page', async () => {
+  const { js, ensured } = harness();
+  const j = journalWith([]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, type_dm_only: true });
+  assert.deepEqual(ensured, [], 'GM-only art is never copied into world files');
+  assert.deepEqual(j.created, []);
+});
+
+test('a page whose category is DM-only by preset gets no copy', async () => {
+  const { js, ensured } = harness();
+  js._tree = { types: new Map([[7, { id: 7, preset_category: 'adventures' }]]) };
+  const j = journalWith([]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, entity_type_id: 7 });
+  assert.deepEqual(ensured, []);
+  assert.deepEqual(j.created, []);
+});
+
+test('a page made DM-only loses its Image page', async () => {
+  const { js, ensured } = harness();
+  const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } })]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, type_dm_only: true });
+  assert.deepEqual(j.deleted, ['p1']);
+  assert.deepEqual(ensured, []);
+});
+
+test('a page with custom visibility gets no copy and no Image page', async () => {
+  const { js, ensured } = harness();
+  const j = journalWith([]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, visibility: 'custom' });
+  assert.deepEqual(ensured, []);
+  assert.deepEqual(j.created, []);
+});
+
+test('a page made custom-visibility loses its Image page', async () => {
+  const { js } = harness();
+  const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } })]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, visibility: 'custom' });
+  assert.deepEqual(j.deleted, ['p1']);
+});
+
+test('an unflagged GM-made "Image" page is never deleted', async () => {
+  const { js } = harness();
+  const page = imagePage('mine.png');
+  const j = journalWith([page]);
+  await js._syncImagePage(j, { id: 'e1', image_path: '' });
+  assert.deepEqual(j.deleted, []);
+  const j2 = journalWith([page]);
+  await js._syncImagePage(j2, { id: 'e1', image_path: ID, is_private: true });
+  assert.deepEqual(j2.deleted, []);
+});
+
+test('a failed Image page write does not stop the text sync', async () => {
+  const { js } = harness();
+  const j = journalWith([]);
+  let pagesSynced = false;
+  js._isExcluded = () => false;
+  js._findJournal = () => j;
+  js._olderThanRecorded = () => false;
+  js._followsVisibility = () => false;
+  js._placeJournal = async () => {};
+  js._pullHtml = async () => '';
+  js._syncPagesToJournal = async () => { pagesSynced = true; };
+  js._syncPlayerNotesPage = async () => {};
+  js._syncImagePage = async () => { throw new Error('boom'); };
+  await js._applyEntityUpdated({ id: 'e1', name: 'N', image_path: ID });
+  assert.equal(pagesSynced, true);
+});
