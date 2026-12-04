@@ -155,6 +155,9 @@ export class HomebrewAsks {
   }
 
   async _postCard(ask) {
+    // Refreshes overlap (connect catch-up and a live ask): check again here,
+    // after the awaits, so one ask never gets two cards.
+    if (this._posting.has(ask.id) || this._cards().some((c) => c.model.runId === ask.id)) return;
     this._posting.add(ask.id);
     try {
       const model = cardModel(ask);

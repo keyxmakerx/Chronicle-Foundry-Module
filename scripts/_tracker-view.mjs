@@ -157,7 +157,8 @@ export function playerBoard(body) {
       .filter((t) => t && t.visibility !== 'directors')
       .map((t) => ({
         id: t.id, kindId: t.kindId, name: t.name, shape: t.shape, visibility: t.visibility,
-        value: t.value, min: t.min, max: t.max, steps: t.steps, now: t.now,
+        // Step names only: a step's text is never drawn, so it never leaves the GM.
+        value: t.value, min: t.min, max: t.max, steps: t.steps.map((st) => ({ name: st.name, text: '' })), now: t.now,
       }));
     if (trackers.length) data.push({ page: { id: str(g?.page?.id, 80), name: str(g?.page?.name, NAME_MAX) }, trackers });
   }
