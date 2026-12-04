@@ -332,7 +332,7 @@ function subclassLine(actor, root) {
   (root.querySelector('.window-content') ?? root).prepend(line);
 }
 
-/** The line for a class or level Chronicle changed; the player's has the button. Returns whether drawn. */
+/** The line for a class or level Chronicle changed; the player and the GM both have the button. Returns whether drawn. */
 function changeLine(actor, root) {
   const want = pendingChange(actor);
   if (!want || !actor.isOwner) return false;
@@ -344,16 +344,14 @@ function changeLine(actor, root) {
   const text = document.createElement('span');
   text.textContent = t('ChangeSheetLine', { cls: want.name, level: want.level });
   line.append(icon, text);
-  if (!game.user?.isGM) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = t('ChangeRun');
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      runChange(actor);
-    });
-    line.append(button);
-  }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = t('ChangeRun');
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    runChange(actor);
+  });
+  line.append(button);
   (root.querySelector('.window-content') ?? root).prepend(line);
   return true;
 }

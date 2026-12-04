@@ -377,7 +377,7 @@ Needs a hero that already has its class item on the Foundry sheet, a GM logged i
 - [ ] Before pressing anything, the class item's level on the sheet is still the old one (sync wrote nothing)
 - [ ] D&D 5e: **Update in Foundry** opens the level-up window; finish it -> the sheet shows the new level and the sheet line is gone
 - [ ] Draw Steel: **Update in Foundry** opens the sheet with a notice to use the system's level-up. Do that -> the line goes. Broken: no card ever appears, or the card appears after the player already levelled up in Foundry
-- [ ] Press **Later**, reload -> the card is offered once more, and the sheet shows a line "Chronicle now has this hero as ..." (the GM sees the line without a button)
+- [ ] Press **Later**, reload -> the card is offered once more, and the sheet shows a line "Chronicle now has this hero as ..." with the button; as the GM the line and button show too, and the GM's button opens the same level-up, no card pops up for the GM
 - [ ] Change the class name in Chronicle instead -> the card says the class differs, and **Update in Foundry** only opens the sheet with a notice; no class item is removed by the module
 - [ ] Level the hero up in Foundry first -> Chronicle's level follows and no card appears
 
