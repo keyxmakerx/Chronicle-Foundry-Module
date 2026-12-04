@@ -25,6 +25,11 @@ const TRAITS = {
   key: 'ancestry_choices_json', type: 'string', json_list: true, foundry_collection: 'items', foundry_item_type: ['ancestryTrait'],
   foundry_item_fields: { name: 'name', points: 'system.points' }, foundry_format: 'names', foundry_writable: true,
 };
+const TITLES = {
+  key: 'titles_json', type: 'string', json_list: true, foundry_collection: 'items', foundry_item_type: ['title'],
+  foundry_item_fields: { name: 'name', echelon: 'system.echelon', description: 'system.description.value', story: 'system.story', dsid: 'system._dsid' },
+  foundry_writable: true,
+};
 const FEATURES = { key: 'features_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['feature'] };
 const added = (field) => ({ [FLAG]: { [LIST_FIELD_FLAG]: field } });
 
@@ -120,6 +125,19 @@ test('a bought trait no Foundry item matches is made from the hero\'s ancestry e
   assert.equal(made.flags[FLAG][LIST_FIELD_FLAG], 'ancestry_choices_json');
   assert.equal(madeListItem({ field: TRAITS, name: 'Nope', entry }).system, undefined, 'no cost is ever guessed');
   assert.deepEqual(listEntry('[{"name":"Wings","points":2}]', 'WINGS'), { name: 'Wings', points: 2 });
+});
+
+test('a title is made with its description, story and an echelon that is a whole number 1 to 4', () => {
+  const made = (listed) => madeListItem({ field: TITLES, name: 'Doorwarden', listed });
+  const full = made({ name: 'Doorwarden', echelon: 2, description: '<p>Guards doors.</p>', story: 'Won it at the gate.' });
+  assert.equal(full.type, 'title');
+  assert.deepEqual(full.system, { echelon: 2, description: { value: '<p>Guards doors.</p>' }, story: 'Won it at the gate.' });
+  assert.equal(made({ name: 'D', echelon: '2nd' }).system.echelon, 2);
+  assert.equal(made({ name: 'D', echelon: '3' }).system.echelon, 3);
+  for (const bad of ['first', '9th', 0, 5, 2.5, '', true]) {
+    assert.equal(made({ name: 'D', echelon: bad }).system, undefined, `echelon ${JSON.stringify(bad)} is left out`);
+  }
+  assert.equal(made({ name: 'D', description: 'Just words' }).system.echelon, undefined, 'none is never guessed');
 });
 
 /** An actor whose embedded writes are recorded. */

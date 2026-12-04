@@ -113,6 +113,10 @@ export const BENCH_LIST_FIELDS = [
     key: 'ancestry_choices_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['ancestryTrait'], foundry_writable: true,
     foundry_item_fields: { name: 'name', points: 'system.points' }, foundry_format: 'names',
   },
+  {
+    key: 'titles_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['title'], foundry_writable: true,
+    foundry_item_fields: { name: 'name', echelon: 'system.echelon', description: 'system.description.value', story: 'system.story' },
+  },
 ];
 export const benchHeroConfig = {
   DRAW_STEEL: {

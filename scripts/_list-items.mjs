@@ -209,6 +209,11 @@ export function madeListItem({ field, name, listed, entry, mentionId }) {
     if (outKey === 'name' || typeof path !== 'string' || !path.startsWith('system.')) continue;
     const v = listed?.[outKey];
     if (v == null || (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean')) continue;
+    if (outKey === 'echelon') {
+      const n = echelonNumber(v);
+      if (n !== null) setPath(system, path.slice('system.'.length), n);
+      continue;
+    }
     if (path.endsWith('description.value')) {
       const html = descriptionHTML(String(v), mentionId);
       if (html) setPath(system, path.slice('system.'.length), html);
@@ -225,6 +230,12 @@ export function madeListItem({ field, name, listed, entry, mentionId }) {
   }
   if (Object.keys(system).length) data.system = system;
   return data;
+}
+
+/** An echelon as the system stores it: a whole number 1-4 from a number or text such as "2nd"; null otherwise. */
+function echelonNumber(v) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*[1-4](st|nd|rd|th)?\s*$/i.test(v) ? parseInt(v, 10) : NaN;
+  return Number.isInteger(n) && n >= 1 && n <= 4 ? n : null;
 }
 
 function setPath(obj, path, value) {

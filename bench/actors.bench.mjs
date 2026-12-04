@@ -23,6 +23,7 @@ const CHARACTER_FIELDS = [
   { key: 'languages_json', type: 'text' },
   { key: 'perks_json', type: 'text' },
   { key: 'ancestry_choices_json', type: 'text' },
+  { key: 'titles_json', type: 'text' },
 ];
 
 /** A character made in Chronicle by someone else. */
@@ -1086,6 +1087,37 @@ test('skills, languages, perks and bought traits picked in Chronicle reach the h
     await settle();
     assert.deepEqual(world.log.writes.slice(again).filter((w) => w.type === 'Item'), [], 'no item churn on a repeat');
     assert.deepEqual(world.log.writes.slice(again).filter((w) => w.type === 'Actor' && (w.change.system?.skills || w.change.system?.biography)), [], 'no set rewrite on a repeat');
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
+test('titles named in Chronicle become title items with a whole-number echelon, and nothing is pushed back', () => scenario('chr-hero-titles', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Isolde', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    const reqs = await recordRequests(async () => {
+      await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: {
+        titles_json: JSON.stringify([{ name: 'Doorwarden', echelon: '2nd', description: 'Guards doors.', story: 'Won at the gate.' }, 'Plain Title']),
+      } });
+      await waitFor(() => actor.items.filter((i) => i.type === 'title').length === 2, 10000, 'titles added');
+      await settle();
+    });
+    const door = actor.items.find((i) => i.name === 'Doorwarden');
+    assert.equal(door.system.echelon, 2, 'text "2nd" is the number 2');
+    assert.equal(door.system.story, 'Won at the gate.');
+    assert.match(door.system.description.value, /Guards doors\./);
+    assert.equal(door.getFlag(FLAG, 'listField'), 'titles_json');
+    assert.equal(actor.items.find((i) => i.name === 'Plain Title').system.echelon, undefined, 'no echelon is guessed');
+    assert.deepEqual(
+      writes(reqs).filter((r) => !/^\/sync/.test(r.url)).map((r) => `${r.method} ${r.url}`),
+      [], 'nothing pushed back',
+    );
   } finally {
     delete globalThis.CONFIG;
   }
