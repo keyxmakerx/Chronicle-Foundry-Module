@@ -83,6 +83,8 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   'system_entry.',
   // A shop's wares changed: the shop page id only, no payload.
   'shop.',
+  // The quest board's live refresh: the board or quest that changed, no secrets.
+  'quest.', 'notice_boards.',
 ]);
 
 /**
