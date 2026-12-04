@@ -33,7 +33,7 @@ import { collapseChanges } from './_change-feed.mjs';
 import { planActorApply } from './_actor-apply-plan.mjs';
 import { planIdentityItems, identityFieldTypes, identityPicks } from './_identity-item-plan.mjs';
 import { applyIdentityPlan, applyEntryRefresh, journalMentions } from './_identity-item-apply.mjs';
-import { planIdentityClears, withoutClearedPicks } from './_identity-clears.mjs';
+import { planIdentityClears, withoutClearedPicks, releaseSentClears, withheldKeys } from './_identity-clears.mjs';
 import { planEntryRefresh, effectPathsChange, findEntry } from './_campaign-entry-item.mjs';
 import { planEntryAbilities } from './_entry-abilities.mjs';
 import { planSetFields, noteSentGranted, pruneSentGranted, SET_GRANTED_FLAG } from './_set-fields.mjs';
@@ -1486,7 +1486,13 @@ export class ActorSync {
   async _noteIdentityClears(actor, entity, items, applied) {
     const cleared = actor.getFlag?.(FLAG_SCOPE, IDENTITY_CLEARED_FLAG) ?? null;
     const { set, remove } = planIdentityClears({
-      fieldDefs: this._adapter.identityFields ?? [], fieldsData: entity?.fields_data, applied, items, cleared, busyTypes: this._busyItemTypes(actor),
+      fieldDefs: this._adapter.identityFields ?? [],
+      fieldsData: entity?.fields_data,
+      applied,
+      items,
+      cleared,
+      busyTypes: this._busyItemTypes(actor),
+      withheld: withheldKeys(this._adapter.fieldDefs, entity),
     });
     if (!Object.keys(set).length && !remove.length) return;
     const path = `flags.${FLAG_SCOPE}.${IDENTITY_CLEARED_FLAG}`;
@@ -1515,25 +1521,21 @@ export class ActorSync {
   }
 
   /**
-   * After a push lands: a cleared pick it sent (a swapped, renamed or removed
-   * item) is Chronicle's again, so its note goes. Kept, it would hold the
-   * field once more if the item were renamed back. A key Chronicle held back
-   * from a player's push keeps its note.
+   * After a push lands, release the notes whose field it sent
+   * (`releaseSentClears`): that pick is Chronicle's now. Each keeps the pick
+   * it cleared, so a later empty copy does not note the clear again over
+   * another item.
    * @param {Actor} actor
    * @param {object|null} fields - what the push sent
    * @param {Array<{key: string}>} [held]
    * @private
    */
-  async _dropSentClears(actor, fields, held = []) {
+  async _releaseSentClears(actor, fields, held = []) {
     const cleared = actor.getFlag?.(FLAG_SCOPE, IDENTITY_CLEARED_FLAG) ?? null;
-    if (!cleared || !fields) return;
-    const heldKeys = new Set(held.map((h) => h?.key));
-    const sent = Object.keys(cleared).filter((k) => k in fields && !heldKeys.has(k));
-    if (!sent.length) return;
-    const update = sent.length === Object.keys(cleared).length
-      ? flagRemoval(FLAG_SCOPE, IDENTITY_CLEARED_FLAG)
-      : keyRemoval(`flags.${FLAG_SCOPE}.${IDENTITY_CLEARED_FLAG}`, ...sent);
-    await actor.update(update, applyOptions());
+    const release = releaseSentClears({ cleared, fields, heldBack: held.map((h) => h?.key) });
+    if (!Object.keys(release).length) return;
+    const path = `flags.${FLAG_SCOPE}.${IDENTITY_CLEARED_FLAG}`;
+    await actor.update(Object.fromEntries(Object.entries(release).map(([k, v]) => [`${path}.${k}`, v])), applyOptions());
   }
 
   /**
@@ -2241,7 +2243,7 @@ export class ActorSync {
         this._tellHeld(actor, held);
         if (this._aimsAt(actor, entityId)) {
           await this._noteListsSent(actor, fields, held);
-          await this._dropSentClears(actor, fields, held);
+          await this._releaseSentClears(actor, fields, held);
         }
         wrote = true;
       }
@@ -2951,7 +2953,7 @@ export class ActorSync {
     await this._putFieldsMerged(entityId, fields, null, actor);
     if (this._aimsAt(actor, entityId)) {
       await this._noteListsSent(actor, fields);
-      await this._dropSentClears(actor, fields);
+      await this._releaseSentClears(actor, fields);
     }
     if (await this._pushPictures(actor, entityId)) await this._refreshChronicleVersion(actor, entityId);
     await this._setActorFlag(actor, 'lastSync', new Date().toISOString());

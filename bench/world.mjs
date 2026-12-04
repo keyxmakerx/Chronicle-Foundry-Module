@@ -157,8 +157,10 @@ export const benchAdapter = {
     }
     return out;
   },
+  // A full push carries each identity pick the actor has an item for, as
+  // the generic adapter's does.
   toChronicleFields(actor) {
-    return benchNumbers(actor.system);
+    return { ...benchNumbers(actor.system), ...buildChronicleFields(actor, benchAdapter.identityFields) };
   },
   // The item types those fields read, so adding, editing or removing one in
   // Foundry pushes it as the generic adapter does.

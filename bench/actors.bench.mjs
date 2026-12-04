@@ -485,12 +485,15 @@ test('a kit cleared in Chronicle keeps its item here and stays cleared through l
   const actor = actorFor(world, e.id);
   await waitFor(() => actor.items.find((i) => i.type === 'kit'), 10000, 'kit item made');
   await settle();
-  const kit = async () => (await seed.chronicle.get(`/entities/${e.id}`)).fields_data?.kit ?? '';
+  const fieldsData = async () => (await seed.chronicle.get(`/entities/${e.id}`)).fields_data ?? {};
+  const kit = async () => (await fieldsData()).kit ?? '';
 
-  // Cleared in Chronicle: the item stays, since sync never deletes unasked.
-  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { kit: '' } });
+  // Cleared in Chronicle the way its own editors do it: a null in the patch
+  // deletes the key, so the copy arrives without one. The item stays, since
+  // sync never deletes unasked.
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { kit: null } });
   await settle();
-  assert.equal(await kit(), '', 'Chronicle holds the clear');
+  assert.equal('kit' in (await fieldsData()), false, 'Chronicle holds no kit at all');
   assert.deepEqual(actor.items.filter((i) => i.type === 'kit').map((i) => i.name), ['Old Kit'], 'the item stays');
 
   // An unrelated sheet edit, then an edit to the kit item itself.
@@ -499,21 +502,35 @@ test('a kit cleared in Chronicle keeps its item here and stays cleared through l
   const item = actor.items.find((i) => i.type === 'kit');
   await item.update({ 'system.description': 'Worn straps' });
   await settle();
-  assert.equal((await seed.chronicle.get(`/entities/${e.id}`)).fields_data?.hp, 7, 'the edit itself reached Chronicle');
+  assert.equal((await fieldsData()).hp, 7, 'the edit itself reached Chronicle');
   assert.equal(await kit(), '', 'the kit was not sent back');
 
   // A full re-push ("Push to Chronicle") holds it too.
   const actorSync = world.syncManager._modules.find((m) => m.constructor.name === 'ActorSync');
-  await actorSync.repushActor(actor.id);
-  await settle();
+  const repushed = await recordRequests(async () => { await actorSync.repushActor(actor.id); await settle(); });
+  const sent = repushed.filter((r) => r.method === 'PUT' && r.url.endsWith('/fields')).map((r) => JSON.parse(r.body).fields_data);
+  assert.ok(sent.length && sent.every((f) => !('kit' in f)), 'the re-push sent the sheet without the kit');
   assert.equal(await kit(), '', 'the re-push did not send it');
 
-  // A kit the GM swaps in is a new pick and goes to Chronicle.
+  // The GM swaps in a kit while Chronicle can't be reached, so that push
+  // fails. A Chronicle edit to another field then brings the empty kit again:
+  // the hold must not move onto the new kit.
+  traffic.offline = true;
   await actor.createEmbeddedDocuments('Item', [{ name: 'Panther Kit', type: 'kit' }]);
   await actor.deleteEmbeddedDocuments('Item', [item.id]);
+  await waitFor(() => !actorSync._pendingChanges.has(actor.id) && !actorSync._pushingChanges.has(actor.id), 15000, 'the swap push to fail');
+  traffic.offline = false;
+  assert.equal(await kit(), '', 'the failed swap did not reach Chronicle');
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 9 } });
+  await waitFor(() => actor.system.hp === 9, 10000, 'the Chronicle edit pulled');
+  await settle();
+  assert.deepEqual(actor.getFlag(FLAG, 'identityCleared')?.kit?.items, [], 'the hold released, not moved onto Panther Kit');
+
+  // The next push carries the GM's pick.
+  await actorSync.repushActor(actor.id);
   await settle();
   assert.equal(await kit(), 'Panther Kit', 'the swap was pushed');
-  await waitFor(() => !actor.getFlag(FLAG, 'identityCleared')?.kit, 10000, 'the clear released');
+  await waitFor(() => !actor.getFlag(FLAG, 'identityCleared')?.kit, 10000, 'the note dropped once Chronicle names a pick');
   await closeWorld(world);
 }, { settings: ON }));
 
