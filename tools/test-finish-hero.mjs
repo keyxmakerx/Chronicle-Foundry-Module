@@ -123,3 +123,9 @@ test('the note flag is written only when it changes', () => {
   assert.equal(classChangeChanged(a, { ...a, level: 4 }), true);
   assert.equal(classChangeChanged(a, null), true);
 });
+
+test('a second Foundry level-up before the echo, and a multiclass sheet, offer nothing', () => {
+  const seen = { name: 'Fury', level: 2 };
+  assert.equal(classChangeToFinish({ items: [fury(4)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
+  assert.equal(classChangeToFinish({ items: [fury(2), { type: 'class', name: 'Rogue', system: { level: 1 } }], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
+});

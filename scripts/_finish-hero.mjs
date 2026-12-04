@@ -154,15 +154,23 @@ export function classItemLevel(item, fieldDefs) {
  */
 export function classChangeToFinish({ items, fieldDefs, pick, seen, current }) {
   if (!pick) return null;
-  const cls = (items || []).find((it) => it?.type === 'class');
-  if (!cls) return null;
+  const classes = (items || []).filter((it) => it?.type === 'class');
+  // Several class items (multiclass) cannot be compared with one page level.
+  if (classes.length !== 1) return null;
+  const cls = classes[0];
   const fromLevel = classItemLevel(cls, fieldDefs);
   const fromName = String(cls.name ?? '');
   const matches = norm(pick.name) === norm(fromName) && (fromLevel == null || pick.level === fromLevel);
   if (matches) return null;
   const want = { name: pick.name, level: pick.level, fromName, fromLevel };
   const unchanged = !!seen && norm(seen.name) === norm(pick.name) && seen.level === pick.level;
-  if (!unchanged) return seen ? want : null;
+  if (!unchanged) {
+    // The sheet moving away from where it was last recorded (the open ask's
+    // starting point, else what Chronicle held) is Foundry's own change.
+    const base = current && typeof current === 'object' ? { name: current.fromName, level: current.fromLevel } : seen;
+    const sheetMoved = !base || norm(base.name) !== norm(fromName) || (fromLevel != null && base.level !== fromLevel);
+    return sheetMoved ? null : want;
+  }
   // Same ask as before: keep it only while the sheet is still where it was.
   const asked = current && norm(current.name) === norm(pick.name) && current.level === pick.level
     && norm(current.fromName) === norm(fromName) && current.fromLevel === fromLevel;

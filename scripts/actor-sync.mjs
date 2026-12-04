@@ -57,7 +57,7 @@ import { heroChoice, heroPictureIds, heroPicturePlan, HERO_PICTURES_FLAG } from 
 import { TOKEN_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
-import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, pickChanged as seenChanged } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
@@ -1333,13 +1333,13 @@ export class ActorSync {
       // level-up or class change does it, never sync.
       const seen = actor.getFlag?.(FLAG_SCOPE, CLASS_SEEN_FLAG) ?? null;
       const change = classChangeToFinish({
-        items, fieldDefs: this._adapter?.fieldDefs, pick, seen,
+        items, fieldDefs: null, pick, seen,
         current: actor.getFlag?.(FLAG_SCOPE, CLASS_CHANGE_FLAG) ?? null,
       });
       if (classChangeChanged(actor.getFlag?.(FLAG_SCOPE, CLASS_CHANGE_FLAG) ?? null, change)) {
         await this._setActorFlag(actor, CLASS_CHANGE_FLAG, change);
       }
-      if (seenChanged(seen, pick)) await this._setActorFlag(actor, CLASS_SEEN_FLAG, pick);
+      if (pickChanged(seen, pick)) await this._setActorFlag(actor, CLASS_SEEN_FLAG, pick);
       // A subclass picked in Chronicle (a conduit's second domain) is noted
       // the same way and added through the system's own drop, never embedded.
       const subNext = subclassesToFinish(items, subclassPicks(this._adapter?.fieldDefs, entity?.fields_data));
