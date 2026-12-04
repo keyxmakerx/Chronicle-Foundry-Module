@@ -52,10 +52,12 @@ test('the roll path encodes the table id', () => {
 });
 
 test('a roll answer is checked, and Chronicle\'s word that the table is Director only is kept', () => {
-  const body = { table: { id: 'a', name: 'Salt Coast rumours', visibility: 'everyone' }, entry: { name: 'The keeper is missing.', brief: 'Gone a week.' }, index: 7, of: 12 };
+  const body = { table: { id: 'a', name: 'Salt Coast rumours', visibility: 'everyone' }, entry: { name: 'The keeper is missing.', brief: 'Gone a week.' }, index: 6, of: 12 };
   assert.deepEqual(cleanRoll(body), { id: 'a', name: 'Salt Coast rumours', dmOnly: false, entry: 'The keeper is missing.', brief: 'Gone a week.', index: 7, of: 12 });
   assert.equal(cleanRoll({ ...body, table: { ...body.table, visibility: 'dm_only' } }).dmOnly, true);
-  assert.equal(cleanRoll({ ...body, index: 0 }).index, 0);
+  assert.equal(cleanRoll({ ...body, index: 0 }).index, 1);
+  assert.equal(cleanRoll({ ...body, index: -1 }).index, 0);
+  assert.equal(cleanRoll({ ...body, index: 12 }).index, 0);
   assert.equal(cleanRoll({ ...body, index: 99 }).index, 0);
   assert.equal(cleanRoll({ table: body.table }), null);
   assert.equal(cleanRoll({ entry: body.entry }), null);
@@ -63,7 +65,7 @@ test('a roll answer is checked, and Chronicle\'s word that the table is Director
 });
 
 test('the chat message escapes the table, the entry and the brief', () => {
-  const roll = cleanRoll({ table: { id: 'a', name: '<script>t</script>', visibility: 'everyone' }, entry: { name: '<img src=x onerror=1>', brief: '"><b>b</b>' }, index: 1, of: 2 });
+  const roll = cleanRoll({ table: { id: 'a', name: '<script>t</script>', visibility: 'everyone' }, entry: { name: '<img src=x onerror=1>', brief: '"><b>b</b>' }, index: 0, of: 2 });
   const html = rollChatHtml(roll, { rolledIn: 'Rolled in Chronicle', position: 'line 1 of 2' });
   assert.ok(!/<script|<img|<b>b/.test(html));
   assert.match(html, /&lt;script&gt;/);

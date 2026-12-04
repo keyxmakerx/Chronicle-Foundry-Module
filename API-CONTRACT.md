@@ -1896,7 +1896,7 @@ only" and for any `dm_only` table, public otherwise.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/roll-tables` | `{"tables":[{id, name, visibility, lines, credit?}]}` (a bare array or `{data}` is read too). `visibility` is `everyone`, `dm_only` or empty (everyone); `lines` is how many lines the table has. A table with no id or no name is not listed. |
-| POST | `/roll-tables/:tableID/roll` | Body `{}`. Answers `{"table":{id, name, visibility}, "entry":{name, brief}, "index", "of"}`. `index` is the 1-based line rolled out of `of`; a value outside `1..of` is not shown. A table answered as `dm_only` here rolls for the GMs only even if the list said otherwise. |
+| POST | `/roll-tables/:tableID/roll` | Body `{}`. Answers `{"table":{id, name, visibility}, "entry":{name, brief}, "index", "of"}`. `index` is the rolled line's 0-based place among the table's stored lines and `of` counts them all (zero-weight lines included); the module shows it as "line index+1 of `of`", and a value outside `0..of-1` is not shown. Day conditions (`when`) are ignored on a hand roll. A table answered as `dm_only` here rolls for the GMs only even if the list said otherwise. |
 
 All text is escaped before it is put in chat or the panel.
 

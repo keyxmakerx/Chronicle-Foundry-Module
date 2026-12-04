@@ -71,7 +71,9 @@ export function cleanRoll(body) {
   const name = str(body?.table?.name, NAME_MAX).trim();
   if (!entry || !name) return null;
   const of = Number.isFinite(body?.of) ? Math.max(0, Math.trunc(body.of)) : 0;
-  const index = Number.isFinite(body?.index) ? Math.trunc(body.index) : 0;
+  // Chronicle sends the line's 0-based place among the table's stored lines;
+  // people count from 1.
+  const index = Number.isFinite(body?.index) ? Math.trunc(body.index) + 1 : 0;
   return {
     id: str(body?.table?.id, ID_MAX),
     name,
