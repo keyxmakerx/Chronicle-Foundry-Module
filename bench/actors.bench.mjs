@@ -24,6 +24,7 @@ const CHARACTER_FIELDS = [
   { key: 'perks_json', type: 'text' },
   { key: 'ancestry_choices_json', type: 'text' },
   { key: 'titles_json', type: 'text' },
+  { key: 'abilities_json', type: 'text' },
 ];
 
 /** A character made in Chronicle by someone else. */
