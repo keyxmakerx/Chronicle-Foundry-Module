@@ -319,7 +319,7 @@ test('vendored drawing engine runs and draws a room', () => {
   for (const u of used) assert.ok(defined.has(u), `${u} has no symbol`);
 });
 
-const PACKS = ['shop_room_parts_strange.js', 'shop_room_parts_trades.js', 'shop_room_parts_places.js'];
+const PACKS = ['shop_room_parts_strange.js', 'shop_room_parts_trades.js', 'shop_room_parts_places.js', 'shop_room_parts_buildings.js'];
 
 test('the parts packs load straight after the counter, in order, and are all vendored', () => {
   const at = SHOP_ROOM_FILES.indexOf('shop_room_counter.js');
