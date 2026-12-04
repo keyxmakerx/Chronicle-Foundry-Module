@@ -438,8 +438,9 @@ test('pin: _refreshPageFlags filters through the shared helpers, not bare field 
   const m = src.match(/async _refreshPageFlags\([^)]*\)\s*\{([\s\S]*?)\n {2}\}/);
   assert.ok(m, '_refreshPageFlags body could not be located');
   const body = m[1];
-  assert.ok(/playerSafeMapItems\(markers, drawings, filterOpts\)/.test(body), '_refreshPageFlags must filter markers and drawings with playerSafeMapItems');
-  assert.ok(/playerSafeTokens\(tokens, filterOpts\)/.test(body), '_refreshPageFlags must filter tokens with playerSafeTokens');
+  assert.ok(/playerFlagItems\(\{ markers, drawings, tokens, layers \}, players,/.test(body), '_refreshPageFlags must build the player copy with playerFlagItems, which runs the shared filters');
+  const flt = readFileSync(resolve(REPO_ROOT, 'scripts/_map-flag-filter.mjs'), 'utf8');
+  assert.ok(/playerSafeMapItems\(pick\('markers'\)/.test(flt) && /playerSafeTokens\(pick\('tokens'\)/.test(flt), 'playerFlagItems must filter whichever list it picks with the shared helpers');
   assert.ok(
     !/is_visible\s*!==\s*false/.test(body) && !/is_hidden\s*!==\s*true/.test(body),
     'the old dead is_visible/is_hidden drawing check must be gone from _refreshPageFlags',

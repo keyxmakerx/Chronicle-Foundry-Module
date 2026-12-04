@@ -229,16 +229,33 @@ function _onGmLayer(item, gmLayerIds) {
   return !(gmLayerIds instanceof Set) || gmLayerIds.has(String(layer));
 }
 
+/** Query and answer header that make Chronicle filter a map list for players. */
+export const PLAYERS_AUDIENCE_QUERY = 'audience=players';
+export const PLAYERS_AUDIENCE_HEADER = 'X-Chronicle-Audience';
+
 /**
- * Chronicle hides pins, drawings and tokens in unexplored hexes from players,
- * but the explored hexes are not on the key-authenticated API, so on a hex map
- * the module cannot apply the mask itself. A map not known to be square or
- * gridless is treated the same way (fail closed).
- * @param {{hexGrid?: boolean}|null} meta the map's page meta
+ * True when a list answer says Chronicle filtered it for players. An older
+ * Chronicle ignores the query and answers the key's own (Director) view with
+ * no such header, so the header, not a 200, is what proves the filter ran.
+ * @param {{get?: function(string): (string|null)}|null} headers
  * @returns {boolean}
  */
-export function hexFogUnreadable(meta) {
-  return meta?.hexGrid !== false;
+export function isPlayersAudienceAnswer(headers) {
+  return headers?.get?.(PLAYERS_AUDIENCE_HEADER) === 'players';
+}
+
+/**
+ * Chronicle hides pins, drawings and tokens in unexplored hexes from players,
+ * but the explored hexes are not on the key-authenticated API. The module can
+ * only rely on that fog through a list Chronicle itself filtered for players;
+ * for a list it did not (older Chronicle, or the fetch failed) a hex map, or
+ * one not known to be square or gridless, gets nothing with a position.
+ * @param {{hexGrid?: boolean}|null} meta the map's page meta
+ * @param {boolean} [playersFiltered] the list came back filtered for players
+ * @returns {boolean}
+ */
+export function hexFogUnreadable(meta, playersFiltered = false) {
+  return !playersFiltered && meta?.hexGrid !== false;
 }
 
 /**
@@ -271,15 +288,17 @@ function _withSafeLink(marker, pageVisible) {
  * @param {object} [opts]
  * @param {Set<string>|null} [opts.gmLayerIds] from `gmLayerIdsOf`; absent or
  *   null means unknown, so layered drawings are left out
+ * @param {object[]} [opts.areaDrawings] where the shadow areas are read from,
+ *   when `drawings` is a list Chronicle already filtered (default: `drawings`)
  * @param {(entityId: string) => boolean} [opts.pageVisible] whether players can
  *   open a page; absent means no link is kept
  * @param {boolean} [opts.fogUnreadable] the hex fog cannot be read: nothing
  *   with a position is kept
  * @returns {{ markers: object[], drawings: object[] }}
  */
-export function playerSafeMapItems(markers, drawings, { gmLayerIds = null, pageVisible, fogUnreadable = false } = {}) {
+export function playerSafeMapItems(markers, drawings, { gmLayerIds = null, pageVisible, fogUnreadable = false, areaDrawings } = {}) {
   if (fogUnreadable) return { markers: [], drawings: [] };
-  const areas = shadowAreasOf(drawings);
+  const areas = shadowAreasOf(areaDrawings ?? drawings);
   return {
     markers: (markers || []).filter(
       (m) => isMarkerSafeForPlayerFlags(m) && !isMarkerUnderShadow(m, areas)
@@ -288,6 +307,33 @@ export function playerSafeMapItems(markers, drawings, { gmLayerIds = null, pageV
       (d) => d?.drawing_type !== SHADOW_DRAWING_TYPE &&
         isDrawingSafeForPlayerFlags(d) && !isDrawingUnderShadow(d, areas) && !_onGmLayer(d, gmLayerIds)
     ),
+  };
+}
+
+/**
+ * Everything that goes into the player copy of a map's flags. Each list comes
+ * from Chronicle's players answer when there is one (`players[kind]` an array:
+ * hex fog, shadows and per-user rules already applied by Chronicle) and from
+ * the Director's list otherwise; the module's own filters run on either. A
+ * list with no players answer on a hex map is left empty, since the fog cannot
+ * be applied here.
+ * @param {{markers: object[], drawings: object[], tokens: object[], layers: object[]}} gm
+ * @param {{markers?: object[]|null, drawings?: object[]|null, tokens?: object[]|null, layers?: object[]|null}|null} players
+ * @param {{meta?: object|null, gmLayerIds?: Set<string>|null, pageVisible?: function(string): boolean}} [opts]
+ * @returns {{markers: object[], drawings: object[], tokens: object[], layers: object[]}}
+ */
+export function playerFlagItems(gm, players, { meta = null, gmLayerIds = null, pageVisible } = {}) {
+  const p = players || {};
+  const pick = (kind) => (Array.isArray(p[kind]) ? p[kind] : (gm?.[kind] || []));
+  const unreadable = (kind) => hexFogUnreadable(meta, Array.isArray(p[kind]));
+  const base = { gmLayerIds, pageVisible };
+  return {
+    markers: playerSafeMapItems(pick('markers'), gm?.drawings || [], { ...base, fogUnreadable: unreadable('markers') }).markers,
+    drawings: playerSafeMapItems([], pick('drawings'), {
+      ...base, fogUnreadable: unreadable('drawings'), areaDrawings: gm?.drawings || [],
+    }).drawings,
+    tokens: playerSafeTokens(pick('tokens'), { gmLayerIds, fogUnreadable: unreadable('tokens') }),
+    layers: pick('layers').filter(isLayerSafeForPlayerFlags),
   };
 }
 

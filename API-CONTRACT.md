@@ -1121,6 +1121,24 @@ opaque.
 #### GET /maps/:mapId/markers
 Lists map markers (pins/notes on the map).
 
+**Players' view.** `GET /maps/:mapId/markers`, `/drawings`, `/tokens` and `/layers`
+take `?audience=players`: Chronicle answers as a plain player with no per-user
+grants (hex fog, shadow areas, Director layers, hidden tokens, per-user allow
+and deny lists, links to pages and maps a player cannot open), whatever the
+key's role. It only narrows, and any other `audience` value is a 400. An answer
+filtered this way carries the header `X-Chronicle-Audience: players` (exposed to
+browsers through CORS). An older Chronicle ignores the parameter and answers the
+key's own list without the header, so only the header proves the filter ran;
+the module never takes a 200 alone for it. The hex fog's explored cells are not
+otherwise on this API, so the module writes positioned items into the flags
+players read from these answers only; for a list with no such answer (the
+header missing, a 400 or 404, any failure) a hex map, or a map not known to be
+square, gets none, and a square map is filtered by the module's own rules. The
+module's own filters also run on the filtered answer. **Used by:**
+`MapSync._refreshSubResources` (`_fetchPlayersList`), token drags
+(`_scheduleTokenFlags`).
+Re-verify by: 2027-01-04 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `mapViewer`, `internal/middleware/cors.go`)
+
 #### POST /maps/:mapId/markers
 Creates a map marker.
 

@@ -270,7 +270,10 @@ export class ChronicleAPI {
   }
 
   /** One request to Chronicle; `fetch` wraps it. @private */
-  async _request(url, method, path, options) {
+  async _request(url, method, path, rawOptions) {
+    // `onHeaders` is ours, not a fetch option: it hands a caller the headers of
+    // a successful answer (a filtered list says so in one).
+    const { onHeaders, ...options } = rawOptions;
     const apiKey = getSetting('apiKey');
 
     const headers = {
@@ -338,6 +341,10 @@ export class ChronicleAPI {
     // Success.
     this.health.restSuccessCount++;
     this.health.lastRestSuccess = Date.now();
+
+    if (typeof onHeaders === 'function') {
+      try { onHeaders(response.headers); } catch { /* a caller's callback never fails the request */ }
+    }
 
     // Handle 204 No Content.
     if (response.status === 204) return null;
