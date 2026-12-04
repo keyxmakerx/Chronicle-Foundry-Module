@@ -165,8 +165,8 @@ function onDragStart(ev) {
   drag = { dx: ev.clientX - box.left, dy: ev.clientY - box.top, x0: ev.clientX, y0: ev.clientY, moved: false };
   wid.setPointerCapture(ev.pointerId);
   wid.addEventListener('pointermove', onDragMove);
-  wid.addEventListener('pointerup', onDragEnd, { once: true });
-  wid.addEventListener('pointercancel', onDragEnd, { once: true });
+  wid.addEventListener('pointerup', onDragEnd);
+  wid.addEventListener('pointercancel', onDragEnd);
 }
 
 function onDragMove(ev) {
@@ -180,12 +180,21 @@ function onDragMove(ev) {
   wid.style.top = `${at.y}px`;
 }
 
-function onDragEnd() {
+function onDragEnd(ev) {
   wid?.removeEventListener('pointermove', onDragMove);
+  wid?.removeEventListener('pointerup', onDragEnd);
+  wid?.removeEventListener('pointercancel', onDragEnd);
   if (drag?.moved && wid) {
     savePlace({ x: wid.offsetLeft, y: wid.offsetTop });
-    // The click that ends a drag must not also open or restore anything.
-    wid.addEventListener('click', (e) => e.stopPropagation(), { once: true, capture: true });
+    // The click that ends a drag must not also open or restore anything. A
+    // cancelled pointer sends no click, and the swallow lapses on its own so
+    // it can never eat a later, real click.
+    if (ev?.type === 'pointerup') {
+      const swallow = (e) => e.stopPropagation();
+      wid.addEventListener('click', swallow, { once: true, capture: true });
+      const w = wid;
+      setTimeout(() => w.removeEventListener('click', swallow, { capture: true }), 0);
+    }
   }
   drag = null;
 }
@@ -237,7 +246,12 @@ export async function toggleTrackerRibbon() {
  */
 export function registerTrackerRibbon(apiGetter) {
   getApi = apiGetter;
-  Hooks.on(RIBBON_HOOK, () => refresh());
+  // Place and pins are this client's own: redraw from the board we hold.
+  // Only switching the ribbon on (or off) reads Chronicle.
+  Hooks.on(RIBBON_HOOK, () => {
+    if (getSetting('trackerRibbon') && board) renderRibbon();
+    else refresh();
+  });
   Hooks.on(TRACKERS_CHANGED_HOOK, () => { if (getSetting('trackerRibbon')) soon(); });
   // The GM's key is not ready at ready; the asks list loading is the first sign it is.
   Hooks.on(ASKS_HOOK, () => {

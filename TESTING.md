@@ -700,7 +700,7 @@ Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a st
 - [ ] Off by default: neither the GM nor the player sees a ribbon. Settings -> Configure Settings -> Chronicle Sync -> **Show the tracker ribbon** turns it on for that person only; the other browser stays without one
 - [ ] Configure Controls lists **Show or hide the tracker ribbon** with no key bound; binding one toggles the ribbon
 - [ ] It appears with a small rise-in, centred above the hotbar. Drag it by the dotted grip, reload -> it is where you left it, and the other person's is not moved; it never goes off screen, even after making the window smaller
-- [ ] **Shrink** (minus button) makes a small pill with the tracker count; drag it; click it -> the ribbon is back. Motion set to Off: no animation at all
+- [ ] **Shrink** (minus button) makes a small pill with the tracker count; drag it; click it -> the ribbon is back. After a drag, the first click on a chip still works (it is not swallowed). Moving or shrinking the ribbon does not make it flash or reload. Motion set to Off: no animation at all
 - [ ] GM: one chip per tracker: the clock has a segmented ring and reads like "4/6", a count shows its value, steps show the current step's name; the Director-only chip has an amber left edge. Resting the cursor on a chip shows its name and what it means now
 - [ ] Player (Mira): only the trackers she may see; no amber chip, no die, no asks chip
 - [ ] Change a tracker in Chronicle -> both ribbons update within a second without a reload
@@ -709,7 +709,7 @@ Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a st
 - [ ] Player with the GM logged out: the ribbon shows one muted line "Trackers show while your GM is in the game", and fills in when the GM returns
 - [ ] GM: a waiting ask adds an asks chip with the count; clicking it opens the DM Screen on **Waiting**; answer the ask -> the chip goes
 - [ ] GM: the die opens the quick-roll box with a small grow-in. Typing narrows the tables by name (matching letters in bold); Up and Down move, wrapping; **Enter** rolls for everyone (public chat card, "rolled in Chronicle"); **Shift+Enter** whispers it to the GMs only; a Director-only table is always whispered; **Esc** or a click outside closes it. With Chronicle unreachable a notice says no result came and the box stays open
-- [ ] **/** opens quick roll when the ribbon is shown and you are not typing; it does nothing while the cursor is in the chat box, a sheet field or a search box (a typed "/" still types), and nothing while the ribbon is off or shrunk. A player pressing it gets nothing
+- [ ] **/** opens quick roll when the ribbon is shown and you are not typing; it does nothing while the cursor is in the chat box, a sheet field, a journal page being edited or a search box (a typed "/" still types), and nothing while the ribbon is off or shrunk. A player pressing it gets nothing
 
 ## Encounters (GM Screen tab)
 
