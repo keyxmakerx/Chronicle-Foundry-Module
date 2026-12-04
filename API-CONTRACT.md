@@ -957,6 +957,19 @@ when a fight names a creature Foundry can't place.
 
 Re-verify by: 2026-11-08 (Chronicle `internal/plugins/syncapi/foundry_monsters.go`)
 
+#### GET, POST, PUT, DELETE /entities/:id/levelup-hold
+One side at a time levels a hero up. Foundry takes the hold before it opens a level-up and gives it up when the window closes.
+
+**Used by:** `level-up-hold.mjs` (`takeHold`, `LevelUpHoldSync`; pure parts in `_level-up-hold.mjs`), called from `finish-hero.mjs` `runChange`. Every call names `actingUserId` for a player's request (the GM's own call names none).
+
+**Request:** POST takes it and PUT renews it (every 30 s while the window is open): `{ "actingUserId"?, "side": "foundry", "takeover"?: true }`, `takeover` only from the GM. DELETE releases: `{ "actingUserId"? }`. GET: `?actingUserId=`.
+
+**Response:** `{ "held", "side"?, "userId"?, "expiresAt"?, "mine", "ttlSeconds" }`; DELETE answers 204.
+
+**Errors:** 409 someone else holds it (the module tells the player to wait; the GM is asked whether to take over). 403 the caller is neither the hero's claimed player nor a Director. 404 an older Chronicle: carry on with no hold. No answer or a 5xx: the level-up is not started. A hold lapses `ttlSeconds` (120) after its last renewal; a renewal answered 409 or 403 means it was taken over, and the window is closed with nothing saved.
+
+Re-verify by: 2027-01-04 (Chronicle `internal/plugins/syncapi/levelup_hold_api_handler.go`, branch of keyxmakerx/Chronicle#3018, not merged)
+
 #### GET /foundry-matches, GET /entities/:id/foundry-match
 Which monster in Foundry each creature page is. Chronicle matches each
 creature page to the monster of the same name in the latest report (never an

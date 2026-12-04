@@ -1207,6 +1207,16 @@
       "GMTitle": "Cut scenes are shown from Chronicle",
       "GM": "Pick who sees a scene on Chronicle's Cut scenes page. Players in Foundry see it here at once and can watch it again from this tab."
     },
+    "LevelUpHold": {
+      "Held": "Someone else is levelling this hero up in Chronicle or Foundry. Try again once they finish or cancel.",
+      "TakeOverTitle": "Take over {actor}'s level-up?",
+      "TakeOverBody": "Someone else is levelling {actor} up. If you take over, theirs is stopped and nothing it had open is saved.",
+      "TakeOver": "Take over",
+      "Wait": "Wait",
+      "Refused": "You cannot level this hero up.",
+      "Unreachable": "Chronicle did not answer, so the level-up was not started. Try again once the connection is back.",
+      "Lost": "The level-up on {actor} was stopped: someone else took over or the hold ran out. Nothing was changed."
+    },
     "Crafting": {
       "Button": "Crafting",
       "ButtonTitle": "Open this hero's crafting",

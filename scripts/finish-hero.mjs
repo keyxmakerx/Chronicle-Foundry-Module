@@ -14,8 +14,9 @@
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
-import { escapeHtml } from './_escape-html.mjs';
+import { escapeHtml, noticeText } from './_escape-html.mjs';
 import { choiceDialog } from './_dialogs.mjs';
+import { takeHold } from './level-up-hold.mjs';
 import { findIdentityItem } from './_identity-item-apply.mjs';
 import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish, CLASS_CHANGE_FLAG, classChangeToFinish, classItemLevel } from './_finish-hero.mjs';
 
@@ -131,11 +132,17 @@ export async function runChange(actor) {
     const identifier = cls?.identifier ?? cls?.system?.identifier;
     if (sameClass && from != null && identifier && typeof Manager?.forLevelChange === 'function') {
       const manager = Manager.forLevelChange(actor, identifier, want.level - from);
+      const hold = await holdFor(actor, manager);
+      if (!hold.ok) return;
       if (manager?.steps?.length) {
         manager.render({ force: true });
+        if (hold.outcome !== 'absent') {
+          Hooks.once('closeAdvancementManager', () => hold.stop());
+        }
         return;
       }
       await cls.update({ 'system.levels': want.level });
+      await hold.stop();
       return;
     }
     await actor.sheet?.render({ force: true });
@@ -144,6 +151,37 @@ export async function runChange(actor) {
     console.error(`Chronicle: could not change the class of "${actor.name}"`, err);
     ui.notifications?.warn(t('ChangeFailed', { actor: escapeHtml(actor.name), cls: escapeHtml(want.name), level: want.level }));
   }
+}
+
+/**
+ * Take Chronicle's hold on this hero's level-up, so Chronicle's own level-up
+ * cannot be open at the same time. A GM facing someone else's hold is asked
+ * whether to take over. The hold is kept while the window is open and let go
+ * when it closes; one lost mid-way closes the window with nothing saved.
+ */
+async function holdFor(actor, manager) {
+  const characterId = actor.getFlag(FLAG_SCOPE, 'entityId');
+  const opts = (takeover) => ({
+    takeover,
+    isOpen: () => manager?.rendered === true,
+    onLost: () => {
+      ui.notifications?.warn(game.i18n.format('CHRONICLE.LevelUpHold.Lost', { actor: noticeText(actor.name) }));
+      manager?.close?.();
+    },
+  });
+  let hold = await takeHold(characterId, opts(false));
+  if (!hold.ok && hold.outcome === 'other' && game.user?.isGM) {
+    const res = await choiceDialog({
+      title: game.i18n.format('CHRONICLE.LevelUpHold.TakeOverTitle', { actor: actor.name }),
+      content: `<p>${game.i18n.format('CHRONICLE.LevelUpHold.TakeOverBody', { actor: escapeHtml(actor.name) })}</p>`,
+      buttons: [
+        { action: 'take', label: game.i18n.localize('CHRONICLE.LevelUpHold.TakeOver'), default: true },
+        { action: 'wait', label: game.i18n.localize('CHRONICLE.LevelUpHold.Wait') },
+      ],
+    });
+    if (res?.action === 'take') hold = await takeHold(characterId, opts(true));
+  }
+  return hold;
 }
 
 async function offerSubclass(actor) {

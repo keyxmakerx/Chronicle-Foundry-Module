@@ -19,6 +19,7 @@ import { ItemSync } from './item-sync.mjs';
 import { StashSync } from './stash-sync.mjs';
 import { registerStashSocket } from './stash-client.mjs';
 import { CraftingSync, registerCraftingSocket } from './crafting-relay.mjs';
+import { LevelUpHoldSync, registerLevelUpHoldSocket } from './level-up-hold.mjs';
 import { registerCraftingButton } from './crafting-button.mjs';
 import { registerSpoilsPrompt } from './spoils-prompt.mjs';
 import { registerStashChat } from './stash-chat.mjs';
@@ -211,6 +212,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(new StashSync());
   syncManager.registerModule(new PlayerAsks());
   syncManager.registerModule(new CraftingSync());
+  syncManager.registerModule(new LevelUpHoldSync());
   syncManager.registerModule(npcSpotlightRelay);
   syncManager.registerModule(negotiationMirror);
   syncManager.registerModule(rollRelay);
@@ -250,6 +252,7 @@ Hooks.once('ready', async () => {
   }
   try {
     registerCraftingSocket();
+    registerLevelUpHoldSocket();
     registerCraftingButton();
     registerSpoilsPrompt();
   } catch (err) {

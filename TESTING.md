@@ -381,6 +381,15 @@ Needs a hero that already has its class item on the Foundry sheet, a GM logged i
 - [ ] Change the class name in Chronicle instead -> the card says the class differs, and **Update in Foundry** only opens the sheet with a notice; no class item is removed by the module
 - [ ] Level the hero up in Foundry first -> Chronicle's level follows and no card appears
 
+### Level-up hold (needs Chronicle with the hold, D&D 5e world)
+- [ ] As the player, press **Update in Foundry** on a hero with a pending level change -> the level-up window opens; in Chronicle, Manage -> Sync history shows "level-up hold taken" for that hero
+- [ ] While it is open, as the GM press **Update in Foundry** on the same hero -> a dialog "Take over ...'s level-up?" with **Take over** and **Wait**; Wait changes nothing
+- [ ] Press **Take over** -> the GM's window opens; within about 30 seconds the player's window closes with "The level-up on ... was stopped". Broken: both stay open
+- [ ] Close the window without finishing -> within a moment the history shows "level-up hold released", and the other side can press Update
+- [ ] Open the window, then close the browser tab -> after about 2 minutes the other side can take the hold
+- [ ] Stop Chronicle, then press Update -> "Chronicle did not answer", no window opens
+- [ ] Older Chronicle without the hold (404): Update still opens the window
+
 ### Skills, languages, perks and bought traits (Draw Steel)
 Update Chronicle Sync in every world before installing the Draw Steel package that maps these fields: an older module writes them wrongly.
 - [ ] On a linked hero's Chronicle sheet, tick two skills and type two languages (one from the book, e.g. Caelian, and a homemade one) -> within a few seconds the Foundry sheet lists both skills and both languages; the homemade language shows as typed
