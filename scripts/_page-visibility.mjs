@@ -1,6 +1,6 @@
 /**
  * Whether players can open a Chronicle page, from what sync already knows of
- * it. Anything not known counts as hidden: this decides what may be written
+ * it or, failing that, its journal's ownership. Anything else counts as hidden: this decides what may be written
  * into documents every player can read. Pure: `tools/test-page-visibility.mjs`.
  */
 import { inDmOnlyCategory } from './_dm-only-category.mjs';
@@ -28,6 +28,9 @@ export function pageAccessOf(entity, types) {
  */
 export function playersCanOpenPage(access, journalDefaultLevel, observerLevel) {
   if (access === 'open') return true;
-  if (access === 'custom') return typeof journalDefaultLevel === 'number' && journalDefaultLevel >= observerLevel;
-  return false;
+  if (access === 'hidden') return false;
+  // Custom grants, or a page this sync hasn't listed yet (a catch-up connect
+  // walks no pages): its journal's ownership is what players can already
+  // open, so it decides. No journal means hidden.
+  return typeof journalDefaultLevel === 'number' && journalDefaultLevel >= observerLevel;
 }

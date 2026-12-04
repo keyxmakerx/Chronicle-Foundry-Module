@@ -320,7 +320,6 @@ export class SyncManager {
     console.debug('Chronicle: Sync manager started');
   }
 
-  /** The connected Chronicle's version, or null before it is known. */
   /**
    * Whether players can open a Chronicle page. False when journal sync isn't
    * loaded or doesn't know the page: callers write into documents every
@@ -333,6 +332,7 @@ export class SyncManager {
     return journals ? journals.playersCanOpenPage(entityId) === true : false;
   }
 
+  /** The connected Chronicle's version, or null before it is known. */
   getChronicleVersion() {
     return this._chronicleVersion;
   }

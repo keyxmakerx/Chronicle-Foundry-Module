@@ -26,10 +26,13 @@ test('an unrecognised visibility is hidden', () => {
   assert.equal(pageAccessOf(null, types), 'hidden');
 });
 
-test('playersCanOpenPage: open yes, hidden and unknown no, custom follows the journal', () => {
+test('playersCanOpenPage: open yes, hidden no, custom and unlisted follow the journal', () => {
   assert.equal(playersCanOpenPage('open', null, OBSERVER), true);
   assert.equal(playersCanOpenPage('hidden', OBSERVER, OBSERVER), false);
-  assert.equal(playersCanOpenPage(undefined, OBSERVER, OBSERVER), false);
+  // A catch-up connect lists no pages; the journal players can open decides.
+  assert.equal(playersCanOpenPage(undefined, OBSERVER, OBSERVER), true);
+  assert.equal(playersCanOpenPage(undefined, 0, OBSERVER), false);
+  assert.equal(playersCanOpenPage(undefined, undefined, OBSERVER), false);
   assert.equal(playersCanOpenPage('custom', OBSERVER, OBSERVER), true);
   assert.equal(playersCanOpenPage('custom', 1, OBSERVER), false);
   assert.equal(playersCanOpenPage('custom', null, OBSERVER), false);
