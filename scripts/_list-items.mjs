@@ -9,7 +9,11 @@
  * away only the item sync added for it (flag `listField`). An item the GM put
  * on the sheet is never removed, and a name the GM removed in Foundry is not
  * added again until Chronicle names it anew. The names last applied are kept
- * on the actor (`listApplied`), as identity picks are.
+ * on the actor (`listApplied`), as identity picks are. A push that sends a
+ * list records it too, since that is what Chronicle then holds. A hero linked
+ * before lists were written has no record; a perk removed from it in Foundry
+ * seeds one from the names it had just before (`listSeeded`), so the first
+ * pull does not add it back.
  *
  * A field with `foundry_format: "names"` is sent to Chronicle as a list of
  * item names. Its `foundry_item_fields` other than `name` say what an item
@@ -28,6 +32,8 @@ import { entryTextHTML } from './_entry-text.mjs';
 export const LIST_FIELD_FLAG = 'listField';
 /** Actor flag: per list field, the names last applied from Chronicle. */
 export const LIST_APPLIED_FLAG = 'listApplied';
+/** Actor flag: list fields whose `listApplied` record was seeded from Foundry, not applied from Chronicle. */
+export const LIST_SEEDED_FLAG = 'listSeeded';
 /** A field holding what a hero bought from the entry its step names ("ancestry" → "ancestry_choices_json"). */
 export const CHOICES_SUFFIX = '_choices_json';
 
@@ -229,4 +235,78 @@ function setPath(obj, path, value) {
     cur = cur[k];
   }
   cur[keys.at(-1)] = value;
+}
+
+/**
+ * The list fields a push leaves out: those Chronicle's list was never
+ * applied to on this actor. A seeded record does not count, since the actor
+ * may still lack names only Chronicle holds, and sending its list would
+ * erase them there.
+ * @param {object} p
+ * @param {Array<object>} p.fields - mapped field defs
+ * @param {Record<string, string[]>|null} p.applied - `listApplied`
+ * @param {Record<string, boolean>|null} p.seeded - `listSeeded`
+ * @returns {Set<string>}
+ */
+export function heldListKeys({ fields, applied, seeded }) {
+  const out = new Set();
+  for (const def of listItemFieldDefs(fields)) {
+    if (!Array.isArray(applied?.[def.key]) || seeded?.[def.key]) out.add(def.key);
+  }
+  return out;
+}
+
+/**
+ * The records after a push: each list field it carries is recorded as the
+ * names sent, which is what Chronicle now holds, and stops being seeded.
+ * @param {object} p
+ * @param {Array<object>} p.fields
+ * @param {object|null} p.sent - the fields the push carried
+ * @param {Record<string, string[]>|null} p.applied
+ * @param {Record<string, boolean>|null} p.seeded
+ * @returns {{applied: Record<string, string[]>, seeded: Record<string, boolean>}|null} null when nothing changes
+ */
+export function sentListRecord({ fields, sent, applied, seeded }) {
+  if (!sent || typeof sent !== 'object') return null;
+  const nextApplied = { ...(applied ?? {}) };
+  const nextSeeded = { ...(seeded ?? {}) };
+  let changed = false;
+  for (const def of listItemFieldDefs(fields)) {
+    if (!(def.key in sent)) continue;
+    const raw = sent[def.key];
+    const names = raw == null || (typeof raw === 'string' && !raw.trim()) ? [] : parseNames(raw);
+    if (!names) continue;
+    nextApplied[def.key] = names;
+    delete nextSeeded[def.key];
+    changed = true;
+  }
+  return changed ? { applied: nextApplied, seeded: nextSeeded } : null;
+}
+
+/**
+ * The records after an item is removed in Foundry: a list field the item
+ * counts for, with no record yet, is seeded with the names the actor had
+ * just before the removal. The first pull then treats the removed name as
+ * already applied and does not add it back.
+ * @param {object} p
+ * @param {Array<object>} p.fields
+ * @param {Array<object>} p.items - the actor's items after the removal
+ * @param {object} p.removed - the removed item
+ * @param {Record<string, string[]>|null} p.applied
+ * @param {Record<string, boolean>|null} p.seeded
+ * @returns {{applied: Record<string, string[]>, seeded: Record<string, boolean>}|null} null when nothing changes
+ */
+export function seedListApplied({ fields, items, removed, applied, seeded }) {
+  if (!removed) return null;
+  const before = [...(Array.isArray(items) ? items : []), removed];
+  const nextApplied = { ...(applied ?? {}) };
+  const nextSeeded = { ...(seeded ?? {}) };
+  let changed = false;
+  for (const def of listItemFieldDefs(fields)) {
+    if (Array.isArray(nextApplied[def.key]) || !countsForField(removed, def)) continue;
+    nextApplied[def.key] = namesForField(before, def);
+    nextSeeded[def.key] = true;
+    changed = true;
+  }
+  return changed ? { applied: nextApplied, seeded: nextSeeded } : null;
 }

@@ -7,8 +7,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNames, planSetFields, setFieldDefs } from '../scripts/_set-fields.mjs';
+import { parseNames, planSetFields, setFieldDefs, noteSentGranted, pruneSentGranted } from '../scripts/_set-fields.mjs';
 import { createGenericAdapter } from '../scripts/adapters/generic-adapter.mjs';
+import { ITEMS_CHANGED } from '../scripts/_actor-field-diff.mjs';
 
 // The fields as the Draw Steel package maps them.
 const SKILLS = {
@@ -112,4 +113,57 @@ test('the adapter never writes a set field\'s text through the scalar path, and 
   assert.deepEqual(adapter.setFields.map((f) => f.key), ['skills_json', 'languages_json']);
   // The push still reads the prepared set, granted skills included.
   assert.deepEqual(JSON.parse(adapter.toChronicleFields(hero({ skills: ['lie'], granted: ['sneak'] })).skills_json), ['lie', 'sneak']);
+});
+
+test('a skill sent to Chronicle while an item granted it is not stored once the item is gone', () => {
+  // The career grants Sneak; the push sends the prepared set, Sneak included.
+  const withCareer = hero({ skills: ['lie'], granted: ['sneak'] });
+  const sentGranted = noteSentGranted({ fields: [SKILLS], sent: { skills_json: '["lie","sneak"]' }, actor: withCareer, record: null });
+  assert.deepEqual(sentGranted, { skills_json: ['sneak'] });
+  // The career is swapped: Sneak is no longer granted, but Chronicle still names it.
+  const swapped = hero({ skills: ['lie'] });
+  assert.deepEqual(
+    planSetFields({ fields: [SKILLS], fieldsData: { skills_json: '["lie","sneak"]' }, actor: swapped, choicesFor, sentGranted }), {},
+    'the old grant never becomes the hero\'s own skill',
+  );
+  // A real pick alongside it still lands.
+  assert.deepEqual(
+    planSetFields({ fields: [SKILLS], fieldsData: { skills_json: '["lie","sneak","alertness"]' }, actor: swapped, choicesFor, sentGranted }),
+    { 'system.skills.value': ['lie', 'alertness'] },
+  );
+  // A skill the player stored themselves stays theirs even if it was once granted too.
+  const stored = hero({ skills: ['lie', 'sneak'] });
+  assert.deepEqual(planSetFields({ fields: [SKILLS], fieldsData: { skills_json: '["lie","sneak"]' }, actor: stored, choicesFor, sentGranted }), {});
+});
+
+test('the record of granted skills sent grows with each push and is pruned once Chronicle drops the skill', () => {
+  const a = hero({ skills: ['lie'], granted: ['sneak'] });
+  let rec = noteSentGranted({ fields: [SKILLS], sent: { skills_json: '[]' }, actor: a, record: { skills_json: ['alertness'] } });
+  assert.deepEqual(rec, { skills_json: ['alertness', 'sneak'] }, 'kept as a superset until a pull shows Chronicle dropped one');
+  assert.equal(noteSentGranted({ fields: [SKILLS], sent: { skills_json: '[]' }, actor: a, record: rec }), null, 'unchanged is null');
+  assert.equal(noteSentGranted({ fields: [SKILLS], sent: { hp: 3 }, actor: a, record: null }), null, 'a push without the field records nothing');
+  // Chronicle still names Sneak but not Alertness: only Alertness goes.
+  rec = pruneSentGranted({ fields: [SKILLS], fieldsData: { skills_json: '["Sneak"]' }, record: rec, choicesFor });
+  assert.deepEqual(rec, { skills_json: ['sneak'] });
+  // Chronicle drops Sneak; named anew later, it is the player's pick and is stored.
+  rec = pruneSentGranted({ fields: [SKILLS], fieldsData: { skills_json: '["lie"]' }, record: rec, choicesFor });
+  assert.deepEqual(rec, {});
+  assert.deepEqual(
+    planSetFields({ fields: [SKILLS], fieldsData: { skills_json: '["lie","sneak"]' }, actor: hero({ skills: ['lie'] }), choicesFor, sentGranted: rec }),
+    { 'system.skills.value': ['lie', 'sneak'] },
+  );
+  // An unreadable value or a hidden field prunes nothing.
+  const keep = { skills_json: ['sneak'] };
+  assert.equal(pruneSentGranted({ fields: [SKILLS], fieldsData: { skills_json: '["lie",' }, record: keep, choicesFor }), null);
+  assert.equal(pruneSentGranted({ fields: [SKILLS], fieldsData: { skills_json: '[]' }, record: keep, choicesFor, hidden: new Set(['skills_json']) }), null);
+});
+
+test('an item change sends the skills and languages again, so a swapped career\'s skill leaves Chronicle', async () => {
+  const api = { get: async () => ({ preset_slug: 'drawsteel-character', foundry_actor_type: 'hero', fields: [
+    SKILLS, LANGUAGES, { key: 'career', type: 'string', foundry_collection: 'items', foundry_item_type: ['career'], foundry_item_single: true },
+  ] }) };
+  const adapter = await createGenericAdapter(api, 'drawsteel');
+  const out = adapter.toChronicleFieldsChanged(hero({ skills: ['lie'] }), { [ITEMS_CHANGED]: { career: 'deleted' } });
+  assert.deepEqual(JSON.parse(out.skills_json), ['lie']);
+  assert.ok('languages_json' in out);
 });

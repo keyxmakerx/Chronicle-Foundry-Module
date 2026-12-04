@@ -1114,3 +1114,45 @@ test('skills, languages, perks and bought traits changed on the sheet in Foundry
     delete globalThis.CONFIG;
   }
 }, { settings: ON }));
+
+test('a perk the GM removes from a hero linked before lists were written is not added back by the first pull; a new Chronicle pick still arrives', () => scenario('fdy-hero-lists-upgrade', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Maren', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { perks_json: '["Arcane Trick","Lucky Dog"]' } });
+    await waitFor(() => actor.items.filter((i) => i.type === 'perk').length === 2, 10000, 'perks added');
+    await settle();
+
+    // As an older module left it: plain perk items and no record of an apply.
+    const quiet = { chronicleSync: true, chronicleSyncApply: true };
+    await actor.update({ [`flags.${FLAG}.-=listApplied`]: null }, quiet);
+    for (const it of actor.items.filter((i) => i.type === 'perk')) await it.update({ [`flags.${FLAG}.-=listField`]: null }, quiet);
+    await settle();
+    assert.equal(actor.getFlag(FLAG, 'listApplied'), undefined);
+
+    // The GM removes a perk before any pull: the list is not pushed yet.
+    await actor.deleteEmbeddedDocuments('Item', [actor.items.find((i) => i.name === 'Arcane Trick').id]);
+    await settle();
+    assert.deepEqual(listOf((await fieldsOf(seed, e.id)).perks_json), ['Arcane Trick', 'Lucky Dog'], 'not pushed before an apply');
+    assert.equal(actor.getFlag(FLAG, 'listSeeded')?.perks_json, true, 'record seeded from the perks before the removal');
+
+    // The first pull still names it, with a new pick: only the new pick is added.
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { perks_json: '["Arcane Trick","Lucky Dog","Homebrew Perk"]' } });
+    await waitFor(() => actor.items.find((i) => i.name === 'Homebrew Perk'), 10000, 'new pick added');
+    await settle();
+    assert.ok(!actor.items.find((i) => i.name === 'Arcane Trick'), 'the removed perk is not added back');
+    assert.equal(actor.getFlag(FLAG, 'listSeeded'), undefined, 'a real apply clears the seed');
+
+    // The next perk change pushes the list as Foundry has it.
+    await actor.createEmbeddedDocuments('Item', [{ name: 'Polymath', type: 'perk', system: {} }]);
+    await settle();
+    assert.deepEqual(listOf((await fieldsOf(seed, e.id)).perks_json).sort(), ['Homebrew Perk', 'Lucky Dog', 'Polymath']);
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));

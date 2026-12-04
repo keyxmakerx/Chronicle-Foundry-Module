@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   planListItems, listItemFieldDefs, countsForField, namesForField, madeListItem, buyList, listEntry, LIST_FIELD_FLAG,
+  seedListApplied, sentListRecord, heldListKeys,
 } from '../scripts/_list-items.mjs';
 import { applyListItems } from '../scripts/_list-items-apply.mjs';
 import { createGenericAdapter, extractCollectionField } from '../scripts/adapters/generic-adapter.mjs';
@@ -168,4 +169,42 @@ test('the adapter lists the written list fields, and a perk or trait change is p
   const actor = { system: {}, items: { contents: [{ id: 't', name: 'Wings', type: 'ancestryTrait', system: { points: 2 } }] } };
   const out = adapter.toChronicleFieldsChanged(actor, { chronicleItems: { ancestryTrait: 'changed' } });
   assert.equal(out.ancestry_choices_json, '["Wings"]');
+});
+
+test('a perk the GM removes before the first pull, on a hero linked before lists were written, is not added back', () => {
+  // No record yet: the removal seeds one from the perks the hero had just before it.
+  const left = [{ id: 'p2', name: 'Lucky Dog', type: 'perk' }];
+  const gone = { id: 'p1', name: 'Arcane Trick', type: 'perk' };
+  const seeded = seedListApplied({ fields: [PERKS, TRAITS], items: left, removed: gone, applied: null, seeded: null });
+  assert.deepEqual(seeded, { applied: { perks_json: ['Lucky Dog', 'Arcane Trick'] }, seeded: { perks_json: true } });
+  // The first pull still names it, with a new pick: only the new pick is added.
+  const { steps, record } = planListItems({
+    items: left, fields: [PERKS], fieldsData: { perks_json: '["Lucky Dog","Arcane Trick","Homebrew Perk"]' }, applied: seeded.applied,
+  });
+  assert.deepEqual(steps, [{ fieldKey: 'perks_json', itemType: 'perk', add: ['Homebrew Perk'], removeIds: [] }]);
+  assert.deepEqual(record.perks_json, ['Lucky Dog', 'Arcane Trick', 'Homebrew Perk']);
+  // A field already recorded, or an item no list counts, seeds nothing.
+  assert.equal(seedListApplied({ fields: [PERKS], items: left, removed: gone, applied: { perks_json: [] }, seeded: null }), null);
+  assert.equal(seedListApplied({ fields: [PERKS], items: left, removed: { id: 'f', name: 'Feat', type: 'feature' }, applied: null, seeded: null }), null);
+});
+
+test('a seeded record still keeps the list out of pushes until Chronicle\'s list is applied once', () => {
+  assert.deepEqual([...heldListKeys({ fields: [PERKS, TRAITS], applied: null, seeded: null })], ['perks_json', 'ancestry_choices_json']);
+  assert.deepEqual([...heldListKeys({ fields: [PERKS, TRAITS], applied: { perks_json: ['Arcane Trick'], ancestry_choices_json: [] }, seeded: { perks_json: true } })], ['perks_json']);
+  assert.deepEqual([...heldListKeys({ fields: [PERKS, TRAITS], applied: { perks_json: [], ancestry_choices_json: [] }, seeded: {} })], []);
+});
+
+test('a list a push sent is recorded, so a perk the GM removes after making the hero in Foundry is not added back', () => {
+  // The new actor's create sends its perks; that is what Chronicle now holds.
+  const sent = { perks_json: JSON.stringify([{ name: 'Arcane Trick', perkType: 'lore' }, { name: 'Lucky Dog' }]), ancestry_choices_json: '["Wings"]', hp: 5 };
+  const rec = sentListRecord({ fields: [PERKS, TRAITS], sent, applied: null, seeded: { perks_json: true } });
+  assert.deepEqual(rec, { applied: { perks_json: ['Arcane Trick', 'Lucky Dog'], ancestry_choices_json: ['Wings'] }, seeded: {} });
+  // The GM removes Arcane Trick before any pull; Chronicle's next copy still names it.
+  const { steps } = planListItems({
+    items: [{ id: 'p2', name: 'Lucky Dog', type: 'perk' }], fields: [PERKS], fieldsData: { perks_json: sent.perks_json }, applied: rec.applied,
+  });
+  assert.deepEqual(steps, []);
+  // A push without a list field, or with an unreadable one, records nothing.
+  assert.equal(sentListRecord({ fields: [PERKS], sent: { hp: 5 }, applied: null, seeded: null }), null);
+  assert.equal(sentListRecord({ fields: [PERKS], sent: { perks_json: '[{' }, applied: null, seeded: null }), null);
 });

@@ -62,6 +62,7 @@ export async function createGenericAdapter(api, chronicleSystemId) {
   // and so are set fields, whose text Foundry would store as one odd key.
   const writableFields = mappedFields.filter((f) => f.foundry_path && f.foundry_writable !== false && !f.foundry_format);
   const identity = identityFieldDefs(mappedFields);
+  const setDefs = setFieldDefs(mappedFields);
 
   console.debug(
     `Chronicle: Generic adapter loaded for "${chronicleSystemId}" — ` +
@@ -82,7 +83,7 @@ export async function createGenericAdapter(api, chronicleSystemId) {
     identityFields: identity,
 
     /** Scalar fields Chronicle writes as a set of the system's keys (skills, languages). */
-    setFields: setFieldDefs(mappedFields),
+    setFields: setDefs,
 
     /** List collection fields Chronicle writes as added items (perks, bought traits). */
     listItemFields: listItemFieldDefs(mappedFields),
@@ -115,7 +116,8 @@ export async function createGenericAdapter(api, chronicleSystemId) {
     /**
      * Like toChronicleFields, but only the scalar fields the update `change`
      * touched, plus the Foundry-derived collection fields (items) when at
-     * least one scalar or a mapped item changed; a single-item field only
+     * least one scalar or a mapped item changed, and the set fields when a
+     * mapped item changed; a single-item field only
      * when an item of its type changed. Returns null when nothing
      * mapped changed, so the caller skips the push. Chronicle merges the
      * result into the stored fields, so Chronicle-only fields are never
@@ -139,6 +141,10 @@ export async function createGenericAdapter(api, chronicleSystemId) {
         actor,
         mappedFields.filter((f) => {
           if (touched.has(f.key)) return true;
+          // An item's advancement may grant skills or languages, so a set
+          // field goes again with any item change: a swapped career's skill
+          // then leaves Chronicle instead of lingering there (_set-fields.mjs).
+          if (itemsTouched && setDefs.includes(f)) return true;
           if (!f.foundry_collection) return false;
           // A pick (a single-item field: ancestry, culture, class...) goes
           // only when an item of its own type changed in this burst, so an
