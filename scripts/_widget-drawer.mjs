@@ -84,6 +84,18 @@ export function placePatch(key, { fx, fy }, viewport) {
 }
 
 /**
+ * Whether a widget's saved placement already holds a spot the player chose
+ * (the jot record as parsed by parsePlacement).
+ * @param {string} key
+ * @param {any} place
+ */
+export function hasSpot(key, place) {
+  if (!place || typeof place !== 'object') return false;
+  if (key === 'jot') return !!place.tab && Number.isFinite(place.tab.left);
+  return Number.isFinite(place.x);
+}
+
+/**
  * What a player's client does with a default layout: one step per widget the
  * layout names that the player has not made their own. A widget is the
  * player's own once they used the drawer on it, or moved it since a default

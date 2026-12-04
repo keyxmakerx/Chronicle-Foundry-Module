@@ -18,10 +18,10 @@ import { MODULE_ID } from './constants.mjs';
 import { getSetting, setSetting } from './settings.mjs';
 import { currentMotion } from './motion.mjs';
 import { escapeHtml } from './_escape-html.mjs';
-import { withPlacement } from './_jot-placement.mjs';
+import { parsePlacement, withPlacement } from './_jot-placement.mjs';
 import { JOT_TAB_HOOK, notebookAvailable } from './player-notebook.mjs';
 import {
-  WIDGETS, cleanLayout, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
+  WIDGETS, cleanLayout, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
 } from './_widget-drawer.mjs';
 
 const FLAG = 'widgetLayout';
@@ -29,6 +29,8 @@ const FLAG = 'widgetLayout';
 const SAVED = { scene: 'Saved.scene', fight: 'Saved.fight', clear: 'Saved.clear', 'clear-fight': 'Saved.clear-fight' };
 /** A widget more than this many pixels from where a default put it was moved by its player. */
 const MOVED_PX = 16;
+/** The drag carries its own type, so a drop of anything else (an actor, an item) is never taken. */
+const DRAG_TYPE = 'application/x-chronicle-widget';
 
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.Widgets.${key}`, data)
@@ -45,7 +47,6 @@ const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen' };
 
 /** @type {HTMLElement|null} */
 let drawer = null;
-let dragging = '';
 let badgeFrame = 0;
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
@@ -65,7 +66,12 @@ function offered(key) {
 
 function drawerState() {
   const s = getSetting('widgetDrawerState');
-  return s && typeof s === 'object' ? { own: { ...(s.own ?? {}) }, applied: { ...(s.applied ?? {}) } } : { own: {}, applied: {} };
+  const o = s && typeof s === 'object' ? s : {};
+  return {
+    own: { ...(o.own ?? {}) },
+    applied: { ...(o.applied ?? {}) },
+    before: o.before && typeof o.before === 'object' ? { ...o.before } : null,
+  };
 }
 
 async function saveState(next) {
@@ -117,42 +123,94 @@ async function putAway(key) {
 
 // ---- Default layouts ----
 
-function currentDefault() {
+/** The default that applies now, and whether it is the fight layout. `ended` is a combat being deleted. */
+function currentDefault(ended) {
   const scene = canvas?.scene ?? game.scenes?.viewed;
   const combat = game.combat;
-  const inCombat = !!combat?.started && (!combat.scene || combat.scene?.id === scene?.id);
-  return pickDefault({ scene: scene?.getFlag?.(MODULE_ID, FLAG), fight: getSetting('widgetFightLayout'), inCombat });
+  const inCombat = !!combat?.started && combat !== ended && combat.id !== ended?.id
+    && (!combat.scene || combat.scene?.id === scene?.id);
+  const fight = inCombat ? cleanLayout(getSetting('widgetFightLayout')) : null;
+  return {
+    layout: pickDefault({ scene: scene?.getFlag?.(MODULE_ID, FLAG), fight: getSetting('widgetFightLayout'), inCombat }),
+    fight: !!fight,
+  };
 }
 
-/** Offer the default that applies now, for each widget this player has not made their own. */
-async function applyDefaults() {
+/** A widget's settings as they are, kept so the end of a fight can put them back. */
+function snapshot(key) {
+  const w = WIDGETS.find((x) => x.key === key);
+  return { on: getSetting(w.setting), place: getSetting(w.place) };
+}
+
+async function restore(key, snap) {
+  const w = WIDGETS.find((x) => x.key === key);
+  await setSetting(w.setting, snap.on);
+  await setSetting(w.place, snap.place);
+  if (key === 'jot') Hooks.callAll(JOT_TAB_HOOK);
+}
+
+function savedSpot(key) {
+  const w = WIDGETS.find((x) => x.key === key);
+  const raw = getSetting(w.place);
+  return hasSpot(key, key === 'jot' ? parsePlacement(raw) : raw);
+}
+
+/**
+ * Offer the default that applies now, for each widget this player has not
+ * made their own. When a fight ends, widgets the fight layout moved go back
+ * to how they were, unless the scene's layout places them or the player
+ * moved them during the fight.
+ */
+async function applyDefaults(ended = null) {
   if (game.user.isGM) return;
-  const layout = currentDefault();
-  if (!layout) return;
+  const { layout, fight } = currentDefault(ended);
   const s = drawerState();
   const moved = {};
   for (const [key, spot] of Object.entries(s.applied)) {
     const r = ELEMENTS[key]?.()?.getBoundingClientRect();
     if (r && spot && Number.isFinite(spot.x) && (Math.abs(r.left - spot.x) > MOVED_PX || Math.abs(r.top - spot.y) > MOVED_PX)) moved[key] = true;
   }
-  const steps = planDefaults(layout, { own: s.own, moved });
-  if (!steps.length) return;
+  // A spot the player saved before any default reached them is theirs.
+  for (const w of WIDGETS) {
+    if (!(w.key in s.applied) && !s.own[w.key] && savedSpot(w.key)) s.own[w.key] = true;
+  }
+  const touched = [];
+  if (!fight && s.before) {
+    for (const [key, snap] of Object.entries(s.before)) {
+      if (layout?.widgets[key] || s.own[key] || moved[key] || !snap) continue;
+      try {
+        await restore(key, snap);
+        touched.push(key);
+      } catch (err) {
+        console.debug('Chronicle: restoring a widget after the fight failed', err?.message);
+      }
+    }
+    s.before = null;
+  }
+  const steps = planDefaults(layout, { own: s.own, moved }).filter((step) => offered(step.key));
+  if (fight && !s.before && steps.length) {
+    s.before = {};
+    for (const step of steps) s.before[step.key] = snapshot(step.key);
+  }
   for (const step of steps) {
     try {
       await setWidget(step.key, step.on, step.fx === null ? null : step);
+      touched.push(step.key);
     } catch (err) {
       console.debug('Chronicle: a default widget spot failed', err?.message);
     }
   }
+  await saveState(s);
+  if (!touched.length) return;
   // Read where each widget landed after it drew, so a later drag by the player counts as theirs.
-  requestAnimationFrame(async () => {
+  requestAnimationFrame(() => requestAnimationFrame(async () => {
     const next = drawerState();
-    for (const step of steps) {
-      const r = ELEMENTS[step.key]?.()?.getBoundingClientRect();
-      next.applied[step.key] = r ? { x: Math.round(r.left), y: Math.round(r.top) } : null;
+    for (const key of touched) {
+      const r = ELEMENTS[key]?.()?.getBoundingClientRect();
+      next.applied[key] = r ? { x: Math.round(r.left), y: Math.round(r.top) } : null;
     }
     await saveState(next);
-  });
+  }));
 }
 
 function tableNow() {
@@ -204,7 +262,8 @@ function gmHtml() {
 }
 
 function redraw() {
-  if (!drawer) return;
+  // Replacing the tiles mid-drag would detach the dragged one, and its dragend would never fire.
+  if (!drawer || document.body.classList.contains('cs-wd-dragging')) return;
   drawer.innerHTML = `<header><h4>${escapeHtml(t('Title'))}</h4>`
     + `<button type="button" class="cs-wd-close" data-wd-close aria-label="${escapeHtml(t('Close'))}" title="${escapeHtml(t('Close'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>`
     + `<p class="cs-wd-hint">${escapeHtml(t('Hint'))}</p>`
@@ -259,30 +318,32 @@ function onDrawerClick(ev) {
 function onDragStart(ev) {
   const tile = ev.target.closest('[data-wd-key]');
   if (!tile) return;
-  dragging = tile.dataset.wdKey;
   ev.dataTransfer.effectAllowed = 'move';
-  ev.dataTransfer.setData('text/plain', `chronicle-widget:${dragging}`);
+  ev.dataTransfer.setData(DRAG_TYPE, tile.dataset.wdKey);
   document.body.classList.add('cs-wd-dragging');
 }
 
 function onDragEnd() {
-  dragging = '';
   document.body.classList.remove('cs-wd-dragging');
+  redraw();
 }
+
+const ours = (ev) => !!ev.dataTransfer && Array.from(ev.dataTransfer.types ?? []).includes(DRAG_TYPE);
 
 // A widget can be dropped anywhere on the table that is not the drawer.
 function onDragOver(ev) {
-  if (!dragging || drawer?.contains(ev.target)) return;
+  if (!ours(ev) || drawer?.contains(ev.target)) return;
   ev.preventDefault();
   ev.dataTransfer.dropEffect = 'move';
 }
 
 function onDrop(ev) {
-  if (!dragging || drawer?.contains(ev.target)) return;
+  if (!ours(ev) || drawer?.contains(ev.target)) return;
+  const key = ev.dataTransfer.getData(DRAG_TYPE);
+  if (!WIDGETS.some((w) => w.key === key)) return;
   ev.preventDefault();
   ev.stopPropagation();
-  const key = dragging;
-  onDragEnd();
+  document.body.classList.remove('cs-wd-dragging');
   place(key, toFraction({ x: ev.clientX, y: ev.clientY }, viewport()));
 }
 
@@ -296,6 +357,7 @@ export function closeDrawer() {
   if (!drawer) return;
   drawer.remove();
   drawer = null;
+  document.body.classList.remove('cs-wd-dragging');
   document.querySelectorAll('.cs-wd-x').forEach((b) => b.remove());
   document.removeEventListener('dragover', onDragOver, true);
   document.removeEventListener('drop', onDrop, true);
@@ -327,7 +389,7 @@ export function toggleDrawer() {
 export function registerWidgetDrawer() {
   Hooks.on('canvasReady', () => { applyDefaults(); if (drawer) redraw(); });
   Hooks.on('combatStart', () => applyDefaults());
-  Hooks.on('deleteCombat', () => applyDefaults());
+  Hooks.on('deleteCombat', (combat) => applyDefaults(combat));
   Hooks.on('updateCombat', (combat, change) => { if ('round' in (change ?? {}) && combat?.round === 1) applyDefaults(); });
   // A saved default for the scene in view reaches players who are looking at it.
   Hooks.on('updateScene', (scene, change) => {

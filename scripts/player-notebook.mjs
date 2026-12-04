@@ -539,6 +539,7 @@ export function refreshJotTab() {
     closeJots();
     document.getElementById('chronicle-jot-tab')?.remove();
     document.getElementById('chronicle-jot-panel')?.remove();
+    jotHost?.destroy();
     jotHost = null;
     return;
   }

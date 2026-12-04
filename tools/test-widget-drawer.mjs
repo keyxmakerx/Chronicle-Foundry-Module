@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  WIDGETS, cleanLayout, cornerFor, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
+  WIDGETS, cleanLayout, cornerFor, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
 } from '../scripts/_widget-drawer.mjs';
 import { IDLE_TOOL, addChronicleControls } from '../scripts/_scene-controls.mjs';
 
@@ -109,7 +109,7 @@ test('the Widgets tool is offered to every connected user, only when wired', () 
 
 test('defaults are only ever applied on a player\'s client, and only the GM sees the save buttons', () => {
   const src = read('scripts/widget-drawer.mjs');
-  assert.match(src, /async function applyDefaults\(\) \{\n {2}if \(game\.user\.isGM\) return;/);
+  assert.match(src, /async function applyDefaults\(ended = null\) \{\n {2}if \(game\.user\.isGM\) return;/);
   assert.match(src, /function gmHtml\(\) \{\n {2}if \(!game\.user\.isGM\) return '';/);
 });
 
@@ -139,4 +139,35 @@ test('the drawer\'s styles use the module\'s colour tokens only', () => {
   const rules = css.slice(css.indexOf('/* The widgets drawer'));
   assert.ok(rules.length > 100);
   assert.doesNotMatch(rules, /#[0-9a-fA-F]{3,8}\b(?![\w-]*\s*\{)|rgba?\(/);
+});
+
+test('a spot the player saved before any default counts as theirs', () => {
+  assert.equal(hasSpot('ribbon', { x: 10, y: 20 }), true);
+  assert.equal(hasSpot('calendar', { mini: true }), false);
+  assert.equal(hasSpot('calendar', {}), false);
+  assert.equal(hasSpot('jot', { tab: { left: 4, top: 5 }, panel: null }), true);
+  assert.equal(hasSpot('jot', { tab: null, panel: { left: 1, top: 1 } }), false);
+  assert.equal(hasSpot('ribbon', null), false);
+});
+
+test('the drawer only takes drops of its own drag type, so Foundry\'s drops on the canvas still work', () => {
+  const src = read('scripts/widget-drawer.mjs');
+  assert.match(src, /const DRAG_TYPE = 'application\/x-chronicle-widget';/);
+  assert.doesNotMatch(src, /setData\('text\/plain'/);
+  assert.match(src, /function onDrop\(ev\) \{\n {2}if \(!ours\(ev\)/);
+  assert.match(src, /function onDragOver\(ev\) \{\n {2}if \(!ours\(ev\)/);
+  // No tile redraw mid-drag: the dragged tile would be detached and its dragend lost.
+  assert.match(src, /function redraw\(\) \{[\s\S]{0,200}cs-wd-dragging/);
+});
+
+test('a fight layout is undone when the fight ends, and the ending fight is not counted as running', () => {
+  const src = read('scripts/widget-drawer.mjs');
+  assert.match(src, /Hooks\.on\('deleteCombat', \(combat\) => applyDefaults\(combat\)\)/);
+  assert.match(src, /if \(!fight && s\.before\)/);
+  assert.match(src, /combat !== ended/);
+});
+
+test('putting the jot tab away stops its notes frame', () => {
+  const src = read('scripts/player-notebook.mjs');
+  assert.match(src, /jotHost\?\.destroy\(\);\n {4}jotHost = null;/);
 });

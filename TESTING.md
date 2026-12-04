@@ -818,6 +818,8 @@ Needs a synced calendar, the trackers setup above, a GM and a linked player (Mir
 - [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window
 - [ ] Mira drags the ribbon somewhere else (by its grip or from the drawer). The GM saves scene A again with a different spot -> Mira's ribbon stays where she put it; her calendar, which she never moved, follows the new default
 - [ ] GM: arrange a fight layout, **Save for any fight**, then start a combat on scene A -> Mira's unarranged widgets move to it; end the combat -> they go back to scene A's layout
+- [ ] A player who had already dragged the ribbon somewhere before this update keeps that spot when the GM first saves a default
+- [ ] With the drawer open, drag an actor from the sidebar onto the canvas -> a token is placed as usual, no widget moves
 - [ ] **Clear this scene's** and **Clear the fight's** remove the defaults; nothing moves on Mira's table when they are cleared
 - [ ] The GM's own widgets are never moved by a default
 - [ ] Motion set to Off: the drawer opens with no animation
