@@ -62,6 +62,7 @@ import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
+import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { removedFolder } from './_set-aside.mjs';
@@ -312,6 +313,12 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
   }
   try {
+    // The widgets drawer, and the GM's default layouts players start from.
+    registerWidgetDrawer();
+  } catch (err) {
+    console.warn('Chronicle Sync | Widgets drawer unavailable', err);
+  }
+  try {
     // The dice button by the chat box, for every user; needs no connection.
     registerDiceTray();
   } catch (err) {
@@ -503,6 +510,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       satchel: () => { openSatchel(); },
       calendar: () => { openCalendarWindow(); },
       diceMat: () => { openDiceMat(); },
+      widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
     },
     titles: {
@@ -511,6 +519,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
+      widgets: game.i18n.localize('CHRONICLE.SceneControl.Widgets'),
       link: game.i18n.localize('CHRONICLE.PlayerLink.Tool'),
     },
   });

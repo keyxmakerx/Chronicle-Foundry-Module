@@ -526,13 +526,34 @@ function onSheetClose(app) {
   jotHost?.setPage(pages.current());
 }
 
+/** Hook fired when the jot tab is switched on or off, or moved from the widgets drawer. */
+export const JOT_TAB_HOOK = 'chronicleJotTabChanged';
+
+/**
+ * Show or remove the jot tab as this person's setting says, in its saved spot.
+ * The widgets drawer can switch it off; it is on unless they did.
+ */
+export function refreshJotTab() {
+  if (!notebookAvailable()) return;
+  if (getSetting('jotTab') === false) {
+    closeJots();
+    document.getElementById('chronicle-jot-tab')?.remove();
+    document.getElementById('chronicle-jot-panel')?.remove();
+    jotHost = null;
+    return;
+  }
+  buildJotTab();
+  placeJotTab();
+}
+
 /**
  * Add the jot tab and follow which Chronicle page is open. Called once at
  * ready, for every user, when the world is connected to Chronicle.
  */
 export function registerPlayerNotebook() {
   if (!notebookAvailable()) return;
-  buildJotTab();
+  refreshJotTab();
+  Hooks.on(JOT_TAB_HOOK, refreshJotTab);
   window.addEventListener('resize', placeJotTab);
   Hooks.on('collapseSidebar', () => requestAnimationFrame(placeJotTab));
   Hooks.on('renderSidebar', () => requestAnimationFrame(placeJotTab));

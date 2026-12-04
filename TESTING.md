@@ -805,6 +805,23 @@ Needs Chronicle's crafting addon on, a character linked to an actor, and a playe
 - [ ] With no GM connected, a player's tab says crafting waits for the GM, and fills in by itself once the GM joins
 - [ ] A player cannot reach another player's hero: the tab only ever shows the character they own
 
+### Widgets drawer and default layouts
+
+Needs a synced calendar, the trackers setup above, a GM and a linked player (Mira) on two browsers, and two scenes.
+
+- [ ] Both GM and Mira see a **Widgets drawer** button in the Chronicle tools; a world not connected to Chronicle shows none
+- [ ] Click it -> a drawer opens beside the tools with Calendar, Tracker ribbon and Jot tab (the GM's has no Jot tab; with calendar sync off there is no Calendar tile). Click it again, the X, or press Escape -> it closes. Escape while typing in a chat box or the jot panel does not close it
+- [ ] Drag the Tracker ribbon tile onto the bottom left of the table -> the ribbon appears there, full size, and the tile shows a coloured left edge. The other browser is not changed
+- [ ] Drag Calendar to the top right -> the strip appears there; with the Sky Clock look, the globe goes to the top right corner. Drag the Jot tab (Mira) to the middle -> the tab moves there
+- [ ] With the drawer open, each placed widget wears a small x; clicking it puts the widget away, and **Put on table** in the drawer brings it back where it was. Close the drawer -> the x marks go
+- [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
+- [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window
+- [ ] Mira drags the ribbon somewhere else (by its grip or from the drawer). The GM saves scene A again with a different spot -> Mira's ribbon stays where she put it; her calendar, which she never moved, follows the new default
+- [ ] GM: arrange a fight layout, **Save for any fight**, then start a combat on scene A -> Mira's unarranged widgets move to it; end the combat -> they go back to scene A's layout
+- [ ] **Clear this scene's** and **Clear the fight's** remove the defaults; nothing moves on Mira's table when they are cleared
+- [ ] The GM's own widgets are never moved by a default
+- [ ] Motion set to Off: the drawer opens with no animation
+
 ### The end-of-combat spoils prompt
 
 Needs a drop list on two creature pages in Chronicle (Crafting → Spoils tab → Edit), their actors in Foundry from creature sync, and a planned encounter with one stage for the second half.

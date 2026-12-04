@@ -1128,7 +1128,40 @@
       "DMScreen": "Open the GM Screen",
       "Satchel": "Open my Satchel",
       "Calendar": "Open the Chronicle calendar",
-      "DiceMat": "Open the dice mat"
+      "DiceMat": "Open the dice mat",
+      "Widgets": "Widgets drawer"
+    },
+    "Widgets": {
+      "Title": "Widgets",
+      "Close": "Close the widgets drawer",
+      "Hint": "Drag a widget onto the table, anywhere. Each person keeps their own table.",
+      "Foot": "While this drawer is open, the \u00d7 on a widget puts it away.",
+      "Name": {
+        "calendar": "Calendar",
+        "ribbon": "Tracker ribbon",
+        "jot": "Jot tab"
+      },
+      "Sub": {
+        "calendar": "Today\u2019s date, as a strip or the Sky Clock",
+        "ribbon": "Your trackers in one row",
+        "jot": "Quick notes, kept in Chronicle"
+      },
+      "PutAway": "Put away",
+      "PutOn": "Put on table",
+      "PutAwayNamed": "Put away {name}",
+      "DefaultsTitle": "Defaults for players",
+      "DefaultsHint": "Save your table as the starting layout. Players get it only for widgets they haven\u2019t arranged themselves.",
+      "SaveScene": "Save for this scene",
+      "ClearScene": "Clear this scene\u2019s",
+      "SaveFight": "Save for any fight",
+      "ClearFight": "Clear the fight\u2019s",
+      "Saved": {
+        "scene": "Saved as this scene\u2019s widget layout.",
+        "fight": "Saved as the widget layout for fights.",
+        "clear": "This scene no longer has a widget layout.",
+        "clear-fight": "Fights no longer have a widget layout."
+      },
+      "SaveFailed": "The widget layout could not be saved."
     },
     "Satchel": {
       "Title": "Satchel",

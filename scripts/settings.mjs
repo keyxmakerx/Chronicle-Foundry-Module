@@ -602,6 +602,32 @@ export function registerSettings() {
     default: false,
   });
 
+  // Whether this person shows the jot tab; the widgets drawer puts it away.
+  game.settings.register(MODULE_ID, 'jotTab', {
+    scope: 'client',
+    config: false,
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleJotTabChanged'),
+  });
+
+  // This person's own widget placements and where a GM default last put each
+  // one, so a default never moves a widget they arranged (scripts/widget-drawer.mjs).
+  game.settings.register(MODULE_ID, 'widgetDrawerState', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+  });
+
+  // The GM's default widget layout for any fight; per-scene layouts are scene flags.
+  game.settings.register(MODULE_ID, 'widgetFightLayout', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: {},
+  });
+
   // Where this player dragged the jot tab and panel (scripts/_jot-placement.mjs).
   game.settings.register(MODULE_ID, 'jotPlacement', {
     scope: 'client',
