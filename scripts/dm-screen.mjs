@@ -69,14 +69,17 @@ let screen = null;
 /**
  * Open the DM Screen, or bring it forward when it is already open.
  * @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi
+ * @param {{tab?: string}} [opts] - a tab to land on, such as `trackers` or `waiting`
  */
-export function openDMScreen(getApi) {
+export function openDMScreen(getApi, { tab = '' } = {}) {
   if (!game.user.isGM) return;
   if (screen?.rendered) {
     screen.bringToFront?.();
+    if (tab) screen.showTab(tab);
     return;
   }
   screen = new DMScreenWindow(getApi);
+  if (tab) screen._tab = tab;
   screen.render({ force: true });
 }
 
@@ -177,6 +180,14 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     const tab = this._tab && root.querySelector(`[data-action="dmsTab"][data-tab="${this._tab}"]`);
     if (tab) selectTab(root, tab);
+  }
+
+  /** Switch to a tab by name; an unknown name leaves the screen as it is. */
+  showTab(name) {
+    const btn = this.element?.querySelector(`[data-action="dmsTab"][data-tab="${name}"]`);
+    if (!btn) return;
+    this._tab = name;
+    selectTab(this.element, btn);
   }
 
   /** The count of waiting asks on the Waiting tab. */

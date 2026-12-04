@@ -175,7 +175,7 @@ export function trackerCount(groups) {
  * the accent colour from the stylesheet's tokens.
  * @param {boolean[]} ring
  */
-function ringSvg(ring) {
+export function ringSvg(ring) {
   const n = ring.length;
   const r = 15;
   const cx = 18;
@@ -197,7 +197,9 @@ function ringSvg(ring) {
  * One tracker as a read-only card. `words` carries the localised "who sees
  * it" line; the Director-only card gets an amber edge from its class.
  * @param {object} m - from trackerModel
- * @param {{who: string, change?: string}} words
+ * @param {{who: string, change?: string, pin?: string, pinned?: boolean}} words - `pin`
+ *   is the pin button's label; with it the card gets a button that keeps
+ *   this tracker on the person's ribbon
  * @param {string} [url] - the page in Chronicle; with `words.change` it
  *   becomes the quiet "Change in Chronicle" link. Only http(s) is linked.
  * @returns {string} HTML, every Chronicle word escaped
@@ -219,7 +221,10 @@ export function trackerHtml(m, words, url = '') {
   }
   const link = words.change && /^https?:\/\//i.test(url)
     ? `<a class="cs-trk-link" href="${e(url)}" target="_blank" rel="noopener">${e(words.change)}</a>` : '';
+  const pin = words.pin && m.id
+    ? `<button type="button" class="cs-trk-pin" data-trk-pin="${e(m.id)}" aria-pressed="${words.pinned ? 'true' : 'false'}" title="${e(words.pin)}" aria-label="${e(words.pin)}"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button>`
+    : '';
   return `<div class="cs-trk${m.dm ? ' is-dm' : ''}">`
     + `<div class="cs-trk-top"><b>${e(m.name)}</b><span class="cs-trk-who">${e(words.who)}</span>`
-    + `${m.value ? `<span class="cs-trk-val">${e(m.value)}</span>` : ''}</div>${body}${link}</div>`;
+    + `${m.value ? `<span class="cs-trk-val">${e(m.value)}</span>` : ''}${pin}</div>${body}${link}</div>`;
 }

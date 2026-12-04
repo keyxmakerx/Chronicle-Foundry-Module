@@ -9,8 +9,10 @@
 
 import { escapeHtml } from './_escape-html.mjs';
 import { stateBlock } from './_state-block.mjs';
-import { boardModel, trackerCount, trackerHtml } from './_tracker-view.mjs';
-import { TRACKERS_CHANGED_HOOK, askTrackers } from './trackers-relay.mjs';
+import { trackerCount, trackerHtml } from './_tracker-view.mjs';
+import { TRACKERS_CHANGED_HOOK } from './trackers-relay.mjs';
+import { loadBoard } from './trackers-store.mjs';
+import { getPins, wirePinButtons } from './tracker-ribbon-pins.mjs';
 
 const REFETCH_DELAY_MS = 300;
 
@@ -53,24 +55,25 @@ export function mountTrackersTab(pane) {
     const root = document.createElement('div');
     root.className = 'cs-trk-list cs-settle';
     const who = (m) => t(`Who.${m.who.key}`, m.who.data);
+    const pins = new Set(getPins());
     root.innerHTML = groups.map((g) => `<section class="cs-trk-group">`
       + `${g.pageName ? `<h4 class="cs-trk-page">${escapeHtml(g.pageName)}</h4>` : ''}`
-      + `${g.trackers.map((m) => trackerHtml(m, { who: who(m) })).join('')}</section>`).join('');
+      + `${g.trackers.map((m) => trackerHtml(m, { who: who(m), pin: t('PinToRibbon'), pinned: pins.has(m.id) })).join('')}</section>`).join('');
     return root;
   };
 
   const load = async ({ quiet = false } = {}) => {
     const mine = ++seq;
     if (!quiet) show(stateBlock(STATES.loading[0], t(STATES.loading[1]), t(STATES.loading[2])));
-    const reply = await askTrackers();
+    const got = await loadBoard(null, 'player');
     if (!alive || mine !== seq) return;
-    if (reply.ok) {
-      const groups = boardModel({ data: reply.data }, { viewer: 'player' });
+    if (got.ok) {
+      const { groups } = got;
       if (trackerCount(groups)) show(list(groups));
       else show(stateBlock('hourglass-half', t('EmptyTitle'), t('Empty')));
       return;
     }
-    const s = STATES[reply.error?.code];
+    const s = STATES[got.code];
     if (s) show(stateBlock(s[0], t(s[1]), t(s[2])));
     else show(failed());
   };
@@ -82,6 +85,7 @@ export function mountTrackersTab(pane) {
   };
   // A GM who comes back fills the tab in.
   const onUser = (user, connected) => { if (connected && user?.isGM) load({ quiet: true }); };
+  const unpin = wirePinButtons(pane);
   Hooks.on(TRACKERS_CHANGED_HOOK, onChanged);
   Hooks.on('userConnected', onUser);
   load();
@@ -90,6 +94,7 @@ export function mountTrackersTab(pane) {
     destroy() {
       alive = false;
       clearTimeout(timer);
+      unpin();
       Hooks.off(TRACKERS_CHANGED_HOOK, onChanged);
       Hooks.off('userConnected', onUser);
     },

@@ -693,6 +693,24 @@ GM only, owner's or a co-DM's key. Needs a Chronicle with page trackers, rolling
 - [ ] Change a tracker in Chronicle while the tab is open -> it updates by itself
 - [ ] A player not linked to a Chronicle member sees "Your GM hasn't linked you to Chronicle yet"; with the GM logged out the tab says "Trackers show while your GM is in the game", and fills in when the GM returns
 
+### Tracker ribbon
+
+Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a steps tracker, one Director-only, one shown to a chosen player), a few rolling tables (one Director only), a waiting Homebrew ask, and a GM and a linked player logged in on two browsers.
+
+- [ ] Off by default: neither the GM nor the player sees a ribbon. Settings -> Configure Settings -> Chronicle Sync -> **Show the tracker ribbon** turns it on for that person only; the other browser stays without one
+- [ ] Configure Controls lists **Show or hide the tracker ribbon** with no key bound; binding one toggles the ribbon
+- [ ] It appears with a small rise-in, centred above the hotbar. Drag it by the dotted grip, reload -> it is where you left it, and the other person's is not moved; it never goes off screen, even after making the window smaller
+- [ ] **Shrink** (minus button) makes a small pill with the tracker count; drag it; click it -> the ribbon is back. Motion set to Off: no animation at all
+- [ ] GM: one chip per tracker: the clock has a segmented ring and reads like "4/6", a count shows its value, steps show the current step's name; the Director-only chip has an amber left edge. Resting the cursor on a chip shows its name and what it means now
+- [ ] Player (Mira): only the trackers she may see; no amber chip, no die, no asks chip
+- [ ] Change a tracker in Chronicle -> both ribbons update within a second without a reload
+- [ ] With more trackers than fit, the last chip reads **+N**; clicking it (or any chip) opens the GM's DM Screen on **Trackers** and the player's Satchel on **Trackers**
+- [ ] In either Trackers tab, the pin button on a card keeps it on your ribbon: pin two trackers -> only those two show; unpin both -> all show again. Pins are yours alone
+- [ ] Player with the GM logged out: the ribbon shows one muted line "Trackers show while your GM is in the game", and fills in when the GM returns
+- [ ] GM: a waiting ask adds an asks chip with the count; clicking it opens the DM Screen on **Waiting**; answer the ask -> the chip goes
+- [ ] GM: the die opens the quick-roll box with a small grow-in. Typing narrows the tables by name (matching letters in bold); Up and Down move, wrapping; **Enter** rolls for everyone (public chat card, "rolled in Chronicle"); **Shift+Enter** whispers it to the GMs only; a Director-only table is always whispered; **Esc** or a click outside closes it. With Chronicle unreachable a notice says no result came and the box stays open
+- [ ] **/** opens quick roll when the ribbon is shown and you are not typing; it does nothing while the cursor is in the chat box, a sheet field or a search box (a typed "/" still types), and nothing while the ribbon is off or shrunk. A player pressing it gets nothing
+
 ## Encounters (GM Screen tab)
 
 GM only. Needs a Chronicle that serves encounters, a key for the campaign owner or a co-DM, creature sync on (so creature pages have actors), and a scene with a grid open. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one planned "arrives later".

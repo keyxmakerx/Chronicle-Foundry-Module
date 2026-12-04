@@ -130,3 +130,11 @@ test('the card draws the ring, the bar, the chips, and the Director-only edge', 
   // One segment is a whole circle, not an empty wedge.
   assert.match(trackerHtml(trackerModel(cleanTracker({ ...clock, max: 1, value: 1 })), w), /<path d="M18 3A15 15/);
 });
+
+test('a card with a pin label gets a pin button that says whether it is pinned', () => {
+  const m = trackerModel(cleanTracker(clock));
+  const off = trackerHtml(m, { who: 'x', pin: 'Keep on my ribbon' });
+  assert.match(off, /data-trk-pin="t1" aria-pressed="false"/);
+  assert.match(trackerHtml(m, { who: 'x', pin: 'Keep', pinned: true }), /aria-pressed="true"/);
+  assert.doesNotMatch(trackerHtml(m, { who: 'x' }), /data-trk-pin/);
+});

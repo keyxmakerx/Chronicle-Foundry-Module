@@ -49,7 +49,8 @@ import { registerTableView } from './table-view.mjs';
 import { notebookAvailable, openCalendarWindow, registerPlayerNotebook } from './player-notebook.mjs';
 import { openSatchel } from './satchel.mjs';
 import { addChronicleControls } from './_scene-controls.mjs';
-import { registerShortcuts } from './_keybindings.mjs';
+import { registerQuickRollKey, registerShortcuts } from './_keybindings.mjs';
+import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbon } from './tracker-ribbon.mjs';
 import { registerMotion } from './motion.mjs';
 import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
@@ -133,9 +134,11 @@ Hooks.once('init', () => {
       openSatchel: () => { openSatchel(); },
       openCalendar: () => { openCalendarWindow(); },
       toggleHoverArt: () => { toggleHoverArt(); },
+      toggleTrackerRibbon: () => { toggleTrackerRibbon(); },
     },
     connected: notebookAvailable,
   });
+  registerQuickRollKey(game.keybindings, MODULE_ID, { state: ribbonState, open: toggleQuickRoll });
 
   // Register Chronicle Map Viewer as an alternate sheet for image journal pages.
   DocumentSheetConfig.registerSheet(JournalEntryPage, 'chronicle-sync', MapViewerSheet, {
@@ -298,6 +301,12 @@ Hooks.once('ready', async () => {
     registerHomebrewAsksChat();
   } catch (err) {
     console.warn('Chronicle Sync | Trackers and asks unavailable', err);
+  }
+  try {
+    // The optional ribbon of trackers; each person turns it on for themselves.
+    registerTrackerRibbon(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
   }
   try {
     // The dice button by the chat box, for every user; needs no connection.

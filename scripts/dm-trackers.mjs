@@ -10,9 +10,10 @@
 import { getSetting } from './settings.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { chroniclePageUrl } from './_hero-looks.mjs';
-import { boardModel, trackerCount, trackerHtml } from './_tracker-view.mjs';
-import { boardErrorFrom } from './_trackers-relay.mjs';
+import { trackerCount, trackerHtml } from './_tracker-view.mjs';
 import { TRACKERS_CHANGED_HOOK } from './trackers-relay.mjs';
+import { loadBoard } from './trackers-store.mjs';
+import { getPins, wirePinButtons } from './tracker-ribbon-pins.mjs';
 
 const REFETCH_DELAY_MS = 300;
 
@@ -30,11 +31,14 @@ export class TrackersPane {
     this._hook = null;
     this._timer = null;
     this._seq = 0;
+    this._unpin = null;
   }
 
   /** Attach to the tab's element (a fresh one after each window render). */
   mount(root) {
     this._root = root;
+    this._unpin?.();
+    this._unpin = wirePinButtons(root);
     this._hook ??= Hooks.on(TRACKERS_CHANGED_HOOK, () => this._soon());
     this._draw();
     this._load({ quiet: !!this._state.groups });
@@ -42,6 +46,8 @@ export class TrackersPane {
 
   destroy() {
     clearTimeout(this._timer);
+    this._unpin?.();
+    this._unpin = null;
     if (this._hook !== null) Hooks.off(TRACKERS_CHANGED_HOOK, this._hook);
     this._hook = null;
     this._seq++;
@@ -54,24 +60,14 @@ export class TrackersPane {
   }
 
   async _load({ quiet = false } = {}) {
-    const api = this._getApi?.();
-    if (!api) {
-      this._state = { loading: false, error: 'off', groups: null };
-      return this._draw();
-    }
     const mine = ++this._seq;
     if (!quiet) {
       this._state = { ...this._state, loading: true, error: '' };
       this._draw();
     }
-    let state;
-    try {
-      state = { loading: false, error: '', groups: boardModel(await api.get('/trackers/board'), { viewer: 'gm' }) };
-    } catch (err) {
-      state = { loading: false, error: boardErrorFrom(err).code, groups: null };
-    }
+    const got = await loadBoard(this._getApi, 'gm');
     if (!this._root || mine !== this._seq) return;
-    this._state = state;
+    this._state = got.ok ? { loading: false, error: '', groups: got.groups } : { loading: false, error: got.code, groups: null };
     this._draw();
   }
 
@@ -95,12 +91,13 @@ export class TrackersPane {
       root.innerHTML = `<p class="dms-small">${escapeHtml(t('GMEmpty'))}</p>`;
       return;
     }
+    const pins = new Set(getPins());
     const where = { apiUrl: getSetting('apiUrl'), campaignId: getSetting('campaignId') };
     root.innerHTML = `<div class="cs-trk-list">${groups.map((g) => `<section class="cs-trk-group">`
       + `${g.pageName ? `<h4 class="cs-trk-page">${escapeHtml(g.pageName)}</h4>` : ''}`
       + g.trackers.map((m) => trackerHtml(
         m,
-        { who: t(`Who.${m.who.key}`, m.who.data), change: t('ChangeInChronicle') },
+        { who: t(`Who.${m.who.key}`, m.who.data), change: t('ChangeInChronicle'), pin: t('PinToRibbon'), pinned: pins.has(m.id) },
         g.pageId ? (chroniclePageUrl({ ...where, entityId: g.pageId }) ?? '') : '',
       )).join('')
       + '</section>').join('')}</div>`;

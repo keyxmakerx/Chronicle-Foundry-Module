@@ -40,7 +40,7 @@ test('the window mounts each pane, counts the waiting asks, and tears down with 
 test('a table rolls through Chronicle, posts a chat message, and a Director-only or for-me roll is whispered to the GMs', () => {
   const src = read('scripts/dm-tables.mjs');
   assert.match(src, /api\.post\(rollPath\(id\), \{\}\)/);
-  assert.match(src, /rollAudience\(\{ dmOnly: table\.dmOnly \|\| roll\.dmOnly \}, \{ forMe \}\)/);
+  assert.match(src, /rollAudience\(\{ dmOnly: dmOnly \|\| roll\.dmOnly \}, \{ forMe \}\)/);
   assert.match(src, /\.\.\.\(audience === 'gm' \? \{ whisper: ChatMessage\.getWhisperRecipients\('GM'\)\.map\(\(u\) => u\.id\) \} : \{\}\)/);
   assert.match(src, /rolledIn: t\('RolledIn'\)/);
   assert.match(src, /api\.get\('\/roll-tables'\)/);
@@ -48,7 +48,9 @@ test('a table rolls through Chronicle, posts a chat message, and a Director-only
 
 test('the trackers tab is read-only: it only reads the board, and links to the page', () => {
   const src = read('scripts/dm-trackers.mjs');
-  assert.match(src, /api\.get\('\/trackers\/board'\)/);
+  // The one read of the board is shared with the Satchel's tab and the ribbon.
+  assert.match(read('scripts/trackers-store.mjs'), /api\.get\('\/trackers\/board'\)/);
+  assert.match(src, /loadBoard\(this\._getApi, 'gm'\)/);
   assert.doesNotMatch(src, /api\.(post|put|patch|delete)\(/);
   assert.match(src, /chroniclePageUrl\(/);
 });

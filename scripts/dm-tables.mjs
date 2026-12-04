@@ -22,6 +22,38 @@ function positionWords(roll) {
   return roll.index ? t('Position', { n: roll.index, of: roll.of }) : '';
 }
 
+/**
+ * Roll one table in Chronicle and post the result to chat: to everyone, or
+ * whispered to the GMs when asked for or when the table is the Director's.
+ * Shared by the Tables tab and the ribbon's quick roll. Throws when Chronicle
+ * gave no result; a chat message that fails is only logged.
+ * @param {import('./api-client.mjs').ChronicleAPI} api
+ * @param {string} id
+ * @param {{forMe?: boolean, dmOnly?: boolean}} [opts] - `dmOnly` is what the
+ *   caller's list says; Chronicle's own word on the table wins over it
+ * @returns {Promise<{roll: object, audience: 'gm'|'everyone'}>}
+ */
+export async function rollTable(api, id, { forMe = false, dmOnly = false } = {}) {
+  const roll = cleanRoll(await api.post(rollPath(id), {}));
+  if (!roll) throw new Error('empty roll');
+  const audience = rollAudience({ dmOnly: dmOnly || roll.dmOnly }, { forMe });
+  try {
+    await ChatMessage.create({
+      content: rollChatHtml(roll, { rolledIn: t('RolledIn'), position: positionWords(roll) }),
+      speaker: { alias: game.user.name },
+      ...(audience === 'gm' ? { whisper: ChatMessage.getWhisperRecipients('GM').map((u) => u.id) } : {}),
+    });
+  } catch (err) {
+    console.warn('Chronicle: could not post a table roll to chat', err?.message);
+  }
+  return { roll, audience };
+}
+
+/** Tell the person a roll gave no result, in Chronicle's words when it sent any. */
+export function warnRollFailed(err) {
+  ui.notifications.warn(err?.serverMessage ? noticeText(err.serverMessage) : t('RollFailed'));
+}
+
 export class TablesPane {
   /** @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi */
   constructor(getApi) {
@@ -147,23 +179,11 @@ export class TablesPane {
     this._drawList();
     let fresh = false;
     try {
-      const roll = cleanRoll(await api.post(rollPath(id), {}));
-      if (!roll) throw new Error('empty roll');
-      // Chronicle's word on the table beats a list that is out of date.
-      const audience = rollAudience({ dmOnly: table.dmOnly || roll.dmOnly }, { forMe });
-      this._last = { roll, audience, forMe };
+      const done = await rollTable(api, id, { forMe, dmOnly: table.dmOnly });
+      this._last = { roll: done.roll, audience: done.audience, forMe };
       fresh = true;
-      try {
-        await ChatMessage.create({
-          content: rollChatHtml(roll, { rolledIn: t('RolledIn'), position: positionWords(roll) }),
-          speaker: { alias: game.user.name },
-          ...(audience === 'gm' ? { whisper: ChatMessage.getWhisperRecipients('GM').map((u) => u.id) } : {}),
-        });
-      } catch (err) {
-        console.warn('Chronicle: could not post a table roll to chat', err?.message);
-      }
     } catch (err) {
-      ui.notifications.warn(err?.serverMessage ? noticeText(err.serverMessage) : t('RollFailed'));
+      warnRollFailed(err);
     } finally {
       this._rolling = '';
       this._drawList();

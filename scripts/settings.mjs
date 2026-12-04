@@ -265,6 +265,35 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
   });
 
+  // The tracker ribbon is an extra each person turns on; nothing shows by default.
+  game.settings.register(MODULE_ID, 'trackerRibbon', {
+    name: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Name'),
+    hint: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Hint'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
+  });
+
+  // Where this person put the ribbon and whether it is shrunk to the pill.
+  game.settings.register(MODULE_ID, 'trackerRibbonPlace', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
+  });
+
+  // The tracker ids this person keeps on the ribbon; none means all they may see.
+  game.settings.register(MODULE_ID, 'trackerRibbonPins', {
+    scope: 'client',
+    config: false,
+    type: Array,
+    default: [],
+    onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
+  });
+
   // How this person's calendar looks: the strip, or the Sky Clock globe.
   game.settings.register(MODULE_ID, 'calendarLook', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),

@@ -378,6 +378,10 @@
         "Name": "Show Chronicle's calendar",
         "Hint": "Chronicle's date and weather on the table, as a strip or a Sky Clock (pick below). For you only."
       },
+      "TrackerRibbon": {
+        "Name": "Show the tracker ribbon",
+        "Hint": "A slim bar of the trackers you may see, which you can drag anywhere or shrink to a pill. For you only."
+      },
       "CalendarLook": {
         "Name": "Calendar look",
         "Hint": "The strip: a thin bar with the date, time and weather that you can drag anywhere. The Sky Clock: a small glass globe with the day carved in stone under Chronicle's sky, which sits in a corner. For you only.",
@@ -1106,6 +1110,14 @@
         "Name": "Open the Chronicle calendar",
         "Hint": "Works once the world is connected to Chronicle."
       },
+      "ToggleTrackerRibbon": {
+        "Name": "Show or hide the tracker ribbon",
+        "Hint": "Switches the slim bar of trackers. Just for you."
+      },
+      "QuickRoll": {
+        "Name": "Quick roll a table",
+        "Hint": "GM only. Opens the box that rolls a rolling table by name, while the tracker ribbon is shown. Ignored while you are typing in a field."
+      },
       "ToggleHoverArt": {
         "Name": "Show or hide token art on hover",
         "Hint": "Switches the picture that appears when you rest the cursor on a token. Just for you."
@@ -1392,6 +1404,7 @@
         "PlayersN": "Shown to {n} players"
       },
       "ChangeInChronicle": "Change in Chronicle",
+      "PinToRibbon": "Keep on my ribbon",
       "GMEmpty": "No page has a tracker yet. Add one on a page in Chronicle.",
       "LoadingTitle": "Loading trackers",
       "Loading": "Asking your GM's Foundry for your trackers.",
@@ -1406,6 +1419,28 @@
       "FailedTitle": "Trackers couldn't load",
       "Failed": "Chronicle couldn't be reached through your GM. Try again in a moment.",
       "TryAgain": "Try again"
+    },
+    "TrackerRibbon": {
+      "Label": "Trackers",
+      "Drag": "Drag to move",
+      "Shrink": "Shrink to a pill",
+      "Show": "Show the tracker ribbon",
+      "More": "{n} more trackers",
+      "NoGM": "Trackers show while your GM is in the game",
+      "Asks": "{n} waiting for you",
+      "Roll": "Roll a table",
+      "QuickRoll": "Quick roll",
+      "Find": "Roll a table: type its name",
+      "Loading": "Loading tables\u2026",
+      "None": "Chronicle has no rolling tables yet.",
+      "NoMatch": "No tables match.",
+      "TablesMissing": "This Chronicle doesn't offer rolling tables here yet.",
+      "TablesFailed": "Chronicle couldn't be reached. Try again in a moment.",
+      "Lines": "{n} lines",
+      "DirectorOnly": "Director only",
+      "RollEveryone": "roll for everyone",
+      "RollMe": "roll for me only",
+      "Close": "close"
     },
     "HomebrewAsk": {
       "Tab": "Waiting",
