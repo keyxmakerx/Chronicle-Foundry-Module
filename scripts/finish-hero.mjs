@@ -134,15 +134,27 @@ export async function runChange(actor) {
       const manager = Manager.forLevelChange(actor, identifier, want.level - from);
       const hold = await holdFor(actor, manager);
       if (!hold.ok) return;
-      if (manager?.steps?.length) {
-        manager.render({ force: true });
-        if (hold.outcome !== 'absent') {
-          Hooks.once('closeAdvancementManager', () => hold.stop());
+      let windowOpened = false;
+      try {
+        if (manager?.steps?.length) {
+          manager.render({ force: true });
+          windowOpened = true;
+          if (hold.outcome !== 'absent') {
+            // Only this window's close lets the hold go, not another actor's.
+            const onClose = (app) => {
+              if (app !== manager) return;
+              Hooks.off('closeAdvancementManager', onClose);
+              hold.stop();
+            };
+            Hooks.on('closeAdvancementManager', onClose);
+          }
+          return;
         }
-        return;
+        await cls.update({ 'system.levels': want.level });
+      } finally {
+        // No window to guard: let the hold go now rather than at the next beat.
+        if (!windowOpened) await hold.stop();
       }
-      await cls.update({ 'system.levels': want.level });
-      await hold.stop();
       return;
     }
     await actor.sheet?.render({ force: true });
@@ -166,7 +178,7 @@ async function holdFor(actor, manager) {
     isOpen: () => manager?.rendered === true,
     onLost: () => {
       ui.notifications?.warn(game.i18n.format('CHRONICLE.LevelUpHold.Lost', { actor: noticeText(actor.name) }));
-      manager?.close?.();
+      manager?.close?.({ force: true });
     },
   });
   let hold = await takeHold(characterId, opts(false));
@@ -179,7 +191,10 @@ async function holdFor(actor, manager) {
         { action: 'wait', label: game.i18n.localize('CHRONICLE.LevelUpHold.Wait') },
       ],
     });
-    if (res?.action === 'take') hold = await takeHold(characterId, opts(true));
+    if (res?.action === 'take') {
+      hold = await takeHold(characterId, opts(true));
+      if (!hold.ok && hold.outcome === 'other') ui.notifications?.warn(game.i18n.localize('CHRONICLE.LevelUpHold.TakeOverFailed'));
+    }
   }
   return hold;
 }

@@ -1213,6 +1213,7 @@
       "TakeOverBody": "Someone else is levelling {actor} up. If you take over, theirs is stopped and nothing it had open is saved.",
       "TakeOver": "Take over",
       "Wait": "Wait",
+      "TakeOverFailed": "Could not take over: someone else still holds this level-up. Try again.",
       "Refused": "You cannot level this hero up.",
       "Unreachable": "Chronicle did not answer, so the level-up was not started. Try again once the connection is back.",
       "Lost": "The level-up on {actor} was stopped: someone else took over or the hold ran out. Nothing was changed."

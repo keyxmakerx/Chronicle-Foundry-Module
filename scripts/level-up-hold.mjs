@@ -126,6 +126,7 @@ export async function takeHold(characterId, { takeover = false, isOpen, onLost }
   if (first === 'absent') return { ok: true, outcome: first, stop: async () => {} };
 
   let done = false;
+  let idle = 0;
   const stop = async () => {
     if (done) return;
     done = true;
@@ -134,7 +135,9 @@ export async function takeHold(characterId, { takeover = false, isOpen, onLost }
   };
   const timer = setInterval(async () => {
     if (done) return;
-    if (!isOpen()) { await stop(); return; }
+    // A window slow to draw is not a closed one: give it a few beats.
+    if (!isOpen() && ++idle >= 3) { await stop(); return; }
+    if (isOpen()) idle = 0;
     const out = holdOutcome(await holdRequest({ action: 'renew', characterId }));
     // A hold lost to someone else must stop this level-up; a blip is retried.
     if (out === 'other' || out === 'refused') {
