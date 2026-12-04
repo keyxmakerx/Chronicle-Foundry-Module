@@ -40,7 +40,7 @@ import { setAside, LINK_FLAGS, LINK_ID_FLAGS, touchesLinkFlags } from './_set-as
 import { isOldNotesJournal } from './_notes-folder.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { collapseChanges } from './_change-feed.mjs';
-import { sharedPictureIds, toFoundryPictures, toChroniclePictures } from './_inline-pictures.mjs';
+import { sharedPictureIds, toFoundryPictures, toChroniclePictures, PICTURE_DIR_NAME } from './_inline-pictures.mjs';
 import { PictureStore, watchGMPictures } from './picture-store.mjs';
 import { mediaId } from './_creature-pictures.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, mayEditPage } from './_change-author.mjs';
@@ -2646,7 +2646,58 @@ export class JournalSync {
     const wanted = mediaId(entity.image_path) && !this._keepsPictureHome(entity);
     if (flagged && !wanted) {
       await journal.deleteEmbeddedDocuments('JournalEntryPage', [flagged.id], syncOptions());
+      await this._retireImageCopy(flagged);
     }
+  }
+
+  /**
+   * Blank the world copy a deleted Image page showed: world files are served
+   * to anyone with the address, so the file would outlive the page's
+   * privacy. A copy anything else in the world still shows is left alone;
+   * retiring it would break that page, and a failure only leaves the file.
+   * @param {JournalEntryPage} gone the Image page just deleted
+   * @private
+   */
+  async _retireImageCopy(gone) {
+    try {
+      const src = String(gone?.src || '');
+      const m = new RegExp(`(?:^|/)${PICTURE_DIR_NAME}/([0-9a-f-]{36})\\.[a-z0-9]+(?:[?#].*)?$`, 'i').exec(src);
+      if (!m || !this._pictures?.retire) return;
+      if (this._copyStillShown(m[1], gone)) return;
+      await this._pictures.retire(src);
+    } catch (err) {
+      console.warn('Chronicle: could not retire the stored picture', err);
+    }
+  }
+
+  /**
+   * Whether any journal page, actor, item or scene in the world still names
+   * the copy of this media id. The path is the only reference a copy has, so
+   * a search of these documents is complete.
+   * @param {string} id media id
+   * @param {JournalEntryPage} gone page being removed, not counted
+   * @returns {boolean}
+   * @private
+   */
+  _copyStillShown(id, gone) {
+    const needle = id.toLowerCase();
+    const has = (v) => typeof v === 'string' && v.toLowerCase().includes(needle);
+    const flagsHave = (o) => { try { return has(JSON.stringify(o?.flags ?? {})); } catch { return true; } };
+    for (const j of game.journal?.contents ?? []) {
+      for (const pg of j.pages ?? []) {
+        if (pg === gone) continue;
+        if (has(pg.src) || has(pg.text?.content) || flagsHave(pg)) return true;
+      }
+    }
+    for (const a of game.actors?.contents ?? []) {
+      if (has(a.img) || has(a.prototypeToken?.texture?.src)) return true;
+      for (const it of a.items?.contents ?? []) if (has(it.img)) return true;
+    }
+    for (const it of game.items?.contents ?? []) if (has(it.img)) return true;
+    for (const sc of game.scenes?.contents ?? []) {
+      if (has(sc.background?.src) || has(sc.thumb)) return true;
+    }
+    return false;
   }
 
   /**

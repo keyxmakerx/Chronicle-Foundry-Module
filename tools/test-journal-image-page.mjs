@@ -17,14 +17,19 @@ const COPY = (id) => `worlds/w/chronicle-media/${id}.png`;
 function harness() {
   const js = new JournalSync();
   const ensured = [];
+  const retired = [];
   js._pictures = {
     ensure: async (ids) => {
       ensured.push(ids);
       return new Map(ids.map((i) => [i, COPY(i)]));
     },
+    retire: async (path) => {
+      retired.push(path);
+      return path.split('/').pop().split('.')[0];
+    },
   };
   js._holdsLink = () => true;
-  return { js, ensured };
+  return { js, ensured, retired };
 }
 
 function imagePage(src, over = {}) {
@@ -211,4 +216,82 @@ test('a failed Image page write does not stop the text sync', async () => {
   js._syncImagePage = async () => { throw new Error('boom'); };
   await js._applyEntityUpdated({ id: 'e1', name: 'N', image_path: ID });
   assert.equal(pagesSynced, true);
+});
+
+const textPage = (html) => ({ id: 'tp', type: 'text', name: 'T', text: { content: html }, flags: {} });
+const otherJournal = (pages) => ({ id: 'other', pages });
+const withWorld = ({ journals = [], actors = [], items = [], scenes = [] } = {}) => {
+  globalThis.game.journal = { contents: journals };
+  globalThis.game.actors = { contents: actors };
+  globalThis.game.items = { contents: items };
+  globalThis.game.scenes = { contents: scenes };
+};
+
+test('a page made private retires its stored copy', async () => {
+  const { js, retired } = harness();
+  withWorld();
+  const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } })]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, is_private: true });
+  assert.deepEqual(j.deleted, ['p1']);
+  assert.deepEqual(retired, [COPY(ID)]);
+});
+
+test('a copy another page still shows is not retired', async () => {
+  const { js, retired } = harness();
+  const other = imagePage(COPY(ID), { flags: { entityImage: true } });
+  withWorld({ journals: [otherJournal([other])] });
+  const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } })]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, is_private: true });
+  assert.deepEqual(j.deleted, ['p1']);
+  assert.deepEqual(retired, []);
+});
+
+test('a copy used as an inline picture, actor picture or token is not retired', async () => {
+  for (const world of [
+    { journals: [otherJournal([textPage(`<img src="${COPY(ID)}">`)])] },
+    { actors: [{ img: COPY(ID), prototypeToken: { texture: { src: '' } } }] },
+    { actors: [{ img: 'x.png', prototypeToken: { texture: { src: COPY(ID) } } }] },
+    { items: [{ img: COPY(ID) }] },
+    { scenes: [{ background: { src: COPY(ID) } }] },
+  ]) {
+    const { js, retired } = harness();
+    withWorld(world);
+    const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } })]);
+    await js._syncImagePage(j, { id: 'e1', image_path: ID, type_dm_only: true });
+    assert.deepEqual(retired, [], JSON.stringify(world));
+  }
+});
+
+test('a text page of the same journal that shows the copy keeps it', async () => {
+  const { js, retired } = harness();
+  const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } }), textPage(`<img src="${COPY(ID)}">`)]);
+  withWorld({ journals: [j] });
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, is_private: true });
+  assert.deepEqual(retired, []);
+});
+
+test('a GM-made Image page is never retired or deleted', async () => {
+  const { js, retired } = harness();
+  withWorld();
+  const j = journalWith([imagePage(COPY(ID))]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, is_private: true });
+  assert.deepEqual(retired, []);
+});
+
+test('a failed retire does not stop the sync', async () => {
+  const { js } = harness();
+  withWorld();
+  js._pictures.retire = async () => { throw new Error('upload failed'); };
+  const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } })]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID, is_private: true });
+  assert.deepEqual(j.deleted, ['p1']);
+});
+
+test('a failed copy keeps the page and retires nothing', async () => {
+  const { js, retired } = harness();
+  withWorld();
+  js._pictures.ensure = async () => new Map();
+  const j = journalWith([imagePage(COPY(ID), { flags: { entityImage: true } })]);
+  await js._syncImagePage(j, { id: 'e1', image_path: ID2 });
+  assert.deepEqual(retired, []);
 });
