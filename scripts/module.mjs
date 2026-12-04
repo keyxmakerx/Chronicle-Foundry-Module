@@ -8,6 +8,7 @@
 
 import { registerSettings, migrateApiKeyToClientScope } from './settings.mjs';
 import { SyncManager } from './sync-manager.mjs';
+import { ensureCurrentWorldIdentity } from './_world-identity.mjs';
 import { JournalSync } from './journal-sync.mjs';
 import { MapSync } from './map-sync.mjs';
 import { ShopWidget } from './shop-widget.mjs';
@@ -193,6 +194,14 @@ Hooks.once('init', () => {
  */
 Hooks.once('ready', async () => {
   console.debug('Chronicle Sync | Ready');
+
+  // The world's identity must exist before the first request to Chronicle.
+  // Without it requests go out unnamed, which an unlocked key still accepts.
+  try {
+    await ensureCurrentWorldIdentity();
+  } catch (err) {
+    console.warn('Chronicle Sync | Could not store this world\'s identity', err);
+  }
 
   syncManager = new SyncManager();
 

@@ -16,16 +16,17 @@
  * @param {string} args.campaignId
  * @param {string} [args.foundrySystemId] - game.system.id
  * @param {string} [args.origin] - window.location.origin, named in the CORS hint
+ * @param {Object<string,string>} [args.extraHeaders] - e.g. the world identity header
  * @param {typeof fetch} args.fetchImpl
  * @returns {Promise<TestStep[]>}
  */
-export async function runConnectionTest({ baseUrl, apiKey, campaignId, foundrySystemId, origin, fetchImpl }) {
+export async function runConnectionTest({ baseUrl, apiKey, campaignId, foundrySystemId, origin, extraHeaders, fetchImpl }) {
   const url = String(baseUrl || '').trim().replace(/\/+$/, '');
   const key = String(apiKey || '').trim();
   const camp = String(campaignId || '').trim();
   if (!url || !key || !camp) return [{ icon: 'xmark', code: 'Missing' }];
 
-  const headers = { Authorization: `Bearer ${key}`, Accept: 'application/json' };
+  const headers = { Authorization: `Bearer ${key}`, Accept: 'application/json', ...extraHeaders };
   const base = `${url}/api/v1/campaigns/${encodeURIComponent(camp)}`;
   let resp;
   try {
@@ -44,6 +45,8 @@ export async function runConnectionTest({ baseUrl, apiKey, campaignId, foundrySy
   if (resp.status === 403) {
     // Chronicle refuses a key made for another campaign with this message.
     const body = await resp.text?.().catch(() => '') ?? '';
+    // Chronicle answers a key locked to another Foundry world with this type.
+    if (/key_locked_to_other_world/.test(body)) return [reached, { icon: 'xmark', code: 'KeyLocked' }];
     const other = /not authorized for this campaign/i.test(body);
     return [reached, authOk, { icon: 'xmark', code: other ? 'WrongCampaign' : 'Forbidden', data: { campaignId: camp } }];
   }

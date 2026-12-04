@@ -199,6 +199,16 @@ export function registerSettings() {
     default: 'table',
   });
 
+  // Names this world to Chronicle so a sync key stays locked to it
+  // (_world-identity.mjs). World scope on purpose: it must outlive any one
+  // browser and follow the world when it is copied; the API key stays client-scoped.
+  game.settings.register(MODULE_ID, 'worldIdentity', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+  });
+
   game.settings.register(MODULE_ID, 'skipIncomingSanitization', {
     name: game.i18n.localize('CHRONICLE.Settings.SkipIncomingSanitization.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.SkipIncomingSanitization.Hint'),

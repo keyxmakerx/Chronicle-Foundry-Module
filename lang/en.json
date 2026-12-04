@@ -437,6 +437,9 @@
       "Back": "Chronicle: Reconnected.",
       "ReconnectingNow": "Chronicle: Reconnecting…"
     },
+    "KeyLocked": {
+      "Notice": "Chronicle: this key is locked to another Foundry world. Open Chronicle's Foundry settings and press Allow."
+    },
     "Notifications": {
       "LinksUndoneOnConnect": "Chronicle: {count} link(s) to Chronicle pages were not made by a GM's sync, so they were undone: {names}. Link them again from the Chronicle Sync dashboard if they should sync.",
       "PlayerLinkUndone": "Chronicle: a player changed which Chronicle page \"{name}\" is linked to. Only sync may change that, so \"{name}\" was unlinked. Link it again from the Chronicle Sync dashboard if it should sync.",
@@ -1832,6 +1835,7 @@
       "AuthFailed": "The API key was refused. Make a new connect line in Chronicle.",
       "Forbidden": "The API key is missing a permission. It needs Read, Write and Sync.",
       "CampaignMissing": "No campaign with the id {campaignId}.",
+      "KeyLocked": "This key is locked to a different Foundry world. Open Chronicle's Foundry settings and press Allow if this is the world you want to use.",
       "WrongCampaign": "This API key belongs to a different campaign than {campaignId}. Paste the connect line from the campaign you want.",
       "NotChronicle": "Something other than Chronicle answered at {url}, perhaps a sign-in page in front of it. Check the address.",
       "RateLimited": "Chronicle is limiting requests right now. Try again in a moment.",

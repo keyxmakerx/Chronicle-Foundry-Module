@@ -12,6 +12,7 @@
 
 import { MODULE_ID } from './constants.mjs';
 import { runConnectionTest, stepText } from './_connection-test.mjs';
+import { worldIdentityHeaders } from './_world-identity.mjs';
 import { connectValues, checksPass } from './_first-connect.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { saveConnectionFields, stepItem } from './chronicle-settings.mjs';
@@ -65,6 +66,7 @@ export function wireFirstConnect(root, { onConnected }) {
         campaignId: values.campaignId,
         foundrySystemId: game.system?.id,
         origin: window.location.origin,
+        extraHeaders: worldIdentityHeaders(),
         fetchImpl: (...args) => fetch(...args),
       });
     } catch {

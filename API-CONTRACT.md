@@ -18,6 +18,26 @@ Omitted when unreadable. An older Chronicle's CORS refuses the header; the
 module retries that request once without it and stops sending it for the
 session (`scripts/_module-version.mjs`). WebSocket connections do not send it.
 
+A key belongs to one Foundry world. The module makes a random identity for the
+world once (hidden world setting `worldIdentity`) and sends it on every request:
+```
+X-Device-Fingerprint: <32 hex characters>
+```
+The WebSocket upgrade cannot set headers, so it carries the same value as
+`?device=<identity>`. Chronicle locks a key to the first identity it sees.
+Afterwards a request with no identity or a different one is refused:
+```
+HTTP 403
+{"error":"key_locked_to_other_world","message":"this key is locked to the Foundry world it was set up in; ..."}
+```
+A refused different identity is kept on the key for the campaign owner, who
+presses Allow in Chronicle's Foundry settings to move the lock. A key that is
+not locked yet still accepts requests with no identity (modules from before the
+lock). The module shows one notification per session on this error
+(`scripts/_world-identity.mjs`, `scripts/api-client.mjs`). Re-verify by:
+2027-02-04 (Chronicle `internal/plugins/syncapi/service.go` `CheckDeviceLock`,
+`internal/websocket/auth.go`)
+
 `GET /api/version` is public and outside the campaign path: `{"version": "<build>"}`
 (a release tag, a commit, or `unknown`). The module reads it on connect without
 the key (`scripts/_chronicle-version.mjs`).
