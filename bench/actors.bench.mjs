@@ -477,6 +477,46 @@ test('a kit the GM swaps in Foundry survives a later Chronicle edit to another f
   await closeWorld(world);
 }, { settings: ON }));
 
+test('a kit cleared in Chronicle keeps its item here and stays cleared through later Foundry edits and a re-push, until the GM swaps it', () => scenario('chr-identity-clear-holds', async ({ seed, world }) => {
+  await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+  const e = await chronicleCharacter(seed, 'Wren', 10);
+  await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { kit: 'Old Kit' } });
+  const actor = actorFor(world, e.id);
+  await waitFor(() => actor.items.find((i) => i.type === 'kit'), 10000, 'kit item made');
+  await settle();
+  const kit = async () => (await seed.chronicle.get(`/entities/${e.id}`)).fields_data?.kit ?? '';
+
+  // Cleared in Chronicle: the item stays, since sync never deletes unasked.
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { kit: '' } });
+  await settle();
+  assert.equal(await kit(), '', 'Chronicle holds the clear');
+  assert.deepEqual(actor.items.filter((i) => i.type === 'kit').map((i) => i.name), ['Old Kit'], 'the item stays');
+
+  // An unrelated sheet edit, then an edit to the kit item itself.
+  await actor.update({ 'system.hp': 7 });
+  await settle();
+  const item = actor.items.find((i) => i.type === 'kit');
+  await item.update({ 'system.description': 'Worn straps' });
+  await settle();
+  assert.equal((await seed.chronicle.get(`/entities/${e.id}`)).fields_data?.hp, 7, 'the edit itself reached Chronicle');
+  assert.equal(await kit(), '', 'the kit was not sent back');
+
+  // A full re-push ("Push to Chronicle") holds it too.
+  const actorSync = world.syncManager._modules.find((m) => m.constructor.name === 'ActorSync');
+  await actorSync.repushActor(actor.id);
+  await settle();
+  assert.equal(await kit(), '', 'the re-push did not send it');
+
+  // A kit the GM swaps in is a new pick and goes to Chronicle.
+  await actor.createEmbeddedDocuments('Item', [{ name: 'Panther Kit', type: 'kit' }]);
+  await actor.deleteEmbeddedDocuments('Item', [item.id]);
+  await settle();
+  assert.equal(await kit(), 'Panther Kit', 'the swap was pushed');
+  await waitFor(() => !actor.getFlag(FLAG, 'identityCleared')?.kit, 10000, 'the clear released');
+  await closeWorld(world);
+}, { settings: ON }));
+
 test('a character claimed in Chronicle gives the mapped Foundry player Owner on the actor, unclaiming changes nothing, and nothing is sent back', () => scenario('chr-claim-owner', async ({ seed, world }) => {
   // The campaign's only member is the GM who made it; the mapping table
   // points that member at a separate Foundry player (the GM user already

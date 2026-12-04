@@ -22,7 +22,7 @@ import { ConflictError } from './api-client.mjs';
 import { conflictEvent } from './_history-report.mjs';
 import { createGenericAdapter, buildChronicleFields } from './adapters/generic-adapter.mjs';
 import { FLAG_SCOPE, syncOptions, APPLY_OPTION } from './constants.mjs';
-import { flagRemoval } from './_flag-removal.mjs';
+import { flagRemoval, keyRemoval } from './_flag-removal.mjs';
 import { touchesLinkFlags } from './_set-aside.mjs';
 import { planClaimOwnership } from './_claim-ownership-plan.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
@@ -33,6 +33,7 @@ import { collapseChanges } from './_change-feed.mjs';
 import { planActorApply } from './_actor-apply-plan.mjs';
 import { planIdentityItems, identityFieldTypes, identityPicks } from './_identity-item-plan.mjs';
 import { applyIdentityPlan, applyEntryRefresh, journalMentions } from './_identity-item-apply.mjs';
+import { planIdentityClears, withoutClearedPicks } from './_identity-clears.mjs';
 import { planEntryRefresh, effectPathsChange, findEntry } from './_campaign-entry-item.mjs';
 import { planEntryAbilities } from './_entry-abilities.mjs';
 import { planSetFields, noteSentGranted, pruneSentGranted, SET_GRANTED_FLAG } from './_set-fields.mjs';
@@ -66,6 +67,8 @@ const ENTRY_CACHE_MS = 30_000;
 
 /** Actor flag: the identity picks (ancestry, kit, …) Chronicle last had when applied. */
 const IDENTITY_APPLIED_FLAG = 'identityApplied';
+/** Picks Chronicle cleared whose items are still on the actor, kept out of pushes (_identity-clears.mjs). */
+const IDENTITY_CLEARED_FLAG = 'identityCleared';
 
 /**
  * Making a hero for a player is left to the active GM's client: each GM's
@@ -1349,6 +1352,7 @@ export class ActorSync {
       const items = actor.items?.contents ?? Array.from(actor.items ?? []);
       const fieldDefs = this._adapter.identityFields ?? [];
       const applied = actor.getFlag?.(FLAG_SCOPE, IDENTITY_APPLIED_FLAG) ?? null;
+      await this._noteIdentityClears(actor, entity, items, applied);
       const plan = planIdentityItems({ items, fieldDefs, fieldsData: entity?.fields_data, applied });
       // Campaign entries are read only for a field that may make an item, or
       // whose item sync made earlier and may need its text refreshed.
@@ -1454,6 +1458,85 @@ export class ActorSync {
   }
 
   /**
+   * Item types with a Foundry change waiting in the push debounce or being
+   * pushed: a Chronicle copy arriving now predates that change.
+   * @param {Actor} actor
+   * @returns {Set<string>}
+   * @private
+   */
+  _busyItemTypes(actor) {
+    const busy = new Set();
+    for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id)]) {
+      for (const type of Object.keys(local?.[ITEMS_CHANGED] ?? {})) busy.add(type);
+    }
+    return busy;
+  }
+
+  /**
+   * Note the picks this copy clears whose items stay on the actor, and drop
+   * the notes it ends, so a later push does not send a cleared pick back
+   * (`_identity-clears.mjs`). Entries are written and removed one by one:
+   * Foundry merges an object flag, so a dropped key would otherwise stay.
+   * @param {Actor} actor
+   * @param {object} entity
+   * @param {Item[]} items
+   * @param {Record<string, string>|null} applied
+   * @private
+   */
+  async _noteIdentityClears(actor, entity, items, applied) {
+    const cleared = actor.getFlag?.(FLAG_SCOPE, IDENTITY_CLEARED_FLAG) ?? null;
+    const { set, remove } = planIdentityClears({
+      fieldDefs: this._adapter.identityFields ?? [], fieldsData: entity?.fields_data, applied, items, cleared, busyTypes: this._busyItemTypes(actor),
+    });
+    if (!Object.keys(set).length && !remove.length) return;
+    const path = `flags.${FLAG_SCOPE}.${IDENTITY_CLEARED_FLAG}`;
+    const left = Object.keys(cleared ?? {}).filter((k) => !remove.includes(k) && !(k in set));
+    const update = !left.length && !Object.keys(set).length
+      ? flagRemoval(FLAG_SCOPE, IDENTITY_CLEARED_FLAG)
+      : { ...keyRemoval(path, ...remove), ...Object.fromEntries(Object.entries(set).map(([k, v]) => [`${path}.${k}`, v])) };
+    await actor.update(update, applyOptions());
+  }
+
+  /**
+   * Leave out of a push each pick Chronicle cleared while its item is still
+   * the one the clear found (`withoutClearedPicks`).
+   * @param {Actor} actor
+   * @param {object|null} fields
+   * @returns {object|null}
+   * @private
+   */
+  _withoutClearedPicks(actor, fields) {
+    return withoutClearedPicks({
+      fields,
+      fieldDefs: this._adapter?.identityFields ?? [],
+      items: actor.items?.contents ?? Array.from(actor.items ?? []),
+      cleared: actor.getFlag?.(FLAG_SCOPE, IDENTITY_CLEARED_FLAG) ?? null,
+    });
+  }
+
+  /**
+   * After a push lands: a cleared pick it sent (a swapped, renamed or removed
+   * item) is Chronicle's again, so its note goes. Kept, it would hold the
+   * field once more if the item were renamed back. A key Chronicle held back
+   * from a player's push keeps its note.
+   * @param {Actor} actor
+   * @param {object|null} fields - what the push sent
+   * @param {Array<{key: string}>} [held]
+   * @private
+   */
+  async _dropSentClears(actor, fields, held = []) {
+    const cleared = actor.getFlag?.(FLAG_SCOPE, IDENTITY_CLEARED_FLAG) ?? null;
+    if (!cleared || !fields) return;
+    const heldKeys = new Set(held.map((h) => h?.key));
+    const sent = Object.keys(cleared).filter((k) => k in fields && !heldKeys.has(k));
+    if (!sent.length) return;
+    const update = sent.length === Object.keys(cleared).length
+      ? flagRemoval(FLAG_SCOPE, IDENTITY_CLEARED_FLAG)
+      : keyRemoval(`flags.${FLAG_SCOPE}.${IDENTITY_CLEARED_FLAG}`, ...sent);
+    await actor.update(update, applyOptions());
+  }
+
+  /**
    * Add the perks and bought traits Chronicle named since the last apply as
    * items, and take away the ones sync added that Chronicle dropped. A field
    * with a Foundry item change still waiting to push is left for the next
@@ -1469,10 +1552,7 @@ export class ActorSync {
     try {
       const items = actor.items?.contents ?? Array.from(actor.items ?? []);
       const applied = actor.getFlag?.(FLAG_SCOPE, LIST_APPLIED_FLAG) ?? null;
-      const busyTypes = new Set();
-      for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id)]) {
-        for (const type of Object.keys(local?.[ITEMS_CHANGED] ?? {})) busyTypes.add(type);
-      }
+      const busyTypes = this._busyItemTypes(actor);
       const data = entity?.fields_data ?? {};
       const { steps, record } = planListItems({ items, fields, fieldsData: data, applied, hidden: pageGmOnlyKeys(entity), busyTypes });
       // A bought trait no Foundry item matches is made from the entry the
@@ -1904,7 +1984,7 @@ export class ActorSync {
    */
   async _unlinkCopy(actor) {
     await actor.update(
-      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG),
+      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, IDENTITY_CLEARED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG),
       applyOptions(),
     );
     const items = (actor.items?.contents ?? [])
@@ -2145,9 +2225,9 @@ export class ActorSync {
 
       // Only the mapped fields this burst touched. Without an adapter helper
       // fall back to the full set, but only when system data changed.
-      const fields = this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
+      const fields = this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
         ? this._adapter.toChronicleFieldsChanged(actor, change)
-        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null)));
+        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null))));
 
       // A player's change is judged by Chronicle as that player: the keys
       // it will not take come back as `held` and stay as the player made
@@ -2159,7 +2239,10 @@ export class ActorSync {
         const answer = await this._putFieldsMerged(entityId, fields, acting, actor);
         const held = heldKeysOf(answer);
         this._tellHeld(actor, held);
-        if (this._aimsAt(actor, entityId)) await this._noteListsSent(actor, fields, held);
+        if (this._aimsAt(actor, entityId)) {
+          await this._noteListsSent(actor, fields, held);
+          await this._dropSentClears(actor, fields, held);
+        }
         wrote = true;
       }
       if (change[PICTURES_CHANGED] && (await this._pushPictures(actor, entityId, acting))) wrote = true;
@@ -2863,10 +2946,13 @@ export class ActorSync {
       await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
       return true;
     }
-    const fields = this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)));
+    const fields = this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor))));
     await this._noteGrantedSending(actor, fields);
     await this._putFieldsMerged(entityId, fields, null, actor);
-    if (this._aimsAt(actor, entityId)) await this._noteListsSent(actor, fields);
+    if (this._aimsAt(actor, entityId)) {
+      await this._noteListsSent(actor, fields);
+      await this._dropSentClears(actor, fields);
+    }
     if (await this._pushPictures(actor, entityId)) await this._refreshChronicleVersion(actor, entityId);
     await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
     console.debug(`Chronicle: Re-pushed actor "${actor.name}" → entity ${entityId}`);
