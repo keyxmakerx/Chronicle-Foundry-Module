@@ -17,24 +17,24 @@ function langHas(root, key) {
   return key.split('.').reduce((o, p) => o?.[p], root) !== undefined;
 }
 
-test('the DM Screen has the three tabs after Party, each with a pane', () => {
+test('the DM Screen has the play tabs after Party, each with a pane', () => {
   const hbs = read('templates/dm-screen.hbs');
   const order = [...hbs.matchAll(/data-action="dmsTab" data-tab="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order.slice(order.indexOf('party')), ['party', 'tables', 'trackers', 'waiting']);
-  for (const name of ['tables', 'trackers', 'waiting']) assert.match(hbs, new RegExp(`data-dms-pane="${name}"`));
+  assert.deepEqual(order.slice(order.indexOf('party')), ['party', 'tables', 'trackers', 'cards', 'waiting']);
+  for (const name of ['tables', 'trackers', 'cards', 'waiting']) assert.match(hbs, new RegExp(`data-dms-pane="${name}"`));
   assert.match(hbs, /data-dms-badge hidden/);
 });
 
 test('the window mounts each pane, counts the waiting asks, and tears down with the window', () => {
   const src = read('scripts/dm-screen.mjs');
-  for (const [cls, hook] of [['TablesPane', 'data-dms-tables'], ['TrackersPane', 'data-dms-trackers'], ['WaitingPane', 'data-dms-waiting-tab']]) {
+  for (const [cls, hook] of [['TablesPane', 'data-dms-tables'], ['TrackersPane', 'data-dms-trackers'], ['WaitingPane', 'data-dms-waiting-tab'], ['CardsPane', 'data-dms-cards']]) {
     assert.match(src, new RegExp(`new ${cls}\\(`));
     assert.match(src, new RegExp(`querySelector\\('\\[${hook}\\]'\\)`));
   }
-  assert.match(src, /this\._tables\.destroy\(\);\s*this\._trackers\.destroy\(\);\s*this\._waiting\.destroy\(\);\s*Hooks\.off\(ASKS_HOOK, this\._asksHook\);/);
-  assert.match(src, /const WIDE_TABS = \['encounters', 'cast', 'tables', 'trackers', 'waiting'\];/);
+  assert.match(src, /this\._tables\.destroy\(\);\s*this\._trackers\.destroy\(\);\s*this\._waiting\.destroy\(\);\s*this\._cards\.destroy\(\);\s*Hooks\.off\(ASKS_HOOK, this\._asksHook\);/);
+  assert.match(src, /const WIDE_TABS = \['encounters', 'cast', 'tables', 'trackers', 'waiting', 'cards'\];/);
   // The opening is the screen's own; no new motion is added.
-  assert.doesNotMatch(read('scripts/dm-tables.mjs') + read('scripts/dm-trackers.mjs') + read('scripts/dm-waiting.mjs'), /\.animate\(|@keyframes/);
+  assert.doesNotMatch(read('scripts/dm-tables.mjs') + read('scripts/dm-trackers.mjs') + read('scripts/dm-waiting.mjs') + read('scripts/dm-cards.mjs') + read('scripts/cards-tab.mjs'), /\.animate\(|@keyframes/);
 });
 
 test('a table rolls through Chronicle, posts a chat message, and a Director-only or for-me roll is whispered to the GMs', () => {
@@ -60,6 +60,7 @@ test('every string the new files ask for is in en.json', () => {
     Tables: ['scripts/dm-tables.mjs'],
     Trackers: ['scripts/dm-trackers.mjs', 'scripts/trackers-tab.mjs'],
     HomebrewAsk: ['scripts/dm-waiting.mjs', 'scripts/homebrew-asks.mjs'],
+    Decks: ['scripts/dm-cards.mjs', 'scripts/cards-tab.mjs'],
   };
   for (const [group, list] of Object.entries(files)) {
     for (const f of list) {
@@ -86,10 +87,10 @@ test('the stylesheet is loaded after the tokens and uses no literal colours', ()
   const css = read('styles/play-tools.css');
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   // Single-key shortcuts: none.
-  assert.doesNotMatch(read('scripts/dm-tables.mjs') + read('scripts/dm-waiting.mjs') + read('scripts/trackers-tab.mjs'), /keydown|keyup|accesskey/);
+  assert.doesNotMatch(read('scripts/dm-tables.mjs') + read('scripts/dm-waiting.mjs') + read('scripts/trackers-tab.mjs') + read('scripts/cards-tab.mjs') + read('scripts/dm-cards.mjs'), /keydown|keyup|accesskey/);
 });
 
-test('the Satchel\'s Trackers tab is last, named, and never shown to a GM', () => {
+test('the Satchel\'s Trackers and Cards tabs come last, named, and are never shown to a GM', () => {
   const src = read('scripts/_satchel.mjs');
-  assert.match(src, /SATCHEL_TABS = \['notebook', 'quests', 'stash', 'crafting', 'cutscenes', 'trackers'\]/);
+  assert.match(src, /SATCHEL_TABS = \['notebook', 'quests', 'stash', 'crafting', 'cutscenes', 'trackers', 'cards'\]/);
 });

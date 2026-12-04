@@ -4,7 +4,7 @@
  */
 
 /** The Satchel's tabs, in the order they are drawn. */
-export const SATCHEL_TABS = ['notebook', 'quests', 'stash', 'crafting', 'cutscenes', 'trackers'];
+export const SATCHEL_TABS = ['notebook', 'quests', 'stash', 'crafting', 'cutscenes', 'trackers', 'cards'];
 
 /** A known tab, or the notebook for anything else. */
 export function satchelTab(tab) {

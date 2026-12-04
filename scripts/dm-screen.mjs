@@ -15,7 +15,8 @@
  * (dm-cast.mjs) lists the scene's NPCs and Party (dm-party.mjs) shows the
  * shared stashes and the shops. Tables (dm-tables.mjs) rolls Chronicle's
  * rolling tables, Trackers (dm-trackers.mjs) shows the page trackers and
- * Waiting (dm-waiting.mjs) answers the Homebrew asks, with a count on its tab.
+ * Waiting (dm-waiting.mjs) answers the Homebrew asks, with a count on its tab,
+ * and Cards (dm-cards.mjs) draws and deals from Chronicle's card decks.
  */
 
 import { getSetting } from './settings.mjs';
@@ -28,6 +29,7 @@ import { PartyPane } from './dm-party.mjs';
 import { TablesPane } from './dm-tables.mjs';
 import { TrackersPane } from './dm-trackers.mjs';
 import { WaitingPane } from './dm-waiting.mjs';
+import { CardsPane } from './dm-cards.mjs';
 import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -119,6 +121,7 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     this._tables = new TablesPane(getApi);
     this._trackers = new TrackersPane(getApi);
     this._waiting = new WaitingPane();
+    this._cards = new CardsPane(getApi);
     this._asksHook = Hooks.on(ASKS_HOOK, () => this._badge());
     this._fx = { anims: [], nodes: [], raf: 0, playing: false, onKey: null };
   }
@@ -165,6 +168,8 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     if (trackers) this._trackers.mount(trackers);
     const waiting = root.querySelector('[data-dms-waiting-tab]');
     if (waiting) this._waiting.mount(waiting);
+    const cards = root.querySelector('[data-dms-cards]');
+    if (cards) this._cards.mount(cards);
     this._badge();
     if (options.isFirstRender && !this._error) this._playOpening(root);
     else this._refreshParty();
@@ -420,6 +425,7 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     this._tables.destroy();
     this._trackers.destroy();
     this._waiting.destroy();
+    this._cards.destroy();
     Hooks.off(ASKS_HOOK, this._asksHook);
     super._onClose?.(options);
   }
@@ -518,7 +524,7 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 }
 
-const WIDE_TABS = ['encounters', 'cast', 'tables', 'trackers', 'waiting'];
+const WIDE_TABS = ['encounters', 'cast', 'tables', 'trackers', 'waiting', 'cards'];
 
 function selectTab(root, tab) {
   const name = tab.dataset.tab;

@@ -26,6 +26,7 @@ import { craftingAvailable } from './crafting-relay.mjs';
 import { mountCraftingTab } from './crafting-tab.mjs';
 import { mountCutscenesTab } from './cutscene-tab.mjs';
 import { mountTrackersTab } from './trackers-tab.mjs';
+import { mountCardsTab } from './cards-tab.mjs';
 import { CHANGED_HOOK, cutscenesAvailable, rememberedShowings } from './cutscenes.mjs';
 
 const { ApplicationV2 } = foundry.applications.api;
@@ -104,6 +105,7 @@ class SatchelWindow extends ApplicationV2 {
     this._gmHook = null;
     this._cutscenes = null;
     this._trackers = null;
+    this._cards = null;
     this._scenesHook = null;
   }
 
@@ -147,6 +149,9 @@ class SatchelWindow extends ApplicationV2 {
     // The GM's trackers are in the DM Screen; the tab is for players.
     const trackers = this._root.querySelector('[data-satchel-tab="trackers"]');
     if (trackers) trackers.hidden = !showTrackersTab(game.user);
+    // Cards come the same way: the GM's are in the DM Screen.
+    const cards = this._root.querySelector('[data-satchel-tab="cards"]');
+    if (cards) cards.hidden = !showTrackersTab(game.user);
     this.show(this.tab);
   }
 
@@ -174,6 +179,7 @@ class SatchelWindow extends ApplicationV2 {
     else if (this.tab === 'crafting') this._showCrafting();
     else if (this.tab === 'cutscenes') this._showCutscenes();
     else if (this.tab === 'trackers') this._showTrackers();
+    else if (this.tab === 'cards') this._showCards();
   }
 
   _showNotebook(noteId) {
@@ -274,12 +280,23 @@ class SatchelWindow extends ApplicationV2 {
 
   _showTrackers() {
     this._closeTrackers();
+    this._closeCards();
     this._trackers = mountTrackersTab(this._panes.trackers);
   }
 
   _closeTrackers() {
     this._trackers?.destroy();
     this._trackers = null;
+  }
+
+  _showCards() {
+    this._closeCards();
+    this._cards = mountCardsTab(this._panes.cards);
+  }
+
+  _closeCards() {
+    this._cards?.destroy();
+    this._cards = null;
   }
 
   _closeCrafting() {
@@ -313,7 +330,7 @@ class SatchelWindow extends ApplicationV2 {
 
 /**
  * Open the Satchel, or bring it forward, on a tab.
- * @param {string} [tab] - notebook, quests, stash, crafting, cutscenes or trackers; the last one shown when left out
+ * @param {string} [tab] - notebook, quests, stash, crafting, cutscenes, trackers or cards; the last one shown when left out
  * @param {{noteId?: string, actor?: Actor}} [opts] - a note to show in the
  *   notebook; the hero whose crafting to show (a sheet's Crafting button)
  */

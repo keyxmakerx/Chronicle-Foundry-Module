@@ -118,8 +118,10 @@ test('Chronicle\'s live types are allowed through, and the relay and cards are r
   const api = read('scripts/api-client.mjs');
   assert.match(api, /'trackers\.',/);
   assert.match(api, /'homebrew\.',/);
+  assert.match(api, /'decks\.',/);
   const mod = read('scripts/module.mjs');
   assert.match(mod, /syncManager\.registerModule\(new TrackersRelay\(\)\);/);
   assert.match(mod, /syncManager\.registerModule\(new HomebrewAsks\(\)\);/);
-  assert.match(mod, /registerTrackers\(\);\s*registerHomebrewAsksChat\(\);/);
+  assert.match(mod, /syncManager\.registerModule\(new DecksRelay\(\)\);/);
+  assert.match(mod, /registerTrackers\(\);\s*registerDecks\(\);\s*registerHomebrewAsksChat\(\);/);
 });

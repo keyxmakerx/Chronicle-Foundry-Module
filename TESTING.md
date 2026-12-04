@@ -676,7 +676,7 @@ GM only. Needs a Chronicle that serves its DM Screen (Chronicle's own name for i
 
 GM only, owner's or a co-DM's key. Needs a Chronicle with page trackers, rolling tables and Homebrew asks, one page with trackers (a clock, a count, one Director-only, one shown to chosen players), a few tables (one Director only) and a Homebrew rule with an "Ask the Director" step; two player clients linked to Chronicle members.
 
-- [ ] The tab row ends **Tables**, **Trackers**, **Waiting**; opening any widens the right-hand panel and the opening animation is unchanged
+- [ ] The tab row ends **Tables**, **Trackers**, **Cards**, **Waiting**; opening any widens the right-hand panel and the opening animation is unchanged
 - [ ] **Tables**: **Find a table** narrows the list; each row shows its line count and, for the Director-only table, an amber **Director only**
 - [ ] **Roll** on a normal table: the result shows in **Last roll** ("shown to players") and a public chat message appears for everyone saying it was rolled in Chronicle; **Roll for me only** (eye button) posts the same only to the GM; a Director-only table's **Roll** is whispered to the GM too, and a player never sees it
 - [ ] **Roll again** rolls the same table the same way; with Chronicle unreachable a notice says no result came and the list stays
@@ -692,6 +692,23 @@ GM only, owner's or a co-DM's key. Needs a Chronicle with page trackers, rolling
 - [ ] It lists, from every page, exactly the trackers that player may see in Chronicle (everyone's, and the ones naming them), read-only, with no Director-only tracker; the Director's own view shows more
 - [ ] Change a tracker in Chronicle while the tab is open -> it updates by itself
 - [ ] A player not linked to a Chronicle member sees "Your GM hasn't linked you to Chronicle yet"; with the GM logged out the tab says "Trackers show while your GM is in the game", and fills in when the GM returns
+
+### Card decks: GM Screen Cards and Satchel Cards
+
+Needs Card decks switched on in Chronicle, a hero deck held by Mira's hero with a few cards (one "ask first", one with an effect on Stamina if that work has landed), an event deck, and the player clients from above.
+
+- [ ] GM Screen -> **Cards**: each deck shows how many cards are in the pile; decks picked for Chronicle's Card decks section come first; **Open the deck workshop in Chronicle** opens the workshop
+- [ ] **Draw** on the event deck -> a card appears under it with its name and words; **Deal** with Mira's hero chosen puts it in Mira's hand (check Chronicle); **To the table** lays it face up for everyone; **Put back** returns it to the pile
+- [ ] Draw six times without dealing -> the sixth says at most five can be shown, under the deck, and nothing else changes
+- [ ] With Card decks switched off in Chronicle the tab says so, with no error styling
+- [ ] As Mira: the Satchel has a **Cards** tab (the GM's Satchel has none). Her hero's hand shows, face-down cards as backs with **Turn over**
+- [ ] **Turn over** shows the face to Mira only: Brannoc's player sees a count, not the face
+- [ ] **Play** on a normal card moves it as the deck's rule says; if it has an effect, the hero's sheet in Foundry changes within a few seconds through the normal sync
+- [ ] **Ask to play** on the ask-first card -> the card shows "Waiting for the Director", and the GM's **Waiting** tab gets the ask; Yes plays it, No returns it to the hand
+- [ ] **Show the table** on a face-up card -> other players who may see that deck can now see its face
+- [ ] **Draw a card** on a deck open to Mira -> one card arrives in her hand and "draws left" goes down; with none left the button's message says so under the deck
+- [ ] Change anything in Chronicle while the tab is open -> it updates by itself
+- [ ] Mira unlinked, or no GM logged in: the same "not linked" and "waiting for the GM" states as the Trackers tab
 
 ### Tracker ribbon
 

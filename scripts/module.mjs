@@ -61,6 +61,7 @@ import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
+import { DecksRelay, registerDecks } from './decks-relay.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { removedFolder } from './_set-aside.mjs';
@@ -224,6 +225,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
   syncManager.registerModule(new TrackersRelay());
+  syncManager.registerModule(new DecksRelay());
   syncManager.registerModule(new HomebrewAsks());
 
   // Create UI first so it's always available, even if start() fails.
@@ -298,6 +300,7 @@ Hooks.once('ready', async () => {
     // Players' Trackers tab asks the active GM's client, which reads the
     // board for their own member; asks for the Director get a GM-only card.
     registerTrackers();
+    registerDecks();
     registerHomebrewAsksChat();
   } catch (err) {
     console.warn('Chronicle Sync | Trackers and asks unavailable', err);
