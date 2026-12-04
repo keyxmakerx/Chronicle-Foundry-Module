@@ -171,3 +171,12 @@ test('putting the jot tab away stops its notes frame', () => {
   const src = read('scripts/player-notebook.mjs');
   assert.match(src, /jotHost\?\.destroy\(\);\n {4}jotHost = null;/);
 });
+
+test('the jot notes are a small icon, and their drag follows the pointer without easing', () => {
+  const src = read('scripts/player-notebook.mjs');
+  assert.doesNotMatch(src, /tab\.append\(icon, `/);
+  assert.match(src, /tab\.setAttribute\('aria-label', t\('JotsTitle'\)\)/);
+  assert.match(src, /if \(!frame\) frame = requestAnimationFrame\(paint\)/);
+  const css = read('styles/chronicle-sync.css');
+  assert.match(css, /body\.chronicle-jot-dragging \.chronicle-jot-tab,\nbody\.chronicle-jot-dragging \.chronicle-jot-panel \{\n {2}transition: none !important;/);
+});

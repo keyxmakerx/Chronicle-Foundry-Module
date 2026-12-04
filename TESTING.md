@@ -810,9 +810,9 @@ Needs Chronicle's crafting addon on, a character linked to an actor, and a playe
 Needs a synced calendar, the trackers setup above, a GM and a linked player (Mira) on two browsers, and two scenes.
 
 - [ ] Both GM and Mira see a **Widgets drawer** button in the Chronicle tools; a world not connected to Chronicle shows none
-- [ ] Click it -> a drawer opens beside the tools with Calendar, Tracker ribbon and Jot tab (the GM's has no Jot tab; with calendar sync off there is no Calendar tile). Click it again, the X, or press Escape -> it closes. Escape while typing in a chat box or the jot panel does not close it
+- [ ] Click it -> a drawer opens beside the tools with Calendar, Tracker ribbon and Jot notes (the GM's has no Jot notes; with calendar sync off there is no Calendar tile). Click it again, the X, or press Escape -> it closes. Escape while typing in a chat box or the jot panel does not close it
 - [ ] Drag the Tracker ribbon tile onto the bottom left of the table -> the ribbon appears there, full size, and the tile shows a coloured left edge. The other browser is not changed
-- [ ] Drag Calendar to the top right -> the strip appears there; with the Sky Clock look, the globe goes to the top right corner. Drag the Jot tab (Mira) to the middle -> the tab moves there
+- [ ] Drag Calendar to the top right -> the strip appears there; with the Sky Clock look, the globe goes to the top right corner. Drag Jot notes (Mira) to the middle -> the pen icon moves there
 - [ ] With the drawer open, each placed widget wears a small x; clicking it puts the widget away, and **Put on table** in the drawer brings it back where it was. Close the drawer -> the x marks go
 - [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
 - [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window
@@ -860,8 +860,9 @@ Needs Chronicle's Cut scenes add-on on with one saved scene (Chronicle → the c
 - [ ] A player's **Stash** tab shows their character's Stashes window (move, history, report a problem); a player with no Chronicle character, and the GM, see a line saying where to look instead
 - [ ] First use: **Connect to Chronicle** opens Chronicle's Allow window; **Allow** closes it and the player's own Journal appears in the frame
 - [ ] A player whose Foundry user is not matched to a Chronicle member sees the "hasn't matched your Foundry login" message; one who allows with a different Chronicle account sees the "isn't the one your GM matched" message
-- [ ] Open a Chronicle-linked journal, then the Jot notes tab -> the jots follow the page in view; opening another linked journal moves them
-- [ ] Drag the Jot notes tab somewhere else -> it moves and stays closed or open as it was; a plain click still opens and closes it. Drag the open panel by the slim bar on its top edge -> it moves, even across the notebook window; the X closes it. Reload Foundry -> both are where you left them
+- [ ] Jot notes is a round pen icon near the bottom right. Drag it quickly in circles -> it stays under the pointer with no trailing; release and reload -> it is where you left it. A plain click opens and closes the notes, and the icon is filled while they are open. Dragging the notes panel by its bar also keeps up with the pointer
+- [ ] Open a Chronicle-linked journal, then the Jot notes icon -> the jots follow the page in view; opening another linked journal moves them
+- [ ] Drag the Jot notes icon somewhere else -> it moves and stays closed or open as it was; a plain click still opens and closes it. Drag the open panel by the slim bar on its top edge -> it moves, even across the notebook window; the X closes it. Reload Foundry -> both are where you left them
 - [ ] Disconnect the player in Chronicle -> the frame shows "no longer accepts this connection" with a Connect button
 - [ ] The old "Chronicle Notes" journal folder, if the world had one, is moved into "Chronicle: removed" on the GM's world load and nothing in it is deleted
 
