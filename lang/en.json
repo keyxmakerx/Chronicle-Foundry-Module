@@ -1213,6 +1213,8 @@
       "TakeOverBody": "Someone else is levelling {actor} up. If you take over, theirs is stopped and nothing it had open is saved.",
       "TakeOver": "Take over",
       "Wait": "Wait",
+      "Bar": "{name} is being levelled up in Chronicle. Class and level are locked here until it is finished or cancelled.",
+      "Locked": "This hero is being levelled up in Chronicle, so its class and level are locked here for now.",
       "TakeOverFailed": "Could not take over: someone else still holds this level-up. Try again.",
       "Refused": "You cannot level this hero up.",
       "Unreachable": "Chronicle did not answer, so the level-up was not started. Try again once the connection is back.",

@@ -389,6 +389,8 @@ Needs a hero that already has its class item on the Foundry sheet, a GM logged i
 - [ ] Open the window, then close the browser tab -> after about 2 minutes the other side can take the hold
 - [ ] Stop Chronicle, then press Update -> "Chronicle did not answer", no window opens
 - [ ] Older Chronicle without the hold (404): Update still opens the window
+- [ ] With a level-up open in Chronicle on a hero, open that hero's sheet in Foundry -> a bar says it is being levelled up in Chronicle; try to change the class item's level -> refused with a notice. Broken: the change goes through, or the bar never shows
+- [ ] As the GM, press **Take over** in that bar -> the bar goes and the class level can change; Chronicle's level-up no longer holds
 
 ### Skills, languages, perks and bought traits (Draw Steel)
 Update Chronicle Sync in every world before installing the Draw Steel package that maps these fields: an older module writes them wrongly.

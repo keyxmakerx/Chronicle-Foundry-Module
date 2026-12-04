@@ -9,13 +9,13 @@
  * takes one only from a GM, addressed to it.
  */
 
-import { FLAG_SCOPE } from './constants.mjs';
+import { APPLY_OPTION, FLAG_SCOPE } from './constants.mjs';
 import { findLinked } from './_link-fence.mjs';
 import { getUserMappings } from './settings.mjs';
 import { SOCKET_CHANNEL } from './stash-sync.mjs';
 import { PendingRequests, chronicleUserFor, isAnsweringGM } from './_stash-relay.mjs';
 import { makeAskLimiter } from './_quest-relay.mjs';
-import { HOLD_MESSAGE, HEARTBEAT_MS, holdOutcome, planHoldCall, sanitizeHoldRequest } from './_level-up-hold.mjs';
+import { HOLD_MESSAGE, HEARTBEAT_MS, guardsClassWrite, holdBar, holdOutcome, planHoldCall, sanitizeHoldRequest } from './_level-up-hold.mjs';
 
 const askLimit = makeAskLimiter();
 const pending = new PendingRequests({ timeoutMs: 10000 });
@@ -147,4 +147,73 @@ export async function takeHold(characterId, { takeover = false, isOpen, onLost }
     }
   }, HEARTBEAT_MS);
   return { ok: true, outcome: first, stop };
+}
+
+/** The last answer about each hero, by Chronicle page id: `{state, at}`. */
+const seen = new Map();
+
+const LINE = 'chronicle-hold-bar';
+
+/** Ask whether Chronicle holds this hero and remember the answer. Returns whether the bar changed. */
+async function refreshHold(actor) {
+  const id = actor?.getFlag?.(FLAG_SCOPE, 'entityId');
+  if (!id) return false;
+  const before = !!holdBar(seen.get(id), Date.now());
+  const res = await holdRequest({ action: 'status', characterId: id });
+  if (holdOutcome(res) === 'absent' || holdOutcome(res) === 'unreachable') seen.delete(id);
+  else seen.set(id, { state: res.body, at: Date.now() });
+  return before !== !!holdBar(seen.get(id), Date.now());
+}
+
+/**
+ * While Chronicle holds a hero's level-up, a class's name or level cannot be
+ * changed here, and the sheet says why (GM: with a Take over button). The
+ * answer is read when a sheet draws, so one older than a minute guards nothing.
+ * Called once at ready, on every client.
+ */
+export function registerHoldGuard() {
+  Hooks.on('preUpdateItem', (item, changes, options, userId) => {
+    if (userId !== game.user.id || options?.[APPLY_OPTION]) return true;
+    const actor = item?.parent;
+    const id = actor?.getFlag?.(FLAG_SCOPE, 'entityId');
+    if (!id || !holdBar(seen.get(id), Date.now())) return true;
+    if (!guardsClassWrite(item, changes, [])) return true;
+    ui.notifications?.warn(t('Locked'));
+    return false;
+  });
+  const onRender = (app, html) => {
+    const actor = app?.actor ?? app?.document;
+    const root = html instanceof HTMLElement ? html : html?.[0];
+    if (!actor || !root || !actor.isOwner) return;
+    const id = actor.getFlag?.(FLAG_SCOPE, 'entityId');
+    if (!id) return;
+    root.querySelector(`.${LINE}`)?.remove();
+    const bar = holdBar(seen.get(id), Date.now());
+    if (!bar) {
+      // Ask again; a sheet draws once more only if the answer changed.
+      refreshHold(actor).then((changed) => { if (changed) app.render?.({ force: true }); }).catch(() => {});
+      return;
+    }
+    const line = document.createElement('div');
+    line.className = `${LINE} chronicle-finish-hero`;
+    const text = document.createElement('span');
+    text.textContent = game.i18n.format('CHRONICLE.LevelUpHold.Bar', { name: actor.name });
+    line.append(text);
+    if (game.user.isGM) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = t('TakeOver');
+      button.addEventListener('click', async (event) => {
+        event.preventDefault();
+        const res = await holdRequest({ action: 'release', characterId: id });
+        seen.delete(id);
+        if (holdOutcome(res) === 'unreachable') ui.notifications?.warn(t('Unreachable'));
+        app.render?.({ force: true });
+      });
+      line.append(button);
+    }
+    (root.querySelector('.window-content') ?? root).prepend(line);
+  };
+  Hooks.on('renderActorSheet', onRender);
+  Hooks.on('renderActorSheetV2', onRender);
 }

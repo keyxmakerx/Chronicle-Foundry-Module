@@ -47,3 +47,28 @@ test('an answer reads as one of a few outcomes', () => {
 test('the heartbeat is well inside the hold', () => {
   assert.ok(HEARTBEAT_MS <= 30000);
 });
+
+import { holdBar, guardsClassWrite, HOLD_FRESH_MS } from '../scripts/_level-up-hold.mjs';
+
+test('the bar shows only while the other side holds the hero', () => {
+  const now = 1000000;
+  const held = { held: true, mine: false, side: 'chronicle', userId: 'u2' };
+  assert.deepEqual(holdBar({ state: held, at: now - 1000 }, now), { side: 'chronicle' });
+  assert.equal(holdBar({ state: { ...held, mine: true }, at: now }, now), null, 'my own hold');
+  assert.equal(holdBar({ state: { ...held, side: 'foundry' }, at: now }, now), null, 'held from Foundry: this side already knows');
+  assert.equal(holdBar({ state: { held: false }, at: now }, now), null);
+  assert.equal(holdBar({ state: held, at: now - HOLD_FRESH_MS - 1 }, now), null, 'a stale answer guards nothing');
+  assert.equal(holdBar(null, now), null);
+});
+
+test('a class write is guarded when it changes the class or its level', () => {
+  const cls = { type: 'class', name: 'Fury' };
+  assert.equal(guardsClassWrite(cls, { system: { level: 3 } }, []), true);
+  assert.equal(guardsClassWrite(cls, { system: { levels: 3 } }, []), true);
+  assert.equal(guardsClassWrite(cls, { 'system.level': 3 }, []), true);
+  assert.equal(guardsClassWrite(cls, { name: 'Censor' }, []), true);
+  assert.equal(guardsClassWrite(cls, { img: 'x.webp' }, []), false);
+  assert.equal(guardsClassWrite({ type: 'kit' }, { system: { level: 3 } }, []), false);
+  assert.equal(guardsClassWrite(cls, { system: { level: 3 } }, [{ key: 'level', foundry_item_fields: { level: 'system.rank' } }]), true);
+  assert.equal(guardsClassWrite(cls, { system: { rank: 2 } }, [{ key: 'level', foundry_item_fields: { level: 'system.rank' } }]), true);
+});

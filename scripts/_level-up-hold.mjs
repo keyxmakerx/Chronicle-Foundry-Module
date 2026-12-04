@@ -79,3 +79,43 @@ export function holdOutcome(res) {
   if (status >= 200 && status < 300) return res.body?.held === true ? (res.body.mine ? 'mine' : 'other') : 'free';
   return 'unreachable';
 }
+
+/** How long a status answer guards writes before it must be asked again. */
+export const HOLD_FRESH_MS = 60000;
+
+/**
+ * The bar for a hero another side is levelling up: `{side}` while a fresh
+ * answer says Chronicle holds it, else null (this side's own hold, a hold from
+ * Foundry, a free hero or a stale answer show no bar).
+ * @param {{state: any, at: number}|null} entry
+ * @param {number} now
+ */
+export function holdBar(entry, now) {
+  if (!entry || !entry.state || now - entry.at > HOLD_FRESH_MS) return null;
+  const s = entry.state;
+  if (s.held !== true || s.mine === true || s.side !== 'chronicle') return null;
+  return { side: s.side };
+}
+
+const flat = (obj, prefix = '', out = {}) => {
+  for (const [k, v] of Object.entries(obj || {})) {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) flat(v, key, out);
+    else out[key] = v;
+  }
+  return out;
+};
+
+/**
+ * Whether an item update changes what a level-up changes: a class item's name
+ * or level (the mapped level path, else `system.levels` / `system.level`).
+ * @param {{type?: string}} item
+ * @param {object} changes
+ * @param {Array<object>} fieldDefs
+ */
+export function guardsClassWrite(item, changes, fieldDefs) {
+  if (item?.type !== 'class') return false;
+  const mapped = (fieldDefs || []).find((d) => d?.key === 'level')?.foundry_item_fields?.level;
+  const paths = new Set(['name', 'system.levels', 'system.level', ...(mapped ? [mapped] : [])]);
+  return Object.keys(flat(changes)).some((k) => paths.has(k));
+}
