@@ -38,6 +38,8 @@ export const LIST_SEEDED_FLAG = 'listSeeded';
 /** A field holding what a hero bought from the entry its step names ("ancestry" → "ancestry_choices_json"). */
 export const CHOICES_SUFFIX = '_choices_json';
 
+const DSID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
 /** The one item type a field maps, or null. */
@@ -217,6 +219,8 @@ export function madeListItem({ field, name, listed, entry, mentionId, known }) {
     if (outKey === 'name' || typeof path !== 'string' || !path.startsWith('system.')) continue;
     const v = listed?.[outKey];
     if (v == null || (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean')) continue;
+    // The system refuses a malformed id, which would fail the whole field.
+    if (outKey === 'dsid' && !(typeof v === 'string' && DSID.test(v))) continue;
     if (outKey === 'echelon') {
       const n = echelonNumber(v);
       if (n !== null) setPath(system, path.slice('system.'.length), n);

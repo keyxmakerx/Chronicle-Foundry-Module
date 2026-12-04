@@ -9,7 +9,7 @@
  * `_creature-abilities.mjs` already writes. `tiers` (Foundry's own nested
  * effect list) is never written into the power roll's effects, since its
  * shape is not Chronicle's to invent; an ability without it simply has no
- * tier effects, and text that has no safe home goes into the description.
+ * tier effects, and a spend block's text joins the text below the roll.
  * Text still holding GM-only content is left out.
  */
 import { hasClearSecrets } from './_gm-secrets.mjs';
@@ -21,6 +21,7 @@ const CHARACTERISTICS = ['might', 'agility', 'reason', 'intuition', 'presence'];
 const DISTANCE_TYPES = ['melee', 'ranged', 'meleeRanged', 'burst', 'aura', 'cube', 'line', 'wall', 'self', 'special'];
 const TARGET_TYPES = ['self', 'creature', 'enemy', 'ally', 'object', 'creatureObject', 'enemyObject', 'selfAlly', 'selfOrAlly', 'special'];
 const FORMULA = /^[\w@. +\-*/()]{1,40}$/;
+const DICE = /\d*d\d/i;
 const KEY = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -113,7 +114,8 @@ export function listAbilitySystem(listed, { known = {}, html }) {
     out.distance = { type: dType };
     for (const [src, key] of [['distance', 'primary'], ['distanceSecondary', 'secondary']]) {
       const v = typeof listed[src] === 'number' ? String(listed[src]) : listed[src];
-      if (typeof v === 'string' && FORMULA.test(v.trim())) out.distance[key] = v.trim();
+      // The system's distance is a deterministic formula, so no dice.
+      if (typeof v === 'string' && FORMULA.test(v.trim()) && !DICE.test(v)) out.distance[key] = v.trim();
     }
   }
   const tType = pick(listed.targetType, TARGET_TYPES);
@@ -127,8 +129,9 @@ export function listAbilitySystem(listed, { known = {}, html }) {
   }
 
   // Plain text blocks go where the system keeps them (the shape creature
-  // abilities write); a spend block or any other kind has a shape of its own,
-  // so its words go in the description instead.
+  // abilities write). A spend block or any other kind has a shape of its own,
+  // so its words join the text below the roll, led by its spend; an ability
+  // has no description field to hold them.
   const above = [];
   const below = [];
   const aside = [];
@@ -144,9 +147,9 @@ export function listAbilitySystem(listed, { known = {}, html }) {
     }
   }
   const special = {};
+  below.push(...aside);
   if (above.length) special.before0000000000 = { _id: 'before0000000000', type: 'base', before: true, name: '', img: null, sort: 0, description: above.join('') };
   if (below.length) special.after00000000000 = { _id: 'after00000000000', type: 'base', before: false, name: '', img: null, sort: 1, description: below.join('') };
   if (Object.keys(special).length) out.effects = special;
-  if (aside.length) out.description = { value: aside.join('') };
   return out;
 }

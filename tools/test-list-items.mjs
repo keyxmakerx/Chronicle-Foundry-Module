@@ -226,3 +226,9 @@ test('a list a push sent is recorded, so a perk the GM removes after making the 
   assert.equal(sentListRecord({ fields: [PERKS], sent: { hp: 5 }, applied: null, seeded: null }), null);
   assert.equal(sentListRecord({ fields: [PERKS], sent: { perks_json: '[{' }, applied: null, seeded: null }), null);
 });
+
+test('a made item keeps a dsid only in the system form', () => {
+  const field = { key: 'titles_json', foundry_item_type: ['title'], foundry_item_fields: { name: 'name', dsid: 'system._dsid' } };
+  assert.equal(madeListItem({ field, name: 'A', listed: { name: 'A', dsid: 'ancient-loremaster' } }).system._dsid, 'ancient-loremaster');
+  assert.equal(madeListItem({ field, name: 'B', listed: { name: 'B', dsid: 'Not a dsid!' } }).system, undefined);
+});

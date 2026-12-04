@@ -86,8 +86,9 @@ test('rules text goes in the shape creature abilities use; tiers and spends are 
   ]);
   assert.match(item.system.effects.before0000000000.description, /You vanish\./);
   assert.match(item.system.effects.after00000000000.description, /You turn hidden\./);
-  assert.match(item.system.description.value, /Spend 1/);
-  assert.match(item.system.description.value, /Deal 2 more\./);
+  // Draw Steel abilities have no description field, so spend text joins the block below the roll.
+  assert.equal(item.system.description, undefined);
+  assert.match(item.system.effects.after00000000000.description, /Spend 1.*Deal 2 more\./s);
   // Older Foundry versions sent effectBefore and effectAfter.
   const old = made({ name: 'Old', effectBefore: 'Before text', effectAfter: 'After text' });
   assert.equal(Object.keys(old.system.effects).length, 2);
@@ -189,4 +190,10 @@ test('the push is unchanged: abilities still go to Chronicle as full objects, he
   // A push that sends the objects records their names.
   const rec = sentListRecord({ fields: [ABILITIES], sent: { abilities_json: JSON.stringify(sent) }, applied: null, seeded: null });
   assert.deepEqual(rec.applied, { abilities_json: ['Strike', 'Made'] });
+});
+
+test('a distance with dice is left out, since the system wants a fixed formula', async () => {
+  const { listAbilitySystem } = await import('../scripts/_list-ability.mjs');
+  const sys = listAbilitySystem({ distanceType: 'ranged', distance: '2d6', distanceSecondary: '5' }, { html: (t) => t });
+  assert.deepEqual(sys.distance, { type: 'ranged', secondary: '5' });
 });
