@@ -9,7 +9,11 @@
  * projection, `type` "json"/"string" for a serialized string vs raw array).
  * Collection fields are read-only in the Foundry update path; the single-item
  * identity ones (ancestry, culture, career, kit) are applied separately as item
- * swaps (`identityFields`, `_identity-item-plan.mjs`).
+ * swaps (`identityFields`, `_identity-item-plan.mjs`), and the list ones marked
+ * `foundry_writable: true` (perks, bought traits) as added items
+ * (`listItemFields`, `_list-items.mjs`). A scalar with `foundry_format: "set"`
+ * (skills, languages) is written as a set of keys (`setFields`,
+ * `_set-fields.mjs`), never as Chronicle's text.
  *
  * Every extracted value passes through `normalizeFoundryValue` so live Foundry
  * structures `JSON.stringify` can't serialize (Sets, Collections of
@@ -19,6 +23,8 @@
 import { touchedScalarKeys, ITEMS_CHANGED } from '../_actor-field-diff.mjs';
 import { identityFieldDefs } from '../_identity-item-plan.mjs';
 import { clearableGmFields, pageGmOnlyKeys } from '../_gm-field-clear.mjs';
+import { setFieldDefs } from '../_set-fields.mjs';
+import { listItemFieldDefs, namesForField } from '../_list-items.mjs';
 
 /**
  * Create a generic adapter instance by fetching field definitions from the API.
@@ -52,8 +58,9 @@ export async function createGenericAdapter(api, chronicleSystemId) {
   }
 
   // Only scalar (foundry_path) fields go through actor.update; collection
-  // fields are excluded here (identity ones are swapped as items instead).
-  const writableFields = mappedFields.filter((f) => f.foundry_path && f.foundry_writable !== false);
+  // fields are excluded here (identity ones are swapped as items instead),
+  // and so are set fields, whose text Foundry would store as one odd key.
+  const writableFields = mappedFields.filter((f) => f.foundry_path && f.foundry_writable !== false && !f.foundry_format);
   const identity = identityFieldDefs(mappedFields);
 
   console.debug(
@@ -74,7 +81,13 @@ export async function createGenericAdapter(api, chronicleSystemId) {
     /** Single-item collection fields Chronicle may change on the sheet (ancestry, culture, career, kit). */
     identityFields: identity,
 
-    /** Item types a single-item field reads; a change to one is pushed (see ITEMS_CHANGED). */
+    /** Scalar fields Chronicle writes as a set of the system's keys (skills, languages). */
+    setFields: setFieldDefs(mappedFields),
+
+    /** List collection fields Chronicle writes as added items (perks, bought traits). */
+    listItemFields: listItemFieldDefs(mappedFields),
+
+    /** Item types a single-item or written list field reads; a change to one is pushed (see ITEMS_CHANGED). */
     itemFieldTypes: singleItemTypes(mappedFields),
 
     /** Character entity type slug from the manifest. */
@@ -259,14 +272,18 @@ function itemTypesOf(field) {
 }
 
 /**
- * The item types the single-item collection fields read.
+ * The item types the single-item collection fields read, and the list fields
+ * Chronicle writes as items: a change to one of those is pushed straight away,
+ * so a perk the GM removes in Foundry leaves Chronicle before a pull could
+ * bring it back.
  * @param {Array<object>} fields
  * @returns {Set<string>}
  */
 export function singleItemTypes(fields) {
   const out = new Set();
+  const written = new Set(listItemFieldDefs(fields));
   for (const f of fields ?? []) {
-    if (!f?.foundry_collection || !f.foundry_item_single) continue;
+    if (!f?.foundry_collection || (!f.foundry_item_single && !written.has(f))) continue;
     const types = Array.isArray(f.foundry_item_type) ? f.foundry_item_type : [f.foundry_item_type];
     for (const t of types) if (typeof t === 'string' && t) out.add(t);
   }
@@ -316,6 +333,12 @@ export function extractCollectionField(actor, field) {
         ? field.foundry_item_type
         : [field.foundry_item_type];
       contents = contents.filter((it) => it && types.includes(it.type));
+    }
+
+    // A list of names (the traits a hero bought), as Chronicle keeps it.
+    if (field.foundry_format === 'names' && !field.foundry_item_single) {
+      const names = namesForField(contents, field);
+      return wantJson ? JSON.stringify(names) : names;
     }
 
     const proj = field.foundry_item_fields && typeof field.foundry_item_fields === 'object'

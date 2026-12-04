@@ -33,15 +33,18 @@ import { collapseChanges } from './_change-feed.mjs';
 import { planActorApply } from './_actor-apply-plan.mjs';
 import { planIdentityItems, identityFieldTypes, identityPicks } from './_identity-item-plan.mjs';
 import { applyIdentityPlan, applyEntryRefresh, journalMentions } from './_identity-item-apply.mjs';
-import { planEntryRefresh, effectPathsChange } from './_campaign-entry-item.mjs';
+import { planEntryRefresh, effectPathsChange, findEntry } from './_campaign-entry-item.mjs';
 import { planEntryAbilities } from './_entry-abilities.mjs';
+import { planSetFields } from './_set-fields.mjs';
+import { planListItems, LIST_APPLIED_FLAG, CHOICES_SUFFIX } from './_list-items.mjs';
+import { applyListItems } from './_list-items-apply.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, ownsCharacter } from './_change-author.mjs';
 import { ASK, askModel, sameName } from './_player-asks.mjs';
 import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices } from './_player-picks-held.mjs';
 import { getPlayerAsks, playerName } from './player-asks.mjs';
 import { planLayerEffects, layeredFieldKeys, storedLayers, LAYER_FLAG } from './_layer-effects.mjs';
 import { bringsInActor } from './_actor-catch-up.mjs';
-import { planGmFieldClear, holdsGmFieldText } from './_gm-field-clear.mjs';
+import { planGmFieldClear, holdsGmFieldText, pageGmOnlyKeys } from './_gm-field-clear.mjs';
 import { GmNotesView } from './gm-notes-view.mjs';
 import { usersWithHero, planPlayerHeroes, memberClaims, assignsCharacter } from './_player-hero.mjs';
 import { memberKey } from './_member-mapping.mjs';
@@ -1041,6 +1044,46 @@ export class ActorSync {
   }
 
   /**
+   * Drop the list fields Chronicle writes as items (perks, bought traits)
+   * from a push until sync has applied Chronicle's list to this actor once.
+   * Before that the actor may lack names Chronicle holds, such as a hero
+   * built in Chronicle, and sending its list would erase them there.
+   * @param {Actor} actor
+   * @param {object|null} fields
+   * @returns {object|null}
+   * @private
+   */
+  _withoutUnappliedLists(actor, fields) {
+    if (!fields) return fields;
+    const lists = this._adapter?.listItemFields ?? [];
+    if (!lists.length) return fields;
+    const applied = actor.getFlag?.(FLAG_SCOPE, LIST_APPLIED_FLAG) ?? {};
+    const out = { ...fields };
+    for (const def of lists) if (def.key in out && !Array.isArray(applied?.[def.key])) delete out[def.key];
+    return out;
+  }
+
+  /**
+   * The set writes (skills, languages) a hero page needs: Chronicle's names
+   * as the system's keys, only where the stored set differs.
+   * @param {object} entity
+   * @param {Actor|null} actor - null for an actor not made yet
+   * @returns {object} dot-path changes, possibly empty
+   * @private
+   */
+  _setFieldChanges(entity, actor) {
+    const fields = this._adapter?.setFields ?? [];
+    if (!fields.length) return {};
+    try {
+      const choicesFor = (path) => foundry.utils.getProperty(globalThis.CONFIG ?? {}, path) ?? null;
+      return planSetFields({ fields, fieldsData: entity?.fields_data, actor, choicesFor, hidden: pageGmOnlyKeys(entity) });
+    } catch (err) {
+      console.warn(`Chronicle: could not read the skills and languages of "${entity?.name ?? entity?.id}"`, err);
+      return {};
+    }
+  }
+
+  /**
    * Clean up hooks on destroy.
    */
   destroy() {
@@ -1118,6 +1161,9 @@ export class ActorSync {
           if (key === 'name') continue; // Already set above.
           _setNestedValue(actorData, key, value);
         }
+        for (const [key, value] of Object.entries(this._setFieldChanges(entity, null))) {
+          _setNestedValue(actorData, key, value);
+        }
       }
 
       for (const [path, value] of Object.entries(await this._picturePlan(entity, null))) {
@@ -1127,6 +1173,7 @@ export class ActorSync {
       const actor = await Actor.create(actorData, applyOptions());
       if (!asNpc) {
         await this._applyIdentityItems(actor, entity);
+        await this._applyListItems(actor, entity);
         await this._recordClassPick(actor, entity);
         await this._syncLayers(actor, entity.id);
       }
@@ -1339,6 +1386,59 @@ export class ActorSync {
   }
 
   /**
+   * Add the perks and bought traits Chronicle named since the last apply as
+   * items, and take away the ones sync added that Chronicle dropped. A field
+   * with a Foundry item change still waiting to push is left for the next
+   * pull: the incoming list predates it. The writes carry the apply options
+   * so the item hooks do not push them back; a failure is one notice.
+   * @param {Actor} actor
+   * @param {object} entity
+   * @private
+   */
+  async _applyListItems(actor, entity) {
+    const fields = this._adapter?.listItemFields ?? [];
+    if (!game.user?.isGM || !fields.length) return;
+    try {
+      const items = actor.items?.contents ?? Array.from(actor.items ?? []);
+      const applied = actor.getFlag?.(FLAG_SCOPE, LIST_APPLIED_FLAG) ?? null;
+      const busyTypes = new Set();
+      for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id)]) {
+        for (const type of Object.keys(local?.[ITEMS_CHANGED] ?? {})) busyTypes.add(type);
+      }
+      const data = entity?.fields_data ?? {};
+      const { steps, record } = planListItems({ items, fields, fieldsData: data, applied, hidden: pageGmOnlyKeys(entity), busyTypes });
+      // A bought trait no Foundry item matches is made from the entry the
+      // hero bought it from (an ancestry's own list), read only when needed.
+      const steppedKeys = steps.filter((s) => s.add.length).map((s) => s.fieldKey);
+      const stepKeys = steppedKeys.filter((k) => k.endsWith(CHOICES_SUFFIX)).map((k) => k.slice(0, -CHOICES_SUFFIX.length));
+      const entries = stepKeys.length ? await this._campaignEntries(stepKeys) : {};
+      const entryByField = {};
+      for (const key of steppedKeys) {
+        const step = key.endsWith(CHOICES_SUFFIX) ? key.slice(0, -CHOICES_SUFFIX.length) : null;
+        entryByField[key] = step ? findEntry(entries[step], data[step]) : null;
+      }
+      const { failed } = steps.length
+        ? await applyListItems(actor, steps, game, {
+          fieldsByKey: Object.fromEntries(fields.map((f) => [f.key, f])), fieldsData: data, entryByField, mentionId: journalMentions(game),
+        })
+        : { failed: [] };
+      // A failed field keeps its older record, so the next apply tries again.
+      const next = { ...(applied ?? {}) };
+      for (const [key, names] of Object.entries(record)) if (!failed.includes(key)) next[key] = names;
+      if (JSON.stringify(next) !== JSON.stringify(applied ?? {})) await this._setActorFlag(actor, LIST_APPLIED_FLAG, next);
+      if (failed.length) {
+        ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ListItemFailed', {
+          actor: noticeText(actor.name),
+          fields: noticeText(failed.join(', ')),
+        }));
+      }
+    } catch (err) {
+      console.error(`Chronicle: list items failed for "${actor.name}"`, err);
+      ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ListItemFailed', { actor: noticeText(actor.name), fields: '' }));
+    }
+  }
+
+  /**
    * Bring the items sync made from campaign entries up to date with those
    * entries, for one field or all. An entry edit changes no hero's page, so
    * Chronicle announces it (`system_entry.changed`) and connect calls this
@@ -1455,6 +1555,7 @@ export class ActorSync {
         update: npc ? (entity.name ? { name: entity.name } : {}) : this._adapter.fromChronicleFields(entity),
         actor,
       });
+      if (!npc) Object.assign(changes, this._setFieldChanges(entity, actor));
       // A field with a local edit still waiting in the push debounce, or
       // being pushed, keeps that edit: the incoming value predates it.
       for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id)]) {
@@ -1480,6 +1581,8 @@ export class ActorSync {
       if (!npc) {
         if (!holds()) return true;
         await this._applyIdentityItems(actor, entity);
+        if (!holds()) return true;
+        await this._applyListItems(actor, entity);
         if (!holds()) return true;
         await this._recordClassPick(actor, entity);
         if (!holds()) return true;
@@ -1926,9 +2029,9 @@ export class ActorSync {
 
       // Only the mapped fields this burst touched. Without an adapter helper
       // fall back to the full set, but only when system data changed.
-      const fields = this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
+      const fields = this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
         ? this._adapter.toChronicleFieldsChanged(actor, change)
-        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null));
+        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null)));
 
       // A player's change is judged by Chronicle as that player: the keys
       // it will not take come back as `held` and stay as the player made
@@ -2641,7 +2744,7 @@ export class ActorSync {
       await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
       return true;
     }
-    await this._putFieldsMerged(entityId, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)), null, actor);
+    await this._putFieldsMerged(entityId, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor))), null, actor);
     if (await this._pushPictures(actor, entityId)) await this._refreshChronicleVersion(actor, entityId);
     await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
     console.debug(`Chronicle: Re-pushed actor "${actor.name}" → entity ${entityId}`);
