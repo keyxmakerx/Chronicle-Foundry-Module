@@ -27,6 +27,7 @@ import { parseNames } from './_set-fields.mjs';
 import { hasClearSecrets } from './_gm-secrets.mjs';
 import { _sanitizeIncomingHTML } from './_html-sanitizer.mjs';
 import { entryTextHTML } from './_entry-text.mjs';
+import { listAbilitySystem } from './_list-ability.mjs';
 
 /** Item flag naming the list field sync added an item for. */
 export const LIST_FIELD_FLAG = 'listField';
@@ -195,14 +196,21 @@ export function buyList(entry) {
  * @param {object|null} [p.listed] - the Chronicle list's object for the name
  * @param {object|null} [p.entry] - the campaign entry the step names
  * @param {(name: string) => string|null} [p.mentionId]
+ * @param {object} [p.known] - the system's own ability keys, when they could be read
  * @returns {object}
  */
-export function madeListItem({ field, name, listed, entry, mentionId }) {
+export function madeListItem({ field, name, listed, entry, mentionId, known }) {
   const data = {
     name: String(name).trim().slice(0, 200),
     type: singleType(field),
     flags: { [FLAG_SCOPE]: { chronicleMade: true, [LIST_FIELD_FLAG]: field.key } },
   };
+  // A Draw Steel ability is built field by field (`_list-ability.mjs`), not copied as scalars.
+  if (data.type === 'ability') {
+    const system = listAbilitySystem(listed, { known, html: (text) => descriptionHTML(text, mentionId) });
+    if (Object.keys(system).length) data.system = system;
+    return data;
+  }
   const system = {};
   const proj = field.foundry_item_fields && typeof field.foundry_item_fields === 'object' ? field.foundry_item_fields : {};
   for (const [outKey, path] of Object.entries(proj)) {

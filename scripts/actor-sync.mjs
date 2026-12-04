@@ -1422,6 +1422,25 @@ export class ActorSync {
   }
 
   /**
+   * The keys the Draw Steel system itself defines for abilities (keywords,
+   * action types, damage types, conditions) and the world's Item types, each
+   * null when it can't be read. Abilities made from them keep to these.
+   * @returns {{keywords: string[]|null, damageTypes: string[]|null, conditions: string[]|null, types: string[]|null, itemTypes: string[]|null}}
+   * @private
+   */
+  _knownAbilityKeys() {
+    const dsConfig = globalThis.ds?.CONFIG ?? globalThis.CONFIG?.DRAW_STEEL ?? {};
+    const keys = (obj) => (obj && typeof obj === 'object' ? Object.keys(obj) : null);
+    return {
+      keywords: keys(dsConfig.abilities?.keywords),
+      damageTypes: keys(dsConfig.damageTypes),
+      conditions: Array.isArray(globalThis.CONFIG?.statusEffects) ? CONFIG.statusEffects.map((e) => e.id) : null,
+      types: keys(dsConfig.abilities?.types),
+      itemTypes: Array.isArray(game.documentTypes?.Item) ? game.documentTypes.Item : null,
+    };
+  }
+
+  /**
    * Give the hero the abilities its campaign entries hold (a homemade kit's
    * signature ability) as rollable ability items, and take away the ones
    * whose entry no longer holds them. Reads the actor's items afresh, since
@@ -1434,15 +1453,7 @@ export class ActorSync {
    */
   async _applyEntryAbilities(actor, fields, entriesByField) {
     try {
-      const dsConfig = globalThis.ds?.CONFIG ?? globalThis.CONFIG?.DRAW_STEEL ?? {};
-      const keys = (obj) => (obj && typeof obj === 'object' ? Object.keys(obj) : null);
-      const known = {
-        keywords: keys(dsConfig.abilities?.keywords),
-        damageTypes: keys(dsConfig.damageTypes),
-        conditions: Array.isArray(globalThis.CONFIG?.statusEffects) ? CONFIG.statusEffects.map((e) => e.id) : null,
-        types: keys(dsConfig.abilities?.types),
-        itemTypes: Array.isArray(game.documentTypes?.Item) ? game.documentTypes.Item : null,
-      };
+      const known = this._knownAbilityKeys();
       const items = actor.items?.contents ?? Array.from(actor.items ?? []);
       const entryItemsByField = Object.fromEntries((this._adapter?.identityFields ?? []).map((d) => [d.key, d.foundry_entry_items]));
       const identityTypes = identityFieldTypes(this._adapter?.identityFields ?? []).map((f) => f.itemType);
@@ -1569,7 +1580,7 @@ export class ActorSync {
       }
       const { failed } = steps.length
         ? await applyListItems(actor, steps, game, {
-          fieldsByKey: Object.fromEntries(fields.map((f) => [f.key, f])), fieldsData: data, entryByField, mentionId: journalMentions(game),
+          fieldsByKey: Object.fromEntries(fields.map((f) => [f.key, f])), fieldsData: data, entryByField, mentionId: journalMentions(game), known: this._knownAbilityKeys(),
         })
         : { failed: [] };
       // A failed field keeps its older record, so the next apply tries again.

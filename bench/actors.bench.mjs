@@ -1123,6 +1123,48 @@ test('titles named in Chronicle become title items with a whole-number echelon, 
   }
 }, { settings: ON }));
 
+test('abilities named in Chronicle become ability items, one a hero already has is not doubled, and nothing is pushed back', () => scenario('chr-hero-abilities', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Maren', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    // An ability the hero already has (as a class or kit would grant it).
+    await actor.createEmbeddedDocuments('Item', [{ name: 'Heroic Strike', type: 'ability', system: {} }], { chronicleSync: true, chronicleSyncApply: true });
+    const reqs = await recordRequests(async () => {
+      await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: {
+        abilities_json: JSON.stringify([
+          { name: 'heroic strike', type: 'main' },
+          { name: 'Shadow Lunge', type: 'maneuver', category: 'heroic', cost: 3, keywords: ['Melee'], powerRollChars: ['agility'], effects: [{ description: 'You slip away.', before: false }] },
+        ]),
+      } });
+      await waitFor(() => actor.items.find((i) => i.name === 'Shadow Lunge'), 10000, 'ability added');
+      await settle();
+    });
+    const lunge = actor.items.find((i) => i.name === 'Shadow Lunge');
+    assert.equal(lunge.system.type, 'maneuver');
+    assert.equal(lunge.system.resource, 3);
+    assert.deepEqual([...lunge.system.keywords], ['Melee']);
+    assert.deepEqual([...lunge.system.power.roll.characteristics], ['agility']);
+    assert.equal(lunge.getFlag(FLAG, 'listField'), 'abilities_json');
+    assert.equal(actor.items.filter((i) => i.name.toLowerCase() === 'heroic strike').length, 1, 'not doubled');
+    assert.deepEqual(
+      writes(reqs).filter((r) => !/^\/sync/.test(r.url)).map((r) => `${r.method} ${r.url}`),
+      [], 'nothing pushed back',
+    );
+    // Chronicle clears the list: the one sync added goes, the hero's own stays.
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { abilities_json: '[]' } });
+    await waitFor(() => !actor.items.find((i) => i.name === 'Shadow Lunge'), 10000, 'sync\'s ability removed');
+    await settle();
+    assert.ok(actor.items.find((i) => i.name === 'Heroic Strike'), 'the hero\'s own ability stays');
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
 test('a perk or trait Chronicle drops takes away only what sync added; the GM\'s own perk stays and is not added back', () => scenario('chr-hero-lists-removed', async ({ seed, world }) => {
   globalThis.CONFIG = benchHeroConfig;
   try {

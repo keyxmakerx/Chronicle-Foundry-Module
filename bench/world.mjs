@@ -117,6 +117,13 @@ export const BENCH_LIST_FIELDS = [
     key: 'titles_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['title'], foundry_writable: true,
     foundry_item_fields: { name: 'name', echelon: 'system.echelon', description: 'system.description.value', story: 'system.story' },
   },
+  {
+    key: 'abilities_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['ability'], foundry_writable: true,
+    foundry_item_fields: {
+      name: 'name', type: 'system.type', category: 'system.category', cost: 'system.resource', keywords: 'system.keywords',
+      powerRollChars: 'system.power.roll.characteristics', trigger: 'system.trigger', effects: 'system.effects',
+    },
+  },
 ];
 export const benchHeroConfig = {
   DRAW_STEEL: {

@@ -1,0 +1,152 @@
+/**
+ * A hero ability Chronicle lists (a Draw Steel hero's `abilities_json`) as
+ * the `system` of a Draw Steel 1.1 ability item. PURE: no Foundry globals.
+ * `tools/test-ability-list-items.mjs`.
+ *
+ * Chronicle's object is what Foundry pushed earlier or what an AI tool wrote.
+ * Only parts whose shape is certain are written: plain strings and numbers,
+ * the keys of the system's own lists, and the rules-text blocks in the shape
+ * `_creature-abilities.mjs` already writes. `tiers` (Foundry's own nested
+ * effect list) is never written into the power roll's effects, since its
+ * shape is not Chronicle's to invent; an ability without it simply has no
+ * tier effects, and text that has no safe home goes into the description.
+ * Text still holding GM-only content is left out.
+ */
+import { hasClearSecrets } from './_gm-secrets.mjs';
+
+const ACTION_TYPES = ['main', 'maneuver', 'freeManeuver', 'move', 'triggered', 'freeTriggered'];
+const CATEGORIES = ['signature', 'heroic'];
+const CHARACTERISTICS = ['might', 'agility', 'reason', 'intuition', 'presence'];
+// The distance and target types `_creature-abilities.mjs` writes.
+const DISTANCE_TYPES = ['melee', 'ranged', 'meleeRanged', 'burst', 'aura', 'cube', 'line', 'wall', 'self', 'special'];
+const TARGET_TYPES = ['self', 'creature', 'enemy', 'ally', 'object', 'creatureObject', 'enemyObject', 'selfAlly', 'selfOrAlly', 'special'];
+const FORMULA = /^[\w@. +\-*/()]{1,40}$/;
+const KEY = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
+
+const norm = (s) => String(s ?? '').trim().toLowerCase();
+
+/** The entry of `allowed` that `value` names, ignoring case; null when none. */
+function pick(value, allowed) {
+  const v = norm(value);
+  return allowed.find((a) => norm(a) === v) ?? null;
+}
+
+/** A list of words as the unique keys of `allowed` (when the system's list is known) or plain key-shaped words. */
+function keyList(raw, allowed) {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
+  const out = [];
+  for (const w of list) {
+    if (typeof w !== 'string') continue;
+    const word = w.trim();
+    const key = Array.isArray(allowed) ? pick(word, allowed) : KEY.test(word) ? word : null;
+    if (key && !out.includes(key)) out.push(key);
+  }
+  return out;
+}
+
+/** A positive whole number from a number or numeric text; null otherwise. */
+function positiveInt(v) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : NaN;
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+function setPath(obj, path, value) {
+  const keys = path.split('.');
+  let cur = obj;
+  for (const k of keys.slice(0, -1)) {
+    if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {};
+    cur = cur[k];
+  }
+  cur[keys.at(-1)] = value;
+}
+
+/** Rules text blocks as `{description, before, type, resource}` from `effects`, or the older `effectBefore`/`effectAfter`. */
+function textBlocks(listed) {
+  const blocks = [];
+  if (Array.isArray(listed.effects)) {
+    for (const e of listed.effects) {
+      if (e && typeof e === 'object' && typeof e.description === 'string') blocks.push(e);
+    }
+  }
+  if (!blocks.length) {
+    for (const [key, before] of [['effectBefore', true], ['effectAfter', false]]) {
+      if (typeof listed[key] === 'string' && listed[key].trim()) blocks.push({ description: listed[key], before, type: 'base' });
+    }
+  }
+  return blocks;
+}
+
+const escapeText = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * @param {object} listed - one object of Chronicle's `abilities_json`
+ * @param {object} p
+ * @param {{keywords?: string[]|null, types?: string[]|null}} [p.known] - the system's own keys, when they could be read
+ * @param {(text: string) => string|null} p.html - text as cleaned HTML, null while it holds GM-only content
+ * @returns {object} the item's `system`, possibly empty
+ */
+export function listAbilitySystem(listed, { known = {}, html }) {
+  const out = {};
+  if (!listed || typeof listed !== 'object') return out;
+
+  const type = pick(listed.type, Array.isArray(known.types) ? ACTION_TYPES.filter((t) => known.types.includes(t)) : ACTION_TYPES);
+  if (type) out.type = type;
+  const category = pick(listed.category, CATEGORIES);
+  if (category) out.category = category;
+  const cost = positiveInt(listed.cost);
+  if (cost !== null) out.resource = cost;
+  const keywords = keyList(listed.keywords, known.keywords);
+  if (keywords.length) out.keywords = keywords;
+
+  const chars = keyList(listed.powerRollChars, CHARACTERISTICS);
+  if (chars.length) setPath(out, 'power.roll', { formula: '@chr', characteristics: chars, reactive: false });
+
+  for (const [src, path] of [['trigger', 'trigger'], ['story', 'story']]) {
+    const v = listed[src];
+    if (typeof v === 'string' && v.trim() && !hasClearSecrets(v)) out[path] = v.trim();
+  }
+  const display = pick(listed.damageDisplay, ['melee', 'ranged']);
+  if (display) out.damageDisplay = display;
+
+  const dType = pick(listed.distanceType, DISTANCE_TYPES);
+  if (dType) {
+    out.distance = { type: dType };
+    for (const [src, key] of [['distance', 'primary'], ['distanceSecondary', 'secondary']]) {
+      const v = typeof listed[src] === 'number' ? String(listed[src]) : listed[src];
+      if (typeof v === 'string' && FORMULA.test(v.trim())) out.distance[key] = v.trim();
+    }
+  }
+  const tType = pick(listed.targetType, TARGET_TYPES);
+  if (tType) {
+    out.target = { type: tType };
+    const n = positiveInt(listed.target);
+    if (n !== null) out.target.value = n;
+    if (typeof listed.targetCustom === 'string' && listed.targetCustom.trim() && !hasClearSecrets(listed.targetCustom)) {
+      out.target.custom = listed.targetCustom.trim().slice(0, 300);
+    }
+  }
+
+  // Plain text blocks go where the system keeps them (the shape creature
+  // abilities write); a spend block or any other kind has a shape of its own,
+  // so its words go in the description instead.
+  const above = [];
+  const below = [];
+  const aside = [];
+  for (const b of textBlocks(listed)) {
+    const text = html(b.description);
+    if (text === null) continue;
+    if (!text) continue;
+    const plain = b.type == null || b.type === 'base';
+    if (plain) (b.before === true ? above : below).push(text);
+    else {
+      const n = positiveInt(b.resource?.value);
+      aside.push(b.type === 'spend' && n !== null ? `<p><strong>${escapeText(`Spend ${n}`)}:</strong></p>${text}` : text);
+    }
+  }
+  const special = {};
+  if (above.length) special.before0000000000 = { _id: 'before0000000000', type: 'base', before: true, name: '', img: null, sort: 0, description: above.join('') };
+  if (below.length) special.after00000000000 = { _id: 'after00000000000', type: 'base', before: false, name: '', img: null, sort: 1, description: below.join('') };
+  if (Object.keys(special).length) out.effects = special;
+  if (aside.length) out.description = { value: aside.join('') };
+  return out;
+}
