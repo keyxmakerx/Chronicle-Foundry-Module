@@ -27,6 +27,8 @@ import { getUserMappings } from './settings.mjs';
 import { _isAllowedImageHost, _describeRejection } from './_url-validation.mjs';
 import { confirmDialog } from './_dialogs.mjs';
 import { userCanSeeMarker } from './_map-flag-filter.mjs';
+import { socketPinNote } from './_local-pins.mjs';
+import { pagePins, savePagePins, moveUnsharedPinsOut } from './local-pins.mjs';
 import {
   sanitizeLook, markerIconClass, pinMetrics, pinShapeSvg, frameInitial, frameRest, groupIconCatalog,
 } from './_map-look.mjs';
@@ -198,10 +200,17 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     const isGM = game.user.isGM;
     const userChronicleId = _currentChronicleUserId();
 
-    // ----- Local pins (existing system, unchanged) -----
-    const allLocalPins = this.document.getFlag(FLAG_SCOPE, 'pins') || [];
-    const visibleLocalPins = isGM ? allLocalPins : allLocalPins.filter((p) => p.shared !== false);
-    const localPins = visibleLocalPins.map((pin) => {
+    // ----- Local pins -----
+    // An unshared pin an older version left in the page flags moves out of
+    // them: every player can read those.
+    if (isGM) {
+      try {
+        await moveUnsharedPinsOut(this.document);
+      } catch (err) {
+        console.warn('Chronicle MapViewer: could not move unshared pins out of the page', err);
+      }
+    }
+    const localPins = pagePins(this.document, isGM).map((pin) => {
       const style = VIEWER_PIN_TYPES[pin.type] || VIEWER_PIN_TYPES.note;
       return {
         ...pin,
@@ -766,11 +775,12 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
      ---------------------------------------------------------- */
 
   _getPins() {
-    return (this.document.getFlag(FLAG_SCOPE, 'pins') || []).slice();
+    return pagePins(this.document, game.user.isGM).slice();
   }
 
+  // Unshared pins stay on this client; only shared ones go in the page.
   async _savePins(pins) {
-    await this.document.setFlag(FLAG_SCOPE, 'pins', pins);
+    await savePagePins(this.document, pins);
   }
 
   async _placeLocalPin(event) {
@@ -1017,11 +1027,12 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
      ---------------------------------------------------------- */
 
   _emitPinChange(action, pin) {
+    // Other clients redraw from the page, so the message names the pin and
+    // carries nothing of it (an unshared pin's label would be readable).
     game.socket.emit(SOCKET_CHANNEL, {
       type: 'map-viewer',
-      action,
+      ...socketPinNote(action, pin),
       pageId: this.document.id,
-      pin,
       userId: game.user.id,
     });
   }

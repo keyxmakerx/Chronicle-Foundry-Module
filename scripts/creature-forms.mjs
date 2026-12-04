@@ -13,7 +13,7 @@ import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { promptDialog } from './_dialogs.mjs';
 import { currentMotion } from './motion.mjs';
-import { FORM_FLAG, formChoices } from './_creature-forms.mjs';
+import { FORM_FLAG, formChoices, revealIsPublic } from './_creature-forms.mjs';
 
 const CHANNEL = `module.${MODULE_ID}`;
 const MSG_TYPE = 'creature-form';
@@ -134,7 +134,8 @@ export async function changeForm(tokenDoc, formId, how) {
     const before = how === 'reveal'
       ? async ({ img, name: formName }) => {
         const payload = { type: MSG_TYPE, action: 'reveal', sceneId: tokenDoc.parent?.id, tokenId: tokenDoc.id, img, name: formName };
-        game.socket.emit(CHANNEL, payload);
+        // The GM still sees it; other clients are told only of a visible token.
+        if (revealIsPublic(tokenDoc)) game.socket.emit(CHANNEL, payload);
         await playReveal(payload);
       }
       : null;
@@ -143,7 +144,7 @@ export async function changeForm(tokenDoc, formId, how) {
     const hits = result.stamina.map((s) => _t('StaminaLeft', { name: escapeHtml(s.name), value: s.value, max: s.max })).join(' ');
     const speaker = ChatMessage.getSpeaker?.({ token: tokenDoc }) ?? {};
     // Players hear of a reveal; Stamina is the GM's alone.
-    if (how === 'reveal' && !tokenDoc.hidden) await ChatMessage.create({ speaker, content: `<p>${line}</p>` });
+    if (how === 'reveal' && revealIsPublic(tokenDoc)) await ChatMessage.create({ speaker, content: `<p>${line}</p>` });
     await ChatMessage.create({
       speaker,
       whisper: game.users.filter((u) => u.isGM).map((u) => u.id),

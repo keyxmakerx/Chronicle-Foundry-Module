@@ -31,7 +31,9 @@ const LAYER = { id: 'ly1', name: 'Ground', layer_type: 'background' };
  * A MapSync whose API answers each list from `answers` (an Error rejects
  * like a server error) and whose page records the last flag update.
  */
-function make({ answers, flags = {} }) {
+function make({ answers, flags: given = {} }) {
+  // A square-grid map, so the hex fog does not hide everything.
+  const flags = { chronicleMapMeta: { hexGrid: false }, ...given };
   const ms = new MapSync();
   const page = {
     getFlag: (_s, k) => flags[k],

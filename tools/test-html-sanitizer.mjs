@@ -268,7 +268,7 @@ test('scripts/journal-sync.mjs: every entity.entry_html / player_notes_html inge
       `journal-sync.mjs:${num}: \`${line.trim()}\` references Chronicle HTML but is not wrapped by _sanitizeIncomingHTML — likely a new ingestion site that bypasses the sanitizer`,
     );
   }
-  assert.match(source, /async _pullHtml\([^)]*\) \{[\s\S]*?return _sanitizeIncomingHTML\(hidden\);\n  \}/,
+  assert.match(source, /async _pullHtml\([^)]*\) \{[\s\S]*?return _sanitizeIncomingHTML\(mentions\.html\);\n  \}/,
     '_pullHtml ends by sanitizing what it stores');
 });
 

@@ -182,6 +182,14 @@ export function registerSettings() {
     type: Object,
     default: {},
   });
+  // Map pins their author did not share, by page id (local-pins.mjs). Client
+  // scope for the same reason: a page flag would reach every player.
+  game.settings.register(MODULE_ID, 'gmLocalPins', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+  });
   game.settings.register(MODULE_ID, 'journalTabView', {
     scope: 'client',
     config: false,

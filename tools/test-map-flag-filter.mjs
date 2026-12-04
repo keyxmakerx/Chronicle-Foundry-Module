@@ -273,6 +273,8 @@ function makeFakePage({ markers = [], drawings = [], tokens = [] } = {}) {
       chronicleMarkers: markers,
       chronicleDrawings: drawings,
       chronicleTokens: tokens,
+      // A square-grid map, so the hex fog does not hide everything.
+      chronicleMapMeta: { hexGrid: false },
     },
   };
   const page = {
@@ -430,14 +432,14 @@ test('_materializeMap: existing page with only safe data is left untouched (no s
 test('pin: _refreshPageFlags filters through the shared helpers, not bare field checks', () => {
   const src = readFileSync(resolve(REPO_ROOT, 'scripts/map-sync.mjs'), 'utf8');
   assert.ok(
-    /import\s*\{[^}]*playerSafeMapItems[^}]*isTokenSafeForPlayerFlags[^}]*\}\s*from\s*['"]\.\/_map-flag-filter\.mjs['"]/.test(src),
+    /import\s*\{[^}]*playerSafeMapItems[^}]*playerSafeTokens[^}]*\}\s*from\s*['"]\.\/_map-flag-filter\.mjs['"]/.test(src),
     'map-sync.mjs must import its filters from the shared filter module',
   );
   const m = src.match(/async _refreshPageFlags\([^)]*\)\s*\{([\s\S]*?)\n {2}\}/);
   assert.ok(m, '_refreshPageFlags body could not be located');
   const body = m[1];
-  assert.ok(/playerSafeMapItems\(markers, drawings\)/.test(body), '_refreshPageFlags must filter markers and drawings with playerSafeMapItems');
-  assert.ok(/\.filter\(isTokenSafeForPlayerFlags\)/.test(body), '_refreshPageFlags must filter tokens with isTokenSafeForPlayerFlags');
+  assert.ok(/playerSafeMapItems\(markers, drawings, filterOpts\)/.test(body), '_refreshPageFlags must filter markers and drawings with playerSafeMapItems');
+  assert.ok(/playerSafeTokens\(tokens, filterOpts\)/.test(body), '_refreshPageFlags must filter tokens with playerSafeTokens');
   assert.ok(
     !/is_visible\s*!==\s*false/.test(body) && !/is_hidden\s*!==\s*true/.test(body),
     'the old dead is_visible/is_hidden drawing check must be gone from _refreshPageFlags',
@@ -453,8 +455,8 @@ test('pin: _materializeMap reconciles stored markers, drawings, and tokens throu
   const m = src.match(/async _materializeMap\([^)]*\)\s*\{([\s\S]*?)\n {2}\}\n/);
   assert.ok(m, '_materializeMap body could not be located');
   const body = m[1];
-  assert.ok(/chronicleDrawings['"]\)[\s\S]*?playerSafeMapItems\(storedMarkers, storedDrawings\)/.test(body), '_materializeMap must reconcile stored markers and drawings through playerSafeMapItems');
-  assert.ok(/chronicleTokens['"]\)[\s\S]*?isTokenSafeForPlayerFlags/.test(body), '_materializeMap must reconcile stored tokens through isTokenSafeForPlayerFlags');
+  assert.ok(/chronicleDrawings['"]\)[\s\S]*?playerSafeMapItems\(storedMarkers, storedDrawings, /.test(body), '_materializeMap must reconcile stored markers and drawings through playerSafeMapItems');
+  assert.ok(/chronicleTokens['"]\)[\s\S]*?playerSafeTokens\(storedTokens/.test(body), '_materializeMap must reconcile stored tokens through playerSafeTokens');
 });
 
 test('pin: the map viewer uses the shared userCanSeeMarker, not its own copy', () => {
@@ -687,4 +689,67 @@ test('_loadMapLook: a missing route keeps the defaults', async () => {
   await ms._loadMapLook();
   assert.equal(ms._look, null);
   assert.equal(ms._buildMapMeta({ id: 'm1' }).look.frame, 'atlas');
+});
+
+// ---------------------------------------------------------------------
+// §10 — linked pages, gm layers and hex fog in the player copy
+// ---------------------------------------------------------------------
+
+const LINKED = { id: 'mk-linked', visibility: 'everyone', x: 5, y: 5, entity_id: 'e-priv', entity_name: 'Secret Lair', entity_icon: 'fa-skull' };
+
+test('_refreshPageFlags: a pin keeps its place but not the name of a page players cannot open', async () => {
+  const ms = new MapSync();
+  const page = makeFakePage();
+  ms.findPageByMapId = () => page;
+  ms._syncManager = { playersCanOpenPage: (id) => id === 'e-open' };
+  await ms._refreshPageFlags('map-1', {
+    markers: [LINKED, { ...LINKED, id: 'mk-ok', entity_id: 'e-open', entity_name: 'Inn' }],
+    drawings: [], tokens: [], layers: [],
+  });
+  const [hidden, shown] = page.getFlag(FLAG_SCOPE, 'chronicleMarkers');
+  assert.deepEqual([hidden.id, hidden.entity_id, hidden.entity_name, hidden.entity_icon], ['mk-linked', undefined, undefined, undefined]);
+  assert.deepEqual([shown.entity_id, shown.entity_name], ['e-open', 'Inn']);
+});
+
+test('_refreshPageFlags: drawings and tokens on a gm layer stay out of the player copy', async () => {
+  const ms = new MapSync();
+  const page = makeFakePage();
+  ms.findPageByMapId = () => page;
+  await ms._refreshPageFlags('map-1', {
+    markers: [],
+    drawings: [{ id: 'dr-gm', visibility: 'everyone', layer_id: 'L-gm' }, { id: 'dr-ok', visibility: 'everyone', layer_id: 'L-map' }],
+    tokens: [{ id: 'tk-gm', is_hidden: false, layer_id: 'L-gm' }, { id: 'tk-ok', is_hidden: false, layer_id: 'L-map' }],
+    layers: [{ id: 'L-gm', layer_type: 'gm' }, { id: 'L-map', layer_type: 'map' }],
+  });
+  assert.deepEqual(page.getFlag(FLAG_SCOPE, 'chronicleDrawings').map((d) => d.id), ['dr-ok']);
+  assert.deepEqual(page.getFlag(FLAG_SCOPE, 'chronicleTokens').map((t) => t.id), ['tk-ok']);
+});
+
+test('_refreshPageFlags: with the layers unknown, layered drawings are left out', async () => {
+  const ms = new MapSync();
+  const page = makeFakePage();
+  ms.findPageByMapId = () => page;
+  await ms._refreshPageFlags('map-1', {
+    markers: [], drawings: [{ id: 'dr-x', visibility: 'everyone', layer_id: 'L-map' }, { id: 'dr-ok', visibility: 'everyone' }],
+    tokens: [], layers: [], layersKnown: false,
+  });
+  assert.deepEqual(page.getFlag(FLAG_SCOPE, 'chronicleDrawings').map((d) => d.id), ['dr-ok']);
+});
+
+test('_refreshPageFlags: on a hex map nothing with a position is written, whatever it is', async () => {
+  const ms = new MapSync();
+  const page = makeFakePage({ markers: [OPEN_MARKER], drawings: [OPEN_DRAWING], tokens: [VISIBLE_TOKEN] });
+  page.getFlag(FLAG_SCOPE, 'chronicleMapMeta').hexGrid = true;
+  ms.findPageByMapId = () => page;
+  await ms._refreshPageFlags('map-1', { markers: [OPEN_MARKER], drawings: [OPEN_DRAWING], tokens: [VISIBLE_TOKEN], layers: [] });
+  assert.deepEqual(page.getFlag(FLAG_SCOPE, 'chronicleMarkers'), []);
+  assert.deepEqual(page.getFlag(FLAG_SCOPE, 'chronicleDrawings'), []);
+  assert.deepEqual(page.getFlag(FLAG_SCOPE, 'chronicleTokens'), []);
+});
+
+test('_buildMapMeta: records whether the grid is hexes', () => {
+  const ms = new MapSync();
+  assert.equal(ms._buildMapMeta({ id: 'm', display_settings: { grid: { type: 'hex' } } }).hexGrid, true);
+  assert.equal(ms._buildMapMeta({ id: 'm', display_settings: { grid: { type: 'square' } } }).hexGrid, false);
+  assert.equal(ms._buildMapMeta({ id: 'm' }).hexGrid, false);
 });

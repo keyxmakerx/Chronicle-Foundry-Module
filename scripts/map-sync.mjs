@@ -24,6 +24,7 @@
  * player's machine reads only the page flags the GM client wrote.
  */
 
+import { moveUnsharedPinsOut, pageHasPins } from './local-pins.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { getSetting } from './settings.mjs';
@@ -42,8 +43,10 @@ import {
   playerSafeMapItems,
   shadowAreasOf,
   flagListsToWrite,
-  isTokenSafeForPlayerFlags,
   isLayerSafeForPlayerFlags,
+  playerSafeTokens,
+  gmLayerIdsOf,
+  hexFogUnreadable,
 } from './_map-flag-filter.mjs';
 
 /** Folder name for materialized Chronicle maps. */
@@ -1241,8 +1244,8 @@ export class MapSync {
       // a GM-only shadow are caught by the full refresh that follows.
       const storedMarkers = page.getFlag(FLAG_SCOPE, 'chronicleMarkers') || [];
       const storedDrawings = page.getFlag(FLAG_SCOPE, 'chronicleDrawings') || [];
-      const stored = playerSafeMapItems(storedMarkers, storedDrawings);
-      if (stored.markers.length !== storedMarkers.length) {
+      const stored = playerSafeMapItems(storedMarkers, storedDrawings, this._flagFilterOpts(meta, null));
+      if (JSON.stringify(stored.markers) !== JSON.stringify(storedMarkers)) {
         updates[`flags.${FLAG_SCOPE}.chronicleMarkers`] = stored.markers;
       }
       if (stored.drawings.length !== storedDrawings.length) {
@@ -1250,9 +1253,17 @@ export class MapSync {
       }
 
       const storedTokens = page.getFlag(FLAG_SCOPE, 'chronicleTokens') || [];
-      const safeStoredTokens = storedTokens.filter(isTokenSafeForPlayerFlags);
+      const safeStoredTokens = playerSafeTokens(storedTokens, this._flagFilterOpts(meta, null));
       if (safeStoredTokens.length !== storedTokens.length) {
         updates[`flags.${FLAG_SCOPE}.chronicleTokens`] = safeStoredTokens;
+      }
+
+      // A pin kept to the GM that an older version left in the flags every
+      // player reads moves to this client's own storage.
+      try {
+        await moveUnsharedPinsOut(page);
+      } catch (err) {
+        console.warn('Chronicle: could not move unshared pins out of the map page', err);
       }
 
       await page.update(updates);
@@ -1314,6 +1325,9 @@ export class MapSync {
       description: mapData.description || '',
       image_id: shadowed ? null : (mapData.image_id || null),
       player_image: shadowed,
+      // The hex fog of a hex map can't be read with the key, so nothing with a
+      // position goes into the player copy of such a map.
+      hexGrid: mapData.display_settings?.grid?.type === 'hex',
       // imageSrc is already the host-validated, fully-resolved URL from
       // `_mapImageSrc` / `_resolveMediaUrl`. Never fall back to the raw
       // `mapData.image_url`/`image_path` here — that would bypass the
@@ -1430,14 +1444,35 @@ export class MapSync {
       markers: markersKnown, drawings: drawingsKnown, tokens: tokensKnown, layers: layersKnown,
     });
     const updates = {};
-    if (write.tokens) updates[`flags.${FLAG_SCOPE}.chronicleTokens`] = (tokens || []).filter(isTokenSafeForPlayerFlags);
+    // The gm layer ids come from the list as fetched, or the cached one when
+    // that fetch failed; unknown rules out every layered item.
+    const layersUsable = layersKnown || (this._cache.get(mapId)?.layers?.length ?? 0) > 0;
+    const filterOpts = this._flagFilterOpts(page.getFlag(FLAG_SCOPE, 'chronicleMapMeta'), layersUsable ? layers : null);
+    if (write.tokens) updates[`flags.${FLAG_SCOPE}.chronicleTokens`] = playerSafeTokens(tokens, filterOpts);
     if (write.layers) updates[`flags.${FLAG_SCOPE}.chronicleLayers`] = (layers || []).filter(isLayerSafeForPlayerFlags);
     if (write.markers || write.drawings) {
-      const safe = playerSafeMapItems(markers, drawings);
+      const safe = playerSafeMapItems(markers, drawings, filterOpts);
       if (write.markers) updates[`flags.${FLAG_SCOPE}.chronicleMarkers`] = safe.markers;
       if (write.drawings) updates[`flags.${FLAG_SCOPE}.chronicleDrawings`] = safe.drawings;
     }
     if (Object.keys(updates).length) await page.update(updates);
+  }
+
+  /**
+   * What the player-copy filters need besides the items: which layers are the
+   * Director's, whether players can open a linked page, and whether the hex
+   * fog is unreadable.
+   * @param {{hexGrid?: boolean}|null} meta the map's page meta
+   * @param {object[]|null} layers the map's layer list, null when unknown
+   * @returns {{gmLayerIds: Set<string>|null, pageVisible: function(string): boolean, fogUnreadable: boolean}}
+   * @private
+   */
+  _flagFilterOpts(meta, layers) {
+    return {
+      gmLayerIds: gmLayerIdsOf(layers),
+      pageVisible: (id) => this._syncManager?.playersCanOpenPage?.(id) === true,
+      fogUnreadable: hexFogUnreadable(meta),
+    };
   }
 
   /**
@@ -1540,12 +1575,12 @@ export class MapSync {
     }
 
     const entry = page.parent;
-    const localPins = page.getFlag(FLAG_SCOPE, 'pins') || [];
+    const hasLocalPins = pageHasPins(page);
 
     // Strip Chronicle linkage either way; the page and its entry are the GM's.
     await page.update(flagRemoval(FLAG_SCOPE, 'mapId', 'chronicleMapMeta', 'chronicleMarkers', 'chronicleDrawings', 'chronicleTokens', 'chronicleLayers'));
 
-    if (localPins.length > 0) {
+    if (hasLocalPins) {
       if (entry && !entry.name.endsWith('(archived)')) {
         await entry.update({ name: `${entry.name} (archived)` });
       }
@@ -1617,8 +1652,9 @@ export class MapSync {
     this._tokenFlagTimers.set(mapId, setTimeout(() => {
       this._tokenFlagTimers.delete(mapId);
       const page = this.findPageByMapId(mapId);
-      const tokens = this._cache.get(mapId)?.tokens || [];
-      page?.update({ [`flags.${FLAG_SCOPE}.chronicleTokens`]: tokens.filter(isTokenSafeForPlayerFlags) })
+      const cached = this._cache.get(mapId);
+      const tokens = playerSafeTokens(cached?.tokens || [], this._flagFilterOpts(page?.getFlag(FLAG_SCOPE, 'chronicleMapMeta'), cached?.layers));
+      page?.update({ [`flags.${FLAG_SCOPE}.chronicleTokens`]: tokens })
         .catch((err) => console.warn(`Chronicle: token positions not saved for map ${mapId}`, err));
     }, NOTIFY_DEBOUNCE_MS));
   }
