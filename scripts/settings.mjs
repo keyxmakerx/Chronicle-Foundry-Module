@@ -285,6 +285,35 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
   });
 
+  // The tracker ribbon is an extra each person turns on; nothing shows by default.
+  game.settings.register(MODULE_ID, 'trackerRibbon', {
+    name: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Name'),
+    hint: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Hint'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
+  });
+
+  // Where this person put the ribbon and whether it is shrunk to the pill.
+  game.settings.register(MODULE_ID, 'trackerRibbonPlace', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
+  });
+
+  // The tracker ids this person keeps on the ribbon; none means all they may see.
+  game.settings.register(MODULE_ID, 'trackerRibbonPins', {
+    scope: 'client',
+    config: false,
+    type: Array,
+    default: [],
+    onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
+  });
+
   // How this person's calendar looks: the strip, or the Sky Clock globe.
   game.settings.register(MODULE_ID, 'calendarLook', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),
@@ -591,6 +620,32 @@ export function registerSettings() {
     config: false,
     type: Boolean,
     default: false,
+  });
+
+  // Whether this person shows the jot tab; the widgets drawer puts it away.
+  game.settings.register(MODULE_ID, 'jotTab', {
+    scope: 'client',
+    config: false,
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleJotTabChanged'),
+  });
+
+  // This person's own widget placements and where a GM default last put each
+  // one, so a default never moves a widget they arranged (scripts/widget-drawer.mjs).
+  game.settings.register(MODULE_ID, 'widgetDrawerState', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+  });
+
+  // The GM's default widget layout for any fight; per-scene layouts are scene flags.
+  game.settings.register(MODULE_ID, 'widgetFightLayout', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: {},
   });
 
   // Where this player dragged the jot tab and panel (scripts/_jot-placement.mjs).

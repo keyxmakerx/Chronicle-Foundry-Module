@@ -2144,28 +2144,44 @@ html[data-cs-motion="calm"] :is(.cs-grow, .cs-settle, .cs-peek) { animation-name
 .chronicle-jot-tab {
   position: fixed;
   right: var(--chronicle-jot-right, 8px);
-  bottom: 0;
+  bottom: 8px;
   z-index: 60;
-  width: auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   margin: 0;
-  padding: 4px 12px;
-  border: 1px solid var(--color-border-dark, #3a3833);
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
-  background: rgba(28, 27, 25, 0.92);
-  color: var(--color-text-light-highlight, #f0e9d8);
-  font-size: var(--font-size-13, 13px);
-  line-height: 1.4;
+  padding: 0;
+  border: 1px solid var(--cs-line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cs-surface) 92%, transparent);
+  box-shadow: var(--cs-page-shadow-raised);
+  color: var(--cs-text-2);
+  font-size: 14px;
+  line-height: 1;
+  cursor: grab;
+}
+
+.chronicle-jot-tab:hover {
+  color: var(--cs-text);
+  border-color: var(--cs-accent);
+}
+
+.chronicle-jot-tab:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 2px;
 }
 
 .chronicle-jot-tab[aria-expanded="true"] {
-  color: #e2b24c;
+  background: var(--cs-accent);
+  border-color: var(--cs-accent);
+  color: var(--cs-on-accent);
 }
 
 .chronicle-jot-panel {
   position: fixed;
   right: var(--chronicle-jot-right, 8px);
-  bottom: 28px;
+  bottom: 52px;
   z-index: 60;
   width: 360px;
   height: min(520px, calc(100vh - 120px));
@@ -2234,6 +2250,12 @@ body.chronicle-jot-dragging,
 body.chronicle-jot-dragging .chronicle-jot-header,
 body.chronicle-jot-dragging .chronicle-jot-tab {
   cursor: grabbing;
+}
+
+/* Nothing eases while dragging, so the tab and panel stay under the pointer. */
+body.chronicle-jot-dragging .chronicle-jot-tab,
+body.chronicle-jot-dragging .chronicle-jot-panel {
+  transition: none !important;
 }
 
 /* While dragging, no frame may take the pointer (scripts/player-notebook.mjs). */

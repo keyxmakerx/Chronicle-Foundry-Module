@@ -15,7 +15,7 @@ import { satchelTab, SATCHEL_TABS, showCutscenesTab, stashActor } from '../scrip
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('five tabs, and an unknown one falls back to the notebook', () => {
-  assert.deepEqual(SATCHEL_TABS, ['notebook', 'quests', 'stash', 'crafting', 'cutscenes']);
+  assert.deepEqual(SATCHEL_TABS, ['notebook', 'quests', 'stash', 'crafting', 'cutscenes', 'trackers', 'cards']);
   assert.equal(satchelTab('cutscenes'), 'cutscenes');
   assert.equal(satchelTab('crafting'), 'crafting');
   assert.equal(satchelTab('stash'), 'stash');

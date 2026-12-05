@@ -378,6 +378,10 @@
         "Name": "Show Chronicle's calendar",
         "Hint": "Chronicle's date and weather on the table, as a strip or a Sky Clock (pick below). For you only."
       },
+      "TrackerRibbon": {
+        "Name": "Show the tracker ribbon",
+        "Hint": "A slim bar of the trackers you may see, which you can drag anywhere or shrink to a pill. For you only."
+      },
       "CalendarLook": {
         "Name": "Calendar look",
         "Hint": "The strip: a thin bar with the date, time and weather that you can drag anywhere. The Sky Clock: a small glass globe with the day carved in stone under Chronicle's sky, which sits in a corner. For you only.",
@@ -1121,6 +1125,14 @@
         "Name": "Open the Chronicle calendar",
         "Hint": "Works once the world is connected to Chronicle."
       },
+      "ToggleTrackerRibbon": {
+        "Name": "Show or hide the tracker ribbon",
+        "Hint": "Switches the slim bar of trackers. Just for you."
+      },
+      "QuickRoll": {
+        "Name": "Quick roll a table",
+        "Hint": "GM only. Opens the box that rolls a rolling table by name, while the tracker ribbon is shown. Ignored while you are typing in a field."
+      },
       "ToggleHoverArt": {
         "Name": "Show or hide token art on hover",
         "Hint": "Switches the picture that appears when you rest the cursor on a token. Just for you."
@@ -1131,7 +1143,40 @@
       "DMScreen": "Open the GM Screen",
       "Satchel": "Open my Satchel",
       "Calendar": "Open the Chronicle calendar",
-      "DiceMat": "Open the dice mat"
+      "DiceMat": "Open the dice mat",
+      "Widgets": "Widgets drawer"
+    },
+    "Widgets": {
+      "Title": "Widgets",
+      "Close": "Close the widgets drawer",
+      "Hint": "Drag a widget onto the table, anywhere. Each person keeps their own table.",
+      "Foot": "While this drawer is open, the \u00d7 on a widget puts it away.",
+      "Name": {
+        "calendar": "Calendar",
+        "ribbon": "Tracker ribbon",
+        "jot": "Jot notes"
+      },
+      "Sub": {
+        "calendar": "Today\u2019s date, as a strip or the Sky Clock",
+        "ribbon": "Your trackers in one row",
+        "jot": "Quick notes, kept in Chronicle"
+      },
+      "PutAway": "Put away",
+      "PutOn": "Put on table",
+      "PutAwayNamed": "Put away {name}",
+      "DefaultsTitle": "Defaults for players",
+      "DefaultsHint": "Save your table as the starting layout. Players get it only for widgets they haven\u2019t arranged themselves.",
+      "SaveScene": "Save for this scene",
+      "ClearScene": "Clear this scene\u2019s",
+      "SaveFight": "Save for any fight",
+      "ClearFight": "Clear the fight\u2019s",
+      "Saved": {
+        "scene": "Saved as this scene\u2019s widget layout.",
+        "fight": "Saved as the widget layout for fights.",
+        "clear": "This scene no longer has a widget layout.",
+        "clear-fight": "Fights no longer have a widget layout."
+      },
+      "SaveFailed": "The widget layout could not be saved."
     },
     "Satchel": {
       "Title": "Satchel",
@@ -1140,7 +1185,9 @@
         "quests": "Quests",
         "stash": "Stash",
         "crafting": "Crafting",
-        "cutscenes": "Cut scenes"
+        "cutscenes": "Cut scenes",
+        "trackers": "Trackers",
+        "cards": "Cards"
       },
       "BackToBoard": "Back to the board",
       "StashGMTitle": "Your stash lives on a character",
@@ -1386,6 +1433,151 @@
         "NotAllowed": "Chronicle refused the GM Screen for this sync key. Check that the Sync API is on for the campaign and the key can read.",
         "Failed": "The GM Screen couldn't load from Chronicle. Try again in a moment.",
         "Action": "Chronicle didn't accept that change. Try again in a moment."
+      }
+    },
+    "Tables": {
+      "Tab": "Tables",
+      "Find": "Find a table",
+      "LastRoll": "Last roll",
+      "NoRollYet": "Nothing rolled yet.",
+      "None": "Chronicle has no rolling tables yet.",
+      "NoMatch": "No tables match.",
+      "Lines": "{n} lines",
+      "DirectorOnly": "Director only",
+      "Roll": "Roll",
+      "RollForMe": "Roll for me only",
+      "RollForMeNamed": "Roll {name} for me only",
+      "RollAgain": "Roll again",
+      "RolledIn": "Rolled in Chronicle",
+      "Position": "line {n} of {of}",
+      "ShownToPlayers": "shown to players",
+      "ShownToYou": "shown to you only",
+      "RollFailed": "Chronicle didn't give a result. Try again in a moment.",
+      "Missing": "This Chronicle doesn't have rolling tables for the GM Screen yet. Update Chronicle to use them here.",
+      "Failed": "The tables couldn't load from Chronicle.",
+      "TryAgain": "Try again"
+    },
+    "Decks": {
+      "Tab": "Cards",
+      "LoadingTitle": "Fetching your cards",
+      "Loading": "Asking Chronicle through the GM.",
+      "NoGMTitle": "Waiting for the GM",
+      "NoGM": "Your cards come through the GM's Foundry. They show up once a GM is here.",
+      "NoLinkTitle": "Not linked to Chronicle yet",
+      "NoLink": "Ask the GM to link your Foundry player to your Chronicle account.",
+      "OffTitle": "No card decks",
+      "Off": "Card decks are not switched on in Chronicle for this campaign.",
+      "EmptyTitle": "No cards yet",
+      "Empty": "Cards dealt to your heroes, laid on the table, or decks you may draw from show here.",
+      "FailedTitle": "Couldn't reach Chronicle",
+      "Failed": "Your cards could not be read just now.",
+      "TryAgain": "Try again",
+      "FaceDown": "Face down",
+      "TurnOver": "Turn over",
+      "Play": "Play",
+      "AskToPlay": "Ask to play",
+      "Show": "Show the table",
+      "Waiting": "Waiting for the Director",
+      "InPlay": "In front of them",
+      "PartyHand": "The party's hand · {deck}",
+      "Used": "Used",
+      "OnTable": "On the table",
+      "Others": "Other heroes",
+      "Holds": "{n} from {deck}",
+      "DrawFrom": "Draw a card",
+      "DrawFor": "Draw for which hero",
+      "Draw": "Draw",
+      "Pile": "{n} in the pile",
+      "DrawsLeft": "{n} draws left",
+      "Invited": "The Director invited you",
+      "Refused": "Chronicle didn't allow that.",
+      "MoveFailed": "That didn't go through. Try again.",
+      "GMOff": "Card decks are not switched on in Chronicle for this campaign.",
+      "GMEmpty": "No decks yet. Make one in Chronicle's deck workshop.",
+      "OpenWorkshop": "Open the deck workshop in Chronicle",
+      "Deal": "Deal",
+      "DealTo": "Deal to which hero",
+      "ToTable": "To the table",
+      "PutBack": "Put back"
+    },
+    "Trackers": {
+      "Tab": "Trackers",
+      "Who": {
+        "Everyone": "Everyone sees this",
+        "Directors": "Director only",
+        "Players": "Shown to chosen players",
+        "PlayersN": "Shown to {n} players"
+      },
+      "ChangeInChronicle": "Change in Chronicle",
+      "PinToRibbon": "Keep on my ribbon",
+      "GMEmpty": "No page has a tracker yet. Add one on a page in Chronicle.",
+      "LoadingTitle": "Loading trackers",
+      "Loading": "Asking your GM's Foundry for your trackers.",
+      "EmptyTitle": "No trackers to show",
+      "Empty": "Trackers your GM shows you appear here, from every page, in one list.",
+      "NoGMTitle": "Trackers wait for your GM",
+      "NoGM": "Trackers show while your GM is in the game.",
+      "NoLinkTitle": "Not linked to Chronicle yet",
+      "NoLink": "Your GM hasn't linked you to Chronicle yet. Once they have, your trackers show here.",
+      "MissingTitle": "Trackers aren't available",
+      "Missing": "This Chronicle doesn't offer trackers here yet.",
+      "FailedTitle": "Trackers couldn't load",
+      "Failed": "Chronicle couldn't be reached through your GM. Try again in a moment.",
+      "TryAgain": "Try again"
+    },
+    "TrackerRibbon": {
+      "Label": "Trackers",
+      "Drag": "Drag to move",
+      "Shrink": "Shrink to a pill",
+      "Show": "Show the tracker ribbon",
+      "More": "{n} more trackers",
+      "NoGM": "Trackers show while your GM is in the game",
+      "Asks": "{n} waiting for you",
+      "Roll": "Roll a table",
+      "QuickRoll": "Quick roll",
+      "Find": "Roll a table: type its name",
+      "Loading": "Loading tables\u2026",
+      "None": "Chronicle has no rolling tables yet.",
+      "NoMatch": "No tables match.",
+      "TablesMissing": "This Chronicle doesn't offer rolling tables here yet.",
+      "TablesFailed": "Chronicle couldn't be reached. Try again in a moment.",
+      "Lines": "{n} lines",
+      "DirectorOnly": "Director only",
+      "RollEveryone": "roll for everyone",
+      "RollMe": "roll for me only",
+      "Close": "close"
+    },
+    "HomebrewAsk": {
+      "Tab": "Waiting",
+      "Count": "{n} waiting",
+      "Wants": "{asker} wants to {ask}",
+      "Asks": "{asker} asks you",
+      "Rule": "Homebrew rule \u201c{recipe}\u201d asks you first.",
+      "After": "After Yes: {later}",
+      "Someone": "Someone",
+      "Yes": "Yes",
+      "No": "No",
+      "Other": "Other",
+      "Send": "Send",
+      "ReplyLabel": "Your reply",
+      "ReplyHint": "A few words back (optional)",
+      "AnsweredYes": "Answered Yes",
+      "AnsweredNo": "Answered No",
+      "AnsweredOther": "Answered Other",
+      "By": "{answer} by {who}",
+      "TakenBack": "Taken back by the player",
+      "Gone": "No longer waiting",
+      "Empty": "Nothing is waiting for you.",
+      "NotReady": "Connect this world to Chronicle to see what is waiting.",
+      "Missing": "This Chronicle doesn't have Homebrew asks for the Foundry module yet. Update Chronicle to use them here.",
+      "ListFailed": "The waiting asks couldn't load from Chronicle.",
+      "TryAgain": "Try again",
+      "Error": {
+        "missing": "Chronicle doesn't have that ask any more.",
+        "off": "Chronicle refused the answer for this sync key. It needs the campaign owner's or a co-DM's key.",
+        "answered": "Someone already answered that ask.",
+        "busy": "That answer is already on its way.",
+        "unreachable": "Chronicle couldn't be reached. Try again in a moment."
       }
     },
     "Encounters": {

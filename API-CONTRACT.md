@@ -1912,6 +1912,93 @@ A scene (camelCase JSON): `{id, name, background:{kind, seconds, params}, overla
 
 Re-verify by: 2027-01-28 (Chronicle `internal/plugins/cutscenes/`, the syncapi routes for showings and answers, `static/js/cutscene_engine.js`)
 
+### Page trackers
+
+The DM Screen's Trackers tab and the Satchel's Trackers tab. One read, for
+the owner's or a co-DM's key: with no `user` it is the Director's full view; with
+`user` it is exactly what that member may see. Players hold no key, so the
+Satchel's tab asks the active GM's client (`trackers:list`), which reads the
+board for the member the asking Foundry user is matched to (`userMappings`,
+looked up from the socket's sender id), never one named in the request.
+
+**Used by:** `scripts/dm-trackers.mjs` (GM client), `scripts/trackers-relay.mjs`
+(the GM client's answer to players), `scripts/trackers-tab.mjs` (the player's
+tab).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/trackers/board[?user=<chronicleUserId>]` | `{"data":[{"page":{"id","name"},"trackers":[{id, kindId, name, shape, visibility, value, min, max, steps:[{name, text}], bands:[{at, text}], now, logCount, canChange, players?}]}],"total":N}` (a bare array is read too). `shape` is `count`, `steps` or `clock`; `visibility` is `directors`, `everyone` or `players`. `value` is the current number, for `steps` the index of the current step; `min` and `max` are null when unbounded, and a clock's `max` is its number of segments. `now` is what the value means, in words. `players` (the chosen players, Director's view only) is read for the "Shown to N players" line when present. An unknown shape reads as a count and an unknown visibility as `directors`. The module draws only name, shape, visibility, value, min, max, steps and `now`; the log, bands and change rights are never kept. |
+
+What a player's client is given is rebuilt on the GM's client from those drawn
+fields only and drops every `directors` tracker, whatever the answer holds;
+the Satchel tab never offers a control.
+
+Re-verify by: 2027-01-04 (Chronicle `internal/plugins/trackers/`, the syncapi board route; built alongside this module)
+
+### Rolling tables
+
+The DM Screen's Tables tab. Every roll goes through Chronicle, so there is one
+copy of each table; the GM client posts the result as a Foundry chat message
+saying it was rolled in Chronicle, whispered to the GMs for a roll "for me
+only" and for any `dm_only` table, public otherwise.
+
+**Used by:** `scripts/dm-tables.mjs` (GM client only).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/roll-tables` | `{"tables":[{id, name, visibility, lines, credit?}]}` (a bare array or `{data}` is read too). `visibility` is `everyone`, `dm_only` or empty (everyone); `lines` is how many lines the table has. A table with no id or no name is not listed. |
+| POST | `/roll-tables/:tableID/roll` | Body `{}`. Answers `{"table":{id, name, visibility}, "entry":{name, brief}, "index", "of"}`. `index` is the rolled line's 0-based place among the table's stored lines and `of` counts them all (zero-weight lines included); the module shows it as "line index+1 of `of`", and a value outside `0..of-1` is not shown. Day conditions (`when`) are ignored on a hand roll. A table answered as `dm_only` here rolls for the GMs only even if the list said otherwise. |
+
+All text is escaped before it is put in chat or the panel.
+
+Re-verify by: 2027-01-04 (Chronicle `internal/plugins/rolltables/`, the syncapi roll-tables routes; built alongside this module)
+
+### Card decks
+
+The DM Screen's Cards tab and the Satchel's Cards tab. Owner or co-DM keys
+only; `?user=<chronicleUserId>` runs a read or a move as that member, under the
+decks plugin's own rules for them. Every route answers 404 while Card decks is
+off for the campaign.
+
+**Used by:** `scripts/dm-cards.mjs` (GM, as the key's user), `scripts/decks-relay.mjs`
+(GM client, for a player's ask, with `?user=` of the sender's own member).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/decks/hand[?user=]` | `{"decks":{id:{name, kind?, kinds:[{key, name, colour}]}}, "mine":[{heroId, name, acts, hand:[{deckId, copy}], play:[…]}], "party":[{deckId, pile, hand, used}], "table":[{deckId, cards:[{copyId, face}]}], "others":[{heroId, heroName, deckId, count, faces}], "draws":[{deckId, pile, kinds, drawsLeft, canDraw, invited, heroes:[{id, name}]}]}`. A `copy` is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down copy has only the first four. `face` is `{cardId, name, kindKey, words, picture, corner, rare, when?}`; the module draws name, kind, words, corner, rare and when, and drops the picture. |
+| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, pile, drawn:[{copyId, face}], picked}], "heroes":[{id, name}], "total"}`. `?user=` is refused (400). |
+| POST | `/decks/:deckID/draw[?user=]` | Body `{count}` for the Director (1 to 5, to the shown spot), `{heroId}` for a player (one card into that hero's hand; count ignored). Answers `{"copyIds":[…]}`. 409 with Chronicle's sentence when nothing is left, no draws are left or five are already shown. |
+| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | As a player: `turn`, `show`, `play`, `discard` (the module offers the first three; Chronicle allows a discard only where the deck does); as a Director also `deal` (`{to: "hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404. Answers `{"copyIds":[copyID]}`; 409 or 422 carries Chronicle's sentence, which the module shows under the card. An ask-first card played by a player waits for the Director and shows as an ask in the Waiting tab. |
+
+A played card's effect on a hero is applied by Chronicle; the change reaches
+the hero's actor through the normal actor sync, not through these routes.
+
+Re-verify by: 2027-01-04 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/hand.go` `HandView`, `screen.go` `ScreenView`; built alongside this module)
+
+### Homebrew asks
+
+A Homebrew rule can stop at an "Ask the Director" step. The Waiting tab and a
+whispered GM chat card (one per ask, from the active GM's client) answer it.
+Owner or co-DM key only; anything else answers 403.
+
+**Used by:** `scripts/homebrew-asks.mjs` (every GM client keeps the list; the
+active GM posts the card), `scripts/dm-waiting.mjs`,
+`scripts/homebrew-asks-chat.mjs`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/homebrew/asks` | `{"data":[run view…],"total":N}`, oldest first. A run view is `{id, recipe, what, status:"held", lines, at, waits, kind, steps?, recipeId?, scope?, ask?, roll?}`. `kind` is `"ask"` (a Director's answer; `ask` is set) or `"roll"` (waiting on a player's roll; `roll` is set, no `ask`). The module keeps only runs with an `ask` and `kind` other than `roll`, and reads `id`, `recipe`, `ask.asker` (who asked), `ask.ask` (what they want to do, the recipe author's words), and `ask.later[].label` (the steps an answer may change). The card reads "<asker> wants to <ask>", "Homebrew rule “<recipe>” asks you first." and "After Yes: <later labels>". |
+| POST | `/homebrew/asks/:runID/answer` | `{"answer":"yes"\|"no"\|"other", "reply"?}`; `reply` (at most 200 characters) is sent only with `other`. Answers the run as it now stands; **409** when it was already answered, 404 when the run is gone. The module sends no `steps` edits: a Yes runs the rule as written. |
+
+The live messages `homebrew.ask` and `homebrew.answered` carry `{id, state}`
+only (`state` is `waiting` or `roll` for `homebrew.ask`; `yes`, `no`, `other`,
+`taken_back`, `rolled`, `missed` or `set_aside` for `homebrew.answered`), so
+the module reads the list again on each, and on every connect catch-up. The
+ask's words go to the GMs' cards and the DM Screen only, never to a player and
+never into a document players can read.
+
+Re-verify by: 2027-01-04 (Chronicle `internal/plugins/homebrew/ask.go`, `run.go` `RunView`, `internal/plugins/syncapi/homebrew_ask_api_handler.go`, `internal/app/homebrew_ask.go`)
+
 ### Player notebook pages
 
 Not part of the REST API: the notebook (`scripts/player-notebook.mjs`,
@@ -2015,6 +2102,9 @@ allowlist (`api-client.mjs`) is ignored.
 | `cutscene.foundry_preview` | `{ previewId, director: chronicleUserId, scene }`; the same audience; nothing is stored on either side | The Director pressed Preview in Foundry on an unsaved or saved scene. One GM client plays it on its own screen (the GM `director` is matched to when that GM is playing, else the active GM) and never relays it to other clients |
 | `cutscene.foundry_answering` | `{ showingId, moment, userId, name, viewers:[chronicleUserId…] }`; the same audience; never the answer's words | A viewer answered at a moment; the module tells the showing's other viewers in Foundry who is adding to the story |
 | `cutscene.foundry_go` | `{ showingId, moment, lines:[{line, from}], viewers:[chronicleUserId…] }`; the same audience | The Director let a moment go; `lines` are what joined the story there |
+| `trackers.changed` | `{ campaignId }`; the Foundry-module socket | A page tracker changed; open tabs read the board again |
+| `homebrew.ask` | `{ id, state }` (the run id; `waiting` or `roll`); Directors and the asker | A Homebrew rule stopped at "Ask the Director" or at a player's roll; the list is read again and a card posted |
+| `homebrew.answered` | `{ id, state }` (`yes`, `no`, `other`, `taken_back`, `rolled`, `missed`, `set_aside`) | An ask was answered, taken back, or its roll made or set aside; the card is settled and the list read again |
 | `roll.made` | A roll (see "Shared rolls" below); `resourceId` is the roll id. Public, gm and blind rolls in full; a self roll only to its owner's key | A roll was made at Chronicle's table or crafting, or recorded from Foundry |
 | `sync.status` | `{ connected: bool }` | Connection state change |
 | `sync.error` | `{ message }` | Synchronization error |
@@ -2114,6 +2204,31 @@ them from `GET /cutscenes/showings?user=`.
 `tools/test-cutscene-relay.mjs`, bench `fvtt-cutscene-moment`.
 
 Re-verify by: 2027-01-28 (Chronicle `internal/websocket/message.go` `cutscene.foundry*`, `Sources`; `internal/plugins/cutscenes/`)
+
+### What the module does with `trackers.changed`, `homebrew.ask` and `homebrew.answered`
+
+The GM's client reads the list again on each (the board for the open DM
+Screen, `GET /homebrew/asks` for the Waiting tab and the cards). On
+`trackers.changed` the active GM's client also sends players' clients a notice
+on the module socket (`trackers:changed`, no data) so an open Satchel tab asks
+again; the notice is trusted only from a GM. On `homebrew.ask` and on connect
+the active GM's client posts one whispered card per ask that has none (found
+again from the chat log after a reload, so a replay never posts twice);
+`homebrew.answered` settles that run's card. Nothing here is sent to players.
+`tools/test-homebrew-asks-card.mjs`, `tools/test-trackers-relay.mjs`.
+
+Re-verify by: 2027-01-04 (Chronicle `internal/websocket/message.go`, `internal/app/homebrew_ask.go`)
+
+### What the module does with `decks.changed`
+
+`decks.changed` carries no payload. The GM's client reads the open Cards tab
+again, and the active GM's client sends players' clients `decks:changed` on the
+module socket (no data, trusted only from a GM) so an open Satchel Cards tab
+asks again. A Director's socket gets every `decks.changed`, including ones
+Chronicle addresses to named players, because Directors bypass a message's user
+list. `tools/test-decks-relay.mjs`.
+
+Re-verify by: 2027-01-04 (Chronicle `internal/app/decks_adapters.go` `decksLivePublisher`, `internal/websocket/hub.go` `DeliversTo`)
 
 ### What the module does with `system_state.updated`
 

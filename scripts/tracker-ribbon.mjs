@@ -1,0 +1,266 @@
+/**
+ * Chronicle Sync - the tracker ribbon
+ *
+ * An optional slim bar of the trackers a person may see, which each person
+ * turns on for themselves (client setting `trackerRibbon`, or the unbound
+ * shortcut). Like the calendar strip it can be dragged anywhere, keeps its
+ * spot per person, and shrinks to a small pill. A GM reads the board from
+ * Chronicle; a player gets theirs through the GM's client. The GM's ribbon
+ * also holds an asks chip (opens the DM Screen's Waiting tab) and a die that
+ * opens quick roll (tracker-quick-roll.mjs). Nothing here is written to a
+ * Foundry document, and a failure only hides the ribbon.
+ */
+
+import { escapeHtml as esc } from './_escape-html.mjs';
+import { getSetting, setSetting } from './settings.mjs';
+import { currentMotion } from './motion.mjs';
+import { clampPlace } from './_calendar-view-model.mjs';
+import { ringSvg } from './_tracker-view.mjs';
+import { chipLimit, defaultSpot, selectChips } from './_tracker-ribbon.mjs';
+import { TRACKERS_CHANGED_HOOK } from './trackers-relay.mjs';
+import { loadBoard } from './trackers-store.mjs';
+import { RIBBON_HOOK, getPins } from './tracker-ribbon-pins.mjs';
+import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
+import { openDMScreen } from './dm-screen.mjs';
+import { openSatchel } from './satchel.mjs';
+import { openQuickRoll, closeQuickRoll, quickRollOpen } from './tracker-quick-roll.mjs';
+
+const REFETCH_DELAY_MS = 300;
+
+const t = (key, data) => (data
+  ? game.i18n.format(`CHRONICLE.TrackerRibbon.${key}`, data)
+  : game.i18n.localize(`CHRONICLE.TrackerRibbon.${key}`));
+
+/** @type {() => import('./api-client.mjs').ChronicleAPI|null} */
+let getApi = () => null;
+/** @type {HTMLElement|null} */
+let wid = null;
+/** @type {{ok: true, groups: object[]}|{ok: false, code: string}|null} */
+let board = null;
+let seq = 0;
+let timer = null;
+let drag = null;
+
+const viewer = () => (game.user.isGM ? 'gm' : 'player');
+
+function savedPlace() {
+  const p = getSetting('trackerRibbonPlace');
+  return p && typeof p === 'object' ? p : {};
+}
+
+function savePlace(patch) {
+  setSetting('trackerRibbonPlace', { ...savedPlace(), ...patch }).catch((err) => {
+    console.debug('Chronicle: saving the ribbon spot failed', err?.message);
+  });
+}
+
+function applyPlace() {
+  if (!wid) return;
+  const p = savedPlace();
+  const box = wid.getBoundingClientRect();
+  const view = { width: window.innerWidth, height: window.innerHeight };
+  const hotbarTop = document.getElementById('hotbar')?.getBoundingClientRect().top;
+  const at = clampPlace(Number.isFinite(p.x) && Number.isFinite(p.y) ? p : defaultSpot(box, view, hotbarTop), box, view);
+  wid.style.left = `${at.x}px`;
+  wid.style.top = `${at.y}px`;
+}
+
+/** What to draw: chips, or a single muted note, or nothing. */
+function content() {
+  const gm = game.user.isGM;
+  if (!board) return null;
+  if (!board.ok) {
+    if (gm) return { chips: [], more: 0 };
+    return board.code === 'no_gm' ? { note: t('NoGM') } : null;
+  }
+  const { chips, more } = selectChips(board.groups, { pins: getPins(), limit: chipLimit(window.innerWidth) });
+  // A player with nothing to see gets no ribbon; the GM keeps the die and asks.
+  return chips.length || gm ? { chips, more } : null;
+}
+
+function chipHtml(c) {
+  const lead = c.ring
+    ? ringSvg(c.ring)
+    : `<i class="fa-solid ${c.shape === 'steps' ? 'fa-list-ol' : 'fa-hashtag'} cs-rib-ico" aria-hidden="true"></i>`;
+  const label = [c.name, c.short, c.title.slice(c.name.length).replace(/^ — /, '')].filter(Boolean).join(', ');
+  return `<button type="button" class="cs-rib-chip${c.dm ? ' is-dm' : ''}" data-rib="open" title="${esc(c.title)}" aria-label="${esc(label)}">`
+    + `${lead}<span class="cs-rib-name">${esc(c.name)}</span><span class="cs-rib-val">${esc(c.short)}</span></button>`;
+}
+
+function html(c, place) {
+  const gm = game.user.isGM;
+  const asks = gm ? (getHomebrewAsks()?.asks.length ?? 0) : 0;
+  if (place.mini) {
+    const n = c.chips?.length ? (c.chips.length + (c.more || 0)) : 0;
+    return `<button type="button" class="cs-rib-pill" data-rib="grow" title="${esc(t('Show'))}" aria-label="${esc(t('Show'))}">`
+      + `<i class="fa-solid fa-bars-progress" aria-hidden="true"></i>${n ? `<span class="cs-rib-badge">${n}</span>` : ''}`
+      + `${asks ? `<span class="cs-rib-dot" aria-hidden="true"></span>` : ''}</button>`;
+  }
+  const grip = `<span class="cs-rib-grip" title="${esc(t('Drag'))}" aria-hidden="true">&#8942;&#8942;</span>`;
+  const body = c.note
+    ? `<span class="cs-rib-note">${esc(c.note)}</span>`
+    : c.chips.map(chipHtml).join('')
+      + (c.more ? `<button type="button" class="cs-rib-chip is-more" data-rib="open" title="${esc(t('More', { n: c.more }))}" aria-label="${esc(t('More', { n: c.more }))}">+${c.more}</button>` : '');
+  const extras = gm
+    ? `<span class="cs-rib-sep" aria-hidden="true"></span>`
+      + (asks ? `<button type="button" class="cs-rib-chip is-ask" data-rib="asks" title="${esc(t('Asks', { n: asks }))}" aria-label="${esc(t('Asks', { n: asks }))}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i><span class="cs-rib-badge">${asks}</span></button>` : '')
+      + `<button type="button" class="cs-rib-chip is-ico" data-rib="roll" title="${esc(t('Roll'))}" aria-label="${esc(t('Roll'))}"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i></button>`
+    : '';
+  return `${grip}${body}${extras}<button type="button" class="cs-rib-chip is-ico" data-rib="shrink" title="${esc(t('Shrink'))}" aria-label="${esc(t('Shrink'))}"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>`;
+}
+
+/** Draw (or remove) the ribbon from what is known now. */
+export function renderRibbon() {
+  const c = getSetting('trackerRibbon') ? content() : null;
+  // A GM with no Chronicle key has nothing to show or roll.
+  if (!c || (game.user.isGM && !getApi())) {
+    wid?.remove(); wid = null;
+    closeQuickRoll();
+    return;
+  }
+  const fresh = !wid;
+  if (fresh) {
+    wid = document.createElement('div');
+    wid.id = 'chronicle-tracker-ribbon';
+    wid.setAttribute('role', 'group');
+    wid.setAttribute('aria-label', t('Label'));
+    document.body.appendChild(wid);
+    wid.addEventListener('click', onClick);
+    wid.addEventListener('pointerdown', onDragStart);
+  }
+  const place = savedPlace();
+  wid.classList.toggle('is-mini', !!place.mini);
+  wid.innerHTML = html(c, place);
+  applyPlace();
+  if (fresh && currentMotion() !== 'off') {
+    wid.classList.add('cs-peek');
+    wid.addEventListener('animationend', () => wid?.classList.remove('cs-peek'), { once: true });
+  }
+}
+
+async function refresh() {
+  if (!getSetting('trackerRibbon')) { board = null; return renderRibbon(); }
+  const mine = ++seq;
+  let got;
+  try {
+    got = await loadBoard(getApi, viewer());
+  } catch (err) {
+    console.debug('Chronicle: the ribbon could not read trackers', err?.message);
+    got = { ok: false, code: 'unreachable' };
+  }
+  if (mine !== seq) return;
+  board = got;
+  renderRibbon();
+}
+
+function soon() {
+  clearTimeout(timer);
+  timer = setTimeout(refresh, REFETCH_DELAY_MS);
+}
+
+function onDragStart(ev) {
+  const handle = ev.target.closest('.cs-rib-grip, .cs-rib-pill');
+  if (!handle || ev.button !== 0) return;
+  const box = wid.getBoundingClientRect();
+  drag = { dx: ev.clientX - box.left, dy: ev.clientY - box.top, x0: ev.clientX, y0: ev.clientY, moved: false };
+  wid.setPointerCapture(ev.pointerId);
+  wid.addEventListener('pointermove', onDragMove);
+  wid.addEventListener('pointerup', onDragEnd);
+  wid.addEventListener('pointercancel', onDragEnd);
+}
+
+function onDragMove(ev) {
+  if (!drag) return;
+  // A few pixels of wobble is still a click.
+  if (!drag.moved && Math.abs(ev.clientX - drag.x0) + Math.abs(ev.clientY - drag.y0) < 4) return;
+  drag.moved = true;
+  const at = clampPlace({ x: ev.clientX - drag.dx, y: ev.clientY - drag.dy }, wid.getBoundingClientRect(),
+    { width: window.innerWidth, height: window.innerHeight });
+  wid.style.left = `${at.x}px`;
+  wid.style.top = `${at.y}px`;
+}
+
+function onDragEnd(ev) {
+  wid?.removeEventListener('pointermove', onDragMove);
+  wid?.removeEventListener('pointerup', onDragEnd);
+  wid?.removeEventListener('pointercancel', onDragEnd);
+  if (drag?.moved && wid) {
+    savePlace({ x: wid.offsetLeft, y: wid.offsetTop });
+    // The click that ends a drag must not also open or restore anything. A
+    // cancelled pointer sends no click, and the swallow lapses on its own so
+    // it can never eat a later, real click.
+    if (ev?.type === 'pointerup') {
+      const swallow = (e) => e.stopPropagation();
+      wid.addEventListener('click', swallow, { once: true, capture: true });
+      const w = wid;
+      setTimeout(() => w.removeEventListener('click', swallow, { capture: true }), 0);
+    }
+  }
+  drag = null;
+}
+
+function openTrackers() {
+  if (game.user.isGM) openDMScreen(getApi, { tab: 'trackers' });
+  else openSatchel('trackers');
+}
+
+function onClick(ev) {
+  const btn = ev.target.closest('[data-rib]');
+  if (!btn) return;
+  switch (btn.dataset.rib) {
+    case 'open': openTrackers(); break;
+    case 'asks': openDMScreen(getApi, { tab: 'waiting' }); break;
+    case 'roll': toggleQuickRoll(); break;
+    case 'shrink': closeQuickRoll(); savePlace({ mini: true }); break;
+    case 'grow': savePlace({ mini: false }); break;
+  }
+}
+
+/** What the "/" shortcut needs to know. */
+export function ribbonState() {
+  return { shown: !!wid && !wid.classList.contains('is-mini'), gm: game.user.isGM, open: quickRollOpen() };
+}
+
+export function toggleQuickRoll() {
+  if (!game.user.isGM || !wid) return false;
+  if (quickRollOpen()) { closeQuickRoll(); return true; }
+  // The die lives on the full ribbon; from the pill, grow it first.
+  if (savedPlace().mini) savePlace({ mini: false });
+  openQuickRoll({ getApi, anchor: () => wid, onClosed: () => wid?.querySelector('[data-rib="roll"]')?.focus() });
+  return true;
+}
+
+/** Switch the ribbon on or off for this person (the unbound shortcut). */
+export async function toggleTrackerRibbon() {
+  try {
+    await setSetting('trackerRibbon', !getSetting('trackerRibbon'));
+  } catch (err) {
+    console.debug('Chronicle: toggling the ribbon failed', err?.message);
+  }
+}
+
+/**
+ * Mount the ribbon. Every user calls this at ready; it draws nothing until
+ * the person turns it on.
+ * @param {() => import('./api-client.mjs').ChronicleAPI|null} apiGetter
+ */
+export function registerTrackerRibbon(apiGetter) {
+  getApi = apiGetter;
+  // Place and pins are this client's own: redraw from the board we hold.
+  // Only switching the ribbon on (or off) reads Chronicle.
+  Hooks.on(RIBBON_HOOK, () => {
+    if (getSetting('trackerRibbon') && board) renderRibbon();
+    else refresh();
+  });
+  Hooks.on(TRACKERS_CHANGED_HOOK, () => { if (getSetting('trackerRibbon')) soon(); });
+  // The GM's key is not ready at ready; the asks list loading is the first sign it is.
+  Hooks.on(ASKS_HOOK, () => {
+    if (!getSetting('trackerRibbon')) return;
+    if (!board?.ok) soon();
+    else if (wid) renderRibbon();
+  });
+  // A GM coming or going changes what a player can read.
+  Hooks.on('userConnected', (user) => { if (user?.isGM && getSetting('trackerRibbon')) soon(); });
+  window.addEventListener('resize', () => { if (wid) renderRibbon(); });
+  refresh();
+}

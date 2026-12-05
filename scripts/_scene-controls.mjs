@@ -15,8 +15,8 @@
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
- * @param {{dashboard: Function, dmScreen: Function, satchel: Function, calendar?: Function, diceMat?: Function, link?: Function}} opts.run
- * @param {{dashboard: string, dmScreen: string, satchel: string, calendar?: string, diceMat?: string, link?: string}} opts.titles - localized
+ * @param {{dashboard: Function, dmScreen: Function, satchel: Function, calendar?: Function, diceMat?: Function, widgets?: Function, link?: Function}} opts.run
+ * @param {{dashboard: string, dmScreen: string, satchel: string, calendar?: string, diceMat?: string, widgets?: string, link?: string}} opts.titles - localized
  */
 export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
   const tools = [];
@@ -60,6 +60,17 @@ export function addChronicleControls(controls, { isGM, notebook, link = false, r
         icon: 'fa-solid fa-dice',
         button: true,
         run: run.diceMat,
+      });
+    }
+    if (run.widgets) {
+      // The widgets drawer: each person puts the calendar, ribbon and jot tab
+      // on the scene, or away, for themselves.
+      tools.push({
+        name: 'widgets',
+        title: titles.widgets,
+        icon: 'fa-solid fa-table-cells-large',
+        button: true,
+        run: run.widgets,
       });
     }
     if (link && !isGM && run.link) {

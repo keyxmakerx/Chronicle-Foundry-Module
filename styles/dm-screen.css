@@ -90,7 +90,7 @@
 .chronicle-dm-screen .dms-bar > span { display: block; height: 100%; background: var(--dms-ok); }
 .chronicle-dm-screen .dms-bar > span.dms-low { background: var(--dms-warn); }
 .chronicle-dm-screen .dms-num { font-variant-numeric: tabular-nums; color: var(--dms-ink); }
-.chronicle-dm-screen .dms-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--dms-leaf-edge); }
+.chronicle-dm-screen .dms-tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--dms-leaf-edge); }
 .chronicle-dm-screen .dms-tabs button { padding: .25rem .55rem; font-size: .88em; color: var(--dms-ink-muted); border-bottom: 2px solid transparent; }
 .chronicle-dm-screen .dms-tabs button[aria-selected="true"] { color: var(--dms-ink); border-bottom-color: var(--dms-hinge); font-weight: 700; }
 .chronicle-dm-screen .dms-search {
@@ -176,6 +176,46 @@
   .chronicle-dm-screen .dms-erow { grid-template-columns: minmax(0, 1fr) auto; }
   .chronicle-dm-screen .dms-est { grid-column: 1; }
   .chronicle-dm-screen .dms-eact { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Tables, Trackers and Waiting tabs (scripts/dm-tables.mjs, dm-trackers.mjs,
+   dm-waiting.mjs). Button rules carry the extra .dms to win over the reset. */
+.chronicle-dm-screen .dms-badge {
+  display: inline-block; min-width: 1.15em; margin-left: .35rem; padding: 0 .3rem; border-radius: 999px; text-align: center;
+  background: var(--cs-attention); color: var(--cs-on-status); font-size: .72em; font-weight: 700; line-height: 1.5;
+}
+.chronicle-dm-screen .dms-badge[hidden] { display: none; }
+.chronicle-dm-screen .dms-tbl-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 14rem); gap: .9rem; }
+.chronicle-dm-screen .dms-tbl-main { display: grid; gap: .4rem; align-content: start; }
+.chronicle-dm-screen .dms-tbl-last { display: grid; gap: .4rem; align-content: start; padding-left: .9rem; border-left: 1px solid var(--dms-leaf-edge); }
+.chronicle-dm-screen .dms-tbl-row { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; border-top: 1px solid var(--dms-leaf-edge); }
+.chronicle-dm-screen .dms-tbl-row:first-child { border-top: 0; }
+.chronicle-dm-screen .dms-tbl-name { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.chronicle-dm-screen .dms-tbl-name small { font-size: .8em; color: var(--dms-ink-muted); }
+.chronicle-dm-screen .dms-tbl-dm { color: var(--dms-warn); }
+.chronicle-dm-screen .dms .dms-tbl-roll, .chronicle-dm-screen .dms .dms-tbl-me {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 1.8rem; padding: 0 .6rem;
+  border: 1px solid var(--dms-leaf-edge); border-radius: .35rem; font-size: .85em;
+}
+.chronicle-dm-screen .dms .dms-tbl-roll { background: var(--dms-hinge); border-color: var(--dms-hinge); color: var(--cs-on-accent); font-weight: 700; }
+.chronicle-dm-screen .dms .dms-tbl-roll:hover:not(:disabled) { background: var(--cs-accent-strong); }
+.chronicle-dm-screen .dms .dms-tbl-me:hover:not(:disabled) { border-color: var(--dms-hinge); background: var(--cs-accent-soft); }
+.chronicle-dm-screen .dms .dms-tbl-roll:disabled, .chronicle-dm-screen .dms .dms-tbl-me:disabled { opacity: .5; }
+.chronicle-dm-screen .dms-tbl-result { display: grid; gap: .25rem; padding: .5rem .6rem; border: 1px solid var(--dms-leaf-edge); border-radius: .45rem; background: var(--cs-surface-2); }
+.chronicle-dm-screen .dms-tbl-entry { margin: 0; font-size: 1.02em; }
+.chronicle-dm-screen .dms-tbl-result small { color: var(--dms-ink-muted); }
+.chronicle-dm-screen .dms .dms-tbl-again { justify-self: start; font-size: .85em; color: var(--dms-hinge); text-decoration: underline; text-underline-offset: 2px; }
+.chronicle-dm-screen .dms-ask { display: grid; gap: .3rem; padding: .5rem .6rem; border: 1px solid var(--dms-leaf-edge); border-radius: .45rem; }
+.chronicle-dm-screen .dms-ask-title { font-size: .95em; }
+.chronicle-dm-screen .dms .chronicle-hb-actions button, .chronicle-dm-screen .dms .chronicle-hb-reply button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 1.7rem; padding: 0 .6rem;
+  border: 1px solid var(--dms-leaf-edge); border-radius: .35rem; font-size: .88em;
+}
+.chronicle-dm-screen .dms .chronicle-hb-actions button:hover:not(:disabled), .chronicle-dm-screen .dms .chronicle-hb-reply button:hover:not(:disabled) { border-color: var(--dms-hinge); background: var(--cs-accent-soft); }
+.chronicle-dm-screen .dms .chronicle-hb-actions .chronicle-hb-yes { border-color: var(--dms-ok); color: var(--dms-ok); }
+.chronicle-dm-screen .dms .chronicle-hb-reply input { height: auto; font-size: .88em; border: 1px solid var(--dms-leaf-edge); border-radius: .35rem; background: transparent; color: var(--dms-ink); padding: .2rem .4rem; box-shadow: none; }
+@container (max-width: 640px) {
+  .chronicle-dm-screen .dms-tbl-wrap { grid-template-columns: minmax(0, 1fr); }
+  .chronicle-dm-screen .dms-tbl-last { padding-left: 0; border-left: 0; border-top: 1px solid var(--dms-leaf-edge); padding-top: .6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chronicle-dm-screen .dms-hmore, .chronicle-dm-screen .dms-hin, .chronicle-dm-screen .dms-chev { transition: none; }
