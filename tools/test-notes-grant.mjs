@@ -8,6 +8,7 @@ import {
   chronicleOrigin,
   embedUrl,
   frameMessage,
+  jotTarget,
   PageTracker,
   usableGrant,
   withGrant,
@@ -103,4 +104,25 @@ test('PageTracker follows the newest open Chronicle page', () => {
   assert.equal(p.current(), 'e2');
   p.opened('b', '');
   assert.equal(p.current(), '');
+});
+
+test('a new jot goes on the open sheet, else the selected token, the scene, then the hero', () => {
+  const all = { sheet: 's', token: 't', scene: 'c', hero: 'h' };
+  assert.deepEqual(jotTarget(all), { entityId: 's', source: 'sheet' });
+  assert.deepEqual(jotTarget({ ...all, sheet: '' }), { entityId: 't', source: 'token' });
+  assert.deepEqual(jotTarget({ scene: 'c', hero: 'h' }), { entityId: 'c', source: 'scene' });
+  assert.deepEqual(jotTarget({ token: null, hero: 'h' }), { entityId: 'h', source: 'hero' });
+  assert.deepEqual(jotTarget({}), { entityId: '', source: '' }, 'nothing in front: the window asks for a page');
+  assert.deepEqual(jotTarget(), { entityId: '', source: '' });
+});
+
+test('the jot window hears where a new jot goes, again when its frame is ready', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../scripts/player-notebook.mjs', import.meta.url), 'utf8');
+  assert.match(src, /_post\(\{ type: 'chronicle:jot-target', \.\.\.target \}\)/);
+  assert.match(src, /chronicle:notes-token[\s\S]{0,300}chronicle:jot-target/, 'resent after the token, for a frame that loaded later');
+  for (const hook of ['controlToken', 'canvasReady', 'updateScene', 'updateUser']) {
+    assert.match(src, new RegExp(`Hooks\\.on\\('${hook}'`), hook);
+  }
+  assert.match(src, /token: pageOf\(token\?\.actor\)[\s\S]{0,120}scene: pageOf\(canvas\?\.scene\?\.journal\)[\s\S]{0,80}hero: pageOf\(game\.user\?\.character\)/);
 });

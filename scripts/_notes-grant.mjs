@@ -169,3 +169,22 @@ export class PageTracker {
     return this._open.length ? this._open[this._open.length - 1].entityId : '';
   }
 }
+
+/** Where a new jot goes, in the order a player would expect it. */
+export const JOT_SOURCES = Object.freeze(['sheet', 'token', 'scene', 'hero']);
+
+/**
+ * The page a new jot goes on: the open sheet, else the selected token, else
+ * the scene's notes journal, else the player's own hero. Each value is a
+ * Chronicle page id or ''; Chronicle names the page and drops one the player
+ * can't open.
+ * @param {{sheet?: string, token?: string, scene?: string, hero?: string}} at
+ * @returns {{entityId: string, source: string}}
+ */
+export function jotTarget(at = {}) {
+  for (const source of JOT_SOURCES) {
+    const id = at[source];
+    if (typeof id === 'string' && id) return { entityId: id, source };
+  }
+  return { entityId: '', source: '' };
+}

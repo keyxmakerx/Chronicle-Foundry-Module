@@ -2019,9 +2019,11 @@ mismatched account is refused. Frame to module: `chronicle:embed-ready` (the
 module answers `chronicle:notes-token` with the token and current `entityId`),
 `chronicle:grant-rejected` (the stored grant is dropped), `chronicle:open-note`
 with `noteId`. Module to frame: `chronicle:notes-token`, `chronicle:jots-page`
-with `entityId`, `chronicle:open-note`.
+with `entityId`, `chronicle:jot-target` with `entityId` and `source`
+(`sheet`, `token`, `scene`, `hero`, or both empty: where the jot window's
+writing line files a new jot; an older Chronicle ignores it), `chronicle:open-note`.
 
-Re-verify by: 2026-11-04 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `allow_app.templ`, `static/js/notes_embed.js`, `internal/plugins/calendar/routes.go` `RegisterAppRoutes`)
+Re-verify by: 2027-01-05 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `allow_app.templ`, `static/js/notes_embed.js`, `static/js/widgets/jot_capture.js`, `internal/plugins/calendar/routes.go` `RegisterAppRoutes`)
 
 ---
 
