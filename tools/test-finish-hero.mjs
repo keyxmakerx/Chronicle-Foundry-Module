@@ -129,3 +129,16 @@ test('a second Foundry level-up before the echo, and a multiclass sheet, offer n
   assert.equal(classChangeToFinish({ items: [fury(4)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
   assert.equal(classChangeToFinish({ items: [fury(2), { type: 'class', name: 'Rogue', system: { level: 1 } }], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
 });
+
+import { withoutPendingClassChange } from '../scripts/_finish-hero.mjs';
+
+test('while Chronicle\'s class or level change waits, the sheet\'s old class and level are not sent back', () => {
+  const change = { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 };
+  const fields = { class: 'Fury', level: 2, stamina: 30 };
+  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change }), { stamina: 30 });
+  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change: null }), fields, 'nothing waits: sent as usual');
+  assert.equal(withoutPendingClassChange({ fields: null, fieldDefs: DS, change }), null);
+  const renamed = [{ ...DS[0], key: 'hero_class' }];
+  assert.deepEqual(withoutPendingClassChange({ fields: { hero_class: 'Fury', level: 2, hp: 1 }, fieldDefs: renamed, change }), { hp: 1 }, 'the mapped class key');
+  assert.deepEqual(fields, { class: 'Fury', level: 2, stamina: 30 }, 'the input is not changed');
+});

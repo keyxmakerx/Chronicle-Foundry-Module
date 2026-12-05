@@ -184,3 +184,22 @@ export function classChangeChanged(current, next) {
   if (!a || !b) return a !== b;
   return a.name !== b.name || a.level !== b.level || a.fromName !== b.fromName || a.fromLevel !== b.fromLevel;
 }
+
+/**
+ * The push fields without class and level while a class or level Chronicle
+ * asked for still waits on the sheet: the sheet's old values would otherwise
+ * be sent back over what Chronicle's owner just set.
+ * @param {object} p
+ * @param {object|null} p.fields - the fields about to be pushed.
+ * @param {Array<object>} p.fieldDefs
+ * @param {object|null} p.change - the actor's `classChange` flag.
+ * @returns {object|null}
+ */
+export function withoutPendingClassChange({ fields, fieldDefs, change }) {
+  if (!fields || !change || typeof change !== 'object') return fields;
+  const classKey = (fieldDefs || []).find(isClassDef)?.key ?? 'class';
+  const out = { ...fields };
+  delete out[classKey];
+  delete out.level;
+  return out;
+}

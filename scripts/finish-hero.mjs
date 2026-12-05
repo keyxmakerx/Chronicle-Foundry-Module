@@ -157,7 +157,20 @@ export async function runChange(actor) {
       }
       return;
     }
-    await actor.sheet?.render({ force: true });
+    // No window of ours to guard here (Draw Steel and others): the hold lasts
+    // while the actor's sheet is open, and ends when the class matches.
+    const sheet = actor.sheet;
+    const hold = await holdFor(actor, sheet, false);
+    if (!hold.ok) return;
+    if (hold.outcome !== 'absent') {
+      const onUpdate = (item) => {
+        if (item?.parent !== actor || item.type !== 'class' || pendingChange(actor)) return;
+        Hooks.off('updateItem', onUpdate);
+        hold.stop();
+      };
+      Hooks.on('updateItem', onUpdate);
+    }
+    await sheet?.render({ force: true });
     ui.notifications?.info(t(sameClass ? 'ChangeLevelIt' : 'ChangeClassIt', { cls: escapeHtml(want.name), level: want.level }));
   } catch (err) {
     console.error(`Chronicle: could not change the class of "${actor.name}"`, err);
@@ -171,14 +184,14 @@ export async function runChange(actor) {
  * whether to take over. The hold is kept while the window is open and let go
  * when it closes; one lost mid-way closes the window with nothing saved.
  */
-async function holdFor(actor, manager) {
+async function holdFor(actor, manager, closeOnLost = true) {
   const characterId = actor.getFlag(FLAG_SCOPE, 'entityId');
   const opts = (takeover) => ({
     takeover,
     isOpen: () => manager?.rendered === true,
     onLost: () => {
       ui.notifications?.warn(game.i18n.format('CHRONICLE.LevelUpHold.Lost', { actor: noticeText(actor.name) }));
-      manager?.close?.({ force: true });
+      if (closeOnLost) manager?.close?.({ force: true });
     },
   });
   let hold = await takeHold(characterId, opts(false));
