@@ -15,7 +15,7 @@ export const SHOP_ROOM_MESSAGE = 'shop-room';
 export const SHOP_ROOM_FILES = [
   'shop_room_icons.js', 'shop_room_paper.js', 'shop_room_counter.js',
   'shop_room_parts_strange.js', 'shop_room_parts_trades.js', 'shop_room_parts_places.js',
-  'shop_room_keeper.js', 'shop_room.js',
+  'shop_room_parts_buildings.js', 'shop_room_keeper.js', 'shop_room.js',
 ];
 
 // Limits on a shown shop, well above anything Chronicle saves (its room
