@@ -5,8 +5,8 @@
  * checks it against the files.
  */
 export const VENDOR_MANIFEST = Object.freeze({
-  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "79a0c7380ac0" },
-  "core.js": { engine: "effects", source: "static/js/fx/core.js", digest: "1f018965ab4a" },
+  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "157d28f48c02" },
+  "core.js": { engine: "effects", source: "static/js/fx/core.js", digest: "cdf1420f8a14" },
   "score.js": { engine: "effects", source: "static/js/fx/score.js", digest: "d6284dbe8687" },
   "bodies.js": { engine: "effects", source: "static/js/fx/bodies.js", digest: "7b46f9e94401" },
   "sound.js": { engine: "effects", source: "static/js/fx/sound.js", digest: "972d8567b64d" },
