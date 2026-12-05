@@ -36,7 +36,7 @@ import { playsFoundry, unwrapMatches } from './_creature-matches.mjs';
 import { sameValue } from './_actor-apply-plan.mjs';
 import { log } from './logger.mjs';
 import { PictureStore } from './picture-store.mjs';
-import { GENERIC_TOKEN, pictureChoice, pictureIds, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
+import { GENERIC_TOKEN, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
 import {
   ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, planAbilityItems,
 } from './_creature-abilities.mjs';
@@ -458,10 +458,10 @@ export class CreatureSync {
     try {
       const choice = pictureChoice(entity);
       const applied = actor?.getFlag(FLAG_SCOPE, PICTURES_FLAG) || null;
-      if (applied && applied.img === choice.img && applied.token === choice.token) return {};
+      if (pictureUpToDate(applied, choice)) return {};
       const current = actor ? { img: actor.img, token: actor.prototypeToken?.texture?.src } : null;
       this._pictures ??= new PictureStore({ api: this._api });
-      const local = await this._pictures.ensure(pictureIds(choice));
+      const local = await this._pictures.ensure(pictureIds(choice), { loops: loopIds(choice) });
       return picturePlan({ choice, local, applied, current });
     } catch (err) {
       log.warn(`Creature sync: could not bring in the pictures for "${entity?.name ?? entity?.id}"`, err);

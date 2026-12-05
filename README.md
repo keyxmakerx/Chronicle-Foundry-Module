@@ -113,6 +113,29 @@ update choice and sends update traffic to GitHub.
 
 - [Monk's Enhanced Journal](https://foundryvtt.com/packages/monks-enhanced-journal) — Enhanced journal page support
 
+## Spell and ability animations
+
+Chronicle's moving tokens work on their own; nothing below is needed for them.
+To animate spells and abilities on the canvas, GMs usually combine three free
+Foundry packages. This module does not bundle or depend on any of them.
+
+- [Sequencer](https://foundryvtt.com/packages/sequencer): the library that plays
+  effects on the canvas. Other packages use it; you rarely touch it yourself.
+- [Automated Animations](https://foundryvtt.com/packages/autoanimations): matches
+  an item, spell or attack to an animation, so rolling it plays the effect.
+- [JB2A Free (DnD5e)](https://foundryvtt.com/packages/JB2A_DnD5e): the art, a
+  library of animated effects Automated Animations can pick from.
+
+Install order: Sequencer, then Automated Animations, then JB2A, enable all three
+in your world's Manage Modules, then in Automated Animations choose an item and
+pick a JB2A effect for it. All three list Foundry v14 as verified on their package
+pages. JB2A Free is licensed [CC BY-NC-SA 4.0](https://github.com/Jules-Bens-Aa/JB2A_DnD5e),
+so this module does not bundle it; each GM installs it themselves.
+
+Draw Steel: the [Draw Steel bridge](https://foundryvtt.com/packages/ds-aa-bridge)
+for Automated Animations lists Foundry v13 only. On v14, matching Draw Steel
+abilities to animations may need setting up by hand in Automated Animations.
+
 ## For the Chronicle operator
 
 <details>

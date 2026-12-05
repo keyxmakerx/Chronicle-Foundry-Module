@@ -21,13 +21,15 @@ export const HOVER_DELAY_MS = 350;
 export const CURSOR_GAP = 18;
 
 /**
- * The art a token could show, ignoring who is looking: the actor's portrait
- * when it is a real picture that differs from the token's own image.
- * @param {{actorImg?: string, tokenSrc?: string}} p
+ * The art a token could show, ignoring who is looking: the page's framed
+ * picture when it has one, else the actor's portrait, when it is a real
+ * picture that differs from the token's own image.
+ * @param {{actorImg?: string, framedImg?: string, tokenSrc?: string}} p
  * @returns {string} the path, or '' when there is nothing more to show
  */
-export function tokenArt({ actorImg, tokenSrc }) {
-  const img = String(actorImg ?? '').trim();
+export function tokenArt({ actorImg, framedImg, tokenSrc }) {
+  const framed = String(framedImg ?? '').trim();
+  const img = framed && !isStockPicture(framed) && framed !== GENERIC_TOKEN ? framed : String(actorImg ?? '').trim();
   if (isStockPicture(img) || img === GENERIC_TOKEN) return '';
   if (img === String(tokenSrc ?? '').trim()) return '';
   return img;
@@ -37,6 +39,7 @@ export function tokenArt({ actorImg, tokenSrc }) {
  * The art this viewer sees on hover, or ''.
  * @param {object} p
  * @param {string} [p.actorImg] - the token's actor portrait
+ * @param {string} [p.framedImg] - the copy of the page's framed picture, when it has one
  * @param {string} [p.tokenSrc] - the token's own image
  * @param {*} [p.flag] - the token's HOVER_ART_FLAG value
  * @param {number} [p.disposition]

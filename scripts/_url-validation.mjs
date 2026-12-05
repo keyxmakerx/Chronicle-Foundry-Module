@@ -47,3 +47,33 @@ export function _isAllowedImageHost(url, apiUrl) {
 export function _describeRejection(kind, url, apiUrl) {
   return `Chronicle [${kind}]: rejected cross-host image URL (does not match apiUrl host). url=${JSON.stringify(url)} apiUrl=${JSON.stringify(apiUrl)}`;
 }
+
+const LOOP_PATH_RE = /^\/media\/loops\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/**
+ * Whether a link is Chronicle's own moving-token route for this media id: the
+ * configured Chronicle host, the `/media/loops/<id>` path (after any path
+ * prefix on `apiUrl`), no credentials. This is the one non-picture route the
+ * module fetches, so it is matched narrowly rather than by host alone.
+ *
+ * @param {string} url - Absolute, or a path relative to `apiUrl`.
+ * @param {string} apiUrl - The configured Chronicle apiUrl setting.
+ * @param {string} id - The media id the loop must be for.
+ * @returns {boolean} fail-closed on any parse failure or mismatch.
+ */
+export function isChronicleLoopUrl(url, apiUrl, id) {
+  if (typeof url !== 'string' || !url || typeof apiUrl !== 'string' || !apiUrl) return false;
+  let target, base;
+  try {
+    base = new URL(apiUrl);
+    target = new URL(url, `${base.origin}${base.pathname.replace(/\/+$/, '')}/`);
+  } catch {
+    return false;
+  }
+  if (target.protocol !== base.protocol || target.hostname !== base.hostname) return false;
+  if (target.username || target.password) return false;
+  const prefix = base.pathname.replace(/\/+$/, '');
+  const path = target.pathname.startsWith(`${prefix}/`) ? target.pathname.slice(prefix.length) : '';
+  const m = LOOP_PATH_RE.exec(path);
+  return !!m && m[1].toLowerCase() === String(id).toLowerCase();
+}

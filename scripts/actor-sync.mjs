@@ -54,7 +54,7 @@ import { usersWithHero, planPlayerHeroes, memberClaims, assignsCharacter } from 
 import { memberKey } from './_member-mapping.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { PictureStore, MAX_PICTURE_BYTES } from './picture-store.mjs';
-import { heroChoice, heroPictureIds, heroPicturePlan, HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
+import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
 import { TOKEN_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
@@ -1336,12 +1336,13 @@ export class ActorSync {
     try {
       const choice = heroChoice(entity);
       const ids = heroPictureIds(choice);
-      if (ids.length === 0) return {};
+      const loops = heroLoopIds(choice);
+      if (ids.length === 0 && loops.length === 0) return {};
       const applied = actor?.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG) || null;
-      if (applied && applied.img === choice.img && applied.token === choice.token) return {};
+      if (heroUpToDate(applied, choice)) return {};
       const current = actor ? { img: actor.img, token: actor.prototypeToken?.texture?.src } : null;
       this._pictures ??= new PictureStore({ api: this._api });
-      const local = await this._pictures.ensure(ids);
+      const local = await this._pictures.ensure(ids, { loops });
       return heroPicturePlan({ choice, local, applied, current });
     } catch (err) {
       console.warn(`Chronicle: could not bring in the pictures for "${entity?.name ?? entity?.id}"`, err);
