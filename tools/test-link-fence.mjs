@@ -116,7 +116,9 @@ test('actor pushes and the inventory reconcile ask the fence right before each s
   }
   const merged = actor.slice(actor.indexOf('async _putFieldsMerged'), actor.indexOf('return this._api.put(`/entities/${entityId}/fields`'));
   assert.match(merged, /if \(actor && !this\._aimsAt\(actor, entityId\)\) return null;/);
-  assert.equal((actor.match(/this\._putFieldsMerged\([^)]*\bactor\)/g) || []).length, 3, 'every caller names the actor');
+  const callers = (actor.match(/this\._putFieldsMerged\(/g) || []).length;
+  assert.ok(callers >= 3);
+  assert.equal((actor.match(/this\._putFieldsMerged\([^)]*\bactor\)/g) || []).length, callers, 'every caller names the actor');
   const items = read('item-sync.mjs');
   const add = items.indexOf("const relation = await this._api.post(`/entities/${entityId}/relations`");
   assert.ok(add > 0);
