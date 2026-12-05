@@ -397,6 +397,24 @@ test('WS dispatch: type that partially matches (substring, not prefix) → rejec
   } finally { uninstallWebSocketStub(); }
 });
 
+test('WS dispatch: page.changed is dropped without the unknown-type warning', () => {
+  installWebSocketStub();
+  const warn = console.warn;
+  const warned = [];
+  console.warn = (...a) => warned.push(a.join(' '));
+  try {
+    const api = makeApi();
+    api.connect();
+    let fired = false;
+    api.on('page.changed', () => { fired = true; });
+    dispatch(api, { type: 'page.changed', resourceId: 'x' });
+    assert.equal(fired, false, 'the module does not use page.changed');
+    assert.deepEqual(warned, [], 'a known, ignored type must not warn');
+    dispatch(api, { type: 'mystery.thing' });
+    assert.equal(warned.length, 1, 'a truly unknown type still warns');
+  } finally { console.warn = warn; uninstallWebSocketStub(); }
+});
+
 // =====================================================================
 // Static-source pins — invariants that are easier to assert by source
 // =====================================================================
