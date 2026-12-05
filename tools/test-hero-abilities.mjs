@@ -80,7 +80,9 @@ test('only a plain 2d10 plus numbers gets odds', () => {
   assert.equal(flatBonus('2d10 + 2'), 2);
   assert.equal(flatBonus('2d10 + 2 - 1'), 1);
   assert.equal(flatBonus('2d10'), 0);
-  assert.equal(flatBonus('2d10 + -1'), null, 'an odd sign is not guessed at');
+  assert.equal(flatBonus('2d10 + -1'), -1, 'a negative characteristic');
+  assert.equal(flatBonus('2d10 - -1'), 1);
+  assert.equal(flatBonus('2d10 + 2 - 1'), 1);
   assert.equal(flatBonus('3d10kh2 + 2'), null);
   assert.equal(flatBonus('2d10 + 1d4'), null);
   assert.equal(flatBonus('2d10 + @chr'), null);

@@ -47,7 +47,7 @@ function baseModifiers(item) {
   return { edges: Number(mods?.edges) || 0, banes: Number(mods?.banes) || 0 };
 }
 
-function labelFor(bonus, net) {
+export function labelFor(bonus, net) {
   const { dice, shift } = rollLabel(bonus, net);
   return shift ? `${dice}, ${t(shift === 'up' ? 'TierUp' : 'TierDown')}` : dice;
 }
@@ -94,15 +94,16 @@ export function refreshOdds(li) {
  * picker. Edges, banes and bonuses (number boxes or their drop-downs) and the
  * per-target modifiers are not choices; they are already set.
  * @param {ParentNode} root  the window's element
+ * @param {{settled?: string[]}} [opts]  pickers the sheet already set, such as the skill
  * @returns {boolean}
  */
-export function dialogNeedsChoice(root) {
+export function dialogNeedsChoice(root, { settled = [] } = {}) {
   if (!root?.querySelector) return true;
   if (!root.querySelector('button[type="submit"]')) return true;
   if (root.querySelector('[data-action="swapMeleeRanged"], range-picker, input[type="checkbox"], input[type="radio"]')) return true;
   for (const select of root.querySelectorAll('select')) {
     const name = select.getAttribute('name') ?? '';
-    if (!/^(modifiers|targets)\./.test(name)) return true;
+    if (!/^(modifiers|targets)\./.test(name) && !settled.includes(name)) return true;
   }
   return false;
 }
@@ -146,17 +147,33 @@ function showWindow(el, err) {
  * @param {Event} [event]
  */
 export async function rollFromList(item, picked, event) {
-  const key = item?.uuid ?? item;
+  return quietRoll({
+    key: item?.uuid ?? item,
+    hooks: DIALOG_HOOKS,
+    // Only this ability's window; a test or another roll's window is left alone.
+    claims: (app) => app?.options?.ability === item,
+    needsChoice: (app) => dialogNeedsChoice(app.element) || contextNeedsChoice(app.options.context, Number(item.system?.resource) || 0),
+    run: () => item.system.use({ event, modifiers: extraFor(picked, baseModifiers(item)) }),
+  });
+}
+
+/**
+ * Run a Draw Steel roll while watching for its window: the first window
+ * `claims` accepts is drawn hidden and sent when `needsChoice` says it asks
+ * nothing, and left showing otherwise. A refused send, or a window still
+ * open after the wait, is shown again. One roll per key at a time.
+ * @param {{key: unknown, hooks: string[], claims: Function, needsChoice: Function, run: Function}} spec
+ */
+export async function quietRoll({ key, hooks, claims, needsChoice, run }) {
   if (rolling.has(key)) return null;
   rolling.add(key);
   let claimed = false;
   const onRender = (app) => {
-    // Only this ability's window; a test or another roll's window is left alone.
-    if (claimed || app?.options?.ability !== item) return;
+    if (claimed || !claims(app)) return;
     claimed = true;
     const el = app?.element;
     try {
-      if (dialogNeedsChoice(el) || contextNeedsChoice(app.options.context, Number(item.system?.resource) || 0)) return;
+      if (needsChoice(app)) return;
       el.classList.add('cs-quiet-roll');
       // After the render settles, so the window's own submit and close run as after a click.
       requestAnimationFrame(() => {
@@ -175,11 +192,11 @@ export async function rollFromList(item, picked, event) {
       showWindow(el, err);
     }
   };
-  const ids = DIALOG_HOOKS.map((hook) => [hook, Hooks.on(hook, onRender)]);
+  const ids = hooks.map((hook) => [hook, Hooks.on(hook, onRender)]);
   try {
-    return await item.system.use({ event, modifiers: extraFor(picked, baseModifiers(item)) });
+    return await run();
   } catch (err) {
-    console.error('Chronicle Sync | ability roll failed', err);
+    console.error('Chronicle Sync | roll failed', err);
     ui.notifications?.warn?.(t('RollFailed'));
     return null;
   } finally {

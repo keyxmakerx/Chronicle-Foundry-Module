@@ -24,6 +24,7 @@
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { closeHeroMenu, openHeroMenu } from './hero-menu.mjs';
 import { abilityFigures, nudge, pickedNetOf, refreshOdds, rollFromList, syncInert } from './hero-abilities.mjs';
+import { rollTest, skillChoices, testFigures, testPanelHtml } from './hero-tests.mjs';
 import {
   DEFAULT_LOOK, DRAW_STEEL_PLUS_MODULE, DRAW_STEEL_PLUS_SHEET, DRAW_STEEL_SHEET, HERO_LOOKS, LOOK_FLAG,
   allLookTemplates, chronicleParts, chroniclePageUrl, chronicleTabs, conditionList, countDiamonds, drawSteelSupported,
@@ -140,6 +141,7 @@ export const HERO_SHEET_CLASS = `${MODULE_ID}.ChronicleHeroSheet`;
  */
 export function makeChronicleHeroSheet(Base) {
   const baseToggle = baseActionOf(Base, 'toggleDocumentDescription');
+  const baseRoll = baseActionOf(Base, 'roll');
   return class ChronicleHeroSheet extends Base {
     static DEFAULT_OPTIONS = {
       classes: ['chronicle-hero-sheet'],
@@ -155,6 +157,11 @@ export function makeChronicleHeroSheet(Base) {
         csAbilityStory: ChronicleHeroSheet.#onAbilityStory,
         csAbilityOpen: ChronicleHeroSheet.#onAbilityOpen,
         toggleDocumentDescription: ChronicleHeroSheet.#onToggleDescription,
+        roll: ChronicleHeroSheet.#onRoll,
+        csTestClose: ChronicleHeroSheet.#onTestClose,
+        csTestOdds: ChronicleHeroSheet.#onTestOdds,
+        csTestNudge: ChronicleHeroSheet.#onTestNudge,
+        csTestRoll: ChronicleHeroSheet.#onTestRoll,
       },
     };
 
@@ -178,6 +185,10 @@ export function makeChronicleHeroSheet(Base) {
 
     /** Each ability row's pick, odds and story, by uuid, so a redraw keeps them. */
     #abilityState = new Map();
+
+    /** The characteristic whose test panel is open, and each panel's skill, pick and odds. */
+    #testOpen = null;
+    #testState = new Map();
 
     /** Folded to the card; read from this player's saved state on first use. */
     #folded = null;
@@ -408,6 +419,11 @@ export function makeChronicleHeroSheet(Base) {
         this.#wireAbilities();
       } catch (err) {
         console.warn('Chronicle Sync | ability list extras unavailable', err);
+      }
+      try {
+        this.#wireTests();
+      } catch (err) {
+        console.warn('Chronicle Sync | test panel unavailable', err);
       }
       if (!options?.isFirstRender && this.#scrollTop && !this.folded) {
         const content = this.element.querySelector('.window-content');
@@ -679,6 +695,131 @@ export function makeChronicleHeroSheet(Base) {
       li.classList.toggle('cs-story-on', on);
       target.setAttribute('aria-expanded', String(on));
       this.#keepAbilityState(li);
+    }
+
+    /**
+     * A characteristic opens the test panel under itself instead of Draw
+     * Steel's window; the folded card, a non-owner and any other roll keep
+     * Draw Steel's own handler.
+     */
+    static async #onRoll(event, target) {
+      const key = target?.dataset?.characteristic;
+      if (target?.dataset?.rollType !== 'characteristic' || !key || this.folded || !this.document?.isOwner) {
+        if (baseRoll) return baseRoll.call(this, event, target);
+        return key ? this.document?.rollCharacteristic?.(key) : undefined;
+      }
+      event?.preventDefault?.();
+      if (this.#testOpen === key) this.#closeTest(true);
+      else this.#openTest(key, { focus: true });
+    }
+
+    #testAnchor(key) {
+      return this.element?.querySelector?.(`[data-roll-type="characteristic"][data-characteristic="${CSS.escape(key)}"]`);
+    }
+
+    #openTest(key, { focus = false } = {}) {
+      this.#closeTest(false);
+      const anchor = this.#testAnchor(key);
+      const content = this.element?.querySelector?.('.window-content');
+      const fig = anchor && content ? testFigures(this.document, key, this.#testState.get(key)?.skill || '') : null;
+      if (!fig) return;
+      const state = { skill: '', net: 0, odds: false, ...this.#testState.get(key) };
+      content.insertAdjacentHTML('beforeend', testPanelHtml(fig, { ...state, skills: skillChoices(this.document) }));
+      const panel = content.lastElementChild;
+      this.#testOpen = key;
+      anchor.setAttribute('aria-expanded', 'true');
+      // Under the characteristic, kept inside the window's width.
+      const box = content.getBoundingClientRect();
+      const at = anchor.getBoundingClientRect();
+      const left = Math.max(8, Math.min(at.left - box.left, content.clientWidth - panel.offsetWidth - 8));
+      panel.style.top = `${at.bottom - box.top + content.scrollTop + 6}px`;
+      panel.style.left = `${left}px`;
+      refreshOdds(panel);
+      panel.querySelector('.cs-tp-skill')?.addEventListener('change', (ev) => {
+        this.#keepTestState(panel, { skill: ev.target.value });
+        this.#openTest(key, { focus: false });
+        this.element?.querySelector?.('.cs-test-panel .cs-tp-skill')?.focus?.();
+      });
+      if (focus) panel.querySelector('.cs-tp-skill, .cs-ab-go')?.focus?.();
+    }
+
+    /** A panel left open doesn't come back when the sheet is opened again. */
+    _onClose(options) {
+      this.#testOpen = null;
+      return super._onClose?.(options);
+    }
+
+    #closeTest(returnFocus) {
+      const panel = this.element?.querySelector?.('.cs-test-panel');
+      const key = this.#testOpen;
+      this.#testOpen = null;
+      panel?.remove();
+      const anchor = key ? this.#testAnchor(key) : null;
+      anchor?.setAttribute('aria-expanded', 'false');
+      if (returnFocus) anchor?.focus?.();
+    }
+
+    #keepTestState(panel, patch = {}) {
+      const key = panel?.dataset?.csTest;
+      if (!key) return;
+      const prev = this.#testState.get(key) ?? {};
+      this.#testState.set(key, {
+        skill: prev.skill ?? '',
+        net: Number(panel.dataset.csNet) || 0,
+        odds: panel.classList.contains('cs-odds-on'),
+        ...patch,
+      });
+    }
+
+    /** Reopen the panel after a redraw, and close it on Escape or a click elsewhere. */
+    #wireTests() {
+      if (this.#testOpen) {
+        if (this.folded || !this.#testAnchor(this.#testOpen)) this.#closeTest(false);
+        else this.#openTest(this.#testOpen);
+      }
+      // Marked on the element: a sheet closed and opened again gets a new one.
+      if (!this.element || this.element.dataset.csTestWired) return;
+      this.element.dataset.csTestWired = '1';
+      this.element.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && event.target?.closest?.('.cs-test-panel')) {
+          event.stopPropagation();
+          this.#closeTest(true);
+        }
+      });
+      this.element.addEventListener('pointerdown', (event) => {
+        if (!this.#testOpen) return;
+        if (event.target?.closest?.('.cs-test-panel, [data-roll-type="characteristic"]')) return;
+        this.#closeTest(false);
+      });
+    }
+
+    static #onTestClose() {
+      this.#closeTest(true);
+    }
+
+    static #onTestOdds(event, target) {
+      const panel = target?.closest?.('.cs-test-panel');
+      if (!panel) return;
+      const on = !panel.classList.contains('cs-odds-on');
+      panel.classList.toggle('cs-odds-on', on);
+      target.setAttribute('aria-expanded', String(on));
+      this.#keepTestState(panel);
+      refreshOdds(panel);
+    }
+
+    static #onTestNudge(event, target) {
+      const panel = target?.closest?.('.cs-test-panel');
+      nudge(panel, Number(target?.dataset?.step) || 0);
+      if (panel) this.#keepTestState(panel);
+    }
+
+    static async #onTestRoll(event, target) {
+      if (!this.document?.isOwner) return;
+      const panel = target?.closest?.('.cs-test-panel');
+      const key = panel?.dataset?.csTest;
+      if (!key) return;
+      const state = this.#testState.get(key) ?? {};
+      await rollTest(this.document, key, state.skill || '', Number(panel.dataset.csNet) || 0);
     }
 
     /** The look picker, under the title bar's Sheet look button. */

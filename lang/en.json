@@ -139,6 +139,20 @@
       "Offline": "Chronicle couldn't be reached, so this shows only what the actor holds."
     },
     "HeroSheet": {
+      "Tests": {
+        "Title": "{name} test",
+        "Skill": "Skill",
+        "WithSkill": "{skill} (+2)",
+        "WithSkillExtra": "{skill} (+2, {extra})",
+        "SkillEdges": "+{n} edge",
+        "SkillBanes": "+{n} bane",
+        "Close": "Close",
+        "Result": {
+          "1": "Fail, or succeed with a cost",
+          "2": "Succeed with a consequence",
+          "3": "Succeed, maybe with a reward"
+        }
+      },
       "Abilities": {
         "Roll": "Roll",
         "Use": "Use",

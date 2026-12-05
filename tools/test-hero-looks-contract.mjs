@@ -33,14 +33,18 @@ const KNOWN_ACTIONS = new Set([
   'createPseudoDocument', 'deletePseudoDocument', 'renderPseudoDocumentSheet',
 ]);
 
-/** The sheet's own actions: the portrait menu, the card's way back to the full sheet and the Abilities tab's. */
+/** The sheet's own actions: the portrait menu, the card's way back to the full sheet, the Abilities tab's and the test panel's. */
 const CHRONICLE_ACTIONS = new Set([
   'csPortraitMenu', 'csUnfold', 'csFold', 'csLookPicker',
   'csRollAbility', 'csAbilityOdds', 'csAbilityNudge', 'csAbilityStory', 'csAbilityOpen',
+  'csTestClose', 'csTestOdds', 'csTestNudge', 'csTestRoll',
 ]);
 
-/** Draw Steel actions the sheet wraps: toggleDocumentDescription keeps one ability open at a time. */
-const WRAPPED_ACTIONS = ['toggleDocumentDescription'];
+/**
+ * Draw Steel actions the sheet wraps: toggleDocumentDescription keeps one
+ * ability open at a time, and roll opens the test panel for a characteristic.
+ */
+const WRAPPED_ACTIONS = ['toggleDocumentDescription', 'roll'];
 
 /** The parts each look draws with its own templates. */
 const LOOK_PARTS = ['header', 'stats', 'card', 'abilities'];

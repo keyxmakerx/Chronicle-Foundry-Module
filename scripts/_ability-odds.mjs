@@ -71,8 +71,8 @@ export function tierOdds(bonus, net, crit = 19) {
 }
 
 /**
- * The flat bonus in a resolved power roll formula such as "2d10 + 2" or
- * "2d10 + 2 - 1": the number terms after the 2d10 added up. Null when the
+ * The flat bonus in a resolved power roll formula such as "2d10 + 2",
+ * "2d10 + -1" or "2d10 + 2 - 1": the number terms after the 2d10 added up. Null when the
  * formula holds anything else (other dice, words left unresolved), because
  * then the odds can't be worked out and the sheet shows none.
  * @param {unknown} formula
@@ -81,10 +81,14 @@ export function tierOdds(bonus, net, crit = 19) {
 export function flatBonus(formula) {
   if (typeof formula !== 'string') return null;
   const s = formula.replace(/\s+/g, '');
-  const m = /^2d10((?:[+-]\d+)*)$/i.exec(s);
+  // A negative characteristic resolves to "+ -1", so a term may carry two signs.
+  const m = /^2d10((?:[+-][+-]?\d+)*)$/i.exec(s);
   if (!m) return null;
   let sum = 0;
-  for (const term of m[1].match(/[+-]\d+/g) ?? []) sum += Number(term);
+  for (const [, signs, n] of m[1].matchAll(/([+-][+-]?)(\d+)/g)) {
+    const negative = (signs.match(/-/g) ?? []).length % 2 === 1;
+    sum += negative ? -Number(n) : Number(n);
+  }
   return sum;
 }
 
@@ -100,4 +104,26 @@ export function rollLabel(bonus, net) {
 export function modifiersFor(net) {
   const n = netEdges(net, 0);
   return n >= 0 ? { edges: n, banes: 0 } : { edges: 0, banes: -n };
+}
+
+/** What a skill that applies adds to a Draw Steel test. */
+export const SKILL_BONUS = 2;
+
+/**
+ * Draw Steel's own edges and banes on a characteristic test, before the
+ * sheet's pick: the characteristic's, the conditions Draw Steel applies to
+ * tests (weakened, and restrained on Might and Agility), and the chosen
+ * skill's. The roll checks these against Draw Steel's window before it is
+ * sent, so a rule this misses shows the window rather than wrong odds.
+ * @param {{edges?: number, banes?: number}} chr  the characteristic
+ * @param {string} key  the characteristic's key
+ * @param {{has?: (s: string) => boolean}} [statuses]
+ * @param {{edges?: number, banes?: number}} [skillMods]  the chosen skill's modifiers
+ */
+export function testBase(chr, key, statuses, skillMods) {
+  const has = (s) => !!statuses?.has?.(s);
+  let banes = (Number(chr?.banes) || 0) + (Number(skillMods?.banes) || 0);
+  if (has('weakened')) banes += 1;
+  if (has('restrained') && (key === 'might' || key === 'agility')) banes += 1;
+  return { edges: (Number(chr?.edges) || 0) + (Number(skillMods?.edges) || 0), banes };
 }
