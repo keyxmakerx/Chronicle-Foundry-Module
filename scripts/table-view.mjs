@@ -18,8 +18,11 @@ import { GROUP_LIMIT, ONLY_FOUNDRY, SET_ASIDE, pushRecent, tableView, tokenPages
 
 const t = (key, data) => (data ? game.i18n.format(`CHRONICLE.Table.${key}`, data) : game.i18n.localize(`CHRONICLE.Table.${key}`));
 
-/** Per-user view state that isn't worth a setting: what is typed and the open chip. */
-const state = { query: '', chip: '', expanded: new Set() };
+/**
+ * Per-user view state that isn't worth a setting. `folders` lasts until the
+ * page reloads, so the tab always opens on At this table.
+ */
+const state = { query: '', chip: '', expanded: new Set(), folders: false };
 
 function readList(key) {
   try {
@@ -46,7 +49,8 @@ function rowOf(j) {
   if (!category && isMapJournal(j, FLAG_SCOPE)) category = t('Maps');
   if (!category && isCalendarNoteJournal(j)) category = t('CalendarNotes');
   const folder = j.folder && j.folder.name !== category && !setAside ? j.folder.name : '';
-  const tags = (j.getFlag(FLAG_SCOPE, 'tags') || []).map((x) => (typeof x === 'string' ? x : x?.name)).filter(Boolean);
+  const rawTags = j.getFlag(FLAG_SCOPE, 'tags');
+  const tags = (Array.isArray(rawTags) ? rawTags : []).map((x) => (typeof x === 'string' ? x : x?.name)).filter(Boolean);
   return { id: j.id, name: j.name, category, folder, entityId: j.getFlag(FLAG_SCOPE, 'entityId') || '', setAside, tags };
 }
 
@@ -110,7 +114,16 @@ function groupHtml(key, title, sub, rows, pinned) {
 
 function listHtml() {
   const pinned = readList('tablePinned');
-  const journals = (game.journal?.contents ?? []).map(rowOf).filter(Boolean);
+  // One journal with odd flags is left out rather than sending the whole tab
+  // back to the folder list.
+  const journals = (game.journal?.contents ?? []).map((j) => {
+    try {
+      return rowOf(j);
+    } catch (err) {
+      console.warn(`Chronicle Sync | At this table skipped "${j?.name}"`, err);
+      return null;
+    }
+  }).filter(Boolean);
   const scene = sceneInput();
   const view = tableView({ journals, scene, recent: readList('tableRecent'), pinned, query: state.query, chip: state.chip });
   const parts = [];
@@ -139,11 +152,7 @@ function listHtml() {
 }
 
 function tableOn() {
-  try {
-    return game.settings.get(MODULE_ID, 'journalTabView') !== 'folders';
-  } catch {
-    return true;
-  }
+  return !state.folders;
 }
 
 /** Draw or redraw the view inside the Journal tab. */
@@ -205,12 +214,12 @@ function wire(panel, root) {
       return;
     }
     if (ev.target.closest('[data-cs-folders]')) {
-      await game.settings.set(MODULE_ID, 'journalTabView', 'folders');
+      state.folders = true;
       draw(root);
       return;
     }
     if (ev.target.closest('[data-cs-table]')) {
-      await game.settings.set(MODULE_ID, 'journalTabView', 'table');
+      state.folders = false;
       draw(root);
     }
   });

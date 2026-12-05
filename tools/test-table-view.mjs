@@ -107,3 +107,14 @@ test('a Secret-disposition token (a disguise, a mimic) is listed for the GM only
   assert.deepEqual(tokenPages(tokens, false), [{ entityId: 'e-maric', count: 1 }]);
   assert.deepEqual(tokenPages(tokens, true).map((t) => t.entityId).sort(), ['e-maric', 'e-mimic']);
 });
+
+test('the Journal tab opens on At this table after every reload, and one bad journal cannot knock it back to the folders', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../scripts/table-view.mjs', import.meta.url), 'utf8');
+  const settings = readFileSync(new URL('../scripts/settings.mjs', import.meta.url), 'utf8');
+  // "All folders" is held in memory only; no saved setting keeps a user on the raw list.
+  assert.equal(/journalTabView/.test(src + settings), false);
+  assert.match(src, /folders:\s*false/);
+  assert.match(src, /try\s*\{\s*return rowOf\(j\);/);
+  assert.match(src, /Array\.isArray\(rawTags\)/);
+});

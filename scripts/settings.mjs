@@ -163,7 +163,7 @@ export function registerSettings() {
   });
 
   // "At this table" in the Journal tab (table-view.mjs): each user's own
-  // recent and pinned journals, and whether the tab shows it or the folders.
+  // recent and pinned journals.
   for (const key of ['tableRecent', 'tablePinned']) {
     game.settings.register(MODULE_ID, key, {
       scope: 'client',
@@ -191,12 +191,6 @@ export function registerSettings() {
     config: false,
     type: Object,
     default: {},
-  });
-  game.settings.register(MODULE_ID, 'journalTabView', {
-    scope: 'client',
-    config: false,
-    type: String,
-    default: 'table',
   });
 
   // Names this world to Chronicle so a sync key stays locked to it
