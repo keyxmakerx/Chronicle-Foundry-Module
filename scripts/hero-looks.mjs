@@ -23,6 +23,7 @@
 
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { closeHeroMenu, openHeroMenu } from './hero-menu.mjs';
+import { abilityFigures, nudge, pickedNetOf, refreshOdds, rollFromList, syncInert } from './hero-abilities.mjs';
 import {
   DEFAULT_LOOK, DRAW_STEEL_PLUS_MODULE, DRAW_STEEL_PLUS_SHEET, DRAW_STEEL_SHEET, HERO_LOOKS, LOOK_FLAG,
   allLookTemplates, chronicleParts, chroniclePageUrl, chronicleTabs, conditionList, countDiamonds, drawSteelSupported,
@@ -120,6 +121,15 @@ function inheritedAction(app, name) {
   return typeof entry === 'function' ? entry : entry?.handler ?? null;
 }
 
+/** A Draw Steel or Foundry action handler as the base class defines it, before this sheet's override. */
+function baseActionOf(Base, name) {
+  for (let cls = Base; cls; cls = Object.getPrototypeOf(cls)) {
+    const entry = Object.prototype.hasOwnProperty.call(cls, 'DEFAULT_OPTIONS') ? cls.DEFAULT_OPTIONS?.actions?.[name] : null;
+    if (entry) return typeof entry === 'function' ? entry : entry.handler ?? null;
+  }
+  return null;
+}
+
 /** The id Foundry stores for the sheet; renaming the class orphans every hero's choice. */
 export const HERO_SHEET_CLASS = `${MODULE_ID}.ChronicleHeroSheet`;
 
@@ -129,6 +139,7 @@ export const HERO_SHEET_CLASS = `${MODULE_ID}.ChronicleHeroSheet`;
  * @param {typeof Application} Base  ds.applications.sheets.DrawSteelHeroSheet
  */
 export function makeChronicleHeroSheet(Base) {
+  const baseToggle = baseActionOf(Base, 'toggleDocumentDescription');
   return class ChronicleHeroSheet extends Base {
     static DEFAULT_OPTIONS = {
       classes: ['chronicle-hero-sheet'],
@@ -138,6 +149,12 @@ export function makeChronicleHeroSheet(Base) {
         csLookPicker: ChronicleHeroSheet.#onLookPicker,
         csFold: ChronicleHeroSheet.#onFold,
         csUnfold: ChronicleHeroSheet.#onUnfold,
+        csRollAbility: ChronicleHeroSheet.#onRollAbility,
+        csAbilityOdds: ChronicleHeroSheet.#onAbilityOdds,
+        csAbilityNudge: ChronicleHeroSheet.#onAbilityNudge,
+        csAbilityStory: ChronicleHeroSheet.#onAbilityStory,
+        csAbilityOpen: ChronicleHeroSheet.#onAbilityOpen,
+        toggleDocumentDescription: ChronicleHeroSheet.#onToggleDescription,
       },
     };
 
@@ -158,6 +175,9 @@ export function makeChronicleHeroSheet(Base) {
 
     /** The whole window scrolls as one page; a redraw keeps the place. */
     #scrollTop = 0;
+
+    /** Each ability row's pick, odds and story, by uuid, so a redraw keeps them. */
+    #abilityState = new Map();
 
     /** Folded to the card; read from this player's saved state on first use. */
     #folded = null;
@@ -335,6 +355,12 @@ export function makeChronicleHeroSheet(Base) {
           context.chronicle = {};
         }
       }
+      if (partId === 'abilities') {
+        // The row's own figures: whether it rolls, and the odds' bonus and Draw Steel's edges.
+        for (const group of Object.values(context.abilities ?? {})) {
+          for (const entry of group?.abilities ?? []) entry.cs = abilityFigures(entry.item);
+        }
+      }
       if (partId === 'card') {
         // Draw Steel prepares these for its header and stats parts only.
         try {
@@ -377,6 +403,11 @@ export function makeChronicleHeroSheet(Base) {
         this.#syncTitleBar();
       } catch (err) {
         console.warn('Chronicle Sync | hero sheet title bar buttons not updated', err);
+      }
+      try {
+        this.#wireAbilities();
+      } catch (err) {
+        console.warn('Chronicle Sync | ability list extras unavailable', err);
       }
       if (!options?.isFirstRender && this.#scrollTop && !this.folded) {
         const content = this.element.querySelector('.window-content');
@@ -550,6 +581,104 @@ export function makeChronicleHeroSheet(Base) {
 
     static async #onUnfold(event, target) {
       await this.#setFolded(false, { tab: target?.dataset?.tab });
+    }
+
+    /*
+     * The Abilities tab (templates/hero-looks/chronicle/abilities.hbs): one
+     * ability open at a time, odds on its three results, Roll from the list.
+     */
+
+    /** Odds on rows drawn open, and Enter or Space on a name opens it as a click does. */
+    #wireAbilities() {
+      const list = this.element?.querySelector?.('.cs-abilities');
+      if (!list) return;
+      for (const li of list.querySelectorAll('li.cs-ab')) {
+        const kept = this.#abilityState.get(li.dataset.documentUuid);
+        if (kept) {
+          li.dataset.csNet = String(kept.net ?? 0);
+          li.classList.toggle('cs-odds-on', !!kept.odds);
+          li.classList.toggle('cs-story-on', !!kept.story);
+          li.querySelector('[data-action="csAbilityOdds"]')?.setAttribute('aria-expanded', String(!!kept.odds));
+          li.querySelector('[data-action="csAbilityStory"]')?.setAttribute('aria-expanded', String(!!kept.story));
+        }
+        syncInert(li);
+        refreshOdds(li);
+      }
+      if (list.dataset.csWired) return;
+      list.dataset.csWired = '1';
+      list.addEventListener('keydown', (event) => {
+        const name = event.target?.closest?.('.cs-ab-name[role="button"]');
+        if (!name || event.target !== name || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault();
+        name.click();
+      });
+    }
+
+    static async #onToggleDescription(event, target) {
+      const li = target?.closest?.('.cs-abilities li.cs-ab');
+      if (!li) return baseToggle?.call(this, event, target);
+      const opening = !li.querySelector('.document-description')?.classList.contains('expanded');
+      if (opening) {
+        for (const other of li.closest('.cs-abilities').querySelectorAll('li.cs-ab')) {
+          if (other === li || !other.querySelector('.document-description.expanded')) continue;
+          const chevron = other.querySelector('a[data-action="toggleDocumentDescription"]');
+          await baseToggle?.call(this, event, chevron);
+          other.querySelector('.cs-ab-name')?.setAttribute('aria-expanded', 'false');
+          syncInert(other);
+        }
+      }
+      await baseToggle?.call(this, event, li.querySelector('a[data-action="toggleDocumentDescription"]') ?? target);
+      li.querySelector('.cs-ab-name')?.setAttribute('aria-expanded', String(opening));
+      syncInert(li);
+      refreshOdds(li);
+    }
+
+    /** The row's name opens it as Draw Steel's chevron does. */
+    static async #onAbilityOpen(event, target) {
+      const chevron = target?.closest?.('li.cs-ab')?.querySelector('a[data-action="toggleDocumentDescription"]');
+      if (chevron) await ChronicleHeroSheet.#onToggleDescription.call(this, event, chevron);
+    }
+
+    static async #onRollAbility(event, target) {
+      if (!this.document?.isOwner) return;
+      const item = this._getEmbeddedDocument?.(target);
+      if (item?.type !== 'ability') return;
+      await rollFromList(item, pickedNetOf(target), event);
+    }
+
+    static #onAbilityOdds(event, target) {
+      const li = target?.closest?.('li.cs-ab');
+      if (!li) return;
+      const on = !li.classList.contains('cs-odds-on');
+      li.classList.toggle('cs-odds-on', on);
+      target.setAttribute('aria-expanded', String(on));
+      this.#keepAbilityState(li);
+      refreshOdds(li);
+    }
+
+    static #onAbilityNudge(event, target) {
+      const li = target?.closest?.('li.cs-ab');
+      nudge(li, Number(target?.dataset?.step) || 0);
+      if (li) this.#keepAbilityState(li);
+    }
+
+    #keepAbilityState(li) {
+      const uuid = li?.dataset?.documentUuid;
+      if (!uuid) return;
+      this.#abilityState.set(uuid, {
+        net: Number(li.dataset.csNet) || 0,
+        odds: li.classList.contains('cs-odds-on'),
+        story: li.classList.contains('cs-story-on'),
+      });
+    }
+
+    static #onAbilityStory(event, target) {
+      const li = target?.closest?.('li.cs-ab');
+      if (!li) return;
+      const on = !li.classList.contains('cs-story-on');
+      li.classList.toggle('cs-story-on', on);
+      target.setAttribute('aria-expanded', String(on));
+      this.#keepAbilityState(li);
     }
 
     /** The look picker, under the title bar's Sheet look button. */

@@ -139,6 +139,27 @@
       "Offline": "Chronicle couldn't be reached, so this shows only what the actor holds."
     },
     "HeroSheet": {
+      "Abilities": {
+        "Roll": "Roll",
+        "Use": "Use",
+        "More": "More options",
+        "Story": "Story",
+        "Odds": "Edges and odds",
+        "EdgeOrBane": "Edge or bane",
+        "TowardBane": "Toward bane",
+        "TowardEdge": "Toward edge",
+        "Net": {
+          "-2": "Double bane",
+          "-1": "Bane",
+          "0": "None",
+          "1": "Edge",
+          "2": "Double edge"
+        },
+        "TierUp": "tier up",
+        "TierDown": "tier down",
+        "Chance": "{pct}% chance",
+        "RollFailed": "The roll didn't go through. Try again from Draw Steel's window."
+      },
       "Name": "Chronicle hero sheet",
       "Looks": {
         "chronicle": "Chronicle",
