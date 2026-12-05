@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  WIDGETS, cleanLayout, cornerFor, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
+  WIDGETS, cleanLayout, cornerFor, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction, widgetInView,
 } from '../scripts/_widget-drawer.mjs';
 import { IDLE_TOOL, addChronicleControls } from '../scripts/_scene-controls.mjs';
 
@@ -189,4 +189,19 @@ test('the jot notes are a small icon, and their drag follows the pointer without
   assert.match(src, /if \(!frame\) frame = requestAnimationFrame\(paint\)/);
   const css = read('styles/chronicle-sync.css');
   assert.match(css, /body\.chronicle-jot-dragging \.chronicle-jot-tab,\nbody\.chronicle-jot-dragging \.chronicle-jot-panel \{\n {2}transition: none !important;/);
+});
+
+test('a widget hidden behind a window hides its × instead of leaving it on that window', () => {
+  const el = (name, kids = []) => ({ name, contains: (n) => kids.includes(n), classList: { contains: (c) => c === name } });
+  const icon = el('icon');
+  const tab = el('tab', [icon]);
+  const panel = el('panel');
+  const mark = el('cs-wd-x');
+  const isMark = (n) => n.classList.contains('cs-wd-x');
+  assert.equal(widgetInView([tab], tab, isMark), true);
+  assert.equal(widgetInView([icon, tab], tab, isMark), true, 'its own icon is not cover');
+  assert.equal(widgetInView([mark, tab], tab, isMark), true, 'a × mark is not cover');
+  assert.equal(widgetInView([panel, tab], tab, isMark), false, 'a window on top is');
+  assert.equal(widgetInView([], tab, isMark), false, 'off screen');
+  assert.match(read('scripts/widget-drawer.mjs'), /elementsFromPoint[\s\S]{0,200}widgetInView\(/);
 });

@@ -22,6 +22,7 @@ import {
   chronicleOrigin,
   embedUrl,
   frameMessage,
+  jotTarget,
   PageTracker,
   usableGrant,
   withGrant,
@@ -140,6 +141,8 @@ export class FrameHost {
     this.frame = null;
     this.entityId = '';
     this.noteId = '';
+    this.jotTarget = null;
+    this.jotKey = '';
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
   }
@@ -156,6 +159,15 @@ export class FrameHost {
     window.removeEventListener('message', this._onMessage);
     this.container.replaceChildren();
     this.frame = null;
+  }
+
+  /** Where a new jot goes changed (jots only); see jotTarget. */
+  setJotTarget(target) {
+    const key = `${target.entityId}|${target.source}`;
+    if (key === this.jotKey) return;
+    this.jotKey = key;
+    this.jotTarget = target;
+    this._post({ type: 'chronicle:jot-target', ...target });
   }
 
   /** The Chronicle page in view changed (jots only). */
@@ -218,6 +230,7 @@ export class FrameHost {
       if (!grant) return this._showMessage(t('NotConnected'), true);
       this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId });
       if (this.noteId) this._post({ type: 'chronicle:open-note', noteId: this.noteId });
+      if (this.jotTarget) this._post({ type: 'chronicle:jot-target', ...this.jotTarget });
     } else if (d.type === 'chronicle:grant-rejected') {
       storeGrant(this.ctx, null).catch(() => {});
       this._showMessage(t('Rejected'), true);
@@ -466,6 +479,7 @@ async function toggleJots() {
   if (!jotHost) {
     jotHost = new FrameHost('jots', panel.querySelector('.chronicle-notes-host'));
     jotHost.entityId = pages.current();
+    refreshJotTarget();
     jotHost.start();
   } else if (!jotHost.frame) {
     jotHost.start();
@@ -546,11 +560,51 @@ function appKey(app) {
 function onSheetRender(app) {
   pages.opened(appKey(app), sheetEntity(app));
   jotHost?.setPage(pages.current());
+  refreshJotTarget();
 }
 
 function onSheetClose(app) {
   pages.closed(appKey(app));
   jotHost?.setPage(pages.current());
+  refreshJotTarget();
+}
+
+/** The token this player selected last, while it is still selected. */
+let lastToken = null;
+
+const pageOf = (doc) => doc?.getFlag?.(FLAG_SCOPE, 'entityId') ?? '';
+
+function onControlToken(token, controlled) {
+  if (controlled) lastToken = token;
+  else if (lastToken === token) lastToken = canvas?.tokens?.controlled?.at?.(-1) ?? null;
+  refreshJotTarget();
+}
+
+let jotTargetQueued = false;
+
+/**
+ * Tell the jot window what is in front of this player now. Switching tokens
+ * releases one and controls the next in the same turn, so the answer is
+ * worked out once, after both.
+ */
+function refreshJotTarget() {
+  if (jotTargetQueued) return;
+  jotTargetQueued = true;
+  queueMicrotask(() => {
+    jotTargetQueued = false;
+    sendJotTarget();
+  });
+}
+
+function sendJotTarget() {
+  if (!jotHost) return;
+  const token = lastToken?.controlled ? lastToken : canvas?.tokens?.controlled?.at?.(-1);
+  jotHost.setJotTarget(jotTarget({
+    sheet: pages.current(),
+    token: pageOf(token?.actor),
+    scene: pageOf(canvas?.scene?.journal),
+    hero: pageOf(game.user?.character),
+  }));
 }
 
 /** Hook fired when the jot tab is switched on or off, or moved from the widgets drawer. */
@@ -587,6 +641,12 @@ export function registerPlayerNotebook() {
   Hooks.on('renderSidebar', () => requestAnimationFrame(placeJotTab));
   // Hooks fire for every class a sheet inherits from, so these two pairs
   // cover all actor, item and journal sheets in v12 (V1) and v13+ (V2).
+  // Where a new jot goes follows the selected token, the scene and the
+  // player's hero, as well as the open sheet.
+  Hooks.on('controlToken', onControlToken);
+  Hooks.on('canvasReady', () => { lastToken = null; refreshJotTarget(); });
+  Hooks.on('updateScene', (scene, change) => { if (scene === canvas?.scene && 'journal' in change) refreshJotTarget(); });
+  Hooks.on('updateUser', (user, change) => { if (user === game.user && 'character' in change) refreshJotTarget(); });
   for (const cls of ['DocumentSheet', 'DocumentSheetV2']) {
     Hooks.on(`render${cls}`, onSheetRender);
     Hooks.on(`close${cls}`, onSheetClose);
