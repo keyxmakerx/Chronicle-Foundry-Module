@@ -52,3 +52,61 @@
 .chronicle-dice-mat .cs-mat-seg button:hover { background: var(--cs-surface-2); }
 .chronicle-dice-mat .cs-mat-seg button[aria-pressed="true"] { background: var(--cs-accent-soft); color: var(--cs-accent-strong); font-weight: 600; }
 .chronicle-dice-mat .cs-mat-seg button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: -2px; }
+
+/* The roll row, as on Chronicle's card: die buttons that count up, a bonus
+   stepper and Roll, the one filled button. Clear is a quiet word. */
+.chronicle-dice-mat .cs-mat-roll { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--cs-line); }
+.chronicle-dice-mat .cs-mat-dice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.chronicle-dice-mat .cs-mat-pool { display: flex; align-items: center; gap: 10px; }
+.chronicle-dice-mat .cs-mat-expr { flex: 1; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--cs-text); }
+.chronicle-dice-mat .cs-mat-step { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.chronicle-dice-mat .cs-mat-mv { min-width: 2.2em; text-align: center; color: var(--cs-text); }
+.chronicle-dice-mat .cs-mat-hint { margin: 0; font-size: 0.75rem; color: var(--cs-text-muted); }
+.chronicle-dice-mat .cs-mat-die,
+.chronicle-dice-mat .cs-mat-step button {
+  position: relative; width: auto; min-height: 30px; margin: 0; padding: 0 10px; line-height: 1;
+  border: 1px solid var(--cs-line); border-radius: 8px; box-shadow: none;
+  background: var(--cs-surface); color: var(--cs-text); font-size: 0.8125rem; cursor: pointer;
+}
+.chronicle-dice-mat .cs-mat-step button { padding: 0 8px; }
+.chronicle-dice-mat .cs-mat-die:hover,
+.chronicle-dice-mat .cs-mat-step button:hover { background: var(--cs-surface-2); }
+.chronicle-dice-mat .cs-mat-die.is-picked { border-color: var(--cs-accent); color: var(--cs-accent-strong); font-weight: 600; }
+.chronicle-dice-mat .cs-mat-n {
+  position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 999px; background: var(--cs-accent); color: var(--cs-on-accent); font-size: 0.625rem; line-height: 16px; text-align: center;
+}
+.chronicle-dice-mat .cs-mat-n[hidden] { display: none; }
+.chronicle-dice-mat .cs-mat-quiet {
+  width: auto; min-height: 30px; margin: 0 0 0 4px; padding: 0 4px; border: 0; box-shadow: none; background: transparent;
+  color: var(--cs-text-2); font-size: 0.8125rem; cursor: pointer;
+}
+.chronicle-dice-mat .cs-mat-quiet:hover { color: var(--cs-text); text-decoration: underline; }
+.chronicle-dice-mat .cs-mat-quiet[hidden] { display: none; }
+.chronicle-dice-mat .cs-mat-go {
+  width: auto; min-height: 30px; margin: 0; padding: 0 16px; border: 0; border-radius: 8px; box-shadow: none;
+  background: var(--cs-accent); color: var(--cs-on-accent); font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+}
+.chronicle-dice-mat .cs-mat-go:hover { background: var(--cs-accent-strong); }
+.chronicle-dice-mat .cs-mat-go:disabled { opacity: 0.45; cursor: default; }
+.chronicle-dice-mat .cs-mat-roll button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+
+/* Each roller's tower or bowl at their side of the mat, between the mat's
+   picture and its dice; a die that lands on one stays readable above it. */
+.chronicle-dice-mat .dtr-flat { z-index: 2; }
+.chronicle-dice-mat .cs-mat-seats { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.chronicle-dice-mat .cs-mat-seats[data-look="paper"] { --seat-body: #d8c9a6; --seat-roof: #c4b089; --seat-line: #8a7350; --seat-hole: #3b3346; }
+.chronicle-dice-mat .cs-mat-seats[data-look="simple"] { --seat-body: var(--cs-surface-2); --seat-roof: var(--cs-surface); --seat-line: var(--cs-line); --seat-hole: var(--cs-text-2); }
+.theme-dark .chronicle-dice-mat .cs-mat-seats[data-look="paper"] { filter: brightness(0.82); }
+.chronicle-dice-mat .cs-seat { position: absolute; width: 7%; transform: translate(-50%, -50%); }
+.chronicle-dice-mat .cs-seat-art { transform: rotate(var(--seat-turn, 0deg)); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3)); }
+.chronicle-dice-mat .cs-seat-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chronicle-dice-mat .cs-seat-body, .chronicle-dice-mat .cs-seat-roof { stroke: var(--seat-line); stroke-width: 1.5; stroke-linejoin: round; }
+.chronicle-dice-mat .cs-seat-body { fill: var(--seat-body); }
+.chronicle-dice-mat .cs-seat-roof { fill: var(--tag, var(--seat-roof)); }
+.chronicle-dice-mat .cs-seat-rim { stroke: var(--tag, var(--seat-line)); stroke-width: 3; }
+.chronicle-dice-mat .cs-seat-hole { fill: var(--seat-hole); opacity: 0.8; }
+/* A small settle when its owner's dice come out; none for anyone asking for less motion. */
+.chronicle-dice-mat .cs-seat.is-rolling .cs-seat-art { animation: cs-seat-drop 420ms cubic-bezier(0.22, 0.8, 0.24, 1); }
+@keyframes cs-seat-drop { 30% { scale: 1.08; } 60% { scale: 0.97; } }
+@media (prefers-reduced-motion: reduce) { .chronicle-dice-mat .cs-seat.is-rolling .cs-seat-art { animation: none; } }

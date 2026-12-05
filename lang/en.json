@@ -1898,8 +1898,17 @@
       "Choice": {
         "Level": "Detail",
         "Finish": "Finish",
-        "OthersShort": "Others' dice"
+        "OthersShort": "Others' dice",
+        "Shape": "Your tray",
+        "Roll": "Roll"
       },
+      "Shape": {
+        "Name": "Your dice tray on the mat",
+        "Hint": "A tower or a bowl, drawn at your side of the dice mat. Everyone at the table sees yours.",
+        "tower": "Tower",
+        "bowl": "Bowl"
+      },
+      "RollHint": "Goes to the chat as a normal Foundry roll, in your roll mode. Press R here to roll, C to clear.",
       "On": "On",
       "Off": "Off"
     },

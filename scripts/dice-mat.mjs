@@ -16,17 +16,27 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
-import { MAT_FILES, MAT_FINISHES, MAT_LEVELS, cleanChoices, matMessage, matView, readMatMessage } from './_dice-mat.mjs';
+import {
+  MAT_FILES, MAT_FINISHES, MAT_LEVELS, MAT_POOL_SIDES, MAT_SHAPES, cleanChoices, cleanShape, createSeats,
+  matMessage, matView, readMatMessage, seatColor, seatSpot,
+} from './_dice-mat.mjs';
+import { addDie, createPool, formulaOf, poolIsEmpty, setModifier } from './_dice-tray.mjs';
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
-const SETTINGS = { level: 'diceMatLevel', finish: 'diceMatFinish', others: 'diceMatOthers' };
+const SETTINGS = { level: 'diceMatLevel', finish: 'diceMatFinish', others: 'diceMatOthers', shape: 'diceMatShape' };
+// Everyone's own tower or bowl, on their Foundry user so every client draws it.
+const SHAPE_FLAG = 'diceShape';
 const KEEP = 10;
+// The mat holds ten dice, so a pool from the mat holds no more.
+const POOL_MAX = 10;
 const t = (key) => game.i18n.localize(`CHRONICLE.DiceMat.${key}`);
 
-/** The latest rolls, so a panel opened after a roll still shows it. */
+/** The latest rolls, each with its roller's Foundry user, so a panel opened after a roll still shows it. */
 const recent = [];
 let panel = null;
 let loading = null;
+/** The pool survives closing the window, as the chat box tray's does. */
+let pool = createPool();
 
 export function registerDiceMatSettings() {
   const common = { scope: 'client', config: true, onChange: () => panel?.applyChoices() };
@@ -41,17 +51,58 @@ export function registerDiceMatSettings() {
   game.settings.register(MODULE_ID, SETTINGS.others, {
     ...common, name: 'CHRONICLE.DiceMat.Others.Name', hint: 'CHRONICLE.DiceMat.Others.Hint', type: Boolean, default: true,
   });
+  game.settings.register(MODULE_ID, SETTINGS.shape, {
+    ...common, name: 'CHRONICLE.DiceMat.Shape.Name', hint: 'CHRONICLE.DiceMat.Shape.Hint', type: String, default: 'tower',
+    choices: { tower: 'CHRONICLE.DiceMat.Shape.tower', bowl: 'CHRONICLE.DiceMat.Shape.bowl' },
+    onChange: () => { shareShape(); panel?.applyChoices(); },
+  });
+}
+
+/** Seats redraw when anyone's tower or bowl changes. */
+export function registerDiceMatHooks() {
+  Hooks.on('updateUser', (user, change) => {
+    if (change?.flags?.[MODULE_ID] && SHAPE_FLAG in change.flags[MODULE_ID]) panel?.paintSeats();
+  });
+}
+
+function setting(k) {
+  try { return game.settings.get(MODULE_ID, k); } catch { return undefined; }
 }
 
 function choices() {
-  const get = (k) => { try { return game.settings.get(MODULE_ID, k); } catch { return undefined; } };
-  return cleanChoices({ level: get(SETTINGS.level), finish: get(SETTINGS.finish), others: get(SETTINGS.others) });
+  return {
+    ...cleanChoices({ level: setting(SETTINGS.level), finish: setting(SETTINGS.finish), others: setting(SETTINGS.others) }),
+    shape: cleanShape(setting(SETTINGS.shape)),
+  };
 }
 
-function remember(view) {
-  recent.push(view);
+/** Puts this person's shape on their user, only when it differs, so others draw it. */
+function shareShape() {
+  const shape = cleanShape(setting(SETTINGS.shape));
+  if (game.user?.getFlag?.(MODULE_ID, SHAPE_FLAG) === shape) return;
+  game.user?.setFlag?.(MODULE_ID, SHAPE_FLAG, shape)?.catch?.((err) => log.warn('Could not share the dice mat tray shape', err));
+}
+
+/** Another roller's shape, read from their Foundry user; a roller with none has a tower. */
+function shapeOf(foundryId) {
+  if (!foundryId) return 'tower';
+  return cleanShape(game.users?.get(foundryId)?.getFlag?.(MODULE_ID, SHAPE_FLAG));
+}
+
+function remember(view, foundryId) {
+  const entry = { view, fid: typeof foundryId === 'string' ? foundryId : null };
+  recent.push(entry);
   while (recent.length > KEEP) recent.shift();
-  panel?.show(view);
+  panel?.show(entry);
+}
+
+/** Whose characteristics and token a roll speaks for: the user's own hero, else the token they control. */
+function rollingActor() {
+  return game.user?.character ?? canvas?.tokens?.controlled?.[0]?.actor ?? null;
+}
+
+function diceIn(p) {
+  return Object.values(p.counts).reduce((n, c) => n + c, 0);
 }
 
 /** A hex colour the tray's art can mix, from any computed CSS colour. */
@@ -86,6 +137,8 @@ class DiceMatWindow extends ApplicationV2 {
 
   _tray = null;
   _host = null;
+  _seats = null;
+  _seatsEl = null;
 
   async _renderHTML() {
     const el = document.createElement('div');
@@ -112,7 +165,9 @@ class DiceMatWindow extends ApplicationV2 {
     if (!this._host?.isConnected) return;
     const body = document.createElement('div');
     const c = choices();
-    this._host.replaceChildren(body, this._choicesRow(c));
+    this._host.replaceChildren(body, this._rollRow(), this._choicesRow(c));
+    this._host.addEventListener('keydown', (ev) => this._onKey(ev));
+    shareShape();
     const style = () => getComputedStyle(this._host);
     this._tray = tray.mount(body, {
       own: false, level: c.level, finish: c.finish, others: c.others,
@@ -125,7 +180,158 @@ class DiceMatWindow extends ApplicationV2 {
       dark: () => !!this._host.closest('.theme-dark') || (!this._host.closest('.theme-light') && !!document.body.classList.contains('theme-dark')),
       look: (v) => ({ set: v.rollerDice?.set || '', colour: v.rollerDice?.colour || '' }),
     });
-    for (const v of recent) this._tray.roll(v);
+    // The seats sit between the mat's picture and its dice (styles/dice-mat.css).
+    this._seatsEl = document.createElement('div');
+    this._seatsEl.className = 'cs-mat-seats';
+    this._seatsEl.setAttribute('aria-hidden', 'true');
+    body.querySelector('[data-dtr-mat]')?.append(this._seatsEl);
+    this._seats = createSeats();
+    for (const entry of recent) this._take(entry, false);
+    this.paintSeats();
+  }
+
+  /** One roll to the seats and the mat, in the same order, so the seats keep the core's sides. */
+  _take(entry, fresh) {
+    const seat = this._seats.take(entry.view, { fid: entry.fid });
+    this._tray.roll(entry.view);
+    if (fresh && seat) {
+      this.paintSeats();
+      this._seatsEl?.querySelector(`[data-seat-key="${CSS.escape(seat.key)}"]`)?.classList.add('is-rolling');
+    }
+  }
+
+  /** Your seat at the near edge, and the latest roller on each other side while others' dice show. */
+  paintSeats() {
+    if (!this._seatsEl || !this._seats) return;
+    const c = choices();
+    this._seatsEl.dataset.look = c.level === 'simple' ? 'simple' : 'paper';
+    const mine = { key: 'me', side: Math.PI / 2, color: seatColor('me'), shape: c.shape };
+    const others = c.others ? this._seats.others().map((s) => ({ ...s, shape: shapeOf(s.fid) })) : [];
+    this._seatsEl.replaceChildren(...[mine, ...others].map((s) => seatEl(s)));
+  }
+
+  /** The roll row: dice, a bonus and Roll, as on Chronicle's card; the roll is an ordinary Foundry roll. */
+  _rollRow() {
+    const row = document.createElement('div');
+    row.className = 'cs-mat-roll';
+    const lbl = document.createElement('span');
+    lbl.className = 'cs-mat-lbl';
+    lbl.textContent = t('Choice.Roll');
+    const dice = document.createElement('div');
+    dice.className = 'cs-mat-dice';
+    for (const s of MAT_POOL_SIDES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cs-mat-die';
+      b.dataset.sides = String(s);
+      b.setAttribute('aria-label', game.i18n.format('CHRONICLE.DiceTray.AddDie', { die: `d${s}` }));
+      b.title = game.i18n.localize('CHRONICLE.DiceTray.RemoveHint');
+      b.append(`d${s}`);
+      const n = document.createElement('span');
+      n.className = 'cs-mat-n';
+      n.hidden = true;
+      b.append(n);
+      b.addEventListener('click', (e) => this._setPool(addDie(pool, s, e.shiftKey ? -1 : 1)));
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); this._setPool(addDie(pool, s, -1)); });
+      dice.append(b);
+    }
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'cs-mat-quiet';
+    clear.dataset.matClear = '';
+    clear.textContent = game.i18n.localize('CHRONICLE.DiceTray.Clear');
+    clear.addEventListener('click', () => this._setPool(createPool()));
+    dice.append(clear);
+
+    const line = document.createElement('div');
+    line.className = 'cs-mat-pool';
+    const expr = document.createElement('output');
+    expr.className = 'cs-mat-expr';
+    expr.setAttribute('aria-live', 'polite');
+    const step = document.createElement('span');
+    step.className = 'cs-mat-step';
+    const less = document.createElement('button');
+    less.type = 'button';
+    less.textContent = '\u2212';
+    less.setAttribute('aria-label', game.i18n.localize('CHRONICLE.DiceTray.Less'));
+    less.addEventListener('click', () => this._setPool(setModifier(pool, pool.modifier - 1)));
+    const mv = document.createElement('span');
+    mv.className = 'cs-mat-mv';
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.textContent = '+';
+    more.setAttribute('aria-label', game.i18n.localize('CHRONICLE.DiceTray.More'));
+    more.addEventListener('click', () => this._setPool(setModifier(pool, pool.modifier + 1)));
+    step.append(less, mv, more);
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'cs-mat-go';
+    go.textContent = game.i18n.localize('CHRONICLE.DiceTray.Roll');
+    go.addEventListener('click', () => this._roll());
+    line.append(expr, step, go);
+
+    const hint = document.createElement('p');
+    hint.className = 'cs-mat-hint';
+    hint.textContent = t('RollHint');
+    row.append(lbl, dice, line, hint);
+    this._rollEl = row;
+    this._paintPool();
+    return row;
+  }
+
+  _setPool(next) {
+    if (diceIn(next) > POOL_MAX) return;
+    pool = next;
+    this._paintPool();
+  }
+
+  _paintPool() {
+    const row = this._rollEl;
+    if (!row) return;
+    const f = formulaOf(pool);
+    row.querySelector('.cs-mat-expr').textContent = f || game.i18n.localize('CHRONICLE.DiceTray.Empty');
+    row.querySelector('.cs-mat-mv').textContent = pool.modifier < 0 ? `\u2212${Math.abs(pool.modifier)}` : `+${pool.modifier}`;
+    row.querySelector('.cs-mat-go').disabled = !f || this._busy;
+    row.querySelector('[data-mat-clear]').hidden = poolIsEmpty(pool) && !pool.modifier;
+    for (const b of row.querySelectorAll('.cs-mat-die')) {
+      const n = pool.counts[b.dataset.sides] ?? 0;
+      const badge = b.querySelector('.cs-mat-n');
+      badge.hidden = !n;
+      badge.textContent = String(n);
+      b.classList.toggle('is-picked', !!n);
+    }
+  }
+
+  /**
+   * A chat roll in the chat's roll mode, like a typed /roll: Dice So Nice,
+   * whispers and the Chronicle relay treat it as theirs, and a public one
+   * comes back from Chronicle onto the mat at your seat.
+   */
+  async _roll() {
+    const f = formulaOf(pool);
+    if (!f || this._busy) return;
+    this._busy = true;
+    this._paintPool();
+    try {
+      const roll = new Roll(f);
+      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: rollingActor() ?? undefined }) });
+    } catch (err) {
+      log.warn('Dice mat roll failed', err);
+      ui.notifications?.error(game.i18n.localize('CHRONICLE.DiceTray.Failed'));
+    } finally {
+      this._busy = false;
+      this._paintPool();
+    }
+  }
+
+  /** R rolls and C clears, only while focus is in this window and never while typing. */
+  _onKey(ev) {
+    const el = ev.target;
+    if (el?.isContentEditable || /^(input|textarea|select)$/i.test(el?.tagName || '')) return;
+    // A held key would roll again on every repeat.
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+    if (ev.key === 'r' || ev.key === 'R') { ev.preventDefault(); ev.stopPropagation(); this._roll(); }
+    else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); ev.stopPropagation(); this._setPool(createPool()); }
   }
 
   /**
@@ -139,6 +345,7 @@ class DiceMatWindow extends ApplicationV2 {
     const groups = [
       ['level', SETTINGS.level, 'Level', MAT_LEVELS.map((v) => [v, t(`Level.${v}`)])],
       ['finish', SETTINGS.finish, 'Finish', MAT_FINISHES.map((v) => [v, t(`Finish.${v}`)])],
+      ['shape', SETTINGS.shape, 'Shape', MAT_SHAPES.map((v) => [v, t(`Shape.${v}`)])],
       ['others', SETTINGS.others, 'OthersShort', [[true, t('On')], [false, t('Off')]]],
     ];
     for (const [key, setting, label, opts] of groups) {
@@ -181,7 +388,7 @@ class DiceMatWindow extends ApplicationV2 {
     if (finish) finish.hidden = c.level !== 'detailed';
   }
 
-  show(view) { this._tray?.roll(view); }
+  show(entry) { if (this._tray) this._take(entry, true); }
 
   applyChoices() {
     if (!this._tray) return;
@@ -190,12 +397,15 @@ class DiceMatWindow extends ApplicationV2 {
     this._tray.setFinish(c.finish);
     this._tray.setOthers(c.others);
     this._paintChoices(this._host?.querySelector('.cs-mat-set'), c);
+    this.paintSeats();
   }
 
   async close(options) {
     this._tray?.destroy();
     this._tray = null;
     this._host = null;
+    this._seats = null;
+    this._seatsEl = null;
     if (panel === this) panel = null;
     return super.close(options);
   }
@@ -218,7 +428,7 @@ export function feedDiceMat(payload, { rollerFoundryId, relay }) {
   if (!msg) return;
   const view = matView(payload);
   view.mine = !!rollerFoundryId && rollerFoundryId === game.user.id;
-  remember(view);
+  remember(view, msg.rollerFoundryId);
   if (relay) game.socket.emit(SOCKET_CHANNEL, msg);
 }
 
@@ -227,8 +437,51 @@ export function registerDiceMatSocket() {
   game.socket.on(SOCKET_CHANNEL, (data, senderId) => {
     if (data?.type !== 'dice-mat' || game.user.isGM) return;
     const view = readMatMessage(data, { senderIsGM: !!game.users.get(senderId)?.isGM, selfId: game.user.id });
-    if (view) remember(view);
+    if (view && typeof data.rollerFoundryId === 'string' && game.users.get(data.rollerFoundryId)) remember(view, data.rollerFoundryId);
+    else if (view) remember(view, null);
   });
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * A tower (opening toward the mat) or a bowl, drawn from fixed shapes only;
+ * its roof or rim takes the roller's tag colour, so it matches their dice.
+ */
+function seatArt(shape) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 40 48');
+  const add = (tag, attrs) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    svg.append(n);
+  };
+  if (shape === 'bowl') {
+    add('ellipse', { class: 'cs-seat-body cs-seat-rim', cx: 20, cy: 26, rx: 17, ry: 15 });
+    add('ellipse', { class: 'cs-seat-hole', cx: 20, cy: 26, rx: 11, ry: 9.5 });
+  } else {
+    add('path', { class: 'cs-seat-body', d: 'M6 4h28v40H6z' });
+    add('path', { class: 'cs-seat-roof', d: 'M4 34h32v10H4z' });
+    add('path', { class: 'cs-seat-hole', d: 'M12 4v10a8 8 0 0 0 16 0V4z' });
+  }
+  return svg;
+}
+
+function seatEl(seat) {
+  const spot = seatSpot(seat.side);
+  const el = document.createElement('div');
+  el.className = 'cs-seat';
+  el.dataset.seatKey = seat.key;
+  el.dataset.shape = seat.shape;
+  el.style.left = `${spot.left}%`;
+  el.style.top = `${spot.top}%`;
+  el.style.setProperty('--seat-turn', `${spot.turn}deg`);
+  el.style.setProperty('--tag', seat.color);
+  const art = document.createElement('div');
+  art.className = 'cs-seat-art';
+  art.append(seatArt(seat.shape));
+  el.append(art);
+  return el;
 }
 
 export { MAT_FINISHES, MAT_LEVELS };

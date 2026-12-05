@@ -57,7 +57,7 @@ import { registerMotion } from './motion.mjs';
 import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
-import { openDiceMat, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
+import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
 import { questLive, registerQuestBoard } from './quest-board.mjs';
 import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
@@ -261,6 +261,7 @@ Hooks.once('ready', async () => {
   // the active GM answers their buying requests.
   registerShopRoomSocket();
   registerDiceMatSocket();
+  registerDiceMatHooks();
   // A shop's journal entry gets an "Open shop" button for anyone who can see it.
   registerShopJournalButton((id, name, opts) => shopWidget.openShop(id, name, opts));
   registerPlayerAsksChat();
