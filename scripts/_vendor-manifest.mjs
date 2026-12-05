@@ -5,7 +5,7 @@
  * checks it against the files.
  */
 export const VENDOR_MANIFEST = Object.freeze({
-  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "05075d04f39d" },
+  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "79a0c7380ac0" },
   "gl_shared.js": { engine: "sky", source: "static/js/widgets/gl_shared.js", digest: "58a97f609643" },
   "shop_room.js": { engine: "shop", source: "static/js/widgets/shop_room.js", digest: "7daf8fe6d37d" },
   "shop_room_counter.js": { engine: "shop", source: "static/js/widgets/shop_room_counter.js", digest: "52b370c18113" },
@@ -31,4 +31,5 @@ export const VENDOR_MANIFEST = Object.freeze({
   "spoils.css": { engine: "crafting", source: "internal/plugins/crafting/static/css/spoils.css", digest: "eed01b5e6662" },
   "dice_tray_art.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_art.js", digest: "4314ba71f2d0" },
   "dice_tray_core.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_core.js", digest: "cbc6453e3291" },
+  "three-dice.min.js": { engine: "dice", source: "static/vendor/three-dice.min.js", digest: "1158301b5105" },
 });

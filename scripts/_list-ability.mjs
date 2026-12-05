@@ -153,3 +153,38 @@ export function listAbilitySystem(listed, { known = {}, html }) {
   if (Object.keys(special).length) out.effects = special;
   return out;
 }
+
+/** Whether a listed ability carries any rules text: a text block, or tier effects. */
+function hasRulesText(listed) {
+  if (!listed || typeof listed !== 'object') return false;
+  if (textBlocks(listed).some((b) => b.description.trim())) return true;
+  const tiers = listed.tiers;
+  return Array.isArray(tiers) ? tiers.length > 0 : !!(tiers && typeof tiers === 'object' && Object.keys(tiers).length);
+}
+
+function parseList(raw) {
+  let list = raw;
+  if (typeof raw === 'string') {
+    try { list = JSON.parse(raw); } catch { return null; }
+  }
+  return Array.isArray(list) ? list.filter((x) => x && typeof x === 'object' && typeof x.name === 'string') : null;
+}
+
+/**
+ * Whether Chronicle's copy of a hero's abilities lacks rules text that the
+ * Foundry hero holds, so sending Foundry's list fills it in. A copy pushed
+ * before the module sent `effects` keeps only the roll's frame, and nothing
+ * pushes it again until an ability changes. Never true while Chronicle names
+ * an ability the hero lacks: sending the list would drop it there.
+ * @param {string|Array<object>} chronicleRaw - Chronicle's `abilities_json`
+ * @param {string|Array<object>} foundryRaw - the same field read off the actor
+ * @returns {boolean}
+ */
+export function abilityTextMissing(chronicleRaw, foundryRaw) {
+  const held = parseList(chronicleRaw);
+  const here = parseList(foundryRaw);
+  if (!held?.length || !here?.length) return false;
+  const byName = new Map(here.map((a) => [norm(a.name), a]));
+  if (held.some((a) => !byName.has(norm(a.name)))) return false;
+  return held.some((a) => !hasRulesText(a) && hasRulesText(byName.get(norm(a.name))));
+}

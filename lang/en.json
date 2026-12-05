@@ -139,6 +139,41 @@
       "Offline": "Chronicle couldn't be reached, so this shows only what the actor holds."
     },
     "HeroSheet": {
+      "Tests": {
+        "Title": "{name} test",
+        "Skill": "Skill",
+        "WithSkill": "{skill} (+2)",
+        "WithSkillExtra": "{skill} (+2, {extra})",
+        "SkillEdges": "+{n} edge",
+        "SkillBanes": "+{n} bane",
+        "Close": "Close",
+        "Result": {
+          "1": "Fail, or succeed with a cost",
+          "2": "Succeed with a consequence",
+          "3": "Succeed, maybe with a reward"
+        }
+      },
+      "Abilities": {
+        "Roll": "Roll",
+        "Use": "Use",
+        "More": "More options",
+        "Story": "Story",
+        "Odds": "Edges and odds",
+        "EdgeOrBane": "Edge or bane",
+        "TowardBane": "Toward bane",
+        "TowardEdge": "Toward edge",
+        "Net": {
+          "-2": "Double bane",
+          "-1": "Bane",
+          "0": "None",
+          "1": "Edge",
+          "2": "Double edge"
+        },
+        "TierUp": "tier up",
+        "TierDown": "tier down",
+        "Chance": "{pct}% chance",
+        "RollFailed": "The roll didn't go through. Try again from Draw Steel's window."
+      },
       "Name": "Chronicle hero sheet",
       "Looks": {
         "chronicle": "Chronicle",
@@ -283,6 +318,13 @@
       "SaleWealth": "{character}'s Wealth stays at {amount}.",
       "SaleChange": "Change: {change}."
     },
+    "Rail": {
+      "Label": "{name}: lock, shrink and put away",
+      "Lock": "Lock in place",
+      "Unlock": "Unlock to move",
+      "Shrink": "Make it smaller",
+      "PutAway": "Put away (the Widgets drawer brings it back)"
+    },
     "CalendarBar": {
       "Label": "Chronicle calendar",
       "OpenCalendar": "Open the calendar",
@@ -290,9 +332,10 @@
       "BackHour": "Back one hour",
       "ForwardHour": "Forward one hour",
       "Drag": "Drag to move",
-      "Lock": "Lock in place",
-      "Unlock": "Unlock to move",
       "Shrink": "Shrink to a small globe",
+      "HourglassLabel": "{date}, {time}.",
+      "HourglassMoments": "Today: {list}.",
+      "PutAwayDone": "Calendar put away. The Widgets drawer in the Chronicle tools puts it back.",
       "RealTime": "This calendar follows real time, so its date can't be moved here.",
       "StepRefused": "Chronicle didn't take the new time. The Calendar tab of the Chronicle dashboard says why.",
       "SetRefused": "Chronicle didn't take that date. Check that it exists in the calendar.",
@@ -310,9 +353,8 @@
       "AddRefused": "Chronicle didn't take the event. Check the date and your key's role."
     },
     "SkyClock": {
+      "RailLabel": "Calendar",
       "Shrink": "Make it smaller",
-      "Lock": "Lock in its corner",
-      "Unlock": "Unlock to move",
       "MiniLabel": "{date}. Click to make it bigger.",
       "GmLabel": "{date}. Click to change Chronicle's time; drag to move.",
       "CradleLabel": "Change Chronicle's time",
@@ -384,9 +426,10 @@
       },
       "CalendarLook": {
         "Name": "Calendar look",
-        "Hint": "The strip: a thin bar with the date, time and weather that you can drag anywhere. The Sky Clock: a small glass globe with the day carved in stone under Chronicle's sky, which sits in a corner. For you only.",
+        "Hint": "The strip: a thin bar with the date, time and weather that you can drag anywhere. The Sky Clock: a small glass globe with the day carved in stone under Chronicle's sky, which sits in a corner. The Hourglass: a small 3D hourglass with Chronicle's sky in the top bulb and the day's sand below, today's events glowing in it; it turns over at midnight and needs WebGL (without it, the Sky Clock shows). For you only.",
         "Strip": "Strip",
-        "Globe": "Sky Clock"
+        "Globe": "Sky Clock",
+        "Hourglass": "Hourglass"
       },
       "Motion": {
         "Name": "Motion",
@@ -522,6 +565,10 @@
       "ClaimantUnmapped": "Chronicle: a player owns {actor} in Chronicle but has no Foundry user mapped, so Foundry ownership was not changed. Link them in Chronicle Sync, under Settings, Players.",
       "EntryTextHeld": "Chronicle: The text of {entries} still has GM-only parts, so {actor}'s item has its numbers but no text. It fills in once those parts are gone from the entry in Chronicle.",
       "IdentityItemFailed": "Chronicle: Could not update {actor}'s ancestry, culture, career or kit item ({fields}). The sheet was left as it was; see the console for details.",
+      "ClassMade": "Chronicle: {cls} is now a class in this world's Items, made from your campaign's entry, with its level table as the class's level-up steps.",
+      "ClassMadePartly": "Chronicle: {cls} is now a class in this world's Items, made from your campaign's entry. Left out, because Draw Steel has no level-up step for it or it could not be matched: {left}",
+      "ClassFailed": "Chronicle: could not make the class {cls} from your campaign's entry. Nothing was changed; see the console for details.",
+      "ClassFolder": "Chronicle: Classes",
       "ListItemFailed": "Chronicle: Could not bring {actor}'s perks or bought traits from Chronicle ({fields}). The sheet was left as it was and sync tries again on the next change; see the console for details."
     },
     "Dashboard": {
@@ -1149,7 +1196,8 @@
     "Widgets": {
       "Title": "Widgets",
       "Close": "Close the widgets drawer",
-      "Hint": "Drag a widget onto the table, anywhere. Each person keeps their own table.",
+      "DragDrawer": "Drag to move the drawer",
+      "Hint": "Drag a widget onto the table, anywhere, or use Put on table. Each person keeps their own table.",
       "Foot": "While this drawer is open, the \u00d7 on a widget puts it away.",
       "Name": {
         "calendar": "Calendar",
@@ -1163,7 +1211,6 @@
       },
       "PutAway": "Put away",
       "PutOn": "Put on table",
-      "PutAwayNamed": "Put away {name}",
       "DefaultsTitle": "Defaults for players",
       "DefaultsHint": "Save your table as the starting layout. Players get it only for widgets they haven\u2019t arranged themselves.",
       "SaveScene": "Save for this scene",
@@ -1894,7 +1941,23 @@
       "Others": {
         "Name": "Show other people's dice on the mat",
         "Hint": "Turn off to see only your own rolls on the mat."
-      }
+      },
+      "Choice": {
+        "Level": "Detail",
+        "Finish": "Finish",
+        "OthersShort": "Others' dice",
+        "Shape": "Your tray",
+        "Roll": "Roll"
+      },
+      "Shape": {
+        "Name": "Your dice tray on the mat",
+        "Hint": "A tower or a bowl, drawn at your side of the dice mat. Everyone at the table sees yours.",
+        "tower": "Tower",
+        "bowl": "Bowl"
+      },
+      "RollHint": "Goes to the chat as a normal Foundry roll, in your roll mode. Press R here to roll, C to clear.",
+      "On": "On",
+      "Off": "Off"
     },
     "DiceTray": {
       "Open": "Roll dice",

@@ -163,7 +163,7 @@ export function registerSettings() {
   });
 
   // "At this table" in the Journal tab (table-view.mjs): each user's own
-  // recent and pinned journals, and whether the tab shows it or the folders.
+  // recent and pinned journals.
   for (const key of ['tableRecent', 'tablePinned']) {
     game.settings.register(MODULE_ID, key, {
       scope: 'client',
@@ -191,12 +191,6 @@ export function registerSettings() {
     config: false,
     type: Object,
     default: {},
-  });
-  game.settings.register(MODULE_ID, 'journalTabView', {
-    scope: 'client',
-    config: false,
-    type: String,
-    default: 'table',
   });
 
   // Names this world to Chronicle so a sync key stays locked to it
@@ -314,7 +308,7 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
   });
 
-  // How this person's calendar looks: the strip, or the Sky Clock globe.
+  // How this person's calendar looks: the strip, the Sky Clock globe, or the hourglass.
   game.settings.register(MODULE_ID, 'calendarLook', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Hint'),
@@ -324,6 +318,7 @@ export function registerSettings() {
     choices: {
       strip: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Strip'),
       globe: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Globe'),
+      hourglass: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Hourglass'),
     },
     default: 'strip',
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),

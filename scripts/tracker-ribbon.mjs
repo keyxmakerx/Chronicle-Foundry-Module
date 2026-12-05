@@ -24,6 +24,8 @@ import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
 import { openDMScreen } from './dm-screen.mjs';
 import { openSatchel } from './satchel.mjs';
 import { openQuickRoll, closeQuickRoll, quickRollOpen } from './tracker-quick-roll.mjs';
+import { putAwayWidget } from './widget-drawer.mjs';
+import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
 const REFETCH_DELAY_MS = 300;
 
@@ -87,6 +89,13 @@ function chipHtml(c) {
     + `${lead}<span class="cs-rib-name">${esc(c.name)}</span><span class="cs-rib-val">${esc(c.short)}</span></button>`;
 }
 
+function rail(place) {
+  return railHtml({
+    label: t('Label'), locked: !!place.locked, lock: 'cs-rib-lock',
+    shrink: place.mini ? '' : 'cs-rib-shrink', shrinkLabel: t('Shrink'), away: 'cs-rib-away',
+  });
+}
+
 function html(c, place) {
   const gm = game.user.isGM;
   const asks = gm ? (getHomebrewAsks()?.asks.length ?? 0) : 0;
@@ -94,9 +103,9 @@ function html(c, place) {
     const n = c.chips?.length ? (c.chips.length + (c.more || 0)) : 0;
     return `<button type="button" class="cs-rib-pill" data-rib="grow" title="${esc(t('Show'))}" aria-label="${esc(t('Show'))}">`
       + `<i class="fa-solid fa-bars-progress" aria-hidden="true"></i>${n ? `<span class="cs-rib-badge">${n}</span>` : ''}`
-      + `${asks ? `<span class="cs-rib-dot" aria-hidden="true"></span>` : ''}</button>`;
+      + `${asks ? `<span class="cs-rib-dot" aria-hidden="true"></span>` : ''}</button>${rail(place)}`;
   }
-  const grip = `<span class="cs-rib-grip" title="${esc(t('Drag'))}" aria-hidden="true">&#8942;&#8942;</span>`;
+  const grip = place.locked ? '' : `<span class="cs-rib-grip" title="${esc(t('Drag'))}" aria-hidden="true">&#8942;&#8942;</span>`;
   const body = c.note
     ? `<span class="cs-rib-note">${esc(c.note)}</span>`
     : c.chips.map(chipHtml).join('')
@@ -106,7 +115,7 @@ function html(c, place) {
       + (asks ? `<button type="button" class="cs-rib-chip is-ask" data-rib="asks" title="${esc(t('Asks', { n: asks }))}" aria-label="${esc(t('Asks', { n: asks }))}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i><span class="cs-rib-badge">${asks}</span></button>` : '')
       + `<button type="button" class="cs-rib-chip is-ico" data-rib="roll" title="${esc(t('Roll'))}" aria-label="${esc(t('Roll'))}"><i class="fa-solid fa-dice-d20" aria-hidden="true"></i></button>`
     : '';
-  return `${grip}${body}${extras}<button type="button" class="cs-rib-chip is-ico" data-rib="shrink" title="${esc(t('Shrink'))}" aria-label="${esc(t('Shrink'))}"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>`;
+  return `${grip}${body}${extras}${rail(place)}`;
 }
 
 /** Draw (or remove) the ribbon from what is known now. */
@@ -130,8 +139,12 @@ export function renderRibbon() {
   }
   const place = savedPlace();
   wid.classList.toggle('is-mini', !!place.mini);
+  wid.classList.toggle('is-locked', !!place.locked);
+  const focused = railFocus(wid);
   wid.innerHTML = html(c, place);
   applyPlace();
+  armRail(wid);
+  restoreRailFocus(wid, focused);
   if (fresh && currentMotion() !== 'off') {
     wid.classList.add('cs-peek');
     wid.addEventListener('animationend', () => wid?.classList.remove('cs-peek'), { once: true });
@@ -160,7 +173,8 @@ function soon() {
 
 function onDragStart(ev) {
   const handle = ev.target.closest('.cs-rib-grip, .cs-rib-pill');
-  if (!handle || ev.button !== 0) return;
+  // Locked means it stays put; the pill still grows on a click.
+  if (!handle || ev.button !== 0 || savedPlace().locked) return;
   const box = wid.getBoundingClientRect();
   drag = { dx: ev.clientX - box.left, dy: ev.clientY - box.top, x0: ev.clientX, y0: ev.clientY, moved: false };
   wid.setPointerCapture(ev.pointerId);
@@ -205,13 +219,15 @@ function openTrackers() {
 }
 
 function onClick(ev) {
+  if (ev.target.closest('.cs-rib-lock')) { savePlace({ locked: !savedPlace().locked }); return; }
+  if (ev.target.closest('.cs-rib-shrink')) { closeQuickRoll(); savePlace({ mini: true }); return; }
+  if (ev.target.closest('.cs-rib-away')) { closeQuickRoll(); putAwayWidget('ribbon'); return; }
   const btn = ev.target.closest('[data-rib]');
   if (!btn) return;
   switch (btn.dataset.rib) {
     case 'open': openTrackers(); break;
     case 'asks': openDMScreen(getApi, { tab: 'waiting' }); break;
     case 'roll': toggleQuickRoll(); break;
-    case 'shrink': closeQuickRoll(); savePlace({ mini: true }); break;
     case 'grow': savePlace({ mini: false }); break;
   }
 }

@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { settings } from './_journal-test-env.mjs';
-import { mergeChanges, changeTouchesPath, touchedScalarKeys, ITEMS_CHANGED } from '../scripts/_actor-field-diff.mjs';
+import { mergeChanges, changeTouchesPath, touchedScalarKeys, ITEMS_CHANGED, ITEMS_DELETED } from '../scripts/_actor-field-diff.mjs';
 import { createGenericAdapter } from '../scripts/adapters/generic-adapter.mjs';
 
 const { ActorSync } = await import('../scripts/actor-sync.mjs');
@@ -353,4 +353,47 @@ test('an actor a player creates with a page link arrives unlinked, even with the
   } finally {
     globalThis.game.users = users;
   }
+});
+
+test('a deletion stays noted when the same burst re-adds an item of that type', () => {
+  const burst = [
+    { [ITEMS_CHANGED]: { subclass: 'deleted' }, [ITEMS_DELETED]: { subclass: true } },
+    { [ITEMS_CHANGED]: { subclass: 'changed' } },
+  ].reduce((a, b) => mergeChanges(a, b), undefined);
+  assert.equal(burst[ITEMS_CHANGED].subclass, 'changed');
+  assert.equal(burst[ITEMS_DELETED].subclass, true);
+});
+
+test('a list Chronicle writes goes only when an item of its own type changed; a stamina edit sends no such list', async () => {
+  const defs = { fields: [
+    { key: 'stamina', foundry_path: 'system.stamina.value', type: 'number' },
+    { key: 'perks_json', foundry_collection: 'items', foundry_item_type: 'perk', foundry_writable: true, type: 'json' },
+    { key: 'abilities_json', foundry_collection: 'items', foundry_item_type: 'ability', foundry_writable: true, type: 'json' },
+    { key: 'features_json', foundry_collection: 'items', foundry_item_type: 'feature', foundry_writable: true, type: 'json' },
+    { key: 'inventory', foundry_collection: 'items', foundry_item_type: 'equipment', type: 'json' },
+  ] };
+  const adapter = await createGenericAdapter({ get: async () => defs }, 'drawsteel');
+  const items = [
+    { type: 'perk', name: 'Team Leader' },
+    { type: 'ability', name: 'Charge' },
+    { type: 'feature', name: 'Growing Ferocity' },
+    { type: 'equipment', name: 'Rope' },
+  ];
+  const actor = actorDoc({ items: { contents: items }, system: { stamina: { value: 20 } } });
+  // A stamina tick: the scalar and the Foundry-led list, never a list Chronicle
+  // writes, so a pick Chronicle made since the last pull is not sent back stale.
+  const tick = adapter.toChronicleFieldsChanged(actor, { system: { stamina: { value: 20 } } });
+  assert.deepEqual(Object.keys(tick).sort(), ['inventory', 'stamina']);
+  // A perk change sends the perks and leaves the other written lists alone.
+  const perk = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { perk: 'changed' } });
+  assert.equal('perks_json' in perk, true);
+  assert.equal('abilities_json' in perk, false);
+  assert.equal('features_json' in perk, false);
+  // A removed feature still goes.
+  const gone = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { feature: 'deleted' } });
+  assert.equal('features_json' in gone, true);
+  assert.equal('perks_json' in gone, false);
+  // An item of a type no written list holds sends the Foundry-led list alone.
+  const rope = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { equipment: 'changed' } });
+  assert.deepEqual(Object.keys(rope ?? {}).filter((k) => k.endsWith('_json')), []);
 });

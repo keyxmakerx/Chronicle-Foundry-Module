@@ -64,6 +64,7 @@ export async function createGenericAdapter(api, chronicleSystemId) {
   const writableFields = mappedFields.filter((f) => f.foundry_path && f.foundry_writable !== false && !f.foundry_format);
   const identity = identityFieldDefs(mappedFields);
   const setDefs = setFieldDefs(mappedFields);
+  const writtenLists = new Set(listItemFieldDefs(mappedFields));
 
   console.debug(
     `Chronicle: Generic adapter loaded for "${chronicleSystemId}" — ` +
@@ -119,10 +120,10 @@ export async function createGenericAdapter(api, chronicleSystemId) {
 
     /**
      * Like toChronicleFields, but only the scalar fields the update `change`
-     * touched, plus the Foundry-derived collection fields (items) when at
+     * touched, plus the Foundry-led collection fields (items) when at
      * least one scalar or a mapped item changed, and the set fields when a
-     * mapped item changed; a single-item field only
-     * when an item of its type changed. Returns null when nothing
+     * mapped item changed; a single-item field, and a list Chronicle
+     * writes, only when an item of its type changed. Returns null when nothing
      * mapped changed, so the caller skips the push. Chronicle merges the
      * result into the stored fields, so Chronicle-only fields are never
      * overwritten.
@@ -154,6 +155,10 @@ export async function createGenericAdapter(api, chronicleSystemId) {
           // only when an item of its own type changed in this burst, so an
           // unrelated edit leaves every pick as Chronicle has it.
           if (f.foundry_item_single) return itemTypesOf(f).some((t) => itemsTouched && t in items);
+          // A list Chronicle writes goes on the same terms. Riding on every
+          // edit, it would send Foundry's copy over a pick Chronicle made
+          // since the last pull and erase it there.
+          if (writtenLists.has(f)) return itemTypesOf(f).some((t) => itemsTouched && t in items);
           return true;
         }),
       );

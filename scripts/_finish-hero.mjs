@@ -103,6 +103,31 @@ export function subclassesToFinish(items, names) {
   return missing.length ? missing : null;
 }
 
+/**
+ * A push's fields with the subclass value keeping the names Chronicle picked
+ * that the sheet still lacks. The sheet gets a conduit's domains one drop at
+ * a time, so between drops it holds fewer than Chronicle names, and sending
+ * only what it holds would erase the other domain from Chronicle. A burst
+ * that deleted a subclass item is the user's own removal and goes as it is.
+ * @param {object} p
+ * @param {object|null} p.fields - what the push sends
+ * @param {Array<object>} p.fieldDefs
+ * @param {Array<{type?: string, name?: string}>} p.items - the actor's items now
+ * @param {string[]|null} p.pending - the `subclassPick` flag
+ * @param {boolean} [p.deleted] - a subclass item was deleted in this burst
+ * @returns {object|null}
+ */
+export function keepPendingSubclasses({ fields, fieldDefs, items, pending, deleted = false }) {
+  const def = (fieldDefs || []).find(isSubclassDef);
+  if (!fields || !def || deleted || typeof fields[def.key] !== 'string') return fields;
+  const missing = subclassesToFinish(items, Array.isArray(pending) ? pending : []);
+  if (!missing) return fields;
+  const sent = fields[def.key].split(/\s*,\s*/).map((s) => s.trim()).filter(Boolean);
+  const have = new Set(sent.map(norm));
+  const add = missing.filter((n) => !have.has(norm(n)));
+  return add.length ? { ...fields, [def.key]: [...sent, ...add].join(', ') } : fields;
+}
+
 /** Whether two subclass flag values differ (null and a missing flag are the same). */
 export function subclassPickChanged(current, next) {
   const a = Array.isArray(current) && current.length ? current : null;
@@ -183,4 +208,34 @@ export function classChangeChanged(current, next) {
   const b = next && typeof next === 'object' ? next : null;
   if (!a || !b) return a !== b;
   return a.name !== b.name || a.level !== b.level || a.fromName !== b.fromName || a.fromLevel !== b.fromLevel;
+}
+
+/**
+ * The push fields without class and level while a class or level Chronicle
+ * asked for still waits on the sheet: the sheet's old values would otherwise
+ * be sent back over what Chronicle's owner just set. Re-judged against the
+ * sheet, so a note the sheet has already met (or moved past) never holds
+ * back a later push.
+ * @param {object} p
+ * @param {object|null} p.fields - the fields about to be pushed.
+ * @param {Array<object>} p.fieldDefs
+ * @param {object|null} p.change - the actor's `classChange` flag.
+ * @param {Array<object>} p.items - the actor's embedded items.
+ * @returns {object|null}
+ */
+export function withoutPendingClassChange({ fields, fieldDefs, change, items }) {
+  if (!fields || !change || typeof change !== 'object') return fields;
+  const classes = (items || []).filter((it) => it?.type === 'class');
+  if (classes.length !== 1) return fields;
+  const cls = classes[0];
+  const level = classItemLevel(cls, fieldDefs);
+  const waiting = norm(cls.name) !== norm(change.name) || (level != null && level !== change.level);
+  // The sheet is still where it was when the note was made.
+  const unmoved = norm(cls.name) === norm(change.fromName) && (level == null || level === change.fromLevel);
+  if (!waiting || !unmoved) return fields;
+  const classKey = (fieldDefs || []).find(isClassDef)?.key ?? 'class';
+  const out = { ...fields };
+  delete out[classKey];
+  delete out.level;
+  return out;
 }
