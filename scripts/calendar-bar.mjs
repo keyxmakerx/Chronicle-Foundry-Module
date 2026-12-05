@@ -21,6 +21,7 @@ import { openCalendarWindow } from './player-notebook.mjs';
 import { currentMotion } from './motion.mjs';
 import { SkyClock } from './sky-clock.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
+import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
 /** Put the calendar away and say where it comes back from, since nothing left on the table would. */
 async function putAway() {
@@ -125,9 +126,7 @@ function stripHtml(v) {
     </button>
     ${weather}${more ? `<span class="ccal-more">${more}</span>` : ''}
     ${arrow(1)}
-    <button type="button" class="ccal-lock" aria-pressed="${v.locked ? 'true' : 'false'}" title="${esc(t(v.locked ? 'Unlock' : 'Lock'))}" aria-label="${esc(t(v.locked ? 'Unlock' : 'Lock'))}"><i class="fa-solid ${v.locked ? 'fa-lock' : 'fa-lock-open'}"></i></button>
-    <button type="button" class="ccal-shrink" title="${esc(t('Shrink'))}" aria-label="${esc(t('Shrink'))}"><i class="fa-regular fa-clock"></i></button>
-    <button type="button" class="ccal-away" title="${esc(t('PutAway'))}" aria-label="${esc(t('PutAway'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`;
+    ${railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink') })}`;
 }
 
 /** The person's saved spot and size; per client so each player keeps their own. */
@@ -203,10 +202,13 @@ export function renderCalendarBar() {
   wid.classList.toggle('ccal-locked', v.locked);
   wid.classList.toggle('ccal-gm', v.gm);
   wid.style.setProperty('--ccal-sky', skyGradient(v.calendar, v.date.hour));
+  const focused = railFocus(wid);
   wid.innerHTML = stripHtml(v);
   const sky = wid.querySelector('.ccal-sky');
   if (sky) sky.innerHTML = particlesHtml(skyParticles(v.calendar, v.date.hour, v.weather?.icon));
   applyPlace();
+  armRail(wid);
+  restoreRailFocus(wid, focused);
   if (popover) { renderMonth(); placeMonth(); }
 }
 

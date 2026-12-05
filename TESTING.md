@@ -845,10 +845,15 @@ Needs a synced calendar, the trackers setup above, a GM and a linked player (Mir
 - [ ] Drag the Tracker ribbon tile onto the bottom left of the table -> the ribbon appears there, full size, and the tile shows a coloured left edge. The other browser is not changed
 - [ ] Drag Calendar to the top right -> the strip appears there; with the Sky Clock look, the globe goes to the top right corner. Drag Jot notes (Mira) to the middle -> the pen icon moves there
 - [ ] Drag the drawer by its title bar -> it moves and stays on screen; close and reopen it, or reload -> it opens where you left it. A press on a tile's Put away or the X is still a click
-- [ ] With the drawer open, drag the jot icon, the ribbon and the calendar by their own handles -> each one's small x moves with it
-- [ ] With the drawer open, open the jot panel and drag it over the pen icon, or open a sheet over the ribbon -> that widget's small x disappears while it is covered and comes back when you move the window away; it never sits on top of the window
-- [ ] With the drawer open, each placed widget wears a small x; clicking it puts the widget away, and **Put on table** in the drawer brings it back where it was. Close the drawer -> the x marks go
-- [ ] Drawer closed: hover the calendar strip, the Sky Clock and the small (shrunk) globe in turn -> each shows its own x; clicking it removes the calendar and a notice says the Widgets drawer brings it back. Open the drawer -> the Calendar tile says Put on table, and a GM's scene default does not bring it back for Mira
+- [ ] Point at each widget in turn (calendar strip, Sky Clock, small globe, tracker ribbon, jot icon) -> round lock, shrink and x buttons fan out one after another on a short arc into the open table (the small globe and the jot icon have no shrink). Move the pointer onto a button -> the fan stays open. Move away -> it folds back in. Broken: a button off screen, or the fan closing as you reach for it
+- [ ] Drag the calendar strip to the far right edge and point at it -> the fan comes off its left end instead. Drag the ribbon to the top of the screen -> its fan points down; at the bottom it points up
+- [ ] Hover the calendar strip so it widens -> the fan stays on its right end and moves out with it, never jumping to the other end
+- [ ] Click the lock on each widget -> the button shows a closed lock, the grip goes, and dragging the widget does nothing (the Sky Clock still shakes in place). Click it again -> it drags again. Reload -> each lock is remembered for this person only
+- [ ] Click a widget's x -> it goes away and a notice (calendar) or the drawer's tile shows it is away; **Put on table** in the drawer brings it back where it was
+- [ ] Press Tab until a widget's button has focus -> its fan opens; Tab moves through lock, shrink and x; Enter on the lock keeps focus on the lock. Escape -> the fan closes
+- [ ] On a touch screen, tap a widget -> its fan opens; tap elsewhere -> it folds away
+- [ ] Motion set to Calm -> the buttons fade in at their places without travelling; Off -> they simply appear
+- [ ] With the drawer open there are no loose x marks over the table any more; each widget's x is on its own fan
 - [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
 - [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window
 - [ ] Mira drags the ribbon somewhere else (by its grip or from the drawer). The GM saves scene A again with a different spot -> Mira's ribbon stays where she put it; her calendar, which she never moved, follows the new default

@@ -126,17 +126,3 @@ export function layoutFrom(now, viewport) {
   }
   return { widgets };
 }
-
-/**
- * Whether a widget can be seen, from the elements under its middle, topmost
- * first. The drawer's × marks sit above every window, so a widget hidden
- * behind one (a jot panel, a sheet) would leave its × floating on that
- * window; the marks themselves don't count as cover.
- * @param {Element[]} stack - document.elementsFromPoint at the widget's middle
- * @param {Element} widget
- * @param {(el: Element) => boolean} isMark - true for a drawer × mark
- */
-export function widgetInView(stack, widget, isMark) {
-  const top = (stack || []).find((el) => !isMark(el));
-  return !!top && (top === widget || widget.contains(top));
-}

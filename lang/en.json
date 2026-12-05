@@ -283,6 +283,12 @@
       "SaleWealth": "{character}'s Wealth stays at {amount}.",
       "SaleChange": "Change: {change}."
     },
+    "Rail": {
+      "Lock": "Lock in place",
+      "Unlock": "Unlock to move",
+      "Shrink": "Make it smaller",
+      "PutAway": "Put away (the Widgets drawer brings it back)"
+    },
     "CalendarBar": {
       "Label": "Chronicle calendar",
       "OpenCalendar": "Open the calendar",
@@ -290,10 +296,7 @@
       "BackHour": "Back one hour",
       "ForwardHour": "Forward one hour",
       "Drag": "Drag to move",
-      "Lock": "Lock in place",
-      "Unlock": "Unlock to move",
       "Shrink": "Shrink to a small globe",
-      "PutAway": "Put the calendar away",
       "PutAwayDone": "Calendar put away. The Widgets drawer in the Chronicle tools puts it back.",
       "RealTime": "This calendar follows real time, so its date can't be moved here.",
       "StepRefused": "Chronicle didn't take the new time. The Calendar tab of the Chronicle dashboard says why.",
@@ -312,10 +315,8 @@
       "AddRefused": "Chronicle didn't take the event. Check the date and your key's role."
     },
     "SkyClock": {
+      "RailLabel": "Calendar",
       "Shrink": "Make it smaller",
-      "PutAway": "Put the calendar away",
-      "Lock": "Lock in its corner",
-      "Unlock": "Unlock to move",
       "MiniLabel": "{date}. Click to make it bigger.",
       "GmLabel": "{date}. Click to change Chronicle's time; drag to move.",
       "CradleLabel": "Change Chronicle's time",
@@ -1167,7 +1168,6 @@
       },
       "PutAway": "Put away",
       "PutOn": "Put on table",
-      "PutAwayNamed": "Put away {name}",
       "DefaultsTitle": "Defaults for players",
       "DefaultsHint": "Save your table as the starting layout. Players get it only for widgets they haven\u2019t arranged themselves.",
       "SaveScene": "Save for this scene",

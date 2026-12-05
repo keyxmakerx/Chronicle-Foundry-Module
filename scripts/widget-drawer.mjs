@@ -4,9 +4,9 @@
  * One place for Chronicle's on-table widgets (the calendar, the tracker
  * ribbon, the jot tab). A Widgets button in the Chronicle tools opens a
  * drawer beside the scene controls; each person drags a widget onto the
- * table, anywhere, and puts it away with its × (shown on each placed widget
- * while the drawer is open) or the drawer's Put away. Each person keeps their
- * own table.
+ * table, anywhere, and puts it away with the × on the widget's own rail
+ * (widget-rail.mjs) or the drawer's Put away. Each person keeps their own
+ * table.
  *
  * The GM can also save their table as a default for this scene, or for any
  * fight. When a scene opens or a fight starts or ends, a player's client
@@ -21,7 +21,7 @@ import { escapeHtml } from './_escape-html.mjs';
 import { clampBox, parsePlacement, withPlacement } from './_jot-placement.mjs';
 import { JOT_TAB_HOOK, notebookAvailable } from './player-notebook.mjs';
 import {
-  WIDGETS, cleanLayout, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction, widgetInView,
+  WIDGETS, cleanLayout, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
 } from './_widget-drawer.mjs';
 
 const FLAG = 'widgetLayout';
@@ -40,15 +40,13 @@ const t = (key, data) => (data
 const ELEMENTS = {
   calendar: () => document.getElementById('chronicle-calendar-bar') ?? document.getElementById('chronicle-sky-clock'),
   ribbon: () => document.getElementById('chronicle-tracker-ribbon'),
-  jot: () => document.getElementById('chronicle-jot-tab'),
+  jot: () => document.getElementById('chronicle-jot-dock'),
 };
 
 const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen' };
 
 /** @type {HTMLElement|null} */
 let drawer = null;
-let badgeFrame = 0;
-let followFrame = 0;
 /** The tile or drawer being dragged with the pointer, or null. */
 let drag = null;
 
@@ -283,56 +281,6 @@ function redraw() {
     + WIDGETS.filter((w) => offered(w.key)).map(tileHtml).join('')
     + gmHtml()
     + `<p class="cs-wd-foot">${escapeHtml(t('Foot'))}</p>`;
-  scheduleBadges();
-}
-
-/** While the drawer is open, each placed widget wears a × that puts it away. */
-function drawBadges() {
-  badgeFrame = 0;
-  document.querySelectorAll('.cs-wd-x').forEach((b) => b.remove());
-  if (!drawer) return;
-  for (const w of WIDGETS) {
-    if (!ELEMENTS[w.key]() || !isOn(w.key)) continue;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'cs-wd-x';
-    b.dataset.wdAway = w.key;
-    b.title = t('PutAwayNamed', { name: t(`Name.${w.key}`) });
-    b.setAttribute('aria-label', b.title);
-    b.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
-    b.addEventListener('click', () => putAway(w.key));
-    document.body.append(b);
-  }
-  // One loop only: a redraw adds the × marks again but never a second loop.
-  if (followFrame) cancelAnimationFrame(followFrame);
-  followBadges();
-}
-
-/**
- * Keep each × on its widget's corner, every frame while the drawer is open,
- * so it moves with a widget the player is dragging by its own handle. A
- * widget covered by a window hides its ×, which would otherwise sit on top.
- */
-function followBadges() {
-  followFrame = 0;
-  if (!drawer) return;
-  for (const b of document.querySelectorAll('.cs-wd-x')) {
-    const el = ELEMENTS[b.dataset.wdAway]?.();
-    if (!el) { b.hidden = true; continue; }
-    const r = el.getBoundingClientRect();
-    const under = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!widgetInView(under, el, (n) => n.classList?.contains('cs-wd-x'))) { b.hidden = true; continue; }
-    b.hidden = false;
-    b.style.left = `${Math.round(r.right - 10)}px`;
-    b.style.top = `${Math.round(Math.max(0, r.top - 10))}px`;
-  }
-  followFrame = requestAnimationFrame(followBadges);
-}
-
-function scheduleBadges() {
-  if (badgeFrame) return;
-  // Widgets redraw a frame after their setting changes; add the × after them.
-  badgeFrame = requestAnimationFrame(() => requestAnimationFrame(drawBadges));
 }
 
 function onDrawerClick(ev) {
@@ -434,9 +382,7 @@ export function closeDrawer() {
   drawer = null;
   drag?.ghost?.remove();
   drag = null;
-  if (followFrame) { cancelAnimationFrame(followFrame); followFrame = 0; }
   document.body.classList.remove('cs-wd-dragging');
-  document.querySelectorAll('.cs-wd-x').forEach((b) => b.remove());
   document.removeEventListener('keydown', onKey);
 }
 
