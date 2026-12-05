@@ -58,7 +58,7 @@ import { heroChoice, heroPictureIds, heroPicturePlan, HERO_PICTURES_FLAG } from 
 import { TOKEN_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
-import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
@@ -1598,6 +1598,26 @@ export class ActorSync {
   }
 
   /**
+   * Keep in a push the subclasses Chronicle picked that the sheet has not
+   * been given yet (`keepPendingSubclasses`), so a sheet holding one of a
+   * conduit's two domains does not erase the other in Chronicle.
+   * @param {Actor} actor
+   * @param {object|null} fields
+   * @param {object} [change] - the burst; a subclass item deleted in it is sent as it is
+   * @returns {object|null}
+   * @private
+   */
+  _withPendingSubclasses(actor, fields, change) {
+    return keepPendingSubclasses({
+      fields,
+      fieldDefs: this._adapter?.fieldDefs ?? [],
+      items: actor.items?.contents ?? Array.from(actor.items ?? []),
+      pending: actor.getFlag?.(FLAG_SCOPE, SUBCLASS_PICK_FLAG) ?? null,
+      deleted: change?.[ITEMS_CHANGED]?.subclass === 'deleted',
+    });
+  }
+
+  /**
    * After a push lands, release the notes whose field it sent
    * (`releaseSentClears`): that pick is Chronicle's now. Each keeps the pick
    * it cleared, so a later empty copy does not note the clear again over
@@ -2306,9 +2326,9 @@ export class ActorSync {
 
       // Only the mapped fields this burst touched. Without an adapter helper
       // fall back to the full set, but only when system data changed.
-      const fields = this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
+      const fields = this._withPendingSubclasses(actor, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
         ? this._adapter.toChronicleFieldsChanged(actor, change)
-        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null))));
+        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null)))), change);
 
       // A player's change is judged by Chronicle as that player: the keys
       // it will not take come back as `held` and stay as the player made
@@ -3076,7 +3096,7 @@ export class ActorSync {
     }
     // A pick Chronicle refused is not offered again; the player's item stays
     // in Foundry and the GM was already told why.
-    const fields = this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor))));
+    const fields = this._withPendingSubclasses(actor, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)))));
     for (const key of this._heldNotices.heldKeys(actor.id)) delete fields[key];
     await this._noteGrantedSending(actor, fields);
     await this._putFieldsMerged(entityId, fields, null, actor);

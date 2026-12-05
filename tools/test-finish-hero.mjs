@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classPick, pickToFinish, pickChanged, offersCard, subclassPicks, subclassesToFinish, subclassPickChanged } from '../scripts/_finish-hero.mjs';
+import { classPick, pickToFinish, pickChanged, offersCard, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses } from '../scripts/_finish-hero.mjs';
 
 const DS = [
   { key: 'class', type: 'string', foundry_collection: 'items', foundry_item_type: ['class'], foundry_item_single: true },
@@ -128,4 +128,29 @@ test('a second Foundry level-up before the echo, and a multiclass sheet, offer n
   const seen = { name: 'Fury', level: 2 };
   assert.equal(classChangeToFinish({ items: [fury(4)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
   assert.equal(classChangeToFinish({ items: [fury(2), { type: 'class', name: 'Rogue', system: { level: 1 } }], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
+});
+
+const JOINED = [{ key: 'subclass', type: 'string', foundry_collection: 'items', foundry_item_type: ['subclass'], foundry_item_single: true, foundry_item_join: true }];
+const halfBuilt = [{ type: 'class', name: 'Conduit' }, { type: 'subclass', name: 'Life' }];
+
+test('a push from a sheet holding one of two picked domains keeps the other', () => {
+  const out = keepPendingSubclasses({ fields: { subclass: 'Life', stamina_current: 9 }, fieldDefs: JOINED, items: halfBuilt, pending: ['War'] });
+  assert.deepEqual(out, { subclass: 'Life, War', stamina_current: 9 });
+});
+
+test('a domain the sheet now holds, or a deleted one, is not added back', () => {
+  const both = [...halfBuilt, { type: 'subclass', name: 'War' }];
+  const fields = { subclass: 'Life, War' };
+  assert.equal(keepPendingSubclasses({ fields, fieldDefs: JOINED, items: both, pending: ['War'] }), fields, 'flag not yet cleared');
+  const narrowed = { subclass: 'Life' };
+  assert.equal(keepPendingSubclasses({ fields: narrowed, fieldDefs: JOINED, items: halfBuilt, pending: ['War'], deleted: true }), narrowed);
+});
+
+test('nothing to keep: no flag, no subclass in the push, no class or no subclass field', () => {
+  const fields = { subclass: 'Life' };
+  assert.equal(keepPendingSubclasses({ fields, fieldDefs: JOINED, items: halfBuilt, pending: null }), fields);
+  assert.deepEqual(keepPendingSubclasses({ fields: { stamina_current: 3 }, fieldDefs: JOINED, items: halfBuilt, pending: ['War'] }), { stamina_current: 3 });
+  assert.equal(keepPendingSubclasses({ fields, fieldDefs: JOINED, items: [{ type: 'subclass', name: 'Life' }], pending: ['War'] }), fields);
+  assert.equal(keepPendingSubclasses({ fields, fieldDefs: [], items: halfBuilt, pending: ['War'] }), fields);
+  assert.equal(keepPendingSubclasses({ fields: null, fieldDefs: JOINED, items: halfBuilt, pending: ['War'] }), null);
 });
