@@ -2126,10 +2126,16 @@ export class JournalSync {
    *
    * @param {object} ownership - Foundry ownership object.
    * @param {boolean} isPrivate - Whether the entity is private (default ≤ NONE).
+   * GMs are skipped: a GM sees every journal anyway, so their entry is never
+   * a share (Foundry can list the GM who made a journal as its owner). Sent
+   * on, it would turn the page into custom visibility in Chronicle, or warn
+   * about the GM as an unlinked player on every new journal.
+   *
    * @param {(foundryUserId: string) => (string|null)} reverseMap - Foundry→Chronicle user id.
+   * @param {(foundryUserId: string) => boolean} [isGM] - Whether that Foundry user is a GM.
    * @returns {{permissions: Array<object>, unmapped: string[], hasUserGrants: boolean}}
    */
-  _buildPermissionGrants(ownership, isPrivate, reverseMap) {
+  _buildPermissionGrants(ownership, isPrivate, reverseMap, isGM = () => false) {
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
     const permissions = [];
     const unmapped = [];
@@ -2143,6 +2149,7 @@ export class JournalSync {
     for (const [key, level] of Object.entries(ownership || {})) {
       if (key === 'default') continue;
       if (!(level > L.NONE)) continue; // No access → no grant to emit.
+      if (isGM(key)) continue;
       const chronicleId = reverseMap?.(key);
       if (!chronicleId) {
         // Unmapped Foundry user — skip (don't over-share) and report.
@@ -2190,7 +2197,8 @@ export class JournalSync {
     const { permissions, unmapped, hasUserGrants } = this._buildPermissionGrants(
       ownership,
       isPrivate,
-      (fid) => this._syncManager?.getChronicleUserId?.(fid) ?? null
+      (fid) => this._syncManager?.getChronicleUserId?.(fid) ?? null,
+      (fid) => game.users?.get?.(fid)?.isGM === true
     );
 
     // Surface dropped per-user grants — a player whose access didn't propagate
