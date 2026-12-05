@@ -94,6 +94,12 @@ test('the sky gets the calendar at the view\'s date, with the GM\'s moons or the
   assert.equal(SC.skyCalendar(null), null);
 });
 
+test('the calendar\'s kind of sun reaches the sky', () => {
+  const sun = { kind: 'red' };
+  assert.deepEqual(SC.skyCalendar({ ...view, calendar: { ...view.calendar, sun } }).sun, sun);
+  assert.equal(SC.skyCalendar(view).sun, undefined, 'no sun on the calendar means the ordinary one');
+});
+
 test('the day\'s own weather reading wins over the current weather', () => {
   assert.equal(SC.skyWeather(view).preset_label, 'Snow');
   const day = { year: 1247, month: 1, day: 14, icon: 'rain', preset_id: 'drizzle', label: 'Drizzle' };
