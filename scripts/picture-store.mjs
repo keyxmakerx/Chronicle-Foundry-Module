@@ -18,7 +18,8 @@
  */
 
 import { getSetting } from './settings.mjs';
-import { _isAllowedImageHost, _describeRejection } from './_url-validation.mjs';
+import { _isAllowedImageHost, _describeRejection, isChronicleLoopUrl } from './_url-validation.mjs';
+import { LOOP_MIME, loopMetaOk, loopHeadersOk, loopBytesOk } from './_loop-check.mjs';
 import {
   MEDIA_ID_RE, PICTURE_DIR_NAME, extensionForMime, chronicleSrcFor,
 } from './_inline-pictures.mjs';
@@ -56,6 +57,8 @@ export class PictureStore {
     this._known = null;
     /** @type {Map<string, Promise<string>>} */
     this._inFlight = new Map();
+    /** Moving-token ids refused this session. */
+    this._refused = new Set();
     /** @type {Map<string, {url: string, at: number}>} */
     this._signed = new Map();
     this._dirReady = null;
@@ -70,18 +73,25 @@ export class PictureStore {
    * Make sure each id has a local copy. Never throws: a picture that can't
    * be copied keeps its Chronicle path and is retried on the next pull.
    * @param {string[]} ids
-   * @param {{refresh?: string[]}} [opts] ids to copy again even though a
-   *   file is there: ones `retire` blanked in an earlier session
+   * @param {{refresh?: string[], loops?: string[]}} [opts] `refresh`: ids to
+   *   copy again even though a file is there (ones `retire` blanked in an
+   *   earlier session); `loops`: ids of moving tokens, copied under the
+   *   stricter loop check and stored as `.webm`
    * @returns {Promise<Map<string, string>>} id → local path, for the ids copied
    */
-  async ensure(ids, { refresh = [] } = {}) {
+  async ensure(ids, { refresh = [], loops = [] } = {}) {
     const out = new Map();
     const wanted = (ids || []).filter((id) => MEDIA_ID_RE.test(id));
-    if (wanted.length === 0) return out;
+    const wantedLoops = (loops || []).filter((id) => MEDIA_ID_RE.test(id));
+    if (wanted.length === 0 && wantedLoops.length === 0) return out;
     await this._listExisting();
     for (const id of refresh) this._known.delete(String(id).toLowerCase());
     for (const id of wanted) {
       const path = await this._ensureOne(id);
+      if (path) out.set(id, path);
+    }
+    for (const id of wantedLoops) {
+      const path = await this._ensureOne(id, true);
       if (path) out.set(id, path);
     }
     return out;
@@ -123,11 +133,12 @@ export class PictureStore {
   }
 
   /** @private */
-  _ensureOne(id) {
+  _ensureOne(id, loop = false) {
     const known = this._known?.get(id);
     if (known) return Promise.resolve(known);
+    if (loop && this._refused.has(id)) return Promise.resolve('');
     if (!this._inFlight.has(id)) {
-      const p = this._copy(id)
+      const p = (loop ? this._copyLoop(id) : this._copy(id))
         .catch((err) => {
           console.warn(`Chronicle: could not copy picture ${id}`, err);
           return '';
@@ -156,6 +167,46 @@ export class PictureStore {
 
     await this._ensureDir();
     const file = new File([blob], `${id}.${ext}`, { type: blob.type });
+    const up = await this._picker()?.upload?.('data', this.dir, file, {}, { notify: false });
+    const path = up?.path || '';
+    if (path) this._known?.set(id, path);
+    return path;
+  }
+
+  /**
+   * Copy a moving token. Only Chronicle's loop route is fetched, only
+   * `video/webm` within the size cap whose first bytes are the WebM magic is
+   * stored; anything else is refused with a log line and the caller keeps the
+   * still.
+   * @private
+   */
+  async _copyLoop(id) {
+    // A refusal is remembered for the session so the file isn't fetched again
+    // every pull; "Chronicle did not serve it" is not one, it may be transient.
+    const refuse = (why, transient = false) => {
+      if (!transient) this._refused.add(id);
+      console.warn(`Chronicle: not copying moving token ${id}: ${why}`);
+      return '';
+    };
+    const meta = await this._api.get(`/media/${id}`);
+    if (!loopMetaOk(meta)) return refuse('Chronicle does not describe it as a WebM token loop within the size limit');
+    const apiUrl = getSetting('apiUrl');
+    const link = String(meta?.url || '');
+    const joined = /^https?:/i.test(link)
+      ? link
+      : (apiUrl ? `${String(apiUrl).replace(/\/+$/, '')}${link.startsWith('/') ? '' : '/'}${link}` : '');
+    // Fetch exactly the string the check resolved, never the raw link.
+    const absolute = isChronicleLoopUrl(joined, apiUrl, id);
+    if (!absolute) return refuse('its link is not Chronicle\'s loop route');
+    const res = await this._fetch(absolute, { credentials: 'omit', redirect: 'error' });
+    if (!res?.ok) return refuse('Chronicle did not serve it', true);
+    const headers = { contentType: res.headers?.get?.('content-type') ?? '', contentLength: res.headers?.get?.('content-length') ?? null };
+    if (!loopHeadersOk(headers)) return refuse(`unexpected type or size (${headers.contentType || 'no type'})`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!loopBytesOk(bytes)) return refuse('the file is empty, too large or not WebM');
+
+    await this._ensureDir();
+    const file = new File([bytes], `${id}.webm`, { type: LOOP_MIME });
     const up = await this._picker()?.upload?.('data', this.dir, file, {}, { notify: false });
     const path = up?.path || '';
     if (path) this._known?.set(id, path);

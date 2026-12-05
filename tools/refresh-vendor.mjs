@@ -26,6 +26,7 @@ const ROLLS = 'internal/plugins/rolls/static/js/';
 /** Every vendored file: its engine and its path in Chronicle. Adding a copy starts here. */
 export const SOURCES = [
   ['cutscenes', 'static/js/cutscene_engine.js'],
+  ...['core', 'score', 'bodies', 'sound', 'stage', 'ladder'].map((f) => ['effects', `static/js/fx/${f}.js`]),
   ['sky', `${WIDGETS}gl_shared.js`],
   ...['shop_room.js', 'shop_room_counter.js', 'shop_room_icons.js', 'shop_room_keeper.js',
     'shop_room_paper.js', 'shop_room_parts_buildings.js', 'shop_room_parts_places.js',
@@ -35,6 +36,8 @@ export const SOURCES = [
   ...['crafting_lib.js', 'crafting_tray.js', 'crafting_block.js'].map((f) => ['crafting', `${CRAFTING}js/${f}`]),
   ...['crafting.css', 'spoils.css'].map((f) => ['crafting', `${CRAFTING}css/${f}`]),
   ...['dice_tray_art.js', 'dice_tray_core.js'].map((f) => ['dice', ROLLS + f]),
+  // three.js, for the hourglass calendar; it is the dice's copy, so it reports under dice.
+  ['dice', 'static/vendor/three-dice.min.js'],
 ];
 
 /** First 12 hex characters of the bytes' sha256; Chronicle reports the same. */

@@ -4,9 +4,9 @@
  * One place for Chronicle's on-table widgets (the calendar, the tracker
  * ribbon, the jot tab). A Widgets button in the Chronicle tools opens a
  * drawer beside the scene controls; each person drags a widget onto the
- * table, anywhere, and puts it away with its × (shown on each placed widget
- * while the drawer is open) or the drawer's Put away. Each person keeps their
- * own table.
+ * table, anywhere, and puts it away with the × on the widget's own rail
+ * (widget-rail.mjs) or the drawer's Put away. Each person keeps their own
+ * table.
  *
  * The GM can also save their table as a default for this scene, or for any
  * fight. When a scene opens or a fight starts or ends, a player's client
@@ -18,7 +18,7 @@ import { MODULE_ID } from './constants.mjs';
 import { getSetting, setSetting } from './settings.mjs';
 import { currentMotion } from './motion.mjs';
 import { escapeHtml } from './_escape-html.mjs';
-import { parsePlacement, withPlacement } from './_jot-placement.mjs';
+import { clampBox, parsePlacement, withPlacement } from './_jot-placement.mjs';
 import { JOT_TAB_HOOK, notebookAvailable } from './player-notebook.mjs';
 import {
   WIDGETS, cleanLayout, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
@@ -29,8 +29,8 @@ const FLAG = 'widgetLayout';
 const SAVED = { scene: 'Saved.scene', fight: 'Saved.fight', clear: 'Saved.clear', 'clear-fight': 'Saved.clear-fight' };
 /** A widget more than this many pixels from where a default put it was moved by its player. */
 const MOVED_PX = 16;
-/** The drag carries its own type, so a drop of anything else (an actor, an item) is never taken. */
-const DRAG_TYPE = 'application/x-chronicle-widget';
+/** Pixels a press must travel before it is a drag, not a click. */
+const DRAG_PX = 4;
 
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.Widgets.${key}`, data)
@@ -40,14 +40,15 @@ const t = (key, data) => (data
 const ELEMENTS = {
   calendar: () => document.getElementById('chronicle-calendar-bar') ?? document.getElementById('chronicle-sky-clock'),
   ribbon: () => document.getElementById('chronicle-tracker-ribbon'),
-  jot: () => document.getElementById('chronicle-jot-tab'),
+  jot: () => document.getElementById('chronicle-jot-dock'),
 };
 
 const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen' };
 
 /** @type {HTMLElement|null} */
 let drawer = null;
-let badgeFrame = 0;
+/** The tile or drawer being dragged with the pointer, or null. */
+let drag = null;
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
@@ -71,6 +72,7 @@ function drawerState() {
     own: { ...(o.own ?? {}) },
     applied: { ...(o.applied ?? {}) },
     before: o.before && typeof o.before === 'object' ? { ...o.before } : null,
+    pos: o.pos && Number.isFinite(o.pos.left) && Number.isFinite(o.pos.top) ? { left: o.pos.left, top: o.pos.top } : null,
   };
 }
 
@@ -119,6 +121,15 @@ async function putAway(key) {
     console.debug('Chronicle: putting a widget away failed', err?.message);
   }
   redraw();
+}
+
+/**
+ * A widget's own × (on the widget itself, drawer closed): put it away for
+ * this person, the same as the drawer's ×, so a scene default leaves it away.
+ * @param {string} key
+ */
+export async function putAwayWidget(key) {
+  await putAway(key);
 }
 
 // ---- Default layouts ----
@@ -241,7 +252,7 @@ async function saveDefault(where) {
 
 function tileHtml(w) {
   const on = isOn(w.key);
-  return `<div class="cs-wd-tile${on ? ' is-on' : ''}" draggable="true" data-wd-key="${w.key}">`
+  return `<div class="cs-wd-tile${on ? ' is-on' : ''}" data-wd-key="${w.key}">`
     + `<span class="cs-wd-pv" aria-hidden="true"><i class="fa-solid fa-${ICONS[w.key]}"></i></span>`
     + `<span class="cs-wd-txt"><b>${escapeHtml(t(`Name.${w.key}`))}</b><small>${escapeHtml(t(`Sub.${w.key}`))}</small></span>`
     + `<button type="button" class="cs-quiet" data-wd-toggle="${w.key}">${escapeHtml(t(on ? 'PutAway' : 'PutOn'))}</button></div>`;
@@ -262,44 +273,14 @@ function gmHtml() {
 }
 
 function redraw() {
-  // Replacing the tiles mid-drag would detach the dragged one, and its dragend would never fire.
-  if (!drawer || document.body.classList.contains('cs-wd-dragging')) return;
-  drawer.innerHTML = `<header><h4>${escapeHtml(t('Title'))}</h4>`
+  // Replacing the tiles mid-drag would drop the pointer capture the drag holds.
+  if (!drawer || drag) return;
+  drawer.innerHTML = `<header title="${escapeHtml(t('DragDrawer'))}"><h4>${escapeHtml(t('Title'))}</h4>`
     + `<button type="button" class="cs-wd-close" data-wd-close aria-label="${escapeHtml(t('Close'))}" title="${escapeHtml(t('Close'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>`
     + `<p class="cs-wd-hint">${escapeHtml(t('Hint'))}</p>`
     + WIDGETS.filter((w) => offered(w.key)).map(tileHtml).join('')
     + gmHtml()
     + `<p class="cs-wd-foot">${escapeHtml(t('Foot'))}</p>`;
-  scheduleBadges();
-}
-
-/** While the drawer is open, each placed widget wears a × that puts it away. */
-function drawBadges() {
-  badgeFrame = 0;
-  document.querySelectorAll('.cs-wd-x').forEach((b) => b.remove());
-  if (!drawer) return;
-  for (const w of WIDGETS) {
-    const el = ELEMENTS[w.key]();
-    if (!el || !isOn(w.key)) continue;
-    const r = el.getBoundingClientRect();
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'cs-wd-x';
-    b.dataset.wdAway = w.key;
-    b.title = t('PutAwayNamed', { name: t(`Name.${w.key}`) });
-    b.setAttribute('aria-label', b.title);
-    b.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
-    b.style.left = `${Math.round(r.right - 10)}px`;
-    b.style.top = `${Math.round(Math.max(0, r.top - 10))}px`;
-    b.addEventListener('click', () => putAway(w.key));
-    document.body.append(b);
-  }
-}
-
-function scheduleBadges() {
-  if (badgeFrame) return;
-  // Widgets redraw a frame after their setting changes; place the × after them.
-  badgeFrame = requestAnimationFrame(() => requestAnimationFrame(drawBadges));
 }
 
 function onDrawerClick(ev) {
@@ -315,37 +296,79 @@ function onDrawerClick(ev) {
   if (ev.target.closest('[data-wd-close]')) closeDrawer();
 }
 
-function onDragStart(ev) {
+// ---- Dragging, with the pointer ----
+// Pointer events, not HTML5 drag and drop: Foundry's own drag handling on the
+// table swallowed the drawer's drops, and a pointer drag also works on touch.
+
+function placeDrawer(pos) {
+  if (!drawer || !pos) return;
+  const r = drawer.getBoundingClientRect();
+  const at = clampBox(pos, { width: r.width, height: r.height }, viewport());
+  drawer.style.left = `${at.left}px`;
+  drawer.style.top = `${at.top}px`;
+}
+
+function onPointerDown(ev) {
+  if (ev.button !== 0 || ev.target.closest('button')) return;
   const tile = ev.target.closest('[data-wd-key]');
-  if (!tile) return;
-  ev.dataTransfer.effectAllowed = 'move';
-  ev.dataTransfer.setData(DRAG_TYPE, tile.dataset.wdKey);
-  document.body.classList.add('cs-wd-dragging');
-}
-
-function onDragEnd() {
-  document.body.classList.remove('cs-wd-dragging');
-  redraw();
-}
-
-const ours = (ev) => !!ev.dataTransfer && Array.from(ev.dataTransfer.types ?? []).includes(DRAG_TYPE);
-
-// A widget can be dropped anywhere on the table that is not the drawer.
-function onDragOver(ev) {
-  if (!ours(ev) || drawer?.contains(ev.target)) return;
+  const header = !tile && ev.target.closest('#chronicle-widget-drawer > header');
+  if (!tile && !header) return;
+  const r = drawer.getBoundingClientRect();
+  drag = {
+    id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false,
+    key: tile ? tile.dataset.wdKey : '', left: r.left, top: r.top, ghost: null, el: ev.target,
+  };
+  ev.target.setPointerCapture?.(ev.pointerId);
   ev.preventDefault();
-  ev.dataTransfer.dropEffect = 'move';
 }
 
-function onDrop(ev) {
-  if (!ours(ev) || drawer?.contains(ev.target)) return;
-  const key = ev.dataTransfer.getData(DRAG_TYPE);
-  if (!WIDGETS.some((w) => w.key === key)) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  document.body.classList.remove('cs-wd-dragging');
-  place(key, toFraction({ x: ev.clientX, y: ev.clientY }, viewport()));
+function onPointerMove(ev) {
+  if (!drag || ev.pointerId !== drag.id) return;
+  const dx = ev.clientX - drag.x;
+  const dy = ev.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < DRAG_PX) return;
+  if (!drag.moved) {
+    drag.moved = true;
+    document.body.classList.add('cs-wd-dragging');
+    if (drag.key) {
+      const w = WIDGETS.find((x) => x.key === drag.key);
+      drag.ghost = document.createElement('div');
+      drag.ghost.className = 'cs-wd-ghost';
+      drag.ghost.innerHTML = `<i class="fa-solid fa-${ICONS[w.key]}" aria-hidden="true"></i> ${escapeHtml(t(`Name.${w.key}`))}`;
+      document.body.append(drag.ghost);
+    }
+  }
+  if (drag.ghost) {
+    drag.ghost.style.left = `${ev.clientX + 8}px`;
+    drag.ghost.style.top = `${ev.clientY + 8}px`;
+  } else {
+    placeDrawer({ left: drag.left + dx, top: drag.top + dy });
+  }
 }
+
+function endDrag(ev, dropped) {
+  if (!drag || ev.pointerId !== drag.id) return;
+  const d = drag;
+  drag = null;
+  d.el.releasePointerCapture?.(ev.pointerId);
+  d.ghost?.remove();
+  document.body.classList.remove('cs-wd-dragging');
+  if (!d.moved || !dropped || !drawer) { redraw(); return; }
+  if (d.key) {
+    const r = drawer.getBoundingClientRect();
+    const inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    if (inside) { redraw(); return; }
+    place(d.key, toFraction({ x: ev.clientX, y: ev.clientY }, viewport()));
+    return;
+  }
+  const r = drawer.getBoundingClientRect();
+  const s = drawerState();
+  s.pos = { left: Math.round(r.left), top: Math.round(r.top) };
+  saveState(s);
+}
+
+const onPointerUp = (ev) => endDrag(ev, true);
+const onPointerCancel = (ev) => endDrag(ev, false);
 
 function onKey(ev) {
   if (ev.key !== 'Escape' || !drawer) return;
@@ -357,10 +380,9 @@ export function closeDrawer() {
   if (!drawer) return;
   drawer.remove();
   drawer = null;
+  drag?.ghost?.remove();
+  drag = null;
   document.body.classList.remove('cs-wd-dragging');
-  document.querySelectorAll('.cs-wd-x').forEach((b) => b.remove());
-  document.removeEventListener('dragover', onDragOver, true);
-  document.removeEventListener('drop', onDrop, true);
   document.removeEventListener('keydown', onKey);
 }
 
@@ -372,13 +394,14 @@ export function toggleDrawer() {
   drawer.className = 'cs-wd';
   drawer.setAttribute('aria-label', t('Title'));
   drawer.addEventListener('click', onDrawerClick);
-  drawer.addEventListener('dragstart', onDragStart);
-  drawer.addEventListener('dragend', onDragEnd);
+  drawer.addEventListener('pointerdown', onPointerDown);
+  drawer.addEventListener('pointermove', onPointerMove);
+  drawer.addEventListener('pointerup', onPointerUp);
+  drawer.addEventListener('pointercancel', onPointerCancel);
   document.body.append(drawer);
-  document.addEventListener('dragover', onDragOver, true);
-  document.addEventListener('drop', onDrop, true);
   document.addEventListener('keydown', onKey);
   redraw();
+  placeDrawer(drawerState().pos);
   if (currentMotion() !== 'off') {
     drawer.classList.add('cs-grow');
     drawer.addEventListener('animationend', () => drawer?.classList.remove('cs-grow'), { once: true });
@@ -399,5 +422,5 @@ export function registerWidgetDrawer() {
   for (const hook of ['chronicleTrackerRibbonChanged', 'chronicleSyncCalendarSnapshot', JOT_TAB_HOOK]) {
     Hooks.on(hook, () => { if (drawer) { redraw(); } });
   }
-  window.addEventListener('resize', () => { if (drawer) scheduleBadges(); });
+  window.addEventListener('resize', () => { if (drawer) placeDrawer(drawerState().pos); });
 }

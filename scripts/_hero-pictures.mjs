@@ -8,10 +8,17 @@
  * picture and never invents one. A picture is replaced only while it is still
  * a stock default or still the very file sync last wrote, so a portrait or
  * token a GM chose by hand stays.
+ *
+ * A hero set to Moving (`token_motion`) with a loop (`token_loop`) wears the
+ * copied loop as its token, and keeps the still when the loop could not be
+ * copied. Going back to Still restores the still under the same hand-set rule.
+ * The framed picture (`framed_image`) is copied for hover art.
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
-import { mediaId, isStockPicture, TOKEN_FIELD } from './_creature-pictures.mjs';
+import {
+  mediaId, isStockPicture, TOKEN_FIELD, FRAMED_FIELD, loopChoice, noteFramed, flagChanged,
+} from './_creature-pictures.mjs';
 
 /** Actor flag: what sync last applied, `{ img, token, imgPath, tokenPath }`. */
 export const HERO_PICTURES_FLAG = 'heroPictures';
@@ -21,16 +28,32 @@ const ROLES = [
   ['token', 'prototypeToken.texture.src', 'tokenPath'],
 ];
 
-/** Which media each role wants: an id, or '' when the page has no picture. */
+/**
+ * Which media each role wants: an id, or '' when the page has no picture.
+ * `loop` and `framed` are present only when the page has them.
+ */
 export function heroChoice(entity) {
   const art = mediaId(entity?.image_path);
   const token = mediaId(entity?.fields_data?.[TOKEN_FIELD]);
-  return { img: art || token, token: token || art };
+  const loop = loopChoice(entity);
+  const framed = mediaId(entity?.fields_data?.[FRAMED_FIELD]);
+  return { img: art || token, token: token || art, ...(loop ? { loop } : {}), ...(framed ? { framed } : {}) };
 }
 
-/** The ids the store must copy for this choice. */
+/** The ids the store must copy as pictures for this choice. */
 export function heroPictureIds(choice) {
-  return [...new Set([choice.img, choice.token].filter(Boolean))];
+  return [...new Set([choice.img, choice.token, choice.framed].filter(Boolean))];
+}
+
+/** The ids the store must copy as moving tokens for this choice. */
+export function heroLoopIds(choice) {
+  return choice.loop ? [choice.loop] : [];
+}
+
+/** Whether the actor already carries everything this choice asks for. */
+export function heroUpToDate(applied, choice) {
+  return !!applied && applied.img === choice.img && applied.token === choice.token
+    && (applied.loop || '') === (choice.loop || '') && (applied.framed || '') === (choice.framed || '');
 }
 
 /**
@@ -42,10 +65,16 @@ export function heroPictureIds(choice) {
 export function heroPicturePlan({ choice, local, applied, current }) {
   const changes = {};
   const done = { ...(applied || {}) };
+  const loopPath = choice.loop ? local?.get(choice.loop) || '' : '';
   for (const [role, target, pathKey] of ROLES) {
     const want = choice[role];
-    if (!want || applied?.[role] === want) continue;
-    const path = local?.get(want) || '';
+    const onLoop = role === 'token' && !!loopPath;
+    const key = onLoop ? choice.loop : want;
+    const appliedKey = role === 'token' ? applied?.loop || applied?.[role] : applied?.[role];
+    if (!want || appliedKey === key) continue;
+    // A loop that fails to copy again leaves the one already on the token.
+    if (role === 'token' && choice.loop && !loopPath && applied?.loop === choice.loop) continue;
+    const path = onLoop ? loopPath : local?.get(want) || '';
     if (!path) continue;
     const now = current?.[role];
     const ours = applied?.[pathKey] && now === applied[pathKey];
@@ -53,12 +82,18 @@ export function heroPicturePlan({ choice, local, applied, current }) {
       // A hand-set picture: note the choice as seen, keep the file.
       done[role] = want;
       done[pathKey] = '';
+      if (role === 'token') delete done.loop;
       continue;
     }
     changes[target] = path;
     done[role] = want;
     done[pathKey] = path;
+    if (role === 'token') {
+      if (onLoop) done.loop = choice.loop;
+      else delete done.loop;
+    }
   }
-  if (Object.keys(done).some((k) => done[k] !== applied?.[k])) changes[`flags.${FLAG_SCOPE}.${HERO_PICTURES_FLAG}`] = done;
+  noteFramed(choice, local, done);
+  if (flagChanged(done, applied)) changes[`flags.${FLAG_SCOPE}.${HERO_PICTURES_FLAG}`] = done;
   return changes;
 }

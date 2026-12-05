@@ -132,8 +132,16 @@ export function planListItems({ items, fields, fieldsData, applied, hidden, busy
     const itemType = singleType(field);
     if (hidden?.has(field.key) || busyTypes?.has(itemType)) continue;
     const raw = data[field.key];
+    // A key the copy lacks says nothing, so nothing is added or removed: a
+    // page saved without it (a form that keeps only its declared fields) must
+    // not empty the hero here. The actor's own names are recorded as applied,
+    // so the next push sends them and puts the key back. Only "" or [] empties it.
+    if (raw === undefined) {
+      record[field.key] = namesForField(list, field);
+      continue;
+    }
     // A value that doesn't read as a list changes nothing.
-    const wanted = raw == null || (typeof raw === 'string' && !raw.trim()) ? [] : parseNames(raw);
+    const wanted = raw === null || (typeof raw === 'string' && !raw.trim()) ? [] : parseNames(raw);
     if (!wanted) continue;
     const last = Array.isArray(applied?.[field.key]) ? applied[field.key] : null;
     const lastSet = new Set((last ?? []).map(norm));

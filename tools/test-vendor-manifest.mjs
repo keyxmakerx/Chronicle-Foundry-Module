@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { VENDOR_MANIFEST } from '../scripts/_vendor-manifest.mjs';
 import { SHOP_ROOM_FILES } from '../scripts/_shop-room-data.mjs';
 import { MAT_FILES } from '../scripts/_dice-mat.mjs';
+import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import { SOURCES, digestOf, manifestSource } from './refresh-vendor.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,8 +53,12 @@ test('the manifest is what the refresh tool writes', () => {
 function freshnessPairs() {
   const pairs = new Map();
   const cut = read('tools/test-cutscene-relay.mjs');
+  const fxTest = read('tools/test-fx-engine.mjs');
   assert.match(cut, /'static', 'js', 'cutscene_engine\.js'/);
   pairs.set('cutscene_engine.js', 'static/js/cutscene_engine.js');
+  const fx = fxTest.match(/const FX_FILES = \[([^\]]*)\]/);
+  assert.ok(fx, 'test-fx-engine.mjs keeps its FX_FILES list');
+  for (const [, f] of fx[1].matchAll(/'([\w.]+)'/g)) pairs.set(f, `static/js/fx/${f}`);
   for (const f of SHOP_ROOM_FILES) pairs.set(f, `static/js/widgets/${f}`);
   const sky = read('tools/test-sky-clock.mjs').match(/const SKY_FILES = \[([^\]]*)\]/);
   assert.ok(sky, 'test-sky-clock.mjs keeps its SKY_FILES list');
@@ -65,6 +70,8 @@ function freshnessPairs() {
   const dice = read('tools/test-dice-mat.mjs');
   assert.match(dice, /'internal', 'plugins', 'rolls', 'static', 'js'/);
   for (const f of MAT_FILES) pairs.set(f, `internal/plugins/rolls/static/js/${f}`);
+  assert.match(dice, /'static', 'vendor', THREE_FILE/);
+  pairs.set(THREE_FILE, `static/vendor/${THREE_FILE}`);
   return pairs;
 }
 
@@ -74,13 +81,14 @@ test('the freshness tests compare exactly the manifest\'s files, from the same s
   for (const [file, source] of pairs) assert.equal(VENDOR_MANIFEST[file].source, source, file);
 });
 
-test('engines are the five the version check names', () => {
+test('engines are the six the version check names', () => {
   const engines = new Set(Object.values(VENDOR_MANIFEST).map((e) => e.engine));
-  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'dice', 'shop', 'sky']);
+  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'dice', 'effects', 'shop', 'sky']);
 });
 
 const FRESHNESS_TESTS = {
   cutscenes: 'tools/test-cutscene-relay.mjs',
+  effects: 'tools/test-fx-engine.mjs',
   shop: 'tools/test-shop-room.mjs',
   sky: 'tools/test-sky-clock.mjs',
   crafting: 'tools/test-craft-relay.mjs',

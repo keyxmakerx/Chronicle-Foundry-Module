@@ -5,7 +5,13 @@
  * checks it against the files.
  */
 export const VENDOR_MANIFEST = Object.freeze({
-  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "05075d04f39d" },
+  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "79a0c7380ac0" },
+  "core.js": { engine: "effects", source: "static/js/fx/core.js", digest: "1f018965ab4a" },
+  "score.js": { engine: "effects", source: "static/js/fx/score.js", digest: "d6284dbe8687" },
+  "bodies.js": { engine: "effects", source: "static/js/fx/bodies.js", digest: "7b46f9e94401" },
+  "sound.js": { engine: "effects", source: "static/js/fx/sound.js", digest: "972d8567b64d" },
+  "stage.js": { engine: "effects", source: "static/js/fx/stage.js", digest: "01e7aa4c452d" },
+  "ladder.js": { engine: "effects", source: "static/js/fx/ladder.js", digest: "80176931b79f" },
   "gl_shared.js": { engine: "sky", source: "static/js/widgets/gl_shared.js", digest: "58a97f609643" },
   "shop_room.js": { engine: "shop", source: "static/js/widgets/shop_room.js", digest: "7daf8fe6d37d" },
   "shop_room_counter.js": { engine: "shop", source: "static/js/widgets/shop_room_counter.js", digest: "52b370c18113" },
@@ -31,4 +37,5 @@ export const VENDOR_MANIFEST = Object.freeze({
   "spoils.css": { engine: "crafting", source: "internal/plugins/crafting/static/css/spoils.css", digest: "eed01b5e6662" },
   "dice_tray_art.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_art.js", digest: "3f176a43fca6" },
   "dice_tray_core.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_core.js", digest: "4fb7ca7b7e64" },
+  "three-dice.min.js": { engine: "dice", source: "static/vendor/three-dice.min.js", digest: "1158301b5105" },
 });

@@ -13,6 +13,7 @@ import {
 } from '../scripts/_list-items.mjs';
 import { applyListItems } from '../scripts/_list-items-apply.mjs';
 import { extractCollectionField } from '../scripts/adapters/generic-adapter.mjs';
+import { abilityTextMissing } from '../scripts/_list-ability.mjs';
 
 const FLAG = 'chronicle-sync';
 // The field as the Draw Steel package maps it.
@@ -196,4 +197,72 @@ test('a distance with dice is left out, since the system wants a fixed formula',
   const { listAbilitySystem } = await import('../scripts/_list-ability.mjs');
   const sys = listAbilitySystem({ distanceType: 'ranged', distance: '2d6', distanceSecondary: '5' }, { html: (t) => t });
   assert.deepEqual(sys.distance, { type: 'ranged', secondary: '5' });
+});
+
+test('a tier Chronicle wrote in words becomes a result of the roll, and stays text when there is no roll', () => {
+  const tiers = [
+    { description: '<p>11 or less: 3 + M lightning damage</p>', before: false, sort: 1, tier: 1, text: '3 + M lightning damage' },
+    { description: '<p>12 to 16: 6 + M lightning damage</p>', before: false, sort: 2, tier: 2, text: '6 + M lightning damage' },
+    { description: '<p>17 or more: 9 + M lightning damage</p>', before: false, sort: 3, tier: 3, text: '9 + M lightning damage' },
+    { description: '<p>You shift 1.</p>', before: false, sort: 4 },
+  ];
+  const known = { damageTypes: ['lightning'], types: ['main', 'none'], categories: ['signature', 'freeStrike'] };
+  const rolled = made({ name: 'Bolt', type: 'none', category: 'freeStrike', powerRollChars: ['might'], effects: tiers }, { known }).system;
+  assert.equal(rolled.type, 'none');
+  assert.equal(rolled.category, 'freeStrike');
+  const damage = Object.values(rolled.power.effects).find((e) => e.type === 'damage');
+  assert.deepEqual([damage.damage.tier1.value, damage.damage.tier2.value, damage.damage.tier3.value], ['3 + @chr', '6 + @chr', '9 + @chr']);
+  assert.deepEqual(damage.damage.tier1.types, ['lightning']);
+  const text = Object.values(rolled.effects).map((e) => e.description).join('');
+  assert.match(text, /You shift 1/);
+  assert.doesNotMatch(text, /11 or less/, 'a tier is not also written as text under the roll');
+
+  const unrolled = made({ name: 'Bolt', effects: tiers }, { known }).system;
+  assert.equal(unrolled.power, undefined);
+  assert.match(Object.values(unrolled.effects).map((e) => e.description).join(''), /11 or less: 3 \+ M lightning damage/);
+
+  const hidden = made({ name: 'Bolt', powerRollChars: ['might'], effects: [{ ...tiers[0], text: '3 damage <span data-secret="1">x</span>' }] }, { known }).system;
+  assert.equal(hidden.power.effects, undefined, 'GM-only words never reach the roll');
+
+  const old = made({ name: 'Bolt', type: 'none', category: 'freeStrike' }, { known: { types: ['main'], categories: ['signature'] } });
+  assert.equal(old.system, undefined, 'a system without these keys is not given them');
+});
+
+// Chronicle's copy of a hero pushed before the module sent `effects`: the
+// frame of each ability, no words (a real hero's page, trimmed).
+const OLD_COPY = JSON.stringify([
+  { name: 'Catch Breath', effectBefore: null, effectAfter: null, keywords: [], tiers: [], type: 'maneuver' },
+  { name: 'Melee Free Strike', effectBefore: null, effectAfter: null, tiers: [{ _id: 'a', type: 'damage' }], type: 'main' },
+]);
+const FOUNDRY_NOW = JSON.stringify([
+  { name: 'Catch Breath', effectBefore: null, effectAfter: null, effects: [{ _id: 'before0000000000', type: 'base', before: true, description: '<p>A creature who uses the Catch Breath maneuver spends a Recovery.</p>' }], tiers: [] },
+  { name: 'Melee Free Strike', effects: [], tiers: [{ _id: 'a', type: 'damage' }] },
+]);
+
+test('an old Chronicle copy without rules text is filled from the hero', () => {
+  assert.equal(abilityTextMissing(OLD_COPY, FOUNDRY_NOW), true);
+});
+
+test('a copy that already has the words is left alone', () => {
+  assert.equal(abilityTextMissing(FOUNDRY_NOW, FOUNDRY_NOW), false);
+  // The hero has no words either: nothing to fill.
+  assert.equal(abilityTextMissing(OLD_COPY, OLD_COPY), false);
+});
+
+test('never sent while Chronicle names an ability the hero lacks', () => {
+  const more = JSON.stringify([...JSON.parse(OLD_COPY), { name: 'Mark', tiers: [] }]);
+  assert.equal(abilityTextMissing(more, FOUNDRY_NOW), false);
+});
+
+test('names match ignoring case, and unreadable lists send nothing', () => {
+  const lower = JSON.stringify(JSON.parse(OLD_COPY).map((a) => ({ ...a, name: a.name.toLowerCase() })));
+  assert.equal(abilityTextMissing(lower, FOUNDRY_NOW), true);
+  assert.equal(abilityTextMissing('not json', FOUNDRY_NOW), false);
+  assert.equal(abilityTextMissing(OLD_COPY, '[]'), false);
+  assert.equal(abilityTextMissing(null, FOUNDRY_NOW), false);
+});
+
+test('an older Foundry text field counts as rules text', () => {
+  const older = JSON.stringify([{ name: 'Catch Breath', effectBefore: '<p>Spend a Recovery.</p>' }, { name: 'Melee Free Strike', tiers: [{}] }]);
+  assert.equal(abilityTextMissing(OLD_COPY, older), true);
 });

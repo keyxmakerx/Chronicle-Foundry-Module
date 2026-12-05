@@ -128,6 +128,12 @@ export function formEntity(entity, form) {
   }
   const art = form.art || mediaId(entity?.image_path);
   fields[TOKEN_FIELD] = form.token || (form.art ? '' : (base[TOKEN_FIELD] ?? ''));
+  // The page's moving token and framed picture belong to its own art, not a form's.
+  if (form.token || form.art) {
+    delete fields.token_loop;
+    delete fields.token_motion;
+  }
+  if (form.art) delete fields.framed_image;
   return { ...entity, image_path: art, fields_data: fields };
 }
 

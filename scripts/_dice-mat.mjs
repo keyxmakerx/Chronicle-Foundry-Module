@@ -108,3 +108,79 @@ export function readMatMessage(data, { senderIsGM, selfId }) {
   view.mine = typeof selfId === 'string' && selfId !== '' && data.rollerFoundryId === selfId;
   return view;
 }
+
+/** The roller's own dice holder, drawn at their seat on the mat. */
+export const MAT_SHAPES = ['tower', 'bowl'];
+
+/** A shape read from a setting or another user's flag; anything else is a tower. */
+export function cleanShape(v) {
+  return MAT_SHAPES.includes(v) ? v : 'tower';
+}
+
+/** The dice a pool may hold on the mat: the faces the mat draws. */
+export const MAT_POOL_SIDES = SIDES;
+
+// The vendored core gives each roller a side of the mat and a tag colour from
+// these; the seats copy them so a tower stands where its owner's dice land.
+// tools/test-dice-mat.mjs pins them against vendor/chronicle/dice_tray_core.js.
+const NEAR = Math.PI / 2;
+const OTHERS = [Math.PI, -Math.PI / 2, 0];
+const TAGS = ['#4f46e5', '#0f766e', '#92400e', '#a16207', '#9d174d', '#166534', '#9a3412', '#1d4ed8'];
+// The mat's half sizes and border in the core's world units.
+const HW = 4.6;
+const HD = 3;
+const EDGE = 0.75;
+
+function hash(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+/** Who a roll belongs to, as the core keys it. */
+export function seatKey(view) {
+  return view.mine ? 'me' : (view.rollerId || `n:${view.rollerName || ''}`);
+}
+
+/** The roller's tag colour, as the core picks it. */
+export function seatColor(key) {
+  return key === 'me' ? TAGS[0] : TAGS[1 + (hash(key) % (TAGS.length - 1))];
+}
+
+/**
+ * The seats round the mat. `take` gives a roll's roller a side the same way,
+ * and in the same order, as the core, so it must see every roll the core
+ * draws, once each. Each side holds its latest roller.
+ */
+export function createSeats() {
+  const sides = new Map();
+  const seen = new Set();
+  const bySide = new Map();
+  let next = 0;
+  return {
+    take(view, extra = {}) {
+      if (!view?.id || seen.has(view.id)) return null;
+      seen.add(view.id);
+      const key = seatKey(view);
+      if (key !== 'me' && !sides.has(key)) sides.set(key, OTHERS[next++ % OTHERS.length]);
+      const side = key === 'me' ? NEAR : sides.get(key);
+      const seat = { key, side, color: seatColor(key), ...extra };
+      if (key !== 'me') bySide.set(side, seat);
+      return seat;
+    },
+    others() { return [...bySide.values()]; },
+  };
+}
+
+/**
+ * Where a seat's tower stands: on the mat's border at the middle of its edge, as
+ * percentages of the mat, turned so its opening faces the middle of the mat.
+ */
+export function seatSpot(side) {
+  const round = (n) => Math.round(n * 100) / 100;
+  return {
+    left: round(50 + (Math.cos(side) * (HW + 0.1)) / ((HW + EDGE) * 1.02) * 50),
+    top: round(50 + (Math.sin(side) * (HD + 0.1)) / ((HD + EDGE) * 1.02) * 50),
+    turn: round(((side - NEAR) * 180) / Math.PI),
+  };
+}
