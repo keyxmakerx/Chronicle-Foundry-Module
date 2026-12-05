@@ -26,6 +26,7 @@ const ROLLS = 'internal/plugins/rolls/static/js/';
 /** Every vendored file: its engine and its path in Chronicle. Adding a copy starts here. */
 export const SOURCES = [
   ['cutscenes', 'static/js/cutscene_engine.js'],
+  ...['core', 'score', 'bodies', 'sound', 'stage', 'ladder'].map((f) => ['cutscenes', `static/js/fx/${f}.js`]),
   ['sky', `${WIDGETS}gl_shared.js`],
   ...['shop_room.js', 'shop_room_counter.js', 'shop_room_icons.js', 'shop_room_keeper.js',
     'shop_room_paper.js', 'shop_room_parts_buildings.js', 'shop_room_parts_places.js',

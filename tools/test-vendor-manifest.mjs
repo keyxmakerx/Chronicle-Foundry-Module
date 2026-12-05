@@ -55,6 +55,9 @@ function freshnessPairs() {
   const cut = read('tools/test-cutscene-relay.mjs');
   assert.match(cut, /'static', 'js', 'cutscene_engine\.js'/);
   pairs.set('cutscene_engine.js', 'static/js/cutscene_engine.js');
+  const fx = cut.match(/const FX_FILES = \[([^\]]*)\]/);
+  assert.ok(fx, 'test-cutscene-relay.mjs keeps its FX_FILES list');
+  for (const [, f] of fx[1].matchAll(/'([\w.]+)'/g)) pairs.set(f, `static/js/fx/${f}`);
   for (const f of SHOP_ROOM_FILES) pairs.set(f, `static/js/widgets/${f}`);
   const sky = read('tools/test-sky-clock.mjs').match(/const SKY_FILES = \[([^\]]*)\]/);
   assert.ok(sky, 'test-sky-clock.mjs keeps its SKY_FILES list');

@@ -614,6 +614,17 @@ test('the vendored engine matches Chronicle\'s (needs CHRONICLE_DIR)', { skip: !
     'vendor/chronicle/cutscene_engine.js differs from Chronicle\'s; copy it again from static/js/');
 });
 
+// The effects engine ships with the cut scene engine; its files are copied unchanged.
+const FX_FILES = ['core.js', 'score.js', 'bodies.js', 'sound.js', 'stage.js', 'ladder.js'];
+for (const f of FX_FILES) {
+  const mine = new URL(`../vendor/chronicle/${f}`, import.meta.url);
+  const theirs = process.env.CHRONICLE_DIR && join(process.env.CHRONICLE_DIR, 'static', 'js', 'fx', f);
+  test(`the vendored ${f} matches Chronicle's (needs CHRONICLE_DIR)`, { skip: !theirs && 'CHRONICLE_DIR not set' }, () => {
+    assert.ok(existsSync(theirs), `Chronicle has no static/js/fx/${f}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
+    assert.ok(readFileSync(theirs).equals(readFileSync(mine)), `vendor/chronicle/${f} differs from Chronicle's; copy it again from static/js/fx/`);
+  });
+}
+
 test('a refused answer reaches the player in words they can use', () => {
   assert.deepEqual(answerRefusal(404, 'page not found'), { key: 'MomentGone' });
   assert.deepEqual(answerRefusal(409, ' The scene has moved on from this moment. '), { text: 'The scene has moved on from this moment.' });
