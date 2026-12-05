@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
+import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import {
   MAT_FILES, MAT_MESSAGE, cleanChoices, isMatRoll, matMessage, matView, readMatMessage,
 } from '../scripts/_dice-mat.mjs';
@@ -117,4 +118,13 @@ test('vendored files match Chronicle (needs CHRONICLE_DIR)', { skip: !rolls && '
     assert.equal(readFileSync(join(VENDOR, f), 'utf8'), readFileSync(join(rolls, f), 'utf8'),
       `vendor/chronicle/${f} differs from Chronicle's; copy it again from internal/plugins/rolls/static/js/`);
   }
+});
+
+// three.js is the dice's library too; the hourglass calendar loads this copy.
+test('vendored three.js matches Chronicle (needs CHRONICLE_DIR)', { skip: !chronicleDir && 'CHRONICLE_DIR not set' }, () => {
+  const theirs = join(resolve(chronicleDir), 'static', 'vendor', THREE_FILE);
+  assert.ok(existsSync(theirs),
+    `Chronicle has no static/vendor/${THREE_FILE}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
+  assert.ok(readFileSync(theirs).equals(readFileSync(join(VENDOR, THREE_FILE))),
+    `vendor/chronicle/${THREE_FILE} differs from Chronicle's; copy it again from static/vendor/`);
 });
