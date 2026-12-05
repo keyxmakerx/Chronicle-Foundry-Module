@@ -1149,7 +1149,8 @@
     "Widgets": {
       "Title": "Widgets",
       "Close": "Close the widgets drawer",
-      "Hint": "Drag a widget onto the table, anywhere. Each person keeps their own table.",
+      "DragDrawer": "Drag to move the drawer",
+      "Hint": "Drag a widget onto the table, anywhere, or use Put on table. Each person keeps their own table.",
       "Foot": "While this drawer is open, the \u00d7 on a widget puts it away.",
       "Name": {
         "calendar": "Calendar",
