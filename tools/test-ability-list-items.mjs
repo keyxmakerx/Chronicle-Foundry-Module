@@ -197,3 +197,32 @@ test('a distance with dice is left out, since the system wants a fixed formula',
   const sys = listAbilitySystem({ distanceType: 'ranged', distance: '2d6', distanceSecondary: '5' }, { html: (t) => t });
   assert.deepEqual(sys.distance, { type: 'ranged', secondary: '5' });
 });
+
+test('a tier Chronicle wrote in words becomes a result of the roll, and stays text when there is no roll', () => {
+  const tiers = [
+    { description: '<p>11 or less: 3 + M lightning damage</p>', before: false, sort: 1, tier: 1, text: '3 + M lightning damage' },
+    { description: '<p>12 to 16: 6 + M lightning damage</p>', before: false, sort: 2, tier: 2, text: '6 + M lightning damage' },
+    { description: '<p>17 or more: 9 + M lightning damage</p>', before: false, sort: 3, tier: 3, text: '9 + M lightning damage' },
+    { description: '<p>You shift 1.</p>', before: false, sort: 4 },
+  ];
+  const known = { damageTypes: ['lightning'], types: ['main', 'none'], categories: ['signature', 'freeStrike'] };
+  const rolled = made({ name: 'Bolt', type: 'none', category: 'freeStrike', powerRollChars: ['might'], effects: tiers }, { known }).system;
+  assert.equal(rolled.type, 'none');
+  assert.equal(rolled.category, 'freeStrike');
+  const damage = Object.values(rolled.power.effects).find((e) => e.type === 'damage');
+  assert.deepEqual([damage.damage.tier1.value, damage.damage.tier2.value, damage.damage.tier3.value], ['3 + @chr', '6 + @chr', '9 + @chr']);
+  assert.deepEqual(damage.damage.tier1.types, ['lightning']);
+  const text = Object.values(rolled.effects).map((e) => e.description).join('');
+  assert.match(text, /You shift 1/);
+  assert.doesNotMatch(text, /11 or less/, 'a tier is not also written as text under the roll');
+
+  const unrolled = made({ name: 'Bolt', effects: tiers }, { known }).system;
+  assert.equal(unrolled.power, undefined);
+  assert.match(Object.values(unrolled.effects).map((e) => e.description).join(''), /11 or less: 3 \+ M lightning damage/);
+
+  const hidden = made({ name: 'Bolt', powerRollChars: ['might'], effects: [{ ...tiers[0], text: '3 damage <span data-secret="1">x</span>' }] }, { known }).system;
+  assert.equal(hidden.power.effects, undefined, 'GM-only words never reach the roll');
+
+  const old = made({ name: 'Bolt', type: 'none', category: 'freeStrike' }, { known: { types: ['main'], categories: ['signature'] } });
+  assert.equal(old.system, undefined, 'a system without these keys is not given them');
+});

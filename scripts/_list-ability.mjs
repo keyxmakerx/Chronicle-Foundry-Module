@@ -7,15 +7,20 @@
  * Only parts whose shape is certain are written: plain strings and numbers,
  * the keys of the system's own lists, and the rules-text blocks in the shape
  * `_creature-abilities.mjs` already writes. `tiers` (Foundry's own nested
- * effect list) is never written into the power roll's effects, since its
- * shape is not Chronicle's to invent; an ability without it simply has no
- * tier effects, and a spend block's text joins the text below the roll.
+ * effect list) is never copied into the power roll's effects, since its
+ * shape is not Chronicle's to invent. A tier Chronicle wrote in words (a
+ * block marked `tier` 1 to 3 with its `text`, as a level-up ability has) is
+ * read into rollable tier effects the way a creature's tiers are; an ability
+ * with neither has no tier effects. A spend block's text joins the text
+ * below the roll.
  * Text still holding GM-only content is left out.
  */
 import { hasClearSecrets } from './_gm-secrets.mjs';
+import { powerEffects } from './_creature-abilities.mjs';
+import { heroTierText } from './_entry-abilities.mjs';
 
-const ACTION_TYPES = ['main', 'maneuver', 'freeManeuver', 'move', 'triggered', 'freeTriggered'];
-const CATEGORIES = ['signature', 'heroic'];
+const ACTION_TYPES = ['main', 'maneuver', 'freeManeuver', 'move', 'triggered', 'freeTriggered', 'none'];
+const CATEGORIES = ['signature', 'heroic', 'freeStrike'];
 const CHARACTERISTICS = ['might', 'agility', 'reason', 'intuition', 'presence'];
 // The distance and target types `_creature-abilities.mjs` writes.
 const DISTANCE_TYPES = ['melee', 'ranged', 'meleeRanged', 'burst', 'aura', 'cube', 'line', 'wall', 'self', 'special'];
@@ -92,7 +97,7 @@ export function listAbilitySystem(listed, { known = {}, html }) {
 
   const type = pick(listed.type, Array.isArray(known.types) ? ACTION_TYPES.filter((t) => known.types.includes(t)) : ACTION_TYPES);
   if (type) out.type = type;
-  const category = pick(listed.category, CATEGORIES);
+  const category = pick(listed.category, Array.isArray(known.categories) ? CATEGORIES.filter((c) => known.categories.includes(c)) : CATEGORIES);
   if (category) out.category = category;
   const cost = positiveInt(listed.cost);
   if (cost !== null) out.resource = cost;
@@ -135,7 +140,14 @@ export function listAbilitySystem(listed, { known = {}, html }) {
   const above = [];
   const below = [];
   const aside = [];
+  const tierWords = ['', '', ''];
   for (const b of textBlocks(listed)) {
+    // A tier in Chronicle's own words is the roll's, not text under it. With
+    // no roll to hang it on, it stays text.
+    if (out.power?.roll && Number.isInteger(b.tier) && b.tier >= 1 && b.tier <= 3 && typeof b.text === 'string') {
+      if (b.text.trim() && !hasClearSecrets(b.text)) tierWords[b.tier - 1] = heroTierText(b.text.trim().slice(0, 600));
+      continue;
+    }
     const text = html(b.description);
     if (text === null) continue;
     if (!text) continue;
@@ -146,6 +158,7 @@ export function listAbilitySystem(listed, { known = {}, html }) {
       aside.push(b.type === 'spend' && n !== null ? `<p><strong>${escapeText(`Spend ${n}`)}:</strong></p>${text}` : text);
     }
   }
+  if (tierWords.some(Boolean)) out.power.effects = powerEffects(tierWords, known);
   const special = {};
   below.push(...aside);
   if (above.length) special.before0000000000 = { _id: 'before0000000000', type: 'base', before: true, name: '', img: null, sort: 0, description: above.join('') };

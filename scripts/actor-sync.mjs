@@ -1511,6 +1511,7 @@ export class ActorSync {
       damageTypes: keys(dsConfig.damageTypes),
       conditions: Array.isArray(globalThis.CONFIG?.statusEffects) ? CONFIG.statusEffects.map((e) => e.id) : null,
       types: keys(dsConfig.abilities?.types),
+      categories: keys(dsConfig.abilities?.categories),
       itemTypes: Array.isArray(game.documentTypes?.Item) ? game.documentTypes.Item : null,
     };
   }
