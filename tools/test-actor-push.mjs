@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { settings } from './_journal-test-env.mjs';
-import { mergeChanges, changeTouchesPath, touchedScalarKeys, ITEMS_CHANGED } from '../scripts/_actor-field-diff.mjs';
+import { mergeChanges, changeTouchesPath, touchedScalarKeys, ITEMS_CHANGED, ITEMS_DELETED } from '../scripts/_actor-field-diff.mjs';
 import { createGenericAdapter } from '../scripts/adapters/generic-adapter.mjs';
 
 const { ActorSync } = await import('../scripts/actor-sync.mjs');
@@ -353,4 +353,13 @@ test('an actor a player creates with a page link arrives unlinked, even with the
   } finally {
     globalThis.game.users = users;
   }
+});
+
+test('a deletion stays noted when the same burst re-adds an item of that type', () => {
+  const burst = [
+    { [ITEMS_CHANGED]: { subclass: 'deleted' }, [ITEMS_DELETED]: { subclass: true } },
+    { [ITEMS_CHANGED]: { subclass: 'changed' } },
+  ].reduce((a, b) => mergeChanges(a, b), undefined);
+  assert.equal(burst[ITEMS_CHANGED].subclass, 'changed');
+  assert.equal(burst[ITEMS_DELETED].subclass, true);
 });
