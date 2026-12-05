@@ -6,7 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { othersCanObserve, ownerOnlyFieldKeys, withoutKeys } from '../scripts/_owner-only-guard.mjs';
+import { othersCanObserve, ownerOnlyFieldKeys, withoutKeys, playerOwnerIds } from '../scripts/_owner-only-guard.mjs';
 import { createGenericAdapter } from '../scripts/adapters/generic-adapter.mjs';
 
 const LEVELS = { NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 };
@@ -107,4 +107,12 @@ test('the GM is told once per hero, and only when there is text to hold back', a
   s._tellOwnerOnlyWithheld(actor, { fields_data: { backstory: 'I did a murder.' } }, withheld);
   assert.equal(notes.warn.length, before + 1);
   assert.ok(!notes.warn.at(-1).includes('murder'));
+});
+
+test('player owners: listed owners, and everyone when the default is Owner', () => {
+  const all = [{ id: 'gm', isGM: true }, { id: 'ana', isGM: false }, { id: 'bo', isGM: false }];
+  assert.deepEqual([...playerOwnerIds({ default: 0, gm: 3, ana: 3, bo: 2 }, all, 3)], ['ana']);
+  assert.deepEqual([...playerOwnerIds({ default: 3 }, all, 3)], ['ana', 'bo'], '"All Players: Owner" lists nobody by id');
+  assert.deepEqual([...playerOwnerIds({ default: 3, bo: 1 }, all, 3)], ['ana'], 'a user listed lower than the default is not an owner');
+  assert.deepEqual([...playerOwnerIds(null, all, 3)], []);
 });

@@ -66,7 +66,7 @@ import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FL
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
-import { othersCanObserve, withoutKeys } from './_owner-only-guard.mjs';
+import { othersCanObserve, withoutKeys, playerOwnerIds } from './_owner-only-guard.mjs';
 
 /** How long a read of the campaign's pick-list entries is reused. */
 const ENTRY_CACHE_MS = 30_000;
@@ -1732,8 +1732,8 @@ export class ActorSync {
       if (named == null) return;
       // Written under the GM's key, so a player who owns the actor but not
       // the page cannot use it to write the page's abilities.
-      const players = this._playerOwnerIds(actor);
-      if (players.size && !(await this._playersOwn(actor, entity.id, players))) return;
+      const mappings = getUserMappings();
+      if ([...this._playerOwnerIds(actor)].some((id) => !ownsCharacter(entity, memberOf(mappings, id)))) return;
       if (!this._aimsAt(actor, entity.id)) return;
       await this._putFieldsMerged(entity.id, { [field.key]: named }, null, actor);
       console.debug(`Chronicle: sent "${actor.name}" ability text Chronicle's copy lacked`);
@@ -2588,20 +2588,14 @@ export class ActorSync {
   }
 
   /**
-   * The non-GM users who own the actor.
+   * The non-GM users who own the actor, counting "All Players: Owner".
    * @param {Actor} actor
    * @returns {Set<string>}
    * @private
    */
   _playerOwnerIds(actor) {
-    const ownerLevel = CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
-    const ids = new Set();
-    for (const [userId, level] of Object.entries(actor?.ownership ?? {})) {
-      if (userId === 'default' || level !== ownerLevel) continue;
-      const user = game.users?.get(userId);
-      if (user && !user.isGM) ids.add(userId);
-    }
-    return ids;
+    const users = game.users?.contents ?? Array.from(game.users ?? []);
+    return playerOwnerIds(actor?.ownership, users, CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3);
   }
 
   /**
