@@ -201,3 +201,20 @@ export function abilityTextMissing(chronicleRaw, foundryRaw) {
   if (held.some((a) => !byName.has(norm(a.name)))) return false;
   return held.some((a) => !hasRulesText(a) && hasRulesText(byName.get(norm(a.name))));
 }
+
+/**
+ * The hero's ability list cut down to the abilities Chronicle's copy already
+ * names, in the hero's form (a JSON string stays one). Filling in rules text
+ * is the GM's sync writing a hero's list, so it never adds an ability.
+ * @param {string|Array<object>} chronicleRaw - Chronicle's `abilities_json`
+ * @param {string|Array<object>} foundryRaw - the same field read off the actor
+ * @returns {string|Array<object>|null} null when either list is unreadable
+ */
+export function onlyNamedAbilities(chronicleRaw, foundryRaw) {
+  const held = parseList(chronicleRaw);
+  const here = parseList(foundryRaw);
+  if (!held || !here) return null;
+  const names = new Set(held.map((a) => norm(a.name)));
+  const kept = here.filter((a) => names.has(norm(a.name)));
+  return typeof foundryRaw === 'string' ? JSON.stringify(kept) : kept;
+}

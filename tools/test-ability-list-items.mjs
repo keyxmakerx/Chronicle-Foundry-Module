@@ -13,7 +13,7 @@ import {
 } from '../scripts/_list-items.mjs';
 import { applyListItems } from '../scripts/_list-items-apply.mjs';
 import { extractCollectionField } from '../scripts/adapters/generic-adapter.mjs';
-import { abilityTextMissing } from '../scripts/_list-ability.mjs';
+import { abilityTextMissing, onlyNamedAbilities } from '../scripts/_list-ability.mjs';
 
 const FLAG = 'chronicle-sync';
 // The field as the Draw Steel package maps it.
@@ -265,4 +265,13 @@ test('names match ignoring case, and unreadable lists send nothing', () => {
 test('an older Foundry text field counts as rules text', () => {
   const older = JSON.stringify([{ name: 'Catch Breath', effectBefore: '<p>Spend a Recovery.</p>' }, { name: 'Melee Free Strike', tiers: [{}] }]);
   assert.equal(abilityTextMissing(OLD_COPY, older), true);
+});
+
+test('filling in text sends only the abilities Chronicle already names', () => {
+  const extra = JSON.stringify([...JSON.parse(FOUNDRY_NOW), { name: 'Made Up Power', effects: [], tiers: [] }]);
+  const named = onlyNamedAbilities(OLD_COPY, extra);
+  assert.equal(typeof named, 'string', 'a JSON string stays a string');
+  assert.deepEqual(JSON.parse(named).map((a) => a.name), ['Catch Breath', 'Melee Free Strike']);
+  assert.deepEqual(onlyNamedAbilities(JSON.parse(OLD_COPY), JSON.parse(extra)).map((a) => a.name), ['Catch Breath', 'Melee Free Strike']);
+  assert.equal(onlyNamedAbilities('not json', extra), null);
 });

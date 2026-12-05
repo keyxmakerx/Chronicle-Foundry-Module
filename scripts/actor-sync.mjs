@@ -43,7 +43,7 @@ import {
   planListItems, LIST_APPLIED_FLAG, LIST_SEEDED_FLAG, CHOICES_SUFFIX, heldListKeys, sentListRecord, seedListApplied,
 } from './_list-items.mjs';
 import { applyListItems } from './_list-items-apply.mjs';
-import { abilityTextMissing } from './_list-ability.mjs';
+import { abilityTextMissing, onlyNamedAbilities } from './_list-ability.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, ownsCharacter } from './_change-author.mjs';
 import { ASK, askModel, sameName } from './_player-asks.mjs';
 import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices } from './_player-picks-held.mjs';
@@ -1728,8 +1728,14 @@ export class ActorSync {
     try {
       const sent = this._withoutUnappliedLists(actor, { [field.key]: this._adapter.toChronicleFields(actor)?.[field.key] });
       if (sent[field.key] == null || !abilityTextMissing(entity.fields_data?.[field.key], sent[field.key])) return;
+      const named = onlyNamedAbilities(entity.fields_data?.[field.key], sent[field.key]);
+      if (named == null) return;
+      // Written under the GM's key, so a player who owns the actor but not
+      // the page cannot use it to write the page's abilities.
+      const players = this._playerOwnerIds(actor);
+      if (players.size && !(await this._playersOwn(actor, entity.id, players))) return;
       if (!this._aimsAt(actor, entity.id)) return;
-      await this._putFieldsMerged(entity.id, sent, null, actor);
+      await this._putFieldsMerged(entity.id, { [field.key]: named }, null, actor);
       console.debug(`Chronicle: sent "${actor.name}" ability text Chronicle's copy lacked`);
     } catch (err) {
       console.warn(`Chronicle: could not send the ability text of "${actor.name}"`, err);
@@ -2579,6 +2585,23 @@ export class ActorSync {
       ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.PlayerChangeNotSent', { actor: noticeText(actor.name) }));
     }
     return owned;
+  }
+
+  /**
+   * The non-GM users who own the actor.
+   * @param {Actor} actor
+   * @returns {Set<string>}
+   * @private
+   */
+  _playerOwnerIds(actor) {
+    const ownerLevel = CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+    const ids = new Set();
+    for (const [userId, level] of Object.entries(actor?.ownership ?? {})) {
+      if (userId === 'default' || level !== ownerLevel) continue;
+      const user = game.users?.get(userId);
+      if (user && !user.isGM) ids.add(userId);
+    }
+    return ids;
   }
 
   /**

@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classPick, pickToFinish, pickChanged, offersCard, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses } from '../scripts/_finish-hero.mjs';
+import { classPick, pickToFinish, pickChanged, offersCard, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, readClassPickFlag, readClassChangeFlag } from '../scripts/_finish-hero.mjs';
 
 const DS = [
   { key: 'class', type: 'string', foundry_collection: 'items', foundry_item_type: ['class'], foundry_item_single: true },
@@ -175,4 +175,18 @@ test('a note the sheet has met or moved past never holds back a push', () => {
   assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [fury(3)] }), fields, 'the sheet met the ask');
   assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [fury(6)] }), fields, 'the sheet moved on its own');
   assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [] }), fields, 'no class item');
+});
+
+test('a class flag is read as a name and a whole-number level only', () => {
+  assert.deepEqual(readClassPickFlag({ name: 'Fury', level: 3, extra: '<b>' }), { name: 'Fury', level: 3 });
+  for (const bad of [null, 'Fury', { name: 'Fury' }, { name: '', level: 2 }, { name: 4, level: 2 },
+    { name: 'Fury', level: '2' }, { name: 'Fury', level: '1<img src=x onerror=alert(1)>' }, { name: 'Fury', level: 2.5 },
+    { name: 'Fury', level: 0 }, { name: 'Fury', level: 101 }]) {
+    assert.equal(readClassPickFlag(bad), null, JSON.stringify(bad));
+    assert.equal(readClassChangeFlag(bad), null, JSON.stringify(bad));
+  }
+  assert.deepEqual(readClassChangeFlag({ name: 'Wizard', level: 4, fromName: 'Fury', fromLevel: 3 }),
+    { name: 'Wizard', level: 4, fromName: 'Fury', fromLevel: 3 });
+  assert.deepEqual(readClassChangeFlag({ name: 'Wizard', level: 4, fromName: { x: 1 }, fromLevel: '<i>' }),
+    { name: 'Wizard', level: 4, fromName: '', fromLevel: null }, 'a bad from part is dropped, not carried');
 });

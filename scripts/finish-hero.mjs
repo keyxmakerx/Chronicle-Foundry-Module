@@ -18,7 +18,7 @@ import { escapeHtml, noticeText } from './_escape-html.mjs';
 import { choiceDialog } from './_dialogs.mjs';
 import { takeHold } from './level-up-hold.mjs';
 import { findIdentityItem } from './_identity-item-apply.mjs';
-import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish, CLASS_CHANGE_FLAG, classChangeToFinish, classItemLevel } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish, CLASS_CHANGE_FLAG, classChangeToFinish, classItemLevel, readClassPickFlag, readClassChangeFlag } from './_finish-hero.mjs';
 
 const LINE_CLASS = 'chronicle-finish-hero';
 
@@ -35,7 +35,7 @@ const t = (key, data) => (data
 function pendingPick(actor) {
   if (!actor?.getFlag?.(FLAG_SCOPE, 'entityId')) return null;
   const items = actor.items?.contents ?? Array.from(actor.items ?? []);
-  return pickToFinish(items, actor.getFlag(FLAG_SCOPE, CLASS_PICK_FLAG) ?? null);
+  return pickToFinish(items, readClassPickFlag(actor.getFlag(FLAG_SCOPE, CLASS_PICK_FLAG)));
 }
 
 /**
@@ -44,8 +44,8 @@ function pendingPick(actor) {
  */
 function pendingChange(actor) {
   if (!actor?.getFlag?.(FLAG_SCOPE, 'entityId')) return null;
-  const flag = actor.getFlag(FLAG_SCOPE, CLASS_CHANGE_FLAG);
-  if (!flag || typeof flag !== 'object') return null;
+  const flag = readClassChangeFlag(actor.getFlag(FLAG_SCOPE, CLASS_CHANGE_FLAG));
+  if (!flag) return null;
   const items = actor.items?.contents ?? Array.from(actor.items ?? []);
   const cls = items.find((it) => it?.type === 'class');
   if (!cls) return null;
@@ -102,7 +102,7 @@ function maybeOffer(actor) {
 async function offerChange(actor) {
   const want = pendingChange(actor);
   if (!want) return;
-  const data = { actor: escapeHtml(actor.name), cls: escapeHtml(want.name), level: want.level, fromCls: escapeHtml(want.fromName), fromLevel: want.fromLevel ?? '?' };
+  const data = { actor: escapeHtml(actor.name), cls: escapeHtml(want.name), level: escapeHtml(want.level), fromCls: escapeHtml(want.fromName), fromLevel: escapeHtml(want.fromLevel ?? '?') };
   const res = await choiceDialog({
     title: t('ChangeTitle', { actor: actor.name }),
     content: `<p>${t('ChangeBody', data)}</p>`,
@@ -170,10 +170,10 @@ export async function runChange(actor) {
     if (!hold.ok) return;
     if (hold.outcome !== 'absent') events.forEach((ev) => Hooks.on(ev, onItem));
     await sheet?.render({ force: true });
-    ui.notifications?.info(t(sameClass ? 'ChangeLevelIt' : 'ChangeClassIt', { cls: escapeHtml(want.name), level: want.level }));
+    ui.notifications?.info(t(sameClass ? 'ChangeLevelIt' : 'ChangeClassIt', { cls: escapeHtml(want.name), level: noticeText(want.level) }));
   } catch (err) {
     console.error(`Chronicle: could not change the class of "${actor.name}"`, err);
-    ui.notifications?.warn(t('ChangeFailed', { actor: escapeHtml(actor.name), cls: escapeHtml(want.name), level: want.level }));
+    ui.notifications?.warn(t('ChangeFailed', { actor: escapeHtml(actor.name), cls: escapeHtml(want.name), level: noticeText(want.level) }));
   }
 }
 
@@ -256,7 +256,7 @@ export async function addSubclass(actor) {
 async function offer(actor) {
   const pick = pendingPick(actor);
   if (!pick) return;
-  const data = { actor: escapeHtml(actor.name), cls: escapeHtml(pick.name), level: pick.level };
+  const data = { actor: escapeHtml(actor.name), cls: escapeHtml(pick.name), level: escapeHtml(pick.level) };
   const content = `<p>${t('Body', data)}</p>${pick.level > 1 ? `<p>${t('BodyLevel', data)}</p>` : ''}`;
   const res = await choiceDialog({
     title: t('Title', { actor: actor.name }),

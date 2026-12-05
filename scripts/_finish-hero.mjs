@@ -136,6 +136,36 @@ export function subclassPickChanged(current, next) {
   return a.length !== b.length || a.some((n, i) => n !== b[i]);
 }
 
+/** The highest level a class flag may name. */
+const MAX_FLAG_LEVEL = 100;
+
+const flagLevel = (v) => (Number.isInteger(v) && v >= 1 && v <= MAX_FLAG_LEVEL ? v : null);
+
+/**
+ * A class pick flag as read off an actor, or null. A player who owns the
+ * actor can write its flags, and the GM's client shows these, so only a name
+ * and a whole-number level are ever taken from one.
+ * @param {any} flag
+ * @returns {{name: string, level: number}|null}
+ */
+export function readClassPickFlag(flag) {
+  if (!flag || typeof flag !== 'object' || typeof flag.name !== 'string' || !flag.name.trim()) return null;
+  const level = flagLevel(flag.level);
+  return level == null ? null : { name: flag.name, level };
+}
+
+/**
+ * A class change flag as read off an actor, or null; the same rule as
+ * readClassPickFlag, with the level it moves from (null when unknown).
+ * @param {any} flag
+ * @returns {{name: string, level: number, fromName: string, fromLevel: number|null}|null}
+ */
+export function readClassChangeFlag(flag) {
+  const pick = readClassPickFlag(flag);
+  if (!pick) return null;
+  return { ...pick, fromName: typeof flag.fromName === 'string' ? flag.fromName : '', fromLevel: flagLevel(flag.fromLevel) };
+}
+
 /** Actor flag: Chronicle's class and level as of the last pull that recorded them. */
 export const CLASS_SEEN_FLAG = 'classSeen';
 /** Actor flag: a class or level Chronicle now names that the built class item does not match. */
