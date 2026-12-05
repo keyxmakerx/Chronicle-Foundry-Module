@@ -1070,7 +1070,9 @@ Re-verify by: 2027-01-28 (Chronicle `internal/plugins/syncapi/map_api_handler.go
 
 #### GET /maps/:mapId/drawings
 All coordinates are percentage-based (0–100), not pixels. `drawing_type` is
-one of `freehand`, `rectangle`, `ellipse`, `polygon`, `text`.
+one of `freehand`, `rectangle`, `ellipse`, `polygon`, `text`, `shadow`, `image`,
+the annotations `arrow`, `highlight`, `step`, `callout`, and the diagram boxes
+`room`, `area`, `water`, `wall`, `danger`. The viewer skips types it does not draw.
 
 ```json
 {
