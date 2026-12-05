@@ -18,7 +18,7 @@ import { escapeHtml, noticeText } from './_escape-html.mjs';
 import { choiceDialog } from './_dialogs.mjs';
 import { takeHold } from './level-up-hold.mjs';
 import { findIdentityItem } from './_identity-item-apply.mjs';
-import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish, CLASS_CHANGE_FLAG, classChangeToFinish, classItemLevel, readClassPickFlag, readClassChangeFlag } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish, CLASS_CHANGE_FLAG, classChangeToFinish, classItemLevel, readClassPickFlag, readClassChangeFlag, readSubclassPickFlag } from './_finish-hero.mjs';
 
 const LINE_CLASS = 'chronicle-finish-hero';
 
@@ -57,10 +57,8 @@ function pendingChange(actor) {
 /** The subclasses Chronicle picked that the sheet still lacks, or null. */
 function pendingSubclasses(actor) {
   if (!actor?.getFlag?.(FLAG_SCOPE, 'entityId')) return null;
-  const flag = actor.getFlag(FLAG_SCOPE, SUBCLASS_PICK_FLAG);
-  if (!Array.isArray(flag)) return null;
-  // A player who owns the actor can write this flag; only names are read.
-  const names = flag.filter((n) => typeof n === 'string' && n.trim());
+  const names = readSubclassPickFlag(actor.getFlag(FLAG_SCOPE, SUBCLASS_PICK_FLAG));
+  if (!names) return null;
   const items = actor.items?.contents ?? Array.from(actor.items ?? []);
   return subclassesToFinish(items, names);
 }

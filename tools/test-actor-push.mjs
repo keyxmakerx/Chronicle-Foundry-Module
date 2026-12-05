@@ -397,3 +397,41 @@ test('a list Chronicle writes goes only when an item of its own type changed; a 
   const rope = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { equipment: 'changed' } });
   assert.deepEqual(Object.keys(rope ?? {}).filter((k) => k.endsWith('_json')), []);
 });
+
+test('a push keeps a pending subclass only while Chronicle\'s page holds it, whatever the flag says', async () => {
+  const defs = { fields: [
+    { key: 'class', foundry_collection: 'items', foundry_item_type: ['class'], foundry_item_single: true, type: 'string' },
+    { key: 'subclass', foundry_collection: 'items', foundry_item_type: ['subclass'], foundry_item_single: true, foundry_item_join: true, type: 'string' },
+  ] };
+  const adapter = await createGenericAdapter({ get: async () => defs }, 'drawsteel');
+  const sync = new ActorSync();
+  sync._adapter = adapter;
+  const puts = [];
+  let gets = 0;
+  sync._api = {
+    get: async () => { gets += 1; return { id: 'ent-1', updated_at: 'V2', fields_data: { class: 'Conduit', subclass: 'Life, War' } }; },
+    put: async (p, body) => { puts.push([p, body]); return { status: 'ok' }; },
+    post: async () => ({}),
+  };
+  const items = { contents: [{ type: 'class', name: 'Conduit' }, { type: 'subclass', name: 'Life' }] };
+  // A player who owns the actor wrote extra names, a non-string and a comma pair into the flag.
+  const actor = actorDoc({ items, flags: { entityId: 'ent-1', chronicleUpdatedAt: 'V1', subclassPick: ['War', 'Forged', { toLowerCase: 1 }, 'Sun, Moon'] } });
+  sync._pendingChanges.set(actor.id, { [ITEMS_CHANGED]: { subclass: 'changed' } });
+  await sync._pushActorUpdate(actor, 'ent-1');
+  const sent = puts.find(([p]) => p === '/entities/ent-1/fields');
+  assert.ok(sent, 'the push went');
+  assert.equal(sent[1].fields_data.subclass, 'Life, War', 'Chronicle\'s second domain kept, nothing else');
+
+  // With nothing pending, the page is not read for it.
+  puts.length = 0;
+  gets = 0;
+  const plain = actorDoc({ items, flags: { entityId: 'ent-1', chronicleUpdatedAt: 'V1' } });
+  sync._pendingChanges.set(plain.id, { [ITEMS_CHANGED]: { subclass: 'changed' } });
+  await sync._pushActorUpdate(plain, 'ent-1');
+  assert.equal(puts.find(([p]) => p === '/entities/ent-1/fields')[1].fields_data.subclass, 'Life');
+  const extra = gets;
+  sync._pendingChanges.set(actor.id, { [ITEMS_CHANGED]: { subclass: 'changed' } });
+  gets = 0;
+  await sync._pushActorUpdate(actor, 'ent-1');
+  assert.equal(gets, extra + 1, 'one extra page read, only when a name is pending');
+});

@@ -104,28 +104,61 @@ export function subclassesToFinish(items, names) {
 }
 
 /**
+ * The subclass flag as read off an actor: its names, or null. A player who
+ * owns the actor can write its flags, so only plain names are taken; a comma
+ * would read as two names once joined into the field.
+ * @param {any} flag
+ * @returns {string[]|null}
+ */
+export function readSubclassPickFlag(flag) {
+  if (!Array.isArray(flag)) return null;
+  const names = flag.filter((n) => typeof n === 'string' && n.trim() && !n.includes(',')).map((n) => n.trim());
+  return names.length ? names : null;
+}
+
+const splitNames = (s) => s.split(/\s*,\s*/).map((n) => n.trim()).filter(Boolean);
+
+/**
+ * The flag's names that keepPendingSubclasses would add to a push, or null:
+ * those the sheet lacks and the push does not already carry. Lets the caller
+ * read Chronicle's page only when there is something to check.
+ * @param {object} p - as keepPendingSubclasses, without `chronicle`
+ * @returns {string[]|null}
+ */
+export function pendingSubclassesToKeep({ fields, fieldDefs, items, pending, deleted = false }) {
+  const def = (fieldDefs || []).find(isSubclassDef);
+  if (!fields || !def || deleted || typeof fields[def.key] !== 'string') return null;
+  const missing = subclassesToFinish(items, readSubclassPickFlag(pending) ?? []);
+  if (!missing) return null;
+  const have = new Set(splitNames(fields[def.key]).map(norm));
+  const add = missing.filter((n) => !have.has(norm(n)));
+  return add.length ? add : null;
+}
+
+/**
  * A push's fields with the subclass value keeping the names Chronicle picked
  * that the sheet still lacks. The sheet gets a conduit's domains one drop at
  * a time, so between drops it holds fewer than Chronicle names, and sending
  * only what it holds would erase the other domain from Chronicle. A burst
  * that deleted a subclass item is the user's own removal and goes as it is.
+ * Only a name Chronicle's page holds now is kept: the flag is writable by a
+ * player who owns the actor, and the push goes under the GM's key.
  * @param {object} p
  * @param {object|null} p.fields - what the push sends
  * @param {Array<object>} p.fieldDefs
  * @param {Array<{type?: string, name?: string}>} p.items - the actor's items now
- * @param {string[]|null} p.pending - the `subclassPick` flag
+ * @param {any} p.pending - the `subclassPick` flag, as stored
+ * @param {string[]|null} p.chronicle - the subclass names Chronicle's page holds now
  * @param {boolean} [p.deleted] - a subclass item was deleted in this burst
  * @returns {object|null}
  */
-export function keepPendingSubclasses({ fields, fieldDefs, items, pending, deleted = false }) {
-  const def = (fieldDefs || []).find(isSubclassDef);
-  if (!fields || !def || deleted || typeof fields[def.key] !== 'string') return fields;
-  const missing = subclassesToFinish(items, Array.isArray(pending) ? pending : []);
-  if (!missing) return fields;
-  const sent = fields[def.key].split(/\s*,\s*/).map((s) => s.trim()).filter(Boolean);
-  const have = new Set(sent.map(norm));
-  const add = missing.filter((n) => !have.has(norm(n)));
-  return add.length ? { ...fields, [def.key]: [...sent, ...add].join(', ') } : fields;
+export function keepPendingSubclasses({ fields, fieldDefs, items, pending, chronicle, deleted = false }) {
+  const add = pendingSubclassesToKeep({ fields, fieldDefs, items, pending, deleted });
+  const holds = new Set((Array.isArray(chronicle) ? chronicle : []).map(norm));
+  const keep = (add ?? []).filter((n) => holds.has(norm(n)));
+  if (!keep.length) return fields;
+  const key = fieldDefs.find(isSubclassDef).key;
+  return { ...fields, [key]: [...splitNames(fields[key]), ...keep].join(', ') };
 }
 
 /** Whether two subclass flag values differ (null and a missing flag are the same). */
@@ -253,8 +286,9 @@ export function classChangeChanged(current, next) {
  * @param {Array<object>} p.items - the actor's embedded items.
  * @returns {object|null}
  */
-export function withoutPendingClassChange({ fields, fieldDefs, change, items }) {
-  if (!fields || !change || typeof change !== 'object') return fields;
+export function withoutPendingClassChange({ fields, fieldDefs, change: flag, items }) {
+  const change = readClassChangeFlag(flag);
+  if (!fields || !change) return fields;
   const classes = (items || []).filter((it) => it?.type === 'class');
   if (classes.length !== 1) return fields;
   const cls = classes[0];

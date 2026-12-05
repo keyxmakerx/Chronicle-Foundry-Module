@@ -62,7 +62,7 @@ import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan,
 import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
-import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, pendingSubclassesToKeep, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
@@ -1616,21 +1616,27 @@ export class ActorSync {
   /**
    * Keep in a push the subclasses Chronicle picked that the sheet has not
    * been given yet (`keepPendingSubclasses`), so a sheet holding one of a
-   * conduit's two domains does not erase the other in Chronicle.
+   * conduit's two domains does not erase the other in Chronicle. The flag is
+   * writable by a player who owns the actor, so a name is kept only while
+   * Chronicle's page still holds it; the page is read only when there is one.
    * @param {Actor} actor
+   * @param {string} entityId
    * @param {object|null} fields
    * @param {object} [change] - the burst; one that deleted a subclass item (a re-pick) is sent as it is
-   * @returns {object|null}
+   * @returns {Promise<object|null>}
    * @private
    */
-  _withPendingSubclasses(actor, fields, change) {
-    return keepPendingSubclasses({
+  async _withPendingSubclasses(actor, entityId, fields, change) {
+    const p = {
       fields,
       fieldDefs: this._adapter?.fieldDefs ?? [],
       items: actor.items?.contents ?? Array.from(actor.items ?? []),
       pending: actor.getFlag?.(FLAG_SCOPE, SUBCLASS_PICK_FLAG) ?? null,
       deleted: change?.[ITEMS_DELETED]?.subclass === true,
-    });
+    };
+    if (!pendingSubclassesToKeep(p)) return fields;
+    const entity = await this._api.get(`/entities/${entityId}`);
+    return keepPendingSubclasses({ ...p, chronicle: subclassPicks(p.fieldDefs, entity?.fields_data) });
   }
 
   /**
@@ -2457,7 +2463,7 @@ export class ActorSync {
 
       // Only the mapped fields this burst touched. Without an adapter helper
       // fall back to the full set, but only when system data changed.
-      const fields = this._withPendingSubclasses(actor, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
+      const fields = await this._withPendingSubclasses(actor, entityId, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
         ? this._adapter.toChronicleFieldsChanged(actor, change)
         : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null)))), change);
 
@@ -3241,7 +3247,7 @@ export class ActorSync {
     }
     // A pick Chronicle refused is not offered again; the player's item stays
     // in Foundry and the GM was already told why.
-    const fields = this._withPendingSubclasses(actor, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)))));
+    const fields = await this._withPendingSubclasses(actor, entityId, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)))));
     for (const key of this._heldNotices.heldKeys(actor.id)) delete fields[key];
     await this._noteGrantedSending(actor, fields);
     await this._putFieldsMerged(entityId, fields, null, actor);
