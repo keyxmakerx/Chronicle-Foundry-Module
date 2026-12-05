@@ -267,6 +267,12 @@ test('players get only the picture Chronicle cleared for them, on every way in',
   assert.match(win, /if \(this\._shown\) await this\._freshenPicture\(\)[\s\S]*?this\._emit\(this\._shown \? 'show' : 'hide'\);/);
 });
 
+test('a show without a picture clears the one the room had, and the redraw key counts it', () => {
+  const win = readFileSync(join(REPO_ROOT, 'scripts', 'shop-room-window.mjs'), 'utf8');
+  assert.match(win, /else if \(this\._pictureId\) pictureUrls\.delete\(this\._pictureId\);\s*this\._pictureId = seen\?\.id \|\| '';/);
+  assert.match(win, /JSON\.stringify\(\[[^\]]*this\._name, this\._pictureId\]\)/);
+});
+
 test('a refused buy brings the shelves as they are now', () => {
   const win = readFileSync(join(REPO_ROOT, 'scripts', 'shop-room-window.mjs'), 'utf8');
   assert.match(win, /if \(kind === 'buy' && reply\.status >= 400 && reply\.status < 500\) \{\s*const goods = await this\._rereadGoods\(\);/);
