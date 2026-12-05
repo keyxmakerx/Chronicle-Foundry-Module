@@ -243,8 +243,7 @@ function hourglassTools(v) {
     ? `<button type="button" class="ccal-step" data-dir="${dir}" ${v.readOnly ? 'disabled' : ''} title="${esc(v.readOnly ? t('RealTime') : t(dir < 0 ? 'BackHour' : 'ForwardHour'))}" aria-label="${esc(t(dir < 0 ? 'BackHour' : 'ForwardHour'))}">${dir < 0 ? '&#8249;' : '&#8250;'}</button>`
     : '');
   return `${v.locked ? '' : `<span class="ccal-grip" title="${esc(t('Drag'))}" aria-hidden="true">&#8942;&#8942;</span>`}
-    ${arrow(-1)}<span class="ccal-hg-date">${esc(formatDate(v.calendar, v.date))} <span class="ccal-time">${esc(formatTime(v.calendar, v.date))}</span></span>${arrow(1)}
-`;
+    ${arrow(-1)}<span class="ccal-hg-date ccal-time" title="${esc(formatDate(v.calendar, v.date))}">${esc(formatTime(v.calendar, v.date))}</span>${arrow(1)}`;
 }
 
 /** What the glass says to a screen reader and on hover: the date, the time and today's moments. */

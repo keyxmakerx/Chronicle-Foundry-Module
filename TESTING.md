@@ -278,7 +278,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 ### Built-in calendar (Hourglass)
 - [ ] Configure Settings -> Calendar look -> **Hourglass** -> a small 3D hourglass replaces the strip, with no card behind it: walnut caps, three brass posts, clear glass. Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday)
 - [ ] Add two events with a start time to today in Chronicle -> each shows as a glowing stone in the lower sand once its time has passed, buried deeper by later sand; hover a stone -> a label gives its time and name. All-day events and other days' events make no stone
-- [ ] Hover the glass -> a row under it shows the date and time, and the lock, shrink and x fan out from the glass as on the other widgets. Drag the dots in that row -> it moves and stays there after a reload. Lock -> the dots go away. Shrink -> the small globe; click that -> the hourglass comes back
+- [ ] Hover the glass -> a row under it shows the time (the date on hover), and the lock, shrink and x fan out from the glass as on the other widgets. Drag the dots in that row -> it moves and stays there after a reload. Lock -> the dots go away. Shrink -> the small globe; click that -> the hourglass comes back
 - [ ] Click the glass -> Chronicle's calendar window opens (the month view when not connected)
 - [ ] The x puts it away and says the Widgets drawer brings it back
 - [ ] GM: the row has < and > hour arrows. > -> the sand pours for a moment and the sky moves on, in step. From 23:00, > -> the last sand runs out, the glass turns over once, and the new day starts nearly full on top. On a real-time calendar the arrows are greyed out
