@@ -675,7 +675,10 @@ Hooks.once('ready', () => {
   const module = game.modules.get('chronicle-sync');
   if (module) {
     module.api = {
-      syncManager,
+      // Getter: the start-up ready hook awaits the world identity before it
+      // makes the sync manager, so a value read here would still be null and
+      // every caller (Settings > Players among them) would see no manager.
+      get syncManager() { return syncManager; },
       // Getter (not a snapshot): openDashboard() may recreate the instance, so
       // expose the live reference rather than the one captured at ready time.
       get dashboard() { return dashboard; },
