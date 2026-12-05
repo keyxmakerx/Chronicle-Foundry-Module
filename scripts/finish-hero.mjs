@@ -59,8 +59,10 @@ function pendingSubclasses(actor) {
   if (!actor?.getFlag?.(FLAG_SCOPE, 'entityId')) return null;
   const flag = actor.getFlag(FLAG_SCOPE, SUBCLASS_PICK_FLAG);
   if (!Array.isArray(flag)) return null;
+  // A player who owns the actor can write this flag; only names are read.
+  const names = flag.filter((n) => typeof n === 'string' && n.trim());
   const items = actor.items?.contents ?? Array.from(actor.items ?? []);
-  return subclassesToFinish(items, flag);
+  return subclassesToFinish(items, names);
 }
 
 /** Register the hooks. Called once at ready, on every client. */
@@ -220,7 +222,7 @@ async function offerSubclass(actor) {
     title: t('SubTitle', { actor: actor.name }),
     content: `<p>${t('SubBody', data)}</p>`,
     buttons: [
-      { action: 'finish', label: t('SubAdd', { sub: subs[0] }), default: true },
+      { action: 'finish', label: t('SubAdd', { sub: escapeHtml(subs[0]) }), default: true },
       { action: 'later', label: t('Later') },
     ],
   });
