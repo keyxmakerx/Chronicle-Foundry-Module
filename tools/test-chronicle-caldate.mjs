@@ -42,6 +42,10 @@ test('fixed answers', () => {
   assert.deepEqual(CD.addDays(harptos, { y: 1492, m: 1, d: 30 }, 1), { y: 1492, m: 2, d: 1 });
   assert.deepEqual(CD.addDays(harptos, { y: 1492, m: 1, d: 1 }, -1), { y: 1491, m: 4, d: 30 });
   assert.deepEqual(CD.shiftMonth(harptos, 1492, 4, 1), { y: 1493, m: 1 });
+  // Before year 1 a leap day is a day of its own: year 0 and year -4 are leap years here.
+  assert.equal(CD.dayIndex(harptos, 0, 4, 31), CD.dayIndex(harptos, 0, 4, 30) + 1);
+  assert.equal(CD.dayIndex(harptos, -3, 1, 1), CD.dayIndex(harptos, -4, 4, 31) + 1);
+  assert.equal(CD.dayIndex(harptos, 1, 1, 1), CD.dayIndex(harptos, 0, 4, 31) + 1);
 });
 
 const chronicleDir = process.env.CHRONICLE_DIR;
@@ -64,9 +68,10 @@ test('matches Chronicle\'s CalDate (needs CHRONICLE_DIR)', { skip: !(viewFile &&
   const names = Object.keys(CD).filter((k) => typeof CD[k] === 'function');
   for (const n of names) assert.equal(typeof ch[n], 'function', `Chronicle's CalDate has no ${n}`);
   for (const [cname, cal] of Object.entries(CALS)) {
-    for (const year of [-3, 0, 1, 3, 4, 1491, 1492, 2023, 2024]) {
+    for (const year of [-9, -8, -4, -3, -1, 0, 1, 3, 4, 1491, 1492, 2023, 2024]) {
       assert.equal(CD.isLeapYear(cal, year), ch.isLeapYear(cal, year), `${cname} isLeapYear ${year}`);
       assert.equal(CD.leapYearsBefore(cal, year), ch.leapYearsBefore(cal, year), `${cname} leapYearsBefore ${year}`);
+      assert.equal(CD.leapYearsFrom(cal, year), ch.leapYearsFrom(cal, year), `${cname} leapYearsFrom ${year}`);
       for (let m = 1; m <= cal.months.length; m++) {
         assert.equal(CD.monthDays(cal, m - 1, year), ch.monthDays(cal, m - 1, year), `${cname} monthDays ${year}-${m}`);
         assert.deepEqual(CD.shiftMonth(cal, year, m, 5), { ...ch.shiftMonth(cal, year, m, 5) });
