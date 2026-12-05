@@ -180,16 +180,19 @@ test('a second hit mid-rock keeps the first resting place and stops the older ro
   let release;
   const gate = new Promise((r) => { release = r; });
   let calls = 0;
+  let started;
+  const firstRock = new Promise((r) => { started = r; });
   const animate = async (attrs) => {
     const x = attrs.find((a) => a.attribute === 'x' && a.parent?.isMesh);
     if (!x) return;
     calls += 1;
     x.parent.x = x.to;
     moves.push(x.to);
-    if (calls === 1) await gate;
+    if (calls === 1) { started(); await gate; }
   };
   const first = runHit({ tokens: [t], message: CRIT, animate });
-  await new Promise((r) => setImmediate(r));
+  // Wait until the first rock is really under way, however slow the import.
+  await firstRock;
   await runHit({ tokens: [t], message: CRIT, animate, again: true });
   release();
   await first;
