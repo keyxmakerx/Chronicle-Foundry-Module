@@ -150,14 +150,24 @@ test('a spot the player saved before any default counts as theirs', () => {
   assert.equal(hasSpot('ribbon', null), false);
 });
 
-test('the drawer only takes drops of its own drag type, so Foundry\'s drops on the canvas still work', () => {
+test('the drawer drags with the pointer, never HTML5 drag and drop, so Foundry\'s own drops are untouched', () => {
   const src = read('scripts/widget-drawer.mjs');
-  assert.match(src, /const DRAG_TYPE = 'application\/x-chronicle-widget';/);
-  assert.doesNotMatch(src, /setData\('text\/plain'/);
-  assert.match(src, /function onDrop\(ev\) \{\n {2}if \(!ours\(ev\)/);
-  assert.match(src, /function onDragOver\(ev\) \{\n {2}if \(!ours\(ev\)/);
-  // No tile redraw mid-drag: the dragged tile would be detached and its dragend lost.
-  assert.match(src, /function redraw\(\) \{[\s\S]{0,200}cs-wd-dragging/);
+  assert.doesNotMatch(src, /draggable="true"|dataTransfer|'dragover'|'drop'/);
+  assert.match(src, /drawer\.addEventListener\('pointerdown', onPointerDown\)/);
+  assert.match(src, /drawer\.addEventListener\('pointercancel', onPointerCancel\)/);
+  // A press on a button (Put away, Save, the close X) stays a click.
+  assert.match(src, /function onPointerDown\(ev\) \{\n {2}if \(ev\.button !== 0 \|\| ev\.target\.closest\('button'\)\) return;/);
+  // No tile redraw mid-drag: it would drop the pointer capture.
+  assert.match(src, /function redraw\(\) \{[\s\S]{0,200}if \(!drawer \|\| drag\) return;/);
+  // The drawer itself moves by its header and remembers where.
+  assert.match(src, /s\.pos = \{ left: Math\.round\(r\.left\), top: Math\.round\(r\.top\) \}/);
+  assert.match(src, /placeDrawer\(drawerState\(\)\.pos\)/);
+});
+
+test('each × follows its widget every frame while the drawer is open, and stops when it closes', () => {
+  const src = read('scripts/widget-drawer.mjs');
+  assert.match(src, /followFrame = requestAnimationFrame\(followBadges\)/);
+  assert.match(src, /if \(followFrame\) \{ cancelAnimationFrame\(followFrame\); followFrame = 0; \}/);
 });
 
 test('a fight layout is undone when the fight ends, and the ending fight is not counted as running', () => {

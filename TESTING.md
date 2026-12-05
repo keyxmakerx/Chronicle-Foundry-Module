@@ -844,6 +844,8 @@ Needs a synced calendar, the trackers setup above, a GM and a linked player (Mir
 - [ ] Click it -> a drawer opens beside the tools with Calendar, Tracker ribbon and Jot notes (the GM's has no Jot notes; with calendar sync off there is no Calendar tile). Click it again, the X, or press Escape -> it closes. Escape while typing in a chat box or the jot panel does not close it
 - [ ] Drag the Tracker ribbon tile onto the bottom left of the table -> the ribbon appears there, full size, and the tile shows a coloured left edge. The other browser is not changed
 - [ ] Drag Calendar to the top right -> the strip appears there; with the Sky Clock look, the globe goes to the top right corner. Drag Jot notes (Mira) to the middle -> the pen icon moves there
+- [ ] Drag the drawer by its title bar -> it moves and stays on screen; close and reopen it, or reload -> it opens where you left it. A press on a tile's Put away or the X is still a click
+- [ ] With the drawer open, drag the jot icon, the ribbon and the calendar by their own handles -> each one's small x moves with it
 - [ ] With the drawer open, each placed widget wears a small x; clicking it puts the widget away, and **Put on table** in the drawer brings it back where it was. Close the drawer -> the x marks go
 - [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
 - [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window

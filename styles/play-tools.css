@@ -135,7 +135,7 @@
 /* The widgets drawer: hangs beside the scene controls; tiles drag onto the table. */
 #chronicle-widget-drawer { position: fixed; z-index: 70; left: 72px; top: 80px; width: 260px; max-height: calc(100vh - 120px); overflow: auto; padding: 10px 12px;
   border-radius: 10px; background: var(--cs-surface); color: var(--cs-text); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised); font-size: 13px; }
-#chronicle-widget-drawer header { display: flex; align-items: center; justify-content: space-between; }
+#chronicle-widget-drawer header { display: flex; align-items: center; justify-content: space-between; cursor: grab; touch-action: none; user-select: none; }
 #chronicle-widget-drawer h4 { margin: 8px 0 4px; border: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cs-text-2); }
 #chronicle-widget-drawer header h4 { margin-top: 0; }
 .cs-wd-close { flex: none; width: 26px; height: 26px; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; box-shadow: none; color: var(--cs-text-muted); cursor: pointer; }
@@ -143,7 +143,7 @@
 .cs-wd-close:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
 .cs-wd-hint, .cs-wd-foot { margin: 0 0 8px; color: var(--cs-text-muted); font-size: 12px; line-height: 1.4; }
 .cs-wd-foot { margin: 10px 0 0; }
-.cs-wd-tile { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 8px; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface-2); cursor: grab; }
+.cs-wd-tile { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 8px; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface-2); cursor: grab; touch-action: none; user-select: none; }
 .cs-wd-tile:active { cursor: grabbing; }
 .cs-wd-tile.is-on { box-shadow: inset 3px 0 0 var(--cs-accent); }
 .cs-wd-pv { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: var(--cs-accent-soft); color: var(--cs-accent); }
@@ -156,5 +156,9 @@
 .cs-wd-x { position: fixed; z-index: 75; width: 22px; height: 22px; margin: 0; padding: 0; display: grid; place-items: center; border: 1px solid var(--cs-line); border-radius: 50%;
   background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised); color: var(--cs-text-muted); font-size: 11px; line-height: 1; cursor: pointer; }
 .cs-wd-x:hover { color: var(--cs-bad); border-color: var(--cs-bad); }
+.cs-wd-x[hidden] { display: none; }
 .cs-wd-x:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
 body.cs-wd-dragging #board { outline: 2px dashed var(--cs-accent); outline-offset: -6px; }
+body.cs-wd-dragging, body.cs-wd-dragging #chronicle-widget-drawer header, body.cs-wd-dragging .cs-wd-tile { cursor: grabbing; }
+body.cs-wd-dragging iframe { pointer-events: none; }
+.cs-wd-ghost { position: fixed; z-index: 80; pointer-events: none; padding: 6px 10px; border: 1px solid var(--cs-accent); border-radius: 8px; background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised); color: var(--cs-text); font-size: 13px; white-space: nowrap; }
