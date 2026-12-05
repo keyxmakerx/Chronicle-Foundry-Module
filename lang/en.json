@@ -510,7 +510,8 @@
       "PreviousOwnerKept": "Chronicle: {player} is no longer the owner of {actor} in Chronicle, but still owns the actor in Foundry. Change this in the actor's Ownership settings if you want.",
       "ClaimantUnmapped": "Chronicle: a player owns {actor} in Chronicle but has no Foundry user mapped, so Foundry ownership was not changed. Link them in Chronicle Sync, under Settings, Players.",
       "EntryTextHeld": "Chronicle: The text of {entries} still has GM-only parts, so {actor}'s item has its numbers but no text. It fills in once those parts are gone from the entry in Chronicle.",
-      "IdentityItemFailed": "Chronicle: Could not update {actor}'s ancestry, culture, career or kit item ({fields}). The sheet was left as it was; see the console for details."
+      "IdentityItemFailed": "Chronicle: Could not update {actor}'s ancestry, culture, career or kit item ({fields}). The sheet was left as it was; see the console for details.",
+      "ListItemFailed": "Chronicle: Could not bring {actor}'s perks or bought traits from Chronicle ({fields}). The sheet was left as it was and sync tries again on the next change; see the console for details."
     },
     "Dashboard": {
       "OpenSettings": "Open Settings",

@@ -15,7 +15,9 @@ delete that comes back, an edit that never leaves Foundry).
 - `world.mjs` opens and closes the world (a new `SyncManager` with the real
   sync modules), records the module's requests, and waits until it is quiet.
   Its `benchAdapter` is the one stand-in: a game system's field mapping
-  (Chronicle `fields_data.hp` ↔ Foundry `system.hp`), because a fresh
+  (Chronicle `fields_data.hp` ↔ Foundry `system.hp`, and Draw Steel's
+  skills, languages, perks and bought traits as its package maps them, with
+  the slice of CONFIG they read in `benchHeroConfig`), because a fresh
   Chronicle has no system package installed. `benchCreatureFields` stands
   in the same way for a system's creature fields (the campaign's own
   Creature type, `challenge_rating` ↔ `system.cr`, Foundry-owned `hp`). `benchItemFields` stands in for a system's item fields after the

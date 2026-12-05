@@ -371,6 +371,16 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] Nothing in the Dashboard activity log or Chronicle's sync history shows the item swap coming back as a Foundry change
 - [ ] As a non-GM player nothing is swapped on their client (only the GM's client applies it)
 
+### Skills, languages, perks and bought traits (Draw Steel)
+Update Chronicle Sync in every world before installing the Draw Steel package that maps these fields: an older module writes them wrongly.
+- [ ] On a linked hero's Chronicle sheet, tick two skills and type two languages (one from the book, e.g. Caelian, and a homemade one) -> within a few seconds the Foundry sheet lists both skills and both languages; the homemade language shows as typed
+- [ ] On a hero whose career grants a skill through its advancement, untick that skill in Chronicle -> the skill stays on the Foundry sheet (the career gives it); remove the career in Foundry -> the skill goes with it and leaves Chronicle's list; edit any other field in Chronicle -> the skill does not come back
+- [ ] Pick two perks in Chronicle, one from the book and one the compendium lacks -> the book's perk arrives with its compendium text; the other arrives as a plain perk with its name
+- [ ] Buy a trait with the ancestry's points in Chronicle (e.g. Wings for a devil) -> the trait item arrives on the Foundry sheet with its points; its signature trait is not touched
+- [ ] Untick a perk sync added in Chronicle -> it leaves the Foundry sheet. Add a perk by hand in Foundry, then untick it in Chronicle -> it stays in Foundry (and comes back in Chronicle on the next Foundry edit)
+- [ ] Add or remove a perk or bought trait in Foundry -> Chronicle's sheet shows the change within a few seconds, with no other edit; a removed one is not added back
+- [ ] On a hero linked before this version, remove a perk in Foundry, then change anything on its Chronicle page -> the perk does not come back to the Foundry sheet
+
 ### Carried treasures (Draw Steel, after Items switch to the treasure fields)
 - [ ] Before the switch: give a hero an item in Chronicle -> Foundry behaves as before (no treasure data)
 - [ ] In Chronicle, Items list -> **Switch to Draw Steel fields**; fill an item's Type (Leveled), Kind (Weapon), Echelon (2nd), Keywords (Magic, Medium Weapon) and Effect; reconnect the module (or reload the world)
