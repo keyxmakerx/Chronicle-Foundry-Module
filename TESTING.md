@@ -367,9 +367,30 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] Pick a name that exists nowhere (a campaign's own entry) -> a plain item with that name appears on the sheet
 - [ ] Culture, career and kit behave the same way
 - [ ] Clear the value in Chronicle -> the Foundry item stays
-- [ ] Class, subclass and level changed in Chronicle do not touch the Foundry sheet
+- [ ] Class, subclass and level changed in Chronicle do not touch the Foundry sheet by themselves (see the next section for what is offered)
 - [ ] Nothing in the Dashboard activity log or Chronicle's sync history shows the item swap coming back as a Foundry change
 - [ ] As a non-GM player nothing is swapped on their client (only the GM's client applies it)
+
+### Class or level changed in Chronicle on a built hero
+Needs a hero that already has its class item on the Foundry sheet, a GM logged in, and the hero's player logged in as a second user.
+- [ ] In Chronicle, open the hero's page and raise Level by one -> within a minute the player sees a card "Update <hero>" naming the new class and level and what the sheet has now, with **Update in Foundry** and **Later**
+- [ ] Before pressing anything, the class item's level on the sheet is still the old one (sync wrote nothing)
+- [ ] D&D 5e: **Update in Foundry** opens the level-up window; finish it -> the sheet shows the new level and the sheet line is gone
+- [ ] Draw Steel: **Update in Foundry** opens the sheet with a notice to use the system's level-up. Do that -> the line goes. Broken: no card ever appears, or the card appears after the player already levelled up in Foundry
+- [ ] Press **Later**, reload -> the card is offered once more, and the sheet shows a line "Chronicle now has this hero as ..." with the button; as the GM the line and button show too, and the GM's button opens the same level-up, no card pops up for the GM
+- [ ] Change the class name in Chronicle instead -> the card says the class differs, and **Update in Foundry** only opens the sheet with a notice; no class item is removed by the module
+- [ ] Level the hero up in Foundry first -> Chronicle's level follows and no card appears
+
+### Level-up hold (needs Chronicle with the hold, D&D 5e world)
+- [ ] As the player, press **Update in Foundry** on a hero with a pending level change -> the level-up window opens; in Chronicle, Manage -> Sync history shows "level-up hold taken" for that hero
+- [ ] While it is open, as the GM press **Update in Foundry** on the same hero -> a dialog "Take over ...'s level-up?" with **Take over** and **Wait**; Wait changes nothing
+- [ ] Press **Take over** -> the GM's window opens; within about 30 seconds the player's window closes with "The level-up on ... was stopped". Broken: both stay open
+- [ ] Close the window without finishing -> within a moment the history shows "level-up hold released", and the other side can press Update
+- [ ] Open the window, then close the browser tab -> after about 2 minutes the other side can take the hold
+- [ ] Stop Chronicle, then press Update -> "Chronicle did not answer", no window opens
+- [ ] Older Chronicle without the hold (404): Update still opens the window
+- [ ] With a level-up open in Chronicle on a hero, open that hero's sheet in Foundry -> a bar says it is being levelled up in Chronicle; try to change the class item's level -> refused with a notice. Broken: the change goes through, or the bar never shows
+- [ ] As the GM, press **Take over** in that bar -> the bar goes and the class level can change; Chronicle's level-up no longer holds
 
 ### Skills, languages, perks and bought traits (Draw Steel)
 Update Chronicle Sync in every world before installing the Draw Steel package that maps these fields: an older module writes them wrongly.

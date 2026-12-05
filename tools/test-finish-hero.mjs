@@ -72,3 +72,60 @@ test('subclasses to finish: the names the sheet lacks, once it has its class', (
   assert.equal(subclassPickChanged(['War'], null), true);
   assert.equal(subclassPickChanged(['War'], ['Fate']), true);
 });
+
+import { classItemLevel, classChangeToFinish, classChangeChanged } from '../scripts/_finish-hero.mjs';
+
+const fury = (level) => ({ type: 'class', name: 'Fury', system: { level } });
+
+test('the sheet class level is read from the mapped path, else levels, else level', () => {
+  assert.equal(classItemLevel(fury(3), DS), 3);
+  assert.equal(classItemLevel({ type: 'class', name: 'Wizard', system: { levels: 5 } }, []), 5);
+  assert.equal(classItemLevel({ type: 'class', name: 'Wizard', system: {} }, []), null);
+  assert.equal(classItemLevel(null, DS), null);
+});
+
+test('a class or level Chronicle changed on a built hero is noted, not applied', () => {
+  const seen = { name: 'Fury', level: 2 };
+  const raised = classChangeToFinish({ items: [fury(2)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null });
+  assert.deepEqual(raised, { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 });
+  const swapped = classChangeToFinish({ items: [fury(2)], fieldDefs: DS, pick: { name: 'Censor', level: 2 }, seen, current: null });
+  assert.deepEqual(swapped, { name: 'Censor', level: 2, fromName: 'Fury', fromLevel: 2 });
+});
+
+test('nothing to note when the sheet already matches, or there is no class item or pick', () => {
+  const seen = { name: 'Fury', level: 2 };
+  assert.equal(classChangeToFinish({ items: [fury(2)], fieldDefs: DS, pick: { name: 'fury', level: 2 }, seen, current: null }), null, 'name case does not matter');
+  assert.equal(classChangeToFinish({ items: [], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null, 'the class comes first: that is the Finish card');
+  assert.equal(classChangeToFinish({ items: [fury(2)], fieldDefs: DS, pick: null, seen, current: null }), null);
+});
+
+test('a difference Chronicle did not cause is Foundry\'s own change and is left to the push', () => {
+  const seen = { name: 'Fury', level: 2 };
+  assert.equal(classChangeToFinish({ items: [fury(3)], fieldDefs: DS, pick: { name: 'Fury', level: 2 }, seen, current: null }), null, 'level-up in Foundry, Chronicle not yet updated');
+  assert.equal(classChangeToFinish({ items: [fury(2)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen: null, current: null }), null, 'never recorded: do not guess');
+});
+
+test('a note stays until the sheet matches or Chronicle names something else', () => {
+  const want = { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 };
+  const seen = { name: 'Fury', level: 3 };
+  assert.deepEqual(classChangeToFinish({ items: [fury(2)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: want }), want, 'second pull, same ask');
+  assert.equal(classChangeToFinish({ items: [fury(3)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: want }), null, 'done in Foundry');
+  const again = classChangeToFinish({ items: [fury(2)], fieldDefs: DS, pick: { name: 'Fury', level: 4 }, seen, current: want });
+  assert.equal(again.level, 4, 'Chronicle moved on');
+  assert.equal(classChangeToFinish({ items: [fury(4)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: want }), null, 'Foundry went its own way');
+});
+
+test('the note flag is written only when it changes', () => {
+  const a = { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 };
+  assert.equal(classChangeChanged(null, undefined), false);
+  assert.equal(classChangeChanged(null, a), true);
+  assert.equal(classChangeChanged(a, { ...a }), false);
+  assert.equal(classChangeChanged(a, { ...a, level: 4 }), true);
+  assert.equal(classChangeChanged(a, null), true);
+});
+
+test('a second Foundry level-up before the echo, and a multiclass sheet, offer nothing', () => {
+  const seen = { name: 'Fury', level: 2 };
+  assert.equal(classChangeToFinish({ items: [fury(4)], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
+  assert.equal(classChangeToFinish({ items: [fury(2), { type: 'class', name: 'Rogue', system: { level: 1 } }], fieldDefs: DS, pick: { name: 'Fury', level: 3 }, seen, current: null }), null);
+});

@@ -14,10 +14,11 @@
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
-import { escapeHtml } from './_escape-html.mjs';
+import { escapeHtml, noticeText } from './_escape-html.mjs';
 import { choiceDialog } from './_dialogs.mjs';
+import { takeHold } from './level-up-hold.mjs';
 import { findIdentityItem } from './_identity-item-apply.mjs';
-import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish, CLASS_CHANGE_FLAG, classChangeToFinish, classItemLevel } from './_finish-hero.mjs';
 
 const LINE_CLASS = 'chronicle-finish-hero';
 
@@ -37,6 +38,22 @@ function pendingPick(actor) {
   return pickToFinish(items, actor.getFlag(FLAG_SCOPE, CLASS_PICK_FLAG) ?? null);
 }
 
+/**
+ * The class or level change Chronicle asked for that the sheet still lacks.
+ * Re-judged against the items, so a note goes quiet once the sheet matches.
+ */
+function pendingChange(actor) {
+  if (!actor?.getFlag?.(FLAG_SCOPE, 'entityId')) return null;
+  const flag = actor.getFlag(FLAG_SCOPE, CLASS_CHANGE_FLAG);
+  if (!flag || typeof flag !== 'object') return null;
+  const items = actor.items?.contents ?? Array.from(actor.items ?? []);
+  const cls = items.find((it) => it?.type === 'class');
+  if (!cls) return null;
+  const same = String(cls.name ?? '').trim().toLowerCase() === String(flag.name ?? '').trim().toLowerCase();
+  const level = classItemLevel(cls, null);
+  return same && (level == null || level === flag.level) ? null : flag;
+}
+
 /** The subclasses Chronicle picked that the sheet still lacks, or null. */
 function pendingSubclasses(actor) {
   if (!actor?.getFlag?.(FLAG_SCOPE, 'entityId')) return null;
@@ -53,7 +70,8 @@ export function registerFinishHero() {
   // A new pick from the GM's sync, or a hero handed to this player later.
   Hooks.on('updateActor', (actor, change) => {
     const picked = foundry.utils.hasProperty(change ?? {}, `flags.${FLAG_SCOPE}.${CLASS_PICK_FLAG}`)
-      || foundry.utils.hasProperty(change ?? {}, `flags.${FLAG_SCOPE}.${SUBCLASS_PICK_FLAG}`);
+      || foundry.utils.hasProperty(change ?? {}, `flags.${FLAG_SCOPE}.${SUBCLASS_PICK_FLAG}`)
+      || foundry.utils.hasProperty(change ?? {}, `flags.${FLAG_SCOPE}.${CLASS_CHANGE_FLAG}`);
     if (picked || change?.ownership) maybeOffer(actor);
   });
   for (const actor of game.actors ?? []) maybeOffer(actor);
@@ -67,11 +85,118 @@ function maybeOffer(actor) {
     queue = queue.then(() => offer(actor)).catch((err) => console.warn('Chronicle: finish-hero card failed', err));
     return;
   }
+  const want = pendingChange(actor);
+  const changeKey = `${key}:change:${want?.name}:${want?.level}`;
+  if (offersCard({ isGM: !!game.user?.isGM, isOwner: !!actor?.isOwner, pick: want, shown: shown.has(changeKey) })) {
+    shown.add(changeKey);
+    queue = queue.then(() => offerChange(actor)).catch((err) => console.warn('Chronicle: finish-hero card failed', err));
+    return;
+  }
   const subs = pendingSubclasses(actor);
   const subKey = `${key}:sub:${(subs ?? []).join('|')}`;
   if (!offersCard({ isGM: !!game.user?.isGM, isOwner: !!actor?.isOwner, pick: subs ? { name: subs[0] } : null, shown: shown.has(subKey) })) return;
   shown.add(subKey);
   queue = queue.then(() => offerSubclass(actor)).catch((err) => console.warn('Chronicle: finish-hero card failed', err));
+}
+
+async function offerChange(actor) {
+  const want = pendingChange(actor);
+  if (!want) return;
+  const data = { actor: escapeHtml(actor.name), cls: escapeHtml(want.name), level: want.level, fromCls: escapeHtml(want.fromName), fromLevel: want.fromLevel ?? '?' };
+  const res = await choiceDialog({
+    title: t('ChangeTitle', { actor: actor.name }),
+    content: `<p>${t('ChangeBody', data)}</p>`,
+    buttons: [
+      { action: 'finish', label: t('ChangeRun'), default: true },
+      { action: 'later', label: t('Later') },
+    ],
+  });
+  if (res?.action === 'finish') await runChange(actor);
+}
+
+/**
+ * Run the system's own level change for what Chronicle asked. Only a level
+ * change within the same class on dnd5e is run here (its advancement window);
+ * a different class, or any other system, opens the sheet with a notice, so
+ * the system's own flow removes and adds class items.
+ * @param {Actor} actor
+ */
+export async function runChange(actor) {
+  const want = pendingChange(actor);
+  if (!want) return;
+  try {
+    const cls = (actor.items?.contents ?? Array.from(actor.items ?? [])).find((it) => it?.type === 'class');
+    const sameClass = String(cls?.name ?? '').trim().toLowerCase() === String(want.name).trim().toLowerCase();
+    const Manager = globalThis.dnd5e?.applications?.advancement?.AdvancementManager;
+    const from = classItemLevel(cls, null);
+    const identifier = cls?.identifier ?? cls?.system?.identifier;
+    if (sameClass && from != null && identifier && typeof Manager?.forLevelChange === 'function') {
+      const manager = Manager.forLevelChange(actor, identifier, want.level - from);
+      const hold = await holdFor(actor, manager);
+      if (!hold.ok) return;
+      let windowOpened = false;
+      try {
+        if (manager?.steps?.length) {
+          manager.render({ force: true });
+          windowOpened = true;
+          if (hold.outcome !== 'absent') {
+            // Only this window's close lets the hold go, not another actor's.
+            const onClose = (app) => {
+              if (app !== manager) return;
+              Hooks.off('closeAdvancementManager', onClose);
+              hold.stop();
+            };
+            Hooks.on('closeAdvancementManager', onClose);
+          }
+          return;
+        }
+        await cls.update({ 'system.levels': want.level });
+      } finally {
+        // No window to guard: let the hold go now rather than at the next beat.
+        if (!windowOpened) await hold.stop();
+      }
+      return;
+    }
+    await actor.sheet?.render({ force: true });
+    ui.notifications?.info(t(sameClass ? 'ChangeLevelIt' : 'ChangeClassIt', { cls: escapeHtml(want.name), level: want.level }));
+  } catch (err) {
+    console.error(`Chronicle: could not change the class of "${actor.name}"`, err);
+    ui.notifications?.warn(t('ChangeFailed', { actor: escapeHtml(actor.name), cls: escapeHtml(want.name), level: want.level }));
+  }
+}
+
+/**
+ * Take Chronicle's hold on this hero's level-up, so Chronicle's own level-up
+ * cannot be open at the same time. A GM facing someone else's hold is asked
+ * whether to take over. The hold is kept while the window is open and let go
+ * when it closes; one lost mid-way closes the window with nothing saved.
+ */
+async function holdFor(actor, manager) {
+  const characterId = actor.getFlag(FLAG_SCOPE, 'entityId');
+  const opts = (takeover) => ({
+    takeover,
+    isOpen: () => manager?.rendered === true,
+    onLost: () => {
+      ui.notifications?.warn(game.i18n.format('CHRONICLE.LevelUpHold.Lost', { actor: noticeText(actor.name) }));
+      manager?.close?.({ force: true });
+    },
+  });
+  let hold = await takeHold(characterId, opts(false));
+  if (!hold.ok && hold.outcome === 'other' && game.user?.isGM) {
+    const res = await choiceDialog({
+      title: game.i18n.format('CHRONICLE.LevelUpHold.TakeOverTitle', { actor: actor.name }),
+      content: `<p>${game.i18n.format('CHRONICLE.LevelUpHold.TakeOverBody', { actor: escapeHtml(actor.name) })}</p>`,
+      buttons: [
+        { action: 'take', label: game.i18n.localize('CHRONICLE.LevelUpHold.TakeOver'), default: true },
+        { action: 'wait', label: game.i18n.localize('CHRONICLE.LevelUpHold.Wait') },
+      ],
+    });
+    if (res?.action === 'take') {
+      hold = await takeHold(characterId, opts(true));
+      if (!hold.ok && hold.outcome === 'other') ui.notifications?.warn(game.i18n.localize('CHRONICLE.LevelUpHold.TakeOverFailed'));
+    }
+  }
+  return hold;
 }
 
 async function offerSubclass(actor) {
@@ -208,7 +333,7 @@ function onRenderSheet(app, html) {
   root.querySelector(`.${LINE_CLASS}`)?.remove();
   const pick = pendingPick(actor);
   if (!pick) {
-    subclassLine(actor, root);
+    if (!changeLine(actor, root)) subclassLine(actor, root);
     return;
   }
   if (!actor.isOwner) return;
@@ -258,4 +383,28 @@ function subclassLine(actor, root) {
   });
   line.append(icon, text, button);
   (root.querySelector('.window-content') ?? root).prepend(line);
+}
+
+/** The line for a class or level Chronicle changed; the player and the GM both have the button. Returns whether drawn. */
+function changeLine(actor, root) {
+  const want = pendingChange(actor);
+  if (!want || !actor.isOwner) return false;
+  const line = document.createElement('div');
+  line.className = LINE_CLASS;
+  const icon = document.createElement('i');
+  icon.className = 'fa-solid fa-scroll';
+  icon.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.textContent = t('ChangeSheetLine', { cls: want.name, level: want.level });
+  line.append(icon, text);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = t('ChangeRun');
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    runChange(actor);
+  });
+  line.append(button);
+  (root.querySelector('.window-content') ?? root).prepend(line);
+  return true;
 }

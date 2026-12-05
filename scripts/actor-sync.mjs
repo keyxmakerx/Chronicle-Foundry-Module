@@ -58,7 +58,7 @@ import { heroChoice, heroPictureIds, heroPicturePlan, HERO_PICTURES_FLAG } from 
 import { TOKEN_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
-import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
@@ -1377,9 +1377,22 @@ export class ActorSync {
     if (!game.user?.isGM) return;
     try {
       const items = actor.items?.contents ?? Array.from(actor.items ?? []);
-      const next = pickToFinish(items, classPick(this._adapter?.fieldDefs, entity?.fields_data));
+      const pick = classPick(this._adapter?.fieldDefs, entity?.fields_data);
+      const next = pickToFinish(items, pick);
       const current = actor.getFlag?.(FLAG_SCOPE, CLASS_PICK_FLAG) ?? null;
       if (pickChanged(current, next)) await this._setActorFlag(actor, CLASS_PICK_FLAG, next);
+      // A class or level Chronicle changed on a hero that already has its
+      // class item is noted for the owner the same way; Foundry's own
+      // level-up or class change does it, never sync.
+      const seen = actor.getFlag?.(FLAG_SCOPE, CLASS_SEEN_FLAG) ?? null;
+      const change = classChangeToFinish({
+        items, fieldDefs: null, pick, seen,
+        current: actor.getFlag?.(FLAG_SCOPE, CLASS_CHANGE_FLAG) ?? null,
+      });
+      if (classChangeChanged(actor.getFlag?.(FLAG_SCOPE, CLASS_CHANGE_FLAG) ?? null, change)) {
+        await this._setActorFlag(actor, CLASS_CHANGE_FLAG, change);
+      }
+      if (pickChanged(seen, pick)) await this._setActorFlag(actor, CLASS_SEEN_FLAG, pick);
       // A subclass picked in Chronicle (a conduit's second domain) is noted
       // the same way and added through the system's own drop, never embedded.
       const subNext = subclassesToFinish(items, subclassPicks(this._adapter?.fieldDefs, entity?.fields_data));
@@ -2041,7 +2054,7 @@ export class ActorSync {
    */
   async _unlinkCopy(actor) {
     await actor.update(
-      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, IDENTITY_CLEARED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG),
+      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, IDENTITY_CLEARED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG),
       applyOptions(),
     );
     const items = (actor.items?.contents ?? [])
