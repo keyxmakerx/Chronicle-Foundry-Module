@@ -29,6 +29,6 @@ export const VENDOR_MANIFEST = Object.freeze({
   "crafting_block.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_block.js", digest: "8b4806df733c" },
   "crafting.css": { engine: "crafting", source: "internal/plugins/crafting/static/css/crafting.css", digest: "9026584998ec" },
   "spoils.css": { engine: "crafting", source: "internal/plugins/crafting/static/css/spoils.css", digest: "eed01b5e6662" },
-  "dice_tray_art.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_art.js", digest: "4314ba71f2d0" },
-  "dice_tray_core.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_core.js", digest: "cbc6453e3291" },
+  "dice_tray_art.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_art.js", digest: "3f176a43fca6" },
+  "dice_tray_core.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_core.js", digest: "4fb7ca7b7e64" },
 });
