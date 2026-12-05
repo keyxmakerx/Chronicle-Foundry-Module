@@ -41,6 +41,7 @@ import {
   planListItems, LIST_APPLIED_FLAG, LIST_SEEDED_FLAG, CHOICES_SUFFIX, heldListKeys, sentListRecord, seedListApplied,
 } from './_list-items.mjs';
 import { applyListItems } from './_list-items-apply.mjs';
+import { abilityTextMissing } from './_list-ability.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, ownsCharacter } from './_change-author.mjs';
 import { ASK, askModel, sameName } from './_player-asks.mjs';
 import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices } from './_player-picks-held.mjs';
@@ -1662,6 +1663,7 @@ export class ActorSync {
       if (seeded && Object.keys(nextSeeded).length !== Object.keys(seeded).length) {
         await this._setActorFlag(actor, LIST_SEEDED_FLAG, Object.keys(nextSeeded).length ? nextSeeded : null);
       }
+      await this._fillAbilityText(actor, entity, fields, failed);
       if (failed.length) {
         ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ListItemFailed', {
           actor: noticeText(actor.name),
@@ -1671,6 +1673,31 @@ export class ActorSync {
     } catch (err) {
       console.error(`Chronicle: list items failed for "${actor.name}"`, err);
       ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ListItemFailed', { actor: noticeText(actor.name), fields: '' }));
+    }
+  }
+
+  /**
+   * Send the hero's abilities when Chronicle's copy lacks rules text the
+   * hero holds (`abilityTextMissing`). Its own write comes back as a pull
+   * that then finds the text, so it runs once. Only after this pull applied
+   * the list, so the push never drops a name Chronicle added.
+   * @param {Actor} actor
+   * @param {object} entity
+   * @param {Array<object>} fields - the list fields sync writes as items
+   * @param {string[]} failed - list fields this pull could not apply
+   * @private
+   */
+  async _fillAbilityText(actor, entity, fields, failed) {
+    const field = fields.find((f) => [].concat(f.foundry_item_type).includes('ability'));
+    if (!field || failed.includes(field.key) || !entity?.id) return;
+    try {
+      const sent = this._withoutUnappliedLists(actor, { [field.key]: this._adapter.toChronicleFields(actor)?.[field.key] });
+      if (sent[field.key] == null || !abilityTextMissing(entity.fields_data?.[field.key], sent[field.key])) return;
+      if (!this._aimsAt(actor, entity.id)) return;
+      await this._putFieldsMerged(entity.id, sent, null, actor);
+      console.debug(`Chronicle: sent "${actor.name}" ability text Chronicle's copy lacked`);
+    } catch (err) {
+      console.warn(`Chronicle: could not send the ability text of "${actor.name}"`, err);
     }
   }
 

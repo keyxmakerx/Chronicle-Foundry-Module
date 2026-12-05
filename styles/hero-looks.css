@@ -774,3 +774,269 @@
   color: var(--cs-hero-on-accent);
 }
 .chronicle-hero-sheet .cs-card-actions .cs-btn-main:hover { border-color: var(--cs-hero-accent-strong); background: var(--cs-hero-accent-strong); filter: brightness(1.08); }
+
+/* The Abilities tab (templates/hero-looks/chronicle/abilities.hbs): one-line
+   rows, the ability opening in place with Draw Steel's own text, and "Edges
+   and odds" filling the three results with their chances. The body opens by
+   animating its row from 0fr to 1fr, so what is below slides, not jumps. */
+.chronicle-hero-sheet .cs-abilities .cs-ab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab {
+  display: block;
+  border-top: 1px solid var(--cs-hero-line);
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 8px;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-name .item-image {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: min(3px, var(--cs-hero-radius));
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-name .label {
+  font-weight: 600;
+  color: var(--cs-hero-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-name:focus-visible,
+.chronicle-hero-sheet .cs-abilities .cs-ab button:focus-visible {
+  outline: 2px solid var(--cs-hero-accent);
+  outline-offset: 2px;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: min(10px, var(--cs-hero-radius));
+  font-size: 12px;
+  color: var(--cs-hero-body);
+  white-space: nowrap;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-cost {
+  border-color: var(--cs-hero-accent);
+  background: var(--cs-hero-accent-soft);
+  color: var(--cs-hero-text);
+}
+.chronicle-hero-sheet .cs-abilities :is(.cs-ab-roll, .cs-ab-go),
+.chronicle-hero-sheet .cs-test-panel .cs-ab-go {
+  flex: none;
+  width: auto;
+  margin: 0;
+  border: 1px solid var(--cs-hero-accent);
+  border-radius: min(5px, var(--cs-hero-radius));
+  background: transparent;
+  color: var(--cs-hero-accent-strong);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-roll { min-height: 28px; padding: 2px 10px; }
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-go {
+  min-height: 32px;
+  padding: 4px 12px;
+  background: var(--cs-hero-accent-soft);
+}
+.chronicle-hero-sheet .cs-abilities .item-controls {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  color: var(--cs-hero-muted);
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--cs-hero-ease);
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab:has(.document-description.expanded) .cs-ab-body {
+  grid-template-rows: 1fr;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab-inner {
+  overflow: hidden;
+  min-height: 0;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab:has(.document-description.expanded) .cs-ab-inner {
+  opacity: 1;
+  transition-delay: 60ms;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab:has(.document-description.expanded) .cs-ab-inner > * {
+  margin-inline: 10px;
+}
+.chronicle-hero-sheet .cs-abilities .cs-ab:has(.document-description.expanded) .cs-ab-inner {
+  margin: 0 8px 8px;
+  border-left: 2px solid var(--cs-hero-accent);
+  background: color-mix(in srgb, var(--cs-hero-panel) 70%, transparent);
+}
+/* Draw Steel animates its own description; inside the body it is simply shown. */
+.chronicle-hero-sheet .cs-abilities .cs-ab .document-description {
+  display: block;
+  padding: 6px 0 0;
+}
+/* Distance and target are on the row already; the story waits behind "Story". */
+.chronicle-hero-sheet .cs-abilities .cs-ab .metadata :is(dt, dd):is(.distance, .target) { display: none; }
+.chronicle-hero-sheet .cs-abilities .cs-ab:not(.cs-story-on) .metadata .flavor { display: none; }
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 8px;
+  border-top: 1px solid var(--cs-hero-line);
+}
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-gap { flex: 1; }
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-quiet {
+  width: auto;
+  margin: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--cs-hero-accent-strong);
+  font-size: 13px;
+  line-height: 1.2;
+}
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-quiet:hover { text-decoration: underline; text-underline-offset: 3px; }
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-quiet i { transition: transform 200ms var(--cs-hero-ease); }
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-quiet[aria-expanded="true"] i { transform: rotate(90deg); }
+/* The edge-or-bane nudge slides in beside "Edges and odds" without adding height. */
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-slot {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 240ms var(--cs-hero-ease);
+}
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel).cs-odds-on .cs-ab-slot { grid-template-columns: 1fr; }
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-nudge {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  opacity: 0;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: min(5px, var(--cs-hero-radius));
+  white-space: nowrap;
+  transition: opacity 160ms ease-out;
+}
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel).cs-odds-on .cs-ab-nudge { opacity: 1; }
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel):not(.cs-odds-on) .cs-ab-nudge { visibility: hidden; }
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-nudge button {
+  width: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cs-hero-muted);
+}
+.chronicle-hero-sheet :is(.cs-abilities, .cs-test-panel) .cs-ab-nudge output {
+  min-width: 84px;
+  text-align: center;
+  color: var(--cs-hero-text);
+}
+/* Each of Draw Steel's three results fills behind itself with its chance. */
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel) .power-roll-display dd.cs-fill {
+  position: relative;
+  padding-right: 3.5em;
+  background-image: linear-gradient(90deg, var(--cs-tier) 0 0);
+  background-repeat: no-repeat;
+  background-size: 0 100%;
+  border-radius: min(4px, var(--cs-hero-radius));
+  transition: background-size 360ms var(--cs-hero-ease);
+}
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel) .power-roll-display dd.tier1 { --cs-tier: color-mix(in srgb, var(--cs-hero-bad) 30%, transparent); }
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel) .power-roll-display dd.tier2 { --cs-tier: color-mix(in srgb, var(--cs-hero-warn) 30%, transparent); }
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel) .power-roll-display dd.tier3 { --cs-tier: color-mix(in srgb, var(--cs-hero-ok) 30%, transparent); }
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel).cs-odds-on .power-roll-display dd.cs-fill { background-size: var(--cs-pct, 0) 100%; }
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel) .power-roll-display dd.cs-fill::after {
+  content: attr(data-cs-pct);
+  position: absolute;
+  right: 4px;
+  top: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-hero-body);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel).cs-odds-on .power-roll-display dd.cs-fill::after { opacity: 1; }
+.chronicle-hero-sheet :is(.cs-abilities .cs-ab, .cs-test-panel) .power-roll-display dd.cs-likely::after {
+  color: var(--cs-hero-accent-strong);
+  font-weight: 600;
+}
+
+/* Draw Steel's window, while a roll from the list sends it without a choice to make. */
+.application.cs-quiet-roll {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* The test panel: opens under the characteristic clicked, in every look, and
+   takes its colours and corners from the look's own tokens. */
+.chronicle-hero-sheet .window-content:has(> .cs-test-panel) { position: relative; }
+.chronicle-hero-sheet .cs-test-panel {
+  position: absolute;
+  z-index: 30;
+  width: min(480px, calc(100% - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: min(8px, var(--cs-hero-radius));
+  background: var(--cs-hero-panel);
+  color: var(--cs-hero-text);
+  box-shadow: var(--cs-hero-shadow-raised);
+  animation: cs-test-in 160ms var(--cs-hero-ease);
+}
+@keyframes cs-test-in { from { opacity: 0; transform: translateY(-4px); } }
+.chronicle-hero-sheet .cs-test-panel .cs-tp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.chronicle-hero-sheet .cs-test-panel .cs-tp-title { flex: 1; font-weight: 600; }
+.chronicle-hero-sheet .cs-test-panel .cs-tp-close {
+  flex: none;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--cs-hero-muted);
+  box-shadow: none;
+}
+.chronicle-hero-sheet .cs-test-panel .cs-tp-close:hover { border-color: var(--cs-hero-line); color: var(--cs-hero-text); }
+.chronicle-hero-sheet .cs-test-panel .power-roll-display {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 0 0 4px;
+}
+.chronicle-hero-sheet .cs-test-panel .power-roll-display dt { color: var(--cs-hero-muted); font-variant-numeric: tabular-nums; }
+.chronicle-hero-sheet .cs-test-panel .power-roll-display dd { margin: 0; position: relative; padding-right: 3em; }
+.chronicle-hero-sheet .cs-test-panel .cs-tp-skill {
+  min-height: 30px;
+  max-width: 9em;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: min(5px, var(--cs-hero-radius));
+  background: var(--cs-hero-bg);
+  color: var(--cs-hero-text);
+}
+.chronicle-hero-sheet .cs-test-panel :is(button, select):focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 1px; }
+.chronicle-hero-sheet .cs-test-panel .cs-ab-bar { gap: 6px; padding-bottom: 0; }
+.chronicle-hero-sheet .cs-test-panel .cs-ab-nudge output { min-width: 72px; }
