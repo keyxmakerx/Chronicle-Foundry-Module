@@ -28,7 +28,7 @@ import { planClaimOwnership } from './_claim-ownership-plan.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { walkEntityPages, unwrapEntityList } from './_entity-page-walk.mjs';
 import { JournalPushDebouncer } from './_journal-push-debounce.mjs';
-import { mergeChanges, changeTouchesPath, ITEMS_CHANGED } from './_actor-field-diff.mjs';
+import { mergeChanges, changeTouchesPath, ITEMS_CHANGED, ITEMS_DELETED } from './_actor-field-diff.mjs';
 import { collapseChanges } from './_change-feed.mjs';
 import { planActorApply } from './_actor-apply-plan.mjs';
 import { planIdentityItems, identityFieldTypes, identityPicks } from './_identity-item-plan.mjs';
@@ -1603,7 +1603,7 @@ export class ActorSync {
    * conduit's two domains does not erase the other in Chronicle.
    * @param {Actor} actor
    * @param {object|null} fields
-   * @param {object} [change] - the burst; a subclass item deleted in it is sent as it is
+   * @param {object} [change] - the burst; one that deleted a subclass item (a re-pick) is sent as it is
    * @returns {object|null}
    * @private
    */
@@ -1613,7 +1613,7 @@ export class ActorSync {
       fieldDefs: this._adapter?.fieldDefs ?? [],
       items: actor.items?.contents ?? Array.from(actor.items ?? []),
       pending: actor.getFlag?.(FLAG_SCOPE, SUBCLASS_PICK_FLAG) ?? null,
-      deleted: change?.[ITEMS_CHANGED]?.subclass === 'deleted',
+      deleted: change?.[ITEMS_DELETED]?.subclass === true,
     });
   }
 
@@ -2243,7 +2243,7 @@ export class ActorSync {
       this._seedListApplied(actor, item, userId)
         .catch((err) => console.warn(`Chronicle: could not note the lists on "${actor.name}"`, err));
     }
-    this._handleUpdateActor(actor, { [ITEMS_CHANGED]: { [item.type]: how } }, {}, userId);
+    this._handleUpdateActor(actor, { [ITEMS_CHANGED]: { [item.type]: how }, ...(how === 'deleted' ? { [ITEMS_DELETED]: { [item.type]: true } } : {}) }, {}, userId);
   }
 
   /**
