@@ -54,10 +54,11 @@ import { addChronicleControls } from './_scene-controls.mjs';
 import { registerQuickRollKey, registerShortcuts } from './_keybindings.mjs';
 import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbon } from './tracker-ribbon.mjs';
 import { registerMotion } from './motion.mjs';
+import { registerHitFeel } from './hit-feel.mjs';
 import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
-import { openDiceMat, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
+import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
 import { questLive, registerQuestBoard } from './quest-board.mjs';
 import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
@@ -123,6 +124,7 @@ Hooks.once('init', () => {
   registerDiceTraySetting();
   registerDiceMatSettings();
   registerMotion();
+  registerHitFeel();
   try {
     // Every client, not only the GM: each one registers the rune dice with
     // its own Dice So Nice, which starts after Foundry's ready.
@@ -261,6 +263,7 @@ Hooks.once('ready', async () => {
   // the active GM answers their buying requests.
   registerShopRoomSocket();
   registerDiceMatSocket();
+  registerDiceMatHooks();
   // A shop's journal entry gets an "Open shop" button for anyone who can see it.
   registerShopJournalButton((id, name, opts) => shopWidget.openShop(id, name, opts));
   registerPlayerAsksChat();
@@ -675,7 +678,10 @@ Hooks.once('ready', () => {
   const module = game.modules.get('chronicle-sync');
   if (module) {
     module.api = {
-      syncManager,
+      // Getter: the start-up ready hook awaits the world identity before it
+      // makes the sync manager, so a value read here would still be null and
+      // every caller (Settings > Players among them) would see no manager.
+      get syncManager() { return syncManager; },
       // Getter (not a snapshot): openDashboard() may recreate the instance, so
       // expose the live reference rather than the one captured at ready time.
       get dashboard() { return dashboard; },

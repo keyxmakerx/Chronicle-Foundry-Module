@@ -21,9 +21,10 @@ import {
   framesPerSecond, frontOf, frontWeather, glassDrops, mixWeather, nearestCorner, plainRecipe, skyCalendar, skyEvents, skyWeather, stoneWeather,
 } from './_sky-clock.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
+import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
 /** Chronicle's sky, in the order its files depend on each other. */
-const SKY_FILES = ['sky_world.js', 'sky_looks.js', 'sky_moon.js', 'sky_events.js', 'sky_2d.js', 'sky_shaders.js', 'gl_shared.js', 'sky_gl.js', 'sky_pane.js'];
+export const SKY_FILES = ['sky_world.js', 'sky_looks.js', 'sky_moon.js', 'sky_events.js', 'sky_2d.js', 'sky_shaders.js', 'gl_shared.js', 'sky_gl.js', 'sky_pane.js'];
 
 /** Time without a pointer or key before the globe comes to rest. */
 const REST_AFTER_MS = 20000;
@@ -248,8 +249,6 @@ function stepParticles(list, dt, fall, t) {
 
 /* ── The globe ── */
 
-const LOCK_OPEN = 'M8 11V8a4 4 0 0 1 7.5-2';
-const LOCK_SHUT = 'M8 11V8a4 4 0 0 1 8 0v3';
 
 /**
  * One Sky Clock on the page. `o`: {t (string lookup), source (the GM's
@@ -315,8 +314,7 @@ export class SkyClock {
         <canvas class="csc-front" aria-hidden="true"></canvas>
         <div class="csc-shine"></div><div class="csc-flash"></div>
       </div></div>
-      <button type="button" class="csc-tool csc-lock" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${LOCK_OPEN}"/></svg></button>
-      <button type="button" class="csc-tool csc-shrink" aria-label="${esc(t('Shrink'))}" title="${esc(t('Shrink'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>`;
+      <div class="csc-rail-slot"></div>`;
     document.body.appendChild(el);
     this.el = el;
     this.back = el.querySelector('.csc-back'); this.bctx = this.back.getContext('2d');
@@ -328,6 +326,21 @@ export class SkyClock {
     el.addEventListener('pointercancel', () => this.onUp());
     el.addEventListener('click', (e) => this.onClick(e));
     el.addEventListener('keydown', (e) => this.onKey(e));
+  }
+
+  /** The lock, shrink and × on the shared rail; the small globe keeps the lock and × (a click grows it). */
+  drawRail() {
+    const t = this.o.t;
+    const old = this.el.querySelector('.cs-rail, .csc-rail-slot');
+    if (!old) return;
+    const focused = railFocus(this.el);
+    old.insertAdjacentHTML('afterend', railHtml({
+      label: t('RailLabel'), locked: this.locked, lock: 'csc-lock',
+      shrink: this.mini ? '' : 'csc-shrink', shrinkLabel: t('Shrink'), away: 'csc-away',
+    }));
+    old.remove();
+    armRail(this.el);
+    restoreRailFocus(this.el, focused);
   }
 
   /** Load Chronicle's sky; until it is here, or if it never comes, the still gradient behind the canvas shows. */
@@ -366,11 +379,7 @@ export class SkyClock {
     this.el.classList.toggle('csc-gm', this.gm);
     this.el.classList.toggle('csc-locked', this.locked);
     if (!this.gm || this.mini) this.closeCradle(true);
-    const lock = this.el.querySelector('.csc-lock');
-    lock.setAttribute('aria-pressed', String(this.locked));
-    lock.setAttribute('aria-label', t(this.locked ? 'Unlock' : 'Lock'));
-    lock.title = t(this.locked ? 'Unlock' : 'Lock');
-    lock.querySelector('path').setAttribute('d', this.locked ? LOCK_SHUT : LOCK_OPEN);
+    this.drawRail();
     this.setView(view);
     if (wasMini !== this.mini || moved || !this.placed) {
       this.size();
@@ -483,10 +492,9 @@ export class SkyClock {
   }
 
   onDown(ev) {
-    if (ev.button !== 0 || ev.target.closest('.csc-tool, .csc-cradle')) return;
+    if (ev.button !== 0 || ev.target.closest('.cs-rail, .csc-cradle')) return;
     this.drag = { x0: ev.clientX, y0: ev.clientY, ox: this.pos?.x ?? 0, oy: this.pos?.y ?? 0, lx: ev.clientX, ly: ev.clientY, moved: false, shook: false };
     this.el.setPointerCapture(ev.pointerId);
-    if (ev.pointerType !== 'mouse') this.el.classList.add('csc-touch');
   }
 
   onMove(ev) {
@@ -520,6 +528,7 @@ export class SkyClock {
   }
 
   onClick(ev) {
+    if (ev.target.closest('.csc-away')) { this.closeCradle(true); this.o.putAway?.(); return; }
     if (ev.target.closest('.csc-lock')) { this.o.savePlace({ locked: !this.locked }); return; }
     if (ev.target.closest('.csc-shrink')) { this.closeCradle(true); this.o.savePlace({ mini: true }); return; }
     if (ev.target.closest('.csc-cradle')) return;

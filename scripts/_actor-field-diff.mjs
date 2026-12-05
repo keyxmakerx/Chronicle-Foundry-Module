@@ -49,6 +49,13 @@ export function changeTouchesPath(change, path) {
 export const ITEMS_CHANGED = 'chronicleItems';
 
 /**
+ * Beside ITEMS_CHANGED: each item type that lost an item anywhere in the
+ * burst, kept even when a later re-add sets ITEMS_CHANGED back to 'changed'.
+ * A re-pick (delete then add) is the user's own choice, never a half-built sheet.
+ */
+export const ITEMS_DELETED = 'chronicleItemsDeleted';
+
+/**
  * Keys of the scalar mapped fields whose Foundry path `change` touches.
  * @param {object} change
  * @param {Array<{key: string, foundry_path?: string}>} mappedFields

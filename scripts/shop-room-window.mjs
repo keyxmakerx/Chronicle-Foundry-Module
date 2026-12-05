@@ -188,6 +188,8 @@ export class ShopRoomWindow extends ApplicationV2 {
     this._mountedLayout = undefined;
     /** The GM's own picture link, never sent to players. */
     this._ownPicture = null;
+    /** The id last put in the shared picture map, so a later show without one can clear it. */
+    this._pictureId = '';
     /** Character names from the last buyers answers, for the GM's sale line. */
     this._buyerNames = new Map();
     this._buyerMoneyKeys = new Map();
@@ -269,8 +271,12 @@ export class ShopRoomWindow extends ApplicationV2 {
       const onAction = (kind, body) => this._onAction(kind, body);
       shim.setShop(this._campaignId, this._shopId, this._room, onAction);
       const seen = this._api ? this._ownPicture : this._room.picture;
+      // A picture taken away must leave the map and count in the redraw key,
+      // or the room keeps showing one the owner no longer sends.
       if (seen) pictureUrls.set(seen.id, seen.url);
-      const layoutKey = JSON.stringify([this._room.layout ?? null, this._room.image || '', this._name]);
+      else if (this._pictureId) pictureUrls.delete(this._pictureId);
+      this._pictureId = seen?.id || '';
+      const layoutKey = JSON.stringify([this._room.layout ?? null, this._room.image || '', this._name, this._pictureId]);
       const sameRoom = layoutKey === this._mountedLayout && !!this._host.firstChild;
       // Only the wares changed: an open room reads them again and keeps its
       // basket, cut to what is left. Just after a sale the widget has already

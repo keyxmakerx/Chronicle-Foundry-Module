@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { VENDOR_MANIFEST } from '../scripts/_vendor-manifest.mjs';
 import { SHOP_ROOM_FILES } from '../scripts/_shop-room-data.mjs';
 import { MAT_FILES } from '../scripts/_dice-mat.mjs';
+import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import { SOURCES, digestOf, manifestSource } from './refresh-vendor.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,6 +66,8 @@ function freshnessPairs() {
   const dice = read('tools/test-dice-mat.mjs');
   assert.match(dice, /'internal', 'plugins', 'rolls', 'static', 'js'/);
   for (const f of MAT_FILES) pairs.set(f, `internal/plugins/rolls/static/js/${f}`);
+  assert.match(dice, /'static', 'vendor', THREE_FILE/);
+  pairs.set(THREE_FILE, `static/vendor/${THREE_FILE}`);
   return pairs;
 }
 

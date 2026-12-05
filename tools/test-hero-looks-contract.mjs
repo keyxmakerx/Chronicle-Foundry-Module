@@ -33,11 +33,21 @@ const KNOWN_ACTIONS = new Set([
   'createPseudoDocument', 'deletePseudoDocument', 'renderPseudoDocumentSheet',
 ]);
 
-/** The sheet's own actions: the portrait menu and the card's way back to the full sheet. */
-const CHRONICLE_ACTIONS = new Set(['csPortraitMenu', 'csUnfold', 'csFold', 'csLookPicker']);
+/** The sheet's own actions: the portrait menu, the card's way back to the full sheet, the Abilities tab's and the test panel's. */
+const CHRONICLE_ACTIONS = new Set([
+  'csPortraitMenu', 'csUnfold', 'csFold', 'csLookPicker',
+  'csRollAbility', 'csAbilityOdds', 'csAbilityNudge', 'csAbilityStory', 'csAbilityOpen',
+  'csTestClose', 'csTestOdds', 'csTestNudge', 'csTestRoll',
+]);
+
+/**
+ * Draw Steel actions the sheet wraps: toggleDocumentDescription keeps one
+ * ability open at a time, and roll opens the test panel for a characteristic.
+ */
+const WRAPPED_ACTIONS = ['toggleDocumentDescription', 'roll'];
 
 /** The parts each look draws with its own templates. */
-const LOOK_PARTS = ['header', 'stats', 'card'];
+const LOOK_PARTS = ['header', 'stats', 'card', 'abilities'];
 
 /** Draw Steel's stat editors, as its own stats template includes them. */
 const DS_STAT_PARTIALS = ['characteristics', 'combat', 'movement', 'immunities-weaknesses']
@@ -167,7 +177,8 @@ test('a look without its own template for a part draws the first look\'s', () =>
 
 test('the sheet handles each of its own actions', () => {
   const Sheet = makeChronicleHeroSheet(class { static PARTS = {}; static TABS = {}; });
-  assert.deepEqual(Object.keys(Sheet.DEFAULT_OPTIONS.actions).sort(), [...CHRONICLE_ACTIONS].sort());
+  assert.deepEqual(Object.keys(Sheet.DEFAULT_OPTIONS.actions).sort(), [...CHRONICLE_ACTIONS, ...WRAPPED_ACTIONS].sort());
+  for (const name of WRAPPED_ACTIONS) assert.ok(KNOWN_ACTIONS.has(name), `${name} wraps a Draw Steel action`);
   for (const name of CHRONICLE_ACTIONS) assert.ok(!KNOWN_ACTIONS.has(name), `${name} would hide a Draw Steel action`);
 });
 

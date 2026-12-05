@@ -275,6 +275,17 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Move the date in Chronicle -> the globe updates for the GM and every player who picked it
 - [ ] Open a shop room after the globe has shown -> the shop still works (both use the same Chronicle scripts)
 
+### Built-in calendar (Hourglass)
+- [ ] Configure Settings -> Calendar look -> **Hourglass** -> a small 3D hourglass replaces the strip, with no card behind it: walnut caps, three brass posts, clear glass. Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday)
+- [ ] Add two events with a start time to today in Chronicle -> each shows as a glowing stone in the lower sand once its time has passed, buried deeper by later sand; hover a stone -> a label gives its time and name. All-day events and other days' events make no stone
+- [ ] Hover the glass -> a row under it shows the time (the date on hover), and the lock, shrink and x fan out from the glass as on the other widgets. Drag the dots in that row -> it moves and stays there after a reload. Lock -> the dots go away. Shrink -> the small globe; click that -> the hourglass comes back
+- [ ] Click the glass -> Chronicle's calendar window opens (the month view when not connected)
+- [ ] The x puts it away and says the Widgets drawer brings it back
+- [ ] GM: the row has < and > hour arrows. > -> the sand pours for a moment and the sky moves on, in step. From 23:00, > -> the last sand runs out, the glass turns over once, and the new day starts nearly full on top. On a real-time calendar the arrows are greyed out
+- [ ] Configure Settings -> Motion -> Calm or Off -> the glass jumps to the new hour with no pour and no turn, and the sky holds still
+- [ ] A browser with WebGL turned off (or hardware acceleration off) -> the Sky Clock shows instead, with a note in the console; nothing is left empty
+- [ ] Watch the browser's task manager with the glass idle for a minute -> it uses little GPU; with the tab hidden it draws nothing
+
 ### Dashboard
 - [ ] Calendar tab shows Chronicle's calendar name, date (day, month, year) and time
 - [ ] Advance the date in Chronicle -> the tab shows the new date after the next refresh
@@ -844,7 +855,16 @@ Needs a synced calendar, the trackers setup above, a GM and a linked player (Mir
 - [ ] Click it -> a drawer opens beside the tools with Calendar, Tracker ribbon and Jot notes (the GM's has no Jot notes; with calendar sync off there is no Calendar tile). Click it again, the X, or press Escape -> it closes. Escape while typing in a chat box or the jot panel does not close it
 - [ ] Drag the Tracker ribbon tile onto the bottom left of the table -> the ribbon appears there, full size, and the tile shows a coloured left edge. The other browser is not changed
 - [ ] Drag Calendar to the top right -> the strip appears there; with the Sky Clock look, the globe goes to the top right corner. Drag Jot notes (Mira) to the middle -> the pen icon moves there
-- [ ] With the drawer open, each placed widget wears a small x; clicking it puts the widget away, and **Put on table** in the drawer brings it back where it was. Close the drawer -> the x marks go
+- [ ] Drag the drawer by its title bar -> it moves and stays on screen; close and reopen it, or reload -> it opens where you left it. A press on a tile's Put away or the X is still a click
+- [ ] Point at each widget in turn (calendar strip, Sky Clock, small globe, tracker ribbon, jot icon) -> round lock, shrink and x buttons fan out one after another on a short arc into the open table (the small globe and the jot icon have no shrink). Move the pointer onto a button -> the fan stays open. Move away -> it folds back in. Broken: a button off screen, or the fan closing as you reach for it
+- [ ] Drag the calendar strip to the far right edge and point at it -> the fan comes off its left end instead. Drag the ribbon to the top of the screen -> its fan points down; at the bottom it points up
+- [ ] Hover the calendar strip so it widens -> the fan stays on its right end and moves out with it, never jumping to the other end
+- [ ] Click the lock on each widget -> the button shows a closed lock, the grip goes, and dragging the widget does nothing (the Sky Clock still shakes in place). Click it again -> it drags again. Reload -> each lock is remembered for this person only
+- [ ] Click a widget's x -> it goes away and a notice (calendar) or the drawer's tile shows it is away; **Put on table** in the drawer brings it back where it was
+- [ ] Press Tab until a widget's button has focus -> its fan opens; Tab moves through lock, shrink and x; Enter on the lock keeps focus on the lock. Escape -> the fan closes
+- [ ] On a touch screen, tap a widget -> its fan opens (a tap on the calendar date or the jot icon still opens them as before); tap elsewhere -> it folds away
+- [ ] Motion set to Calm -> the buttons fade in at their places without travelling; Off -> they simply appear
+- [ ] With the drawer open there are no loose x marks over the table any more; each widget's x is on its own fan
 - [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
 - [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window
 - [ ] Mira drags the ribbon somewhere else (by its grip or from the drawer). The GM saves scene A again with a different spot -> Mira's ribbon stays where she put it; her calendar, which she never moved, follows the new default
@@ -893,6 +913,10 @@ Needs Chronicle's Cut scenes add-on on with one saved scene (Chronicle → the c
 - [ ] A player whose Foundry user is not matched to a Chronicle member sees the "hasn't matched your Foundry login" message; one who allows with a different Chronicle account sees the "isn't the one your GM matched" message
 - [ ] Jot notes is a round pen icon near the bottom right. Drag it quickly in circles -> it stays under the pointer with no trailing; release and reload -> it is where you left it. A plain click opens and closes the notes, and the icon is filled while they are open. Dragging the notes panel by its bar also keeps up with the pointer
 - [ ] Open a Chronicle-linked journal, then the Jot notes icon -> the jots follow the page in view; opening another linked journal moves them
+- [ ] As Mira, with no sheet open and no token selected, open Jot notes -> the bottom has a "Write a jot" line and under it "Jot on" and her hero's name, "· your hero". Select a synced creature's token -> the name changes to that creature, "· your selected token". Open a linked journal -> it changes to that page, "· the open sheet"; close it -> back to the token
+- [ ] Type a line and press Enter -> it appears in the list (under All my jots, "on <page>") and the line empties; in Chronicle, that page's Jot notes show it. With the This page tab open and the jot filed on another page, a message says where it went
+- [ ] Click the page name -> a small search opens above the line with Recent pages; type two letters, pick a page -> the name changes to it and the cursor is back in the line. Escape closes the search. Typing a single letter such as J in the line never triggers a Foundry shortcut
+- [ ] Give the scene a notes journal that is linked to a Chronicle page Mira can't see, with no token selected and no hero -> the line says "choose a page", and pressing Enter with words in it opens the search and keeps the words
 - [ ] Drag the Jot notes icon somewhere else -> it moves and stays closed or open as it was; a plain click still opens and closes it. Drag the open panel by the slim bar on its top edge -> it moves, even across the notebook window; the X closes it. Reload Foundry -> both are where you left them
 - [ ] Disconnect the player in Chronicle -> the frame shows "no longer accepts this connection" with a Connect button
 - [ ] The old "Chronicle Notes" journal folder, if the world had one, is moved into "Chronicle: removed" on the GM's world load and nothing in it is deleted
@@ -1017,3 +1041,11 @@ Details for Characters, Maps, Shops and Calendar are under their own sections.
 - [ ] Problems → Health → **Copy Diagnostic Bundle** puts a Markdown report (versions, connection health, sync state, field mapping, recent activity and errors) on the clipboard; it contains no API key
 - [ ] Clear log button resets the Overview's recent activity
 - [ ] Reconnect button (Overview, when disconnected) triggers manual WebSocket reconnection
+
+## Dice mat
+
+- [ ] Open the Dice mat from the scene controls: rows under the mat read Roll, Detail, Finish, Your tray, Others' dice. Press Flat paper: the mat turns to paper and Finish goes away
+- [ ] Pick d10 twice and + twice, press Roll: a "2d10 + 2" roll appears in chat in your roll mode; with the world connected and the roll public, its dice land on the mat in front of a tower at the bottom edge whose roof is your tag colour
+- [ ] As a player, set Your tray to Bowl, then roll publicly: on the GM's mat that player's seat shows a bowl rimmed in their colour. Turn Others' dice off: other people's seats and dice go away, yours stays
+- [ ] Click into the chat box and type "r": nothing rolls. Click a die button on the mat and press R: it rolls
+

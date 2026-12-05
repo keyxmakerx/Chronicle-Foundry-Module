@@ -95,6 +95,13 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
 ]);
 
 /**
+ * Types the module knows and deliberately does not use: dropped without the
+ * unknown-type warning, so each one is not a console line per event.
+ * @type {ReadonlySet<string>}
+ */
+const IGNORED_WS_TYPES = new Set(['page.changed']);
+
+/**
  * Check whether a WebSocket message type is in the allowlist.
  * @param {string} type
  * @returns {boolean}
@@ -1079,6 +1086,7 @@ export class ChronicleAPI {
       if (!current()) return;
       try {
         const msg = JSON.parse(event.data);
+        if (msg.type && IGNORED_WS_TYPES.has(msg.type)) return;
         if (!msg.type || !_isAllowedMessageType(msg.type)) {
           console.warn(`Chronicle: Ignoring unknown WebSocket message type: ${msg.type}`);
           return;
