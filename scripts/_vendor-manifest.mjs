@@ -29,7 +29,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "sky_moon.js": { engine: "sky", source: "static/js/widgets/sky_moon.js", digest: "2a530ca4278a" },
   "sky_pane.js": { engine: "sky", source: "static/js/widgets/sky_pane.js", digest: "e3ab11ccd3e8" },
   "sky_shaders.js": { engine: "sky", source: "static/js/widgets/sky_shaders.js", digest: "2e89e8d30253" },
-  "sky_world.js": { engine: "sky", source: "static/js/widgets/sky_world.js", digest: "07a69640716b" },
+  "sky_world.js": { engine: "sky", source: "static/js/widgets/sky_world.js", digest: "9efd84f66b4b" },
   "crafting_lib.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_lib.js", digest: "a676d711de88" },
   "crafting_tray.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_tray.js", digest: "0aa68e6e69e1" },
   "crafting_block.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_block.js", digest: "8b4806df733c" },
