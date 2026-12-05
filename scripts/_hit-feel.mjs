@@ -13,19 +13,35 @@
  * @param {object} options  the update's options (Draw Steel puts `ds` there)
  */
 export function damageFromUpdate(changed, options) {
+  const lost = staminaLost(changed, options);
+  return lost > 0 ? lost : 0;
+}
+
+/** The Stamina an actor update gave back (a heal), worked out the same way. */
+export function healFromUpdate(changed, options) {
+  const lost = staminaLost(changed, options);
+  return lost < 0 ? -lost : 0;
+}
+
+function staminaLost(changed, options) {
   const before = options?.ds?.previousStamina;
   const stamina = changed?.system?.stamina;
   if (!before || !stamina) return 0;
   const value = Number(stamina.value ?? before.value) || 0;
   const temp = Number(stamina.temporary ?? before.temporary) || 0;
-  const dealt = ((Number(before.value) || 0) - value) + ((Number(before.temporary) || 0) - temp);
-  return dealt > 0 ? dealt : 0;
+  return ((Number(before.value) || 0) - value) + ((Number(before.temporary) || 0) - temp);
 }
 
 /** The damage a minion squad update dealt, as Draw Steel reports it. */
 export function damageFromSquadUpdate(options) {
   const diff = Number(options?.ds?.staminaDiff) || 0;
   return diff > 0 ? diff : 0;
+}
+
+/** The Stamina a minion squad update gave back. */
+export function healFromSquadUpdate(options) {
+  const diff = Number(options?.ds?.staminaDiff) || 0;
+  return diff < 0 ? -diff : 0;
 }
 
 /**
@@ -87,6 +103,17 @@ export function hitPlan(motion) {
 }
 
 /**
+ * What a heal plays at a motion level: Full a green glow that rises off the
+ * token, Calm the glow held in place and faded, Off nothing. A heal never
+ * rocks the token: it is relief, not impact.
+ * @param {'full'|'calm'|'off'} motion
+ */
+export function healPlan(motion) {
+  if (motion === 'off') return null;
+  return { rise: motion !== 'calm' };
+}
+
+/**
  * Which way and how far the target rocks: away from the attacker, or
  * straight back (up the screen) when the attacker isn't on this scene.
  * @param {{x: number, y: number}|null} from  the attacker's centre
@@ -103,6 +130,9 @@ export function rockVector(from, to, distance) {
 
 /** The colour of each result, the same as the sheet's fills; a critical is gold. */
 export const HIT_COLOURS = { 1: '#c85a4f', 2: '#c9a04a', 3: '#5fae5a', critical: '#f0d9a8', none: '#ffffff' };
+
+/** A heal's green, the light green Draw Steel floats a heal's number in. */
+export const HEAL_COLOUR = '#90ee90';
 
 export function hitColour(strength) {
   if (strength?.critical) return HIT_COLOURS.critical;
