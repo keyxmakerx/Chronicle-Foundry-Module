@@ -88,6 +88,14 @@ test('Chronicle\'s own kinds keep their look: snow falls, ink rain is dark, witc
   if (ink.rain.length) assert.notDeepEqual(ink.rain[0].rgb, [214, 228, 242], 'ink rain keeps its own colour');
 });
 
+test('a sandstorm\'s banks are sand-coloured, and plain fog stays grey', () => {
+  const sand = edgePlan(recipe('sandstorm'), null, 'high');
+  assert.ok(sand.fog.length > 0);
+  const [r, g, b] = sand.fog[0].rgb;
+  assert.ok(r > b + 40 && g > b, `sand banks are warm: ${sand.fog[0].rgb}`);
+  assert.deepEqual(edgePlan(recipe('fog'), null, 'high').fog[0].rgb, [215, 220, 226]);
+});
+
 test('every built-in weather plans within range', () => {
   for (const id of Object.keys(L.PHYS)) {
     for (const q of ['high', 'medium', 'low', 'still']) {
