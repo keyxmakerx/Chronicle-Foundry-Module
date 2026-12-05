@@ -580,8 +580,23 @@ function onControlToken(token, controlled) {
   refreshJotTarget();
 }
 
-/** Tell the jot window what is in front of this player now. */
+let jotTargetQueued = false;
+
+/**
+ * Tell the jot window what is in front of this player now. Switching tokens
+ * releases one and controls the next in the same turn, so the answer is
+ * worked out once, after both.
+ */
 function refreshJotTarget() {
+  if (jotTargetQueued) return;
+  jotTargetQueued = true;
+  queueMicrotask(() => {
+    jotTargetQueued = false;
+    sendJotTarget();
+  });
+}
+
+function sendJotTarget() {
   if (!jotHost) return;
   const token = lastToken?.controlled ? lastToken : canvas?.tokens?.controlled?.at?.(-1);
   jotHost.setJotTarget(jotTarget({
