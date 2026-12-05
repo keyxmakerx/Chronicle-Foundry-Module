@@ -118,3 +118,14 @@ test('vendored files match Chronicle (needs CHRONICLE_DIR)', { skip: !rolls && '
       `vendor/chronicle/${f} differs from Chronicle's; copy it again from internal/plugins/rolls/static/js/`);
   }
 });
+
+test('the window shows the three choices and saves them to the same client settings', () => {
+  const src = read('scripts/dice-mat.mjs');
+  assert.match(src, /this\._host\.replaceChildren\(body, this\._choicesRow\(c\)\)/);
+  assert.match(src, /game\.settings\.set\(MODULE_ID, setting, value\)/);
+  assert.match(src, /finish\.hidden = c\.level !== 'detailed'/);
+  assert.match(src, /this\._paintChoices\(this\._host\?\.querySelector\('\.cs-mat-set'\), c\)/);
+  const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
+  for (const k of ['Level', 'Finish', 'OthersShort']) assert.ok(lang.Choice[k], k);
+  assert.ok(lang.On && lang.Off);
+});

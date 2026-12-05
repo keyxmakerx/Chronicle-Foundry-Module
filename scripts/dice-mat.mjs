@@ -111,8 +111,8 @@ class DiceMatWindow extends ApplicationV2 {
     const tray = await load();
     if (!this._host?.isConnected) return;
     const body = document.createElement('div');
-    this._host.replaceChildren(body);
     const c = choices();
+    this._host.replaceChildren(body, this._choicesRow(c));
     const style = () => getComputedStyle(this._host);
     this._tray = tray.mount(body, {
       own: false, level: c.level, finish: c.finish, others: c.others,
@@ -128,6 +128,59 @@ class DiceMatWindow extends ApplicationV2 {
     for (const v of recent) this._tray.roll(v);
   }
 
+  /**
+   * The person's choices on the window itself, as Chronicle's Dice tray card
+   * shows them. Each press saves the same client setting Configure Settings
+   * shows, whose onChange redraws the mat, so the two places never disagree.
+   */
+  _choicesRow(c) {
+    const row = document.createElement('div');
+    row.className = 'cs-mat-set';
+    const groups = [
+      ['level', SETTINGS.level, 'Level', MAT_LEVELS.map((v) => [v, t(`Level.${v}`)])],
+      ['finish', SETTINGS.finish, 'Finish', MAT_FINISHES.map((v) => [v, t(`Finish.${v}`)])],
+      ['others', SETTINGS.others, 'OthersShort', [[true, t('On')], [false, t('Off')]]],
+    ];
+    for (const [key, setting, label, opts] of groups) {
+      const line = document.createElement('div');
+      line.className = 'cs-mat-set-row';
+      line.dataset.matRow = key;
+      const name = document.createElement('span');
+      name.className = 'cs-mat-lbl';
+      name.id = `cs-mat-l-${key}`;
+      name.textContent = t(`Choice.${label}`);
+      const seg = document.createElement('span');
+      seg.className = 'cs-mat-seg';
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-labelledby', name.id);
+      for (const [value, text] of opts) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text;
+        b.dataset.matKey = key;
+        b.dataset.matValue = String(value);
+        b.addEventListener('click', () => {
+          game.settings.set(MODULE_ID, setting, value).catch((err) => log.warn('Could not save a dice mat choice', err));
+        });
+        seg.append(b);
+      }
+      line.append(name, seg);
+      row.append(line);
+    }
+    this._paintChoices(row, c);
+    return row;
+  }
+
+  _paintChoices(row, c) {
+    if (!row) return;
+    for (const b of row.querySelectorAll('[data-mat-key]')) {
+      b.setAttribute('aria-pressed', String(String(c[b.dataset.matKey]) === b.dataset.matValue));
+    }
+    // Finish only changes the Detailed mat, as on Chronicle's card.
+    const finish = row.querySelector('[data-mat-row="finish"]');
+    if (finish) finish.hidden = c.level !== 'detailed';
+  }
+
   show(view) { this._tray?.roll(view); }
 
   applyChoices() {
@@ -136,6 +189,7 @@ class DiceMatWindow extends ApplicationV2 {
     this._tray.setLevel(c.level);
     this._tray.setFinish(c.finish);
     this._tray.setOthers(c.others);
+    this._paintChoices(this._host?.querySelector('.cs-mat-set'), c);
   }
 
   async close(options) {

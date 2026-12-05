@@ -1894,7 +1894,14 @@
       "Others": {
         "Name": "Show other people's dice on the mat",
         "Hint": "Turn off to see only your own rolls on the mat."
-      }
+      },
+      "Choice": {
+        "Level": "Detail",
+        "Finish": "Finish",
+        "OthersShort": "Others' dice"
+      },
+      "On": "On",
+      "Off": "Off"
     },
     "DiceTray": {
       "Open": "Roll dice",

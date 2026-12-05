@@ -36,3 +36,19 @@
 .dtr-fd text { font: 600 17px system-ui, sans-serif; fill: var(--td-ink); text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
 
 .dtr-result { margin: 0; min-height: 1.25rem; font-size: 0.8125rem; color: var(--cs-text-2); font-variant-numeric: tabular-nums; }
+
+/* The person's choices under the mat, as on Chronicle's Dice tray card: a
+   label in small capitals and one segmented value picker per choice. */
+.cs-mat-set { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--cs-line); }
+.cs-mat-set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.cs-mat-set-row[hidden] { display: none; }
+.cs-mat-lbl { min-width: 6.5rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cs-text-muted); }
+.cs-mat-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--cs-line); border-radius: 8px; overflow: hidden; background: var(--cs-surface); }
+.chronicle-dice-mat .cs-mat-seg button {
+  width: auto; min-height: 30px; margin: 0; padding: 0 10px; border: 0; border-radius: 0; box-shadow: none;
+  background: transparent; color: var(--cs-text); font-size: 0.8125rem; line-height: 1; cursor: pointer;
+}
+.chronicle-dice-mat .cs-mat-seg button + button { border-left: 1px solid var(--cs-line); }
+.chronicle-dice-mat .cs-mat-seg button:hover { background: var(--cs-surface-2); }
+.chronicle-dice-mat .cs-mat-seg button[aria-pressed="true"] { background: var(--cs-accent-soft); color: var(--cs-accent-strong); font-weight: 600; }
+.chronicle-dice-mat .cs-mat-seg button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: -2px; }
