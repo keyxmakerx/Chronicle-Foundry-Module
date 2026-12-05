@@ -96,6 +96,7 @@ export function skyCalendar(view) {
     leap_year_every: cal.leap_year_every,
     leap_year_offset: cal.leap_year_offset,
     months: cal.months,
+    sun: cal.sun,
     moons: Array.isArray(view.skyMoons) ? view.skyMoons : (cal.moons || []),
     current_year: d.year,
     current_month: d.month,
