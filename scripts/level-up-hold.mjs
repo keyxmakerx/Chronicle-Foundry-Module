@@ -108,7 +108,7 @@ export class LevelUpHoldSync {
  * @param {string} characterId
  * @param {{takeover?: boolean, isOpen: () => boolean, onLost: () => void}} opts
  */
-export async function takeHold(characterId, { takeover = false, isOpen, onLost }) {
+export async function takeHold(characterId, { takeover = false, isOpen, onLost, onStop = null }) {
   const first = holdOutcome(await holdRequest({ action: 'take', characterId, takeover }));
   if (first === 'other') {
     // The GM is asked whether to take over; a player is told to wait.
@@ -131,6 +131,7 @@ export async function takeHold(characterId, { takeover = false, isOpen, onLost }
     if (done) return;
     done = true;
     clearInterval(timer);
+    onStop?.();
     await holdRequest({ action: 'release', characterId });
   };
   const timer = setInterval(async () => {
@@ -143,6 +144,7 @@ export async function takeHold(characterId, { takeover = false, isOpen, onLost }
     if (out === 'other' || out === 'refused') {
       done = true;
       clearInterval(timer);
+      onStop?.();
       onLost();
     }
   }, HEARTBEAT_MS);

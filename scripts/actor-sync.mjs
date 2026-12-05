@@ -59,7 +59,7 @@ import { heroChoice, heroPictureIds, heroPicturePlan, HERO_PICTURES_FLAG } from 
 import { TOKEN_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
-import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged } from './_finish-hero.mjs';
+import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
@@ -1591,7 +1591,10 @@ export class ActorSync {
    */
   _withoutClearedPicks(actor, fields) {
     return withoutClearedPicks({
-      fields,
+      fields: withoutPendingClassChange({
+        fields, fieldDefs: this._adapter?.fieldDefs, change: actor.getFlag?.(FLAG_SCOPE, CLASS_CHANGE_FLAG) ?? null,
+        items: actor.items?.contents ?? Array.from(actor.items ?? []),
+      }),
       fieldDefs: this._adapter?.identityFields ?? [],
       items: actor.items?.contents ?? Array.from(actor.items ?? []),
       cleared: actor.getFlag?.(FLAG_SCOPE, IDENTITY_CLEARED_FLAG) ?? null,
