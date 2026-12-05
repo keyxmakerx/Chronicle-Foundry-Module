@@ -12,7 +12,7 @@
  * loop already lives there as the page's own token_loop.
  */
 
-import { isStockPicture } from './_creature-pictures.mjs';
+import { isStockPicture, TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
 import { HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 
@@ -27,6 +27,18 @@ export function changesPictures(change) {
 /** A WebM path: a moving token or some other video, never a picture to send. */
 export function isMovingToken(path) {
   return /\.webm(?:[?#]|$)/i.test(String(path ?? ''));
+}
+
+/**
+ * The fields a hand-set token is sent as. A token chosen in Foundry is a still,
+ * so a page set to Moving (the flag holds a loop, or the page says so) is set
+ * back to Still in the same write; otherwise the next pull would put the loop
+ * back over the GM's choice.
+ * @param {{id: string, applied: object|null, current: object|null}} p
+ */
+export function tokenPushFields({ id, applied, current }) {
+  const moving = !!applied?.loop || current?.[MOTION_FIELD] === 'moving';
+  return { [TOKEN_FIELD]: id, ...(moving ? { [MOTION_FIELD]: 'still' } : {}) };
 }
 
 /** Picture types Chronicle keeps as media; an SVG can carry script. */

@@ -24,7 +24,10 @@ export const LOOP_FIELD = 'token_loop';
 export const MOTION_FIELD = 'token_motion';
 export const FRAMED_FIELD = 'framed_image';
 export const GENERIC_TOKEN = 'modules/chronicle-sync/assets/generic-monster-token.svg';
-/** Actor flag: the picture choice last applied, `{ img, token }`. */
+/**
+ * Actor flag: the picture choice last applied, `{ img, token }`, with the
+ * world paths sync set (`imgPath`, `tokenPath`) so a GM's own pick is told apart.
+ */
 export const PICTURES_FLAG = 'creaturePictures';
 const GENERIC = 'generic';
 
@@ -92,6 +95,30 @@ export function noteFramed(choice, local, done) {
   }
 }
 
+/**
+ * The token-document ids to repaint after sync changes an actor's token
+ * picture: placed tokens still showing the path sync last applied. A token
+ * whose picture is anything else is a GM's own choice and is left alone.
+ * @param {{appliedPath?: string, newPath?: string, tokens: Array<{id: string, src?: string}>}} p
+ */
+export function placedRepaintIds({ appliedPath, newPath, tokens }) {
+  if (!appliedPath || !newPath || appliedPath === newPath) return [];
+  return (tokens || []).filter((t) => t.src === appliedPath).map((t) => t.id);
+}
+
+/**
+ * The copy of the page's framed picture that hover art may use: only while the
+ * actor's portrait is still the file sync applied, so a GM's own portrait wins.
+ * @param {string} actorImg
+ * @param {...object} flags - the pictures flags (creature, hero) to look in
+ */
+export function framedPathFor(actorImg, ...flags) {
+  for (const f of flags) {
+    if (f?.framedPath && f.imgPath && f.imgPath === actorImg) return f.framedPath;
+  }
+  return '';
+}
+
 /** Whether two flag records differ in any key, absent keys counting. */
 export function flagChanged(done, applied) {
   const keys = new Set([...Object.keys(done), ...Object.keys(applied || {})]);
@@ -128,7 +155,7 @@ export function picturePlan({ choice, local, applied, current }) {
       : !applied?.[role] && current && !isStockPicture(current[role]);
     if (hand) {
       done[role] = choice[role];
-      if (role === 'token') { delete done.loop; delete done.tokenPath; }
+      if (role === 'token') { delete done.loop; delete done.tokenPath; } else done.imgPath = '';
       continue;
     }
     const p = onLoop ? loopPath : path(choice[role]);
@@ -136,7 +163,10 @@ export function picturePlan({ choice, local, applied, current }) {
     changes[target] = p;
     done[role] = choice[role];
     if (role === 'token') {
-      if (onLoop) { done.loop = choice.loop; done.tokenPath = p; } else { delete done.loop; delete done.tokenPath; }
+      done.tokenPath = p;
+      if (onLoop) done.loop = choice.loop; else delete done.loop;
+    } else {
+      done.imgPath = p;
     }
   }
   noteFramed(choice, local, done);

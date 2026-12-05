@@ -11,9 +11,9 @@ import assert from 'node:assert/strict';
 
 import './_journal-test-env.mjs';
 
-const { pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } = await import('../scripts/_creature-pictures.mjs');
+const { placedRepaintIds, framedPathFor, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } = await import('../scripts/_creature-pictures.mjs');
 const { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG } = await import('../scripts/_hero-pictures.mjs');
-const { picturesToPush, sentFlag } = await import('../scripts/_hero-picture-push.mjs');
+const { picturesToPush, sentFlag, tokenPushFields } = await import('../scripts/_hero-picture-push.mjs');
 const { formEntity } = await import('../scripts/_creature-forms.mjs');
 const { tokenArt, hoverArtFor } = await import('../scripts/_hover-art.mjs');
 const { isChronicleLoopUrl } = await import('../scripts/_url-validation.mjs');
@@ -55,14 +55,14 @@ test('creature: a copied loop becomes the token; the still stays the fallback re
   const ch = picturePlan({ choice, local: all, applied: null, current: null });
   assert.equal(ch[TOKEN], PL);
   assert.equal(ch.img, PA);
-  assert.deepEqual(ch[CFLAG], { img: A, token: T, loop: L, tokenPath: PL });
+  assert.deepEqual(ch[CFLAG], { img: A, token: T, loop: L, tokenPath: PL, imgPath: PA });
 });
 
 test('creature: a loop that fails to copy leaves the still, then the loop lands on a later pull', () => {
   const choice = pictureChoice(page({ token_motion: 'moving', token_loop: L }));
   const first = picturePlan({ choice, local: noLoop, applied: null, current: null });
   assert.equal(first[TOKEN], PT);
-  assert.deepEqual(first[CFLAG], { img: A, token: T });
+  assert.deepEqual(first[CFLAG], { img: A, token: T, imgPath: PA, tokenPath: PT });
   assert.ok(!pictureUpToDate(first[CFLAG], choice), 'retried while the loop is missing');
   const again = picturePlan({ choice, local: noLoop, applied: first[CFLAG], current: { img: PA, token: PT } });
   assert.deepEqual(again, {}, 'no churn while it keeps failing');
@@ -81,7 +81,7 @@ test('creature: Still puts the still back; a token the GM swapped by hand stays'
   const still = pictureChoice(page({ token_motion: 'still', token_loop: L }));
   const back = picturePlan({ choice: still, local: noLoop, applied, current: { img: PA, token: PL } });
   assert.equal(back[TOKEN], PT);
-  assert.deepEqual(back[CFLAG], { img: A, token: T });
+  assert.deepEqual(back[CFLAG], { img: A, token: T, tokenPath: PT });
   const hand = picturePlan({ choice: still, local: noLoop, applied, current: { img: PA, token: 'worlds/w1/mine.png' } });
   assert.equal(hand[TOKEN], undefined, 'hand-swapped token is kept');
   assert.deepEqual(hand[CFLAG], { img: A, token: T }, 'and the choice is noted so it is not retried');
@@ -174,6 +174,14 @@ test('the loop link must be Chronicle\'s loop route for that id', () => {
   assert.ok(isChronicleLoopUrl(good, `${API}/`, L.toUpperCase()));
   assert.ok(isChronicleLoopUrl(`${API}:8443/media/loops/${L}`, API, L), 'port may differ, as for pictures');
   assert.ok(isChronicleLoopUrl(`${API}/chron/media/loops/${L}`, `${API}/chron`, L), 'apiUrl path prefix');
+  assert.equal(isChronicleLoopUrl(good, API, L), good, 'returns the string to fetch');
+  assert.equal(isChronicleLoopUrl(`${API}/chron/media/loops/${L}`, `${API}/chron/`, L), `${API}/chron/media/loops/${L}`);
+  // A malformed scheme-only link resolves to Chronicle's origin, never the page's own.
+  assert.equal(isChronicleLoopUrl(`http:/media/loops/${L}`, 'http://chronicle.example', L), `http://chronicle.example/media/loops/${L}`);
+  assert.equal(isChronicleLoopUrl(`https:/media/loops/${L}`, API, L), `${API}/media/loops/${L}`);
+  assert.equal(isChronicleLoopUrl(`https:media/loops/${L}`, API, L), `${API}/media/loops/${L}`);
+  assert.equal(isChronicleLoopUrl(`http:media/loops/${L}`, API, L), '', 'a scheme that differs from apiUrl is refused');
+  assert.equal(isChronicleLoopUrl(`http:/media/loops/${L}`, API, L), '', 'a scheme that differs from apiUrl is refused');
   const bad = [
     `https://evil.example/media/loops/${L}`,
     `http://chronicle.example/media/loops/${L}`,
@@ -264,5 +272,97 @@ test('store: every kind of wrong loop is refused and nothing is stored', async (
     const got = await store.ensure([], { loops: [L] });
     assert.equal(got.has(L), false, name);
     assert.equal(calls.upload.length, 0, name);
+  }
+});
+
+// --- hand-set token on a Moving hero, placed tokens, hover art, refusals -------
+
+test('push then pull: a hand-set token on a Moving hero stays on the next pull', () => {
+  const moving = page({ token_motion: 'moving', token_loop: L });
+  const first = heroPicturePlan({ choice: heroChoice(moving), local: all, applied: null, current: null });
+  const applied = first[HFLAG];
+  const mine = `${dir}/mine.png`;
+  const M = '77777777-6666-4555-8444-333333333333';
+  const wanted = picturesToPush({ img: PA, token: mine, applied });
+  assert.deepEqual(wanted.map((w) => w.role), ['token']);
+
+  // Chronicle's page as the module read it: Moving. The flag also says Moving.
+  const sent = tokenPushFields({ id: M, applied, current: moving.fields_data });
+  assert.deepEqual(sent, { token_image: M, token_motion: 'still' });
+  const flag = sentFlag(applied, 'token', M, mine)[HFLAG];
+  const afterPush = { image_path: A, fields_data: { ...moving.fields_data, ...sent } };
+  const pull = heroPicturePlan({
+    choice: heroChoice(afterPush), local: new Map([[A, PA], [M, mine], [L, PL]]), applied: flag, current: { img: PA, token: mine },
+  });
+  assert.equal(pull[TOKEN], undefined, 'the hand-set token is not replaced by the loop');
+
+  // The flag lost its loop (a hand-set pull noted it) but the page still says Moving.
+  const lost = { ...applied }; delete lost.loop;
+  assert.equal(tokenPushFields({ id: M, applied: lost, current: moving.fields_data }).token_motion, 'still');
+  // A Still hero sends only the token.
+  assert.deepEqual(tokenPushFields({ id: M, applied: { img: A, token: T }, current: page({}).fields_data }), { token_image: M });
+  assert.deepEqual(tokenPushFields({ id: M, applied: null, current: undefined }), { token_image: M });
+});
+
+test('placed tokens repaint only where they wear the path sync last applied', () => {
+  const tokens = [{ id: 'a', src: PL }, { id: 'b', src: 'worlds/w1/mine.png' }, { id: 'c', src: PL }, { id: 'd' }];
+  assert.deepEqual(placedRepaintIds({ appliedPath: PL, newPath: PT, tokens }), ['a', 'c']);
+  assert.deepEqual(placedRepaintIds({ appliedPath: PT, newPath: PL, tokens: [{ id: 'x', src: PT }] }), ['x']);
+  assert.deepEqual(placedRepaintIds({ appliedPath: PL, newPath: PL, tokens }), [], 'no change');
+  assert.deepEqual(placedRepaintIds({ appliedPath: '', newPath: PT, tokens }), [], 'nothing recorded: a GM choice cannot be told apart');
+  assert.deepEqual(placedRepaintIds({ appliedPath: PL, newPath: '', tokens }), []);
+  assert.deepEqual(placedRepaintIds({ appliedPath: PL, newPath: PT, tokens: [] }), []);
+  // Switching back to Still, as the plan does it: the path the plan replaces is the recorded one.
+  const applied = { img: A, token: T, loop: L, tokenPath: PL, imgPath: PA };
+  const back = picturePlan({ choice: pictureChoice(page({ token_motion: 'still', token_loop: L })), local: noLoop, applied, current: { img: PA, token: PL } });
+  assert.deepEqual(placedRepaintIds({ appliedPath: applied.tokenPath, newPath: back[TOKEN], tokens }), ['a', 'c']);
+  // A hand-set prototype means no change to the prototype, so nothing to repaint.
+  const hand = picturePlan({ choice: pictureChoice(page({ token_motion: 'still', token_loop: L })), local: noLoop, applied, current: { img: PA, token: 'worlds/w1/mine.png' } });
+  assert.deepEqual(placedRepaintIds({ appliedPath: applied.tokenPath, newPath: hand[TOKEN], tokens }), []);
+  // Heroes record the same path.
+  const hApplied = first_hero();
+  function first_hero() { return heroPicturePlan({ choice: heroChoice(page({ token_motion: 'moving', token_loop: L })), local: all, applied: null, current: null })[HFLAG]; }
+  const hBack = heroPicturePlan({ choice: heroChoice(page({})), local: noLoop, applied: hApplied, current: { img: PA, token: PL } });
+  assert.deepEqual(placedRepaintIds({ appliedPath: hApplied.tokenPath, newPath: hBack[TOKEN], tokens }), ['a', 'c']);
+});
+
+test('hover art uses the framed copy only while the portrait is the file sync applied', () => {
+  const flag = { framedPath: PF, imgPath: PA };
+  assert.equal(framedPathFor(PA, flag), PF);
+  assert.equal(framedPathFor('worlds/w1/my-portrait.png', flag), '', 'a GM portrait wins');
+  assert.equal(framedPathFor(PA, { framedPath: PF }), '', 'no recorded portrait path');
+  assert.equal(framedPathFor(PA, { framedPath: PF, imgPath: '' }), '', 'hand-set portrait noted');
+  assert.equal(framedPathFor(PA, undefined, flag), PF, 'hero flag');
+  const ch = picturePlan({ choice: pictureChoice(page({ framed_image: F })), local: all, applied: null, current: null });
+  assert.equal(framedPathFor(PA, ch[CFLAG]), PF, 'the creature plan records imgPath');
+  const handImg = picturePlan({ choice: pictureChoice(page({ framed_image: F })), local: all, applied: null, current: { img: 'worlds/w1/mine.png', token: PT } });
+  assert.equal(framedPathFor('worlds/w1/mine.png', handImg[CFLAG]), '', 'an existing GM portrait is never the framed one');
+});
+
+test('store: a refused loop is not fetched again; a transient failure is retried', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const bad = world({ meta: { ...goodMeta, mime_type: 'image/png' }, body: goodBody() });
+  await bad.store.ensure([], { loops: [L] });
+  const metaCalls = [];
+  bad.store._api.get = async (p) => { metaCalls.push(p); return { ...goodMeta, mime_type: 'image/png' }; };
+  await bad.store.ensure([], { loops: [L] });
+  assert.equal(metaCalls.length, 0, 'not looked at again');
+  const wrongBytes = world({ meta: goodMeta, body: new Uint8Array([1, 2, 3, 4, 5]) });
+  await wrongBytes.store.ensure([], { loops: [L] });
+  await wrongBytes.store.ensure([], { loops: [L] });
+  assert.equal(wrongBytes.calls.fetch.length, 1, 'refused bytes are not downloaded again');
+  const down = world({ meta: goodMeta, body: goodBody(), ok: false });
+  await down.store.ensure([], { loops: [L] });
+  await down.store.ensure([], { loops: [L] });
+  assert.equal(down.calls.fetch.length, 2, 'a route that was down is retried');
+});
+
+test('store: a scheme-only link is fetched from Chronicle or refused, never from Foundry', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  for (const url of [`http:/media/loops/${L}`, `http:media/loops/${L}`, `https:/media/loops/${L}`, `https:media/loops/${L}`]) {
+    const { store, calls } = world({ meta: { ...goodMeta, url }, body: goodBody() });
+    const got = await store.ensure([], { loops: [L] });
+    for (const c of calls.fetch) assert.ok(c.url.startsWith(`${API}/`), `${url} fetched ${c.url}`);
+    assert.equal(got.has(L), calls.fetch.length > 0, url);
   }
 });

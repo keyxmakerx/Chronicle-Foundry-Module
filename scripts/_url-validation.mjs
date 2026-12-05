@@ -59,21 +59,24 @@ const LOOP_PATH_RE = /^\/media\/loops\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
  * @param {string} url - Absolute, or a path relative to `apiUrl`.
  * @param {string} apiUrl - The configured Chronicle apiUrl setting.
  * @param {string} id - The media id the loop must be for.
- * @returns {boolean} fail-closed on any parse failure or mismatch.
+ * @returns {string} the absolute URL resolved against `apiUrl`, which is the
+ *   one string to fetch (a malformed link like `http:/media/...` is resolved
+ *   here, not by the browser against Foundry's own origin); '' on any parse
+ *   failure or mismatch.
  */
 export function isChronicleLoopUrl(url, apiUrl, id) {
-  if (typeof url !== 'string' || !url || typeof apiUrl !== 'string' || !apiUrl) return false;
+  if (typeof url !== 'string' || !url || typeof apiUrl !== 'string' || !apiUrl) return '';
   let target, base;
   try {
     base = new URL(apiUrl);
     target = new URL(url, `${base.origin}${base.pathname.replace(/\/+$/, '')}/`);
   } catch {
-    return false;
+    return '';
   }
-  if (target.protocol !== base.protocol || target.hostname !== base.hostname) return false;
-  if (target.username || target.password) return false;
+  if (target.protocol !== base.protocol || target.hostname !== base.hostname) return '';
+  if (target.username || target.password) return '';
   const prefix = base.pathname.replace(/\/+$/, '');
   const path = target.pathname.startsWith(`${prefix}/`) ? target.pathname.slice(prefix.length) : '';
   const m = LOOP_PATH_RE.exec(path);
-  return !!m && m[1].toLowerCase() === String(id).toLowerCase();
+  return m && m[1].toLowerCase() === String(id).toLowerCase() ? target.href : '';
 }

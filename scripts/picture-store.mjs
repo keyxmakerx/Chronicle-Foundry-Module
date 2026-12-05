@@ -57,6 +57,8 @@ export class PictureStore {
     this._known = null;
     /** @type {Map<string, Promise<string>>} */
     this._inFlight = new Map();
+    /** Moving-token ids refused this session. */
+    this._refused = new Set();
     /** @type {Map<string, {url: string, at: number}>} */
     this._signed = new Map();
     this._dirReady = null;
@@ -134,6 +136,7 @@ export class PictureStore {
   _ensureOne(id, loop = false) {
     const known = this._known?.get(id);
     if (known) return Promise.resolve(known);
+    if (loop && this._refused.has(id)) return Promise.resolve('');
     if (!this._inFlight.has(id)) {
       const p = (loop ? this._copyLoop(id) : this._copy(id))
         .catch((err) => {
@@ -178,7 +181,10 @@ export class PictureStore {
    * @private
    */
   async _copyLoop(id) {
-    const refuse = (why) => {
+    // A refusal is remembered for the session so the file isn't fetched again
+    // every pull; "Chronicle did not serve it" is not one, it may be transient.
+    const refuse = (why, transient = false) => {
+      if (!transient) this._refused.add(id);
       console.warn(`Chronicle: not copying moving token ${id}: ${why}`);
       return '';
     };
@@ -186,12 +192,14 @@ export class PictureStore {
     if (!loopMetaOk(meta)) return refuse('Chronicle does not describe it as a WebM token loop within the size limit');
     const apiUrl = getSetting('apiUrl');
     const link = String(meta?.url || '');
-    const absolute = /^https?:/i.test(link)
+    const joined = /^https?:/i.test(link)
       ? link
       : (apiUrl ? `${String(apiUrl).replace(/\/+$/, '')}${link.startsWith('/') ? '' : '/'}${link}` : '');
-    if (!isChronicleLoopUrl(absolute, apiUrl, id)) return refuse('its link is not Chronicle\'s loop route');
+    // Fetch exactly the string the check resolved, never the raw link.
+    const absolute = isChronicleLoopUrl(joined, apiUrl, id);
+    if (!absolute) return refuse('its link is not Chronicle\'s loop route');
     const res = await this._fetch(absolute, { credentials: 'omit', redirect: 'error' });
-    if (!res?.ok) return refuse('Chronicle did not serve it');
+    if (!res?.ok) return refuse('Chronicle did not serve it', true);
     const headers = { contentType: res.headers?.get?.('content-type') ?? '', contentLength: res.headers?.get?.('content-length') ?? null };
     if (!loopHeadersOk(headers)) return refuse(`unexpected type or size (${headers.contentType || 'no type'})`);
     const bytes = new Uint8Array(await res.arrayBuffer());

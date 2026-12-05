@@ -36,6 +36,7 @@ import { playsFoundry, unwrapMatches } from './_creature-matches.mjs';
 import { sameValue } from './_actor-apply-plan.mjs';
 import { log } from './logger.mjs';
 import { PictureStore } from './picture-store.mjs';
+import { repaintPlacedTokens } from './placed-tokens.mjs';
 import { GENERIC_TOKEN, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
 import {
   ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, planAbilityItems,
@@ -402,7 +403,9 @@ export class CreatureSync {
       const changes = planCreatureApply({ update: { ...edited, ...update }, actor });
       Object.assign(changes, await this._picturePlan(entity, actor));
       if (entity.updated_at) changes[`flags.${FLAG_SCOPE}.${VERSION_FLAG}`] = version;
+      const wore = actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.tokenPath;
       if (Object.keys(changes).length) await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+      await repaintPlacedTokens(actor, wore, changes);
       if (abilities && actor.getFlag(FLAG_SCOPE, ABILITIES_FLAG) !== abilities) await this._applyAbilities(actor, entity, abilities);
       return true;
     } catch (err) {

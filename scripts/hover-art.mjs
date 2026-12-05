@@ -12,7 +12,7 @@
 
 import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
 import { HOVER_ART_FLAG, HOVER_DELAY_MS, hoverArtFor, previewPlace, tokenArt } from './_hover-art.mjs';
-import { PICTURES_FLAG } from './_creature-pictures.mjs';
+import { PICTURES_FLAG, framedPathFor } from './_creature-pictures.mjs';
 import { HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
 import { npcHoverCard } from './_npc-hover.mjs';
 import { VILLAIN_FLAG, hasStatBlock, villainKey, villainMarks } from './_npc-looks.mjs';
@@ -63,11 +63,13 @@ export function registerHoverArt() {
   window.addEventListener('blur', hidePreview);
 }
 
-/** The copy of the page's framed picture that sync recorded on the actor. */
+/** The copy of the page's framed picture, while the actor's portrait is still sync's own. */
 function _framedFor(actor) {
-  return actor?.getFlag?.(FLAG_SCOPE, PICTURES_FLAG)?.framedPath
-    || actor?.getFlag?.(FLAG_SCOPE, HERO_PICTURES_FLAG)?.framedPath
-    || '';
+  return framedPathFor(
+    actor?.img,
+    actor?.getFlag?.(FLAG_SCOPE, PICTURES_FLAG),
+    actor?.getFlag?.(FLAG_SCOPE, HERO_PICTURES_FLAG),
+  );
 }
 
 function _artFor(token) {
