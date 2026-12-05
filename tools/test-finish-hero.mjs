@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classPick, pickToFinish, pickChanged, offersCard, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses } from '../scripts/_finish-hero.mjs';
+import { classPick, pickToFinish, pickChanged, offersCard, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, pendingSubclassesToKeep, readClassPickFlag, readClassChangeFlag, readSubclassPickFlag } from '../scripts/_finish-hero.mjs';
 
 const DS = [
   { key: 'class', type: 'string', foundry_collection: 'items', foundry_item_type: ['class'], foundry_item_single: true },
@@ -134,16 +134,39 @@ const JOINED = [{ key: 'subclass', type: 'string', foundry_collection: 'items', 
 const halfBuilt = [{ type: 'class', name: 'Conduit' }, { type: 'subclass', name: 'Life' }];
 
 test('a push from a sheet holding one of two picked domains keeps the other', () => {
-  const out = keepPendingSubclasses({ fields: { subclass: 'Life', stamina_current: 9 }, fieldDefs: JOINED, items: halfBuilt, pending: ['War'] });
+  const out = keepPendingSubclasses({ fields: { subclass: 'Life', stamina_current: 9 }, fieldDefs: JOINED, items: halfBuilt, pending: ['War'], chronicle: ['Life', 'War'] });
   assert.deepEqual(out, { subclass: 'Life, War', stamina_current: 9 });
+});
+
+test('only a name Chronicle\'s page holds goes back; the rest of the flag is a player\'s to write', () => {
+  const fields = { subclass: 'Life' };
+  const p = { fields, fieldDefs: JOINED, items: halfBuilt };
+  assert.deepEqual(keepPendingSubclasses({ ...p, pending: ['War', 'Forged'], chronicle: ['Life', 'War'] }), { subclass: 'Life, War' });
+  assert.equal(keepPendingSubclasses({ ...p, pending: ['Forged'], chronicle: ['Life', 'War'] }), fields);
+  assert.equal(keepPendingSubclasses({ ...p, pending: ['War'], chronicle: null }), fields, 'no page read: nothing kept');
+  assert.equal(keepPendingSubclasses({ ...p, pending: ['War'], chronicle: ['Life'] }), fields, 'Chronicle dropped it since');
+  assert.deepEqual(keepPendingSubclasses({ ...p, pending: ['war'], chronicle: ['Life', 'War'] }), { subclass: 'Life, war' }, 'case is ignored');
+});
+
+test('a written subclass flag yields only plain names, and never throws', () => {
+  assert.deepEqual(readSubclassPickFlag(['War', '  Sun ', '', '   ', 7, null, {}, ['x'], 'A, B']), ['War', 'Sun']);
+  assert.equal(readSubclassPickFlag('War'), null);
+  assert.equal(readSubclassPickFlag({ 0: 'War', length: 1 }), null);
+  assert.equal(readSubclassPickFlag([7, {}]), null);
+  assert.equal(readSubclassPickFlag(null), null);
+  const p = { fields: { subclass: 'Life' }, fieldDefs: JOINED, items: halfBuilt, chronicle: ['Life', 'War', 'A', 'B'] };
+  assert.deepEqual(keepPendingSubclasses({ ...p, pending: [{ toLowerCase: 1 }, 7, 'A, B', 'War'] }), { subclass: 'Life, War' });
+  assert.equal(keepPendingSubclasses({ ...p, pending: 'War' }), p.fields);
+  assert.deepEqual(pendingSubclassesToKeep({ ...p, pending: ['War', 'Life'] }), ['War']);
+  assert.equal(pendingSubclassesToKeep({ ...p, pending: ['Life'] }), null);
 });
 
 test('a domain the sheet now holds, or a deleted one, is not added back', () => {
   const both = [...halfBuilt, { type: 'subclass', name: 'War' }];
   const fields = { subclass: 'Life, War' };
-  assert.equal(keepPendingSubclasses({ fields, fieldDefs: JOINED, items: both, pending: ['War'] }), fields, 'flag not yet cleared');
+  assert.equal(keepPendingSubclasses({ fields, fieldDefs: JOINED, items: both, pending: ['War'], chronicle: ['Life', 'War'] }), fields, 'flag not yet cleared');
   const narrowed = { subclass: 'Life' };
-  assert.equal(keepPendingSubclasses({ fields: narrowed, fieldDefs: JOINED, items: halfBuilt, pending: ['War'], deleted: true }), narrowed);
+  assert.equal(keepPendingSubclasses({ fields: narrowed, fieldDefs: JOINED, items: halfBuilt, pending: ['War'], chronicle: ['Life', 'War'], deleted: true }), narrowed);
 });
 
 test('nothing to keep: no flag, no subclass in the push, no class or no subclass field', () => {
@@ -169,10 +192,37 @@ test('while Chronicle\'s class or level change waits, the sheet\'s old class and
   assert.deepEqual(fields, { class: 'Fury', level: 2, stamina: 30 }, 'the input is not changed');
 });
 
+test('a class change flag that is not a name and a whole level holds nothing back', () => {
+  const fields = { class: 'Fury', level: 2, stamina: 30 };
+  const items = [fury(2)];
+  for (const change of [
+    { name: 'Fury', level: '3', fromName: 'Fury', fromLevel: 2 },
+    { name: { toString: () => 'Fury' }, level: 3, fromName: 'Fury', fromLevel: 2 },
+    { name: 'Fury', level: 3.5, fromName: 'Fury', fromLevel: 2 },
+    'Fury',
+  ]) {
+    assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items }), fields, JSON.stringify(change));
+  }
+});
+
 test('a note the sheet has met or moved past never holds back a push', () => {
   const change = { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 };
   const fields = { class: 'Fury', level: 6 };
   assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [fury(3)] }), fields, 'the sheet met the ask');
   assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [fury(6)] }), fields, 'the sheet moved on its own');
   assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [] }), fields, 'no class item');
+});
+
+test('a class flag is read as a name and a whole-number level only', () => {
+  assert.deepEqual(readClassPickFlag({ name: 'Fury', level: 3, extra: '<b>' }), { name: 'Fury', level: 3 });
+  for (const bad of [null, 'Fury', { name: 'Fury' }, { name: '', level: 2 }, { name: 4, level: 2 },
+    { name: 'Fury', level: '2' }, { name: 'Fury', level: '1<img src=x onerror=alert(1)>' }, { name: 'Fury', level: 2.5 },
+    { name: 'Fury', level: 0 }, { name: 'Fury', level: 101 }]) {
+    assert.equal(readClassPickFlag(bad), null, JSON.stringify(bad));
+    assert.equal(readClassChangeFlag(bad), null, JSON.stringify(bad));
+  }
+  assert.deepEqual(readClassChangeFlag({ name: 'Wizard', level: 4, fromName: 'Fury', fromLevel: 3 }),
+    { name: 'Wizard', level: 4, fromName: 'Fury', fromLevel: 3 });
+  assert.deepEqual(readClassChangeFlag({ name: 'Wizard', level: 4, fromName: { x: 1 }, fromLevel: '<i>' }),
+    { name: 'Wizard', level: 4, fromName: '', fromLevel: null }, 'a bad from part is dropped, not carried');
 });

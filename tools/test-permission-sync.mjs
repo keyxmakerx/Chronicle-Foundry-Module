@@ -94,6 +94,21 @@ test('push: a Foundry user we cannot reverse-map is DROPPED + reported (fail clo
   assert.equal(hasUserGrants, true);
 });
 
+test('push: a GM owner entry is never sent, mapped or not', () => {
+  const js = makeJS();
+  const reverse = (fid) => ({ 'fu-gm': 'cu-owner', 'fu-player': 'cu-2' }[fid] ?? null);
+  const isGM = (fid) => fid === 'fu-gm' || fid === 'fu-gm-unlinked';
+  const ownership = { default: L.NONE, 'fu-gm': L.OWNER, 'fu-gm-unlinked': L.OWNER, 'fu-player': L.OBSERVER };
+  const { permissions, unmapped, hasUserGrants } = js._buildPermissionGrants(ownership, true, reverse, isGM);
+  assert.deepEqual(permissions, [{ subject_type: 'user', subject_id: 'cu-2', permission: 'view' }]);
+  assert.deepEqual(unmapped, []);
+  assert.equal(hasUserGrants, true);
+
+  // A journal only its GM owns stays default visibility, with nothing to warn about.
+  const alone = js._buildPermissionGrants({ default: L.NONE, 'fu-gm-unlinked': L.OWNER }, true, reverse, isGM);
+  assert.deepEqual(alone, { permissions: [], unmapped: [], hasUserGrants: false });
+});
+
 test('push: NONE-level per-user entries are ignored (no access → no grant)', () => {
   const js = makeJS();
   const ownership = { default: L.NONE, fu: L.NONE };

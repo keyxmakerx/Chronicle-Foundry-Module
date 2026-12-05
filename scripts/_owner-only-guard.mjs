@@ -28,6 +28,21 @@ export function othersCanObserve(ownership, { users, ownerIds, levels }) {
 }
 
 /**
+ * The non-GM users who own a document, counting a default level of Owner
+ * ("All Players: Owner"), where nobody is listed by id.
+ * @param {{default?: number, [userId: string]: number}|null|undefined} ownership
+ * @param {Array<{id: string, isGM?: boolean}>} users - every user of the world
+ * @param {number} ownerLevel - CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER
+ * @returns {Set<string>}
+ */
+export function playerOwnerIds(ownership, users, ownerLevel) {
+  const own = ownership && typeof ownership === 'object' ? ownership : {};
+  return new Set((users ?? [])
+    .filter((u) => u?.id && u.isGM !== true && (own[u.id] ?? own.default ?? 0) >= ownerLevel)
+    .map((u) => u.id));
+}
+
+/**
  * The keys of the mapped fields only the GM and the page's player may see.
  * @param {Array<{key?: string, owner_only?: boolean, foundry_path?: string}>} fields
  * @returns {Set<string>}
