@@ -4,7 +4,8 @@
  * Each widget's lock, shrink (where it has one) and × sit in one rail element
  * inside the widget's own element, so they move with it and can never be left
  * behind. They fan out on an arc into the open table (_widget-rail.mjs) when
- * the widget is pointed at or tabbed to; on touch the first tap shows them.
+ * the widget is pointed at or tabbed to; on touch a tap on the widget shows them
+ * (the tap still does what it always did, such as opening the calendar).
  * Each widget keeps its own click handling: the buttons carry the class the
  * widget already listens for.
  */
@@ -28,7 +29,8 @@ const t = (key) => game.i18n.localize(`CHRONICLE.Rail.${key}`);
 export function railHtml({ label, locked, lock, shrink, away, shrinkLabel }) {
   const btn = (cls, icon, text, extra = '') => `<button type="button" class="cs-rail-btn ${cls}"${extra}`
     + ` title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}"><i class="fa-solid ${icon}" aria-hidden="true"></i></button>`;
-  return `<div class="cs-rail" role="toolbar" aria-label="${escapeHtml(label)}">`
+  const name = game.i18n.format('CHRONICLE.Rail.Label', { name: label });
+  return `<div class="cs-rail" role="toolbar" aria-label="${escapeHtml(name)}">`
     + btn(lock, locked ? 'fa-lock' : 'fa-lock-open', t(locked ? 'Unlock' : 'Lock'), ` aria-pressed="${locked ? 'true' : 'false'}"`)
     + (shrink ? btn(shrink, 'fa-minus', shrinkLabel || t('Shrink')) : '')
     + btn(away, 'fa-xmark', t('PutAway'))

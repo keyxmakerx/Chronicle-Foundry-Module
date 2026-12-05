@@ -284,6 +284,7 @@
       "SaleChange": "Change: {change}."
     },
     "Rail": {
+      "Label": "{name}: lock, shrink and put away",
       "Lock": "Lock in place",
       "Unlock": "Unlock to move",
       "Shrink": "Make it smaller",

@@ -851,7 +851,7 @@ Needs a synced calendar, the trackers setup above, a GM and a linked player (Mir
 - [ ] Click the lock on each widget -> the button shows a closed lock, the grip goes, and dragging the widget does nothing (the Sky Clock still shakes in place). Click it again -> it drags again. Reload -> each lock is remembered for this person only
 - [ ] Click a widget's x -> it goes away and a notice (calendar) or the drawer's tile shows it is away; **Put on table** in the drawer brings it back where it was
 - [ ] Press Tab until a widget's button has focus -> its fan opens; Tab moves through lock, shrink and x; Enter on the lock keeps focus on the lock. Escape -> the fan closes
-- [ ] On a touch screen, tap a widget -> its fan opens; tap elsewhere -> it folds away
+- [ ] On a touch screen, tap a widget -> its fan opens (a tap on the calendar date or the jot icon still opens them as before); tap elsewhere -> it folds away
 - [ ] Motion set to Calm -> the buttons fade in at their places without travelling; Off -> they simply appear
 - [ ] With the drawer open there are no loose x marks over the table any more; each widget's x is on its own fan
 - [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
