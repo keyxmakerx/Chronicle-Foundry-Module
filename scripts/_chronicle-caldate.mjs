@@ -40,13 +40,6 @@ export function monthDays(cal, month0, year) {
   return days;
 }
 
-export function constLenDayIndex(cal, year, month1, day) {
-  const months = cal.months || [];
-  let abs = year * yearLength(cal);
-  for (let i = 0; i < month1 - 1 && i < months.length; i++) abs += months[i].days;
-  return abs + day;
-}
-
 export function leapExtraDays(cal) {
   let total = 0;
   for (const m of cal.months || []) total += (m.leap_year_days || 0);
@@ -61,12 +54,28 @@ export function leapYearsBefore(cal, year) {
   return Math.floor((year - 1 - r) / e) + 1;
 }
 
+/** The leap years in [year, 0) for a negative year. */
+export function leapYearsFrom(cal, year) {
+  const e = cal.leap_year_every;
+  if (!e || e <= 0 || year >= 0) return 0;
+  const s = mod(e - mod(cal.leap_year_offset, e), e);
+  const n = -year;
+  if (s === 0) return Math.floor(n / e);
+  if (n < s) return 0;
+  return Math.floor((n - s) / e) + 1;
+}
+
+/** Counts backwards from year 0 for a negative year, so every day has its own number. */
 export function absoluteDay(cal, year, month1, day) {
   let total = 0;
   if (year > 0) {
     total = year * yearLength(cal);
     const extra = leapExtraDays(cal);
     if (extra) total += extra * leapYearsBefore(cal, year);
+  } else if (year < 0) {
+    total = year * yearLength(cal);
+    const back = leapExtraDays(cal);
+    if (back) total -= back * leapYearsFrom(cal, year);
   }
   const months = cal.months || [];
   for (let i = 0; i < month1 - 1 && i < months.length; i++) total += monthDays(cal, i, year);
@@ -83,7 +92,6 @@ export function gregorianJDN(y, m, d) {
 /** The one day counter weekdays, moons and comparisons go through. */
 export function dayIndex(cal, year, month1, day) {
   if (usesRealTime(cal)) return gregorianJDN(year, month1, day);
-  if (year <= 0) return constLenDayIndex(cal, year, month1, day);
   return absoluteDay(cal, year, month1, day);
 }
 
