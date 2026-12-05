@@ -80,7 +80,7 @@ export function partKey(entry, type, name) {
 }
 
 function partData(entry, type, src, known) {
-  const name = String(type === 'ability' ? src?.name : src?.name ?? '').trim().slice(0, 200);
+  const name = String(src?.name ?? '').trim().slice(0, 200);
   if (!name) return null;
   const key = partKey(entry, type, name);
   const flags = { [FLAG_SCOPE]: { chronicleMade: true, [ENTRY_CLASS_PART_FLAG]: key } };
@@ -168,7 +168,7 @@ export function classAdvancements(entry, { partUuid, perkUuid, skills = null, la
   for (const row of classLevels(entry)) {
     const L = row.level;
     const granted = [];
-    for (const g of row.gives) {
+    row.gives.forEach((g, gi) => {
       if (g.kind === 'feature' || g.kind === 'ability') {
         const name = g.kind === 'ability' ? g.ability?.name : g.name;
         granted.push(...pool(L, `${g.kind} “${String(name ?? '').trim()}”`, [partUuid(partKey(entry, g.kind, name))]));
@@ -177,22 +177,24 @@ export function classAdvancements(entry, { partUuid, perkUuid, skills = null, la
         const amount = Number.isInteger(g.amount) ? g.amount : 0;
         if (!CHARACTERISTICS.includes(stat) || amount < 1) {
           skipped.push(`Level ${L}: +${g.amount} ${g.stat}`);
-          continue;
+          return;
         }
         // One step raises a characteristic by one; the cap is the game's own top score.
         for (let i = 0; i < amount; i += 1) {
-          put(L, `increase:${g.id ?? stat}:${i}`, {
+          put(L, `increase:${g.id ?? gi}:${i}`, {
             type: 'characteristic', name: `Level ${L}: ${stat[0].toUpperCase()}${stat.slice(1)}`,
             characteristics: Object.fromEntries(CHARACTERISTICS.map((c) => [c, c === stat ? 1 : -1])), max: 5,
           });
         }
       }
-    }
+    });
     if (granted.length) put(L, 'gives', { type: 'itemGrant', name: `Level ${L}`, pool: granted, chooseN: null });
 
     row.asks.forEach((a, i) => {
       const count = Number.isInteger(a.count) && a.count > 0 ? a.count : 1;
-      const tag = `ask:${a.id ?? i}`;
+      // The kind is part of the id: a choice changed to another kind is a new
+      // step, never the old one's pool under a new type.
+      const tag = `ask:${a.kind}:${a.id ?? i}`;
       if (a.kind === 'skill' || a.kind === 'language') {
         const keys = keysOf(L, a.from, a.kind === 'skill' ? skills : languages, a.kind);
         // A step with nothing to pick from would stop the system's level-up.

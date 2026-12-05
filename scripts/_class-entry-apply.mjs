@@ -16,6 +16,17 @@ import {
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
 /**
+ * The ids of the steps an item holds now. The prepared item keeps them in a
+ * collection, which has no keys of its own to list, so the stored data is
+ * read first.
+ */
+function advancementIds(item) {
+  const held = item?._source?.system?.advancements ?? item?.toObject?.().system?.advancements ?? item?.system?.advancements;
+  if (held instanceof Map) return [...held.keys()];
+  return held && typeof held === 'object' ? Object.keys(held) : [];
+}
+
+/**
  * @param {object} game
  * @param {object} entry - one `GET /system-entries` row for the class field
  * @param {object} ctx
@@ -76,7 +87,7 @@ export async function applyClassEntry(game, entry, { create, update, remove, ent
   // Steps the table no longer has are taken out; the rest keep their ids, and
   // with them the picks a hero made.
   const next = { ...advancements };
-  for (const id of Object.keys(found.system?.advancements ?? found.toObject?.().system?.advancements ?? {})) {
+  for (const id of advancementIds(found)) {
     if (id in next) continue;
     if (remove !== undefined) next[id] = remove;
     else next[`-=${id}`] = null;

@@ -97,6 +97,16 @@ test('the table becomes the system\'s advancements, and what it has no step for 
   assert.deepEqual(skipped, ['Level 1: skill “Juggling”', 'Level 4: +3 stamina_max', 'Level 4: a perk']);
 });
 
+test('two raises of one characteristic at a level are two steps, and a choice that changes kind is a new step', () => {
+  const ctx = { partUuid: () => null, perkUuid: () => null, skills: SKILLS, languages: LANGS };
+  const twice = entry([{ level: 4, gives: [{ kind: 'increase', stat: 'might', amount: 1 }, { kind: 'increase', stat: 'might', amount: 1 }] }]);
+  assert.equal(Object.keys(classAdvancements(twice, ctx).advancements).length, 2);
+  const ask = (kind, from) => entry([{ level: 2, asks: [{ id: 'a1', kind, count: 1, from }] }]);
+  const [skill] = Object.keys(classAdvancements(ask('skill', ['Navigate']), ctx).advancements);
+  const [language] = Object.keys(classAdvancements(ask('language', ['Caelian']), ctx).advancements);
+  assert.notEqual(skill, language);
+});
+
 test('a rebuilt table keeps each step\'s id, so a hero\'s picks under it survive', () => {
   const ctx = { partUuid: (k) => `Item.${k}`, perkUuid: () => null, skills: SKILLS, languages: LANGS };
   const before = Object.keys(classAdvancements(entry(TABLE()), ctx).advancements);
@@ -170,7 +180,11 @@ test('making a class: its parts first, the GM\'s own feature and a compendium pe
 test('a changed entry updates the items sync made, takes out a dropped step, and deletes nothing', async () => {
   const w = fakeWorld();
   await applyClassEntry(w.game, entry(TABLE()), { create: w.create, update: w.update, skills: SKILLS, languages: LANGS });
-  const before = Object.keys(w.game.items.find((i) => i.type === 'class').system.advancements);
+  const cls = w.game.items.find((i) => i.type === 'class');
+  const before = Object.keys(cls.system.advancements);
+  // As Foundry holds it: the stored data plain, the prepared collection a Map.
+  cls._source = { system: { advancements: cls.system.advancements } };
+  cls.system = { ...cls.system, advancements: new Map(Object.entries(cls.system.advancements)) };
   w.log.length = 0;
   const table = TABLE();
   table[0].gives[0].description = 'Stronger wind.';

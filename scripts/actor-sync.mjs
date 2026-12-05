@@ -1798,12 +1798,17 @@ export class ActorSync {
     const key = String(name ?? '').trim().toLowerCase();
     if (!isActiveGM() || game.system?.id !== 'draw-steel' || !def || !key) return Promise.resolve();
     this._classMaking ??= new Map();
+    // Asked on every pull while the hero lacks its class: once it is settled,
+    // or has failed, it is not tried again until a class entry changes.
+    this._classSettled ??= new Set();
+    if (this._classSettled.has(key)) return Promise.resolve();
     if (this._classMaking.has(key)) return this._classMaking.get(key);
     const run = (async () => {
       try {
         const entry = findEntry((await this._campaignEntries([def.key]))[def.key], name);
         if (!entry) return;
-        const config = globalThis.CONFIG?.DRAW_STEEL ?? globalThis.ds?.CONFIG ?? {};
+        this._classSettled.add(key);
+        const config = globalThis.ds?.CONFIG ?? globalThis.CONFIG?.DRAW_STEEL ?? {};
         let folder = null;
         const res = await applyClassEntry(game, entry, {
           create: async (data) => {
@@ -1821,6 +1826,7 @@ export class ActorSync {
           cls: noticeText(entry.name), left: noticeText(left.join('; ')),
         }), left.length ? { permanent: true } : undefined);
       } catch (err) {
+        this._classSettled.add(key);
         console.error(`Chronicle: could not make the class "${name}" from the campaign's entry`, err);
         ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ClassFailed', { cls: noticeText(name) }));
       }
@@ -1830,12 +1836,16 @@ export class ActorSync {
   }
 
   /** The Item folder the classes sync makes, and their features, go in. */
-  async _classFolder() {
-    const found = game.folders?.find((f) => f.type === 'Item' && f.getFlag(FLAG_SCOPE, 'classFolder'));
-    if (found) return found;
-    return Folder.create({
-      name: game.i18n.localize('CHRONICLE.ActorSync.ClassFolder'), type: 'Item', flags: { [FLAG_SCOPE]: { classFolder: true } },
-    }, syncOptions());
+  _classFolder() {
+    // One folder, even when two classes are made at once.
+    this._classFolderMaking ??= (async () => {
+      const found = game.folders?.find((f) => f.type === 'Item' && f.getFlag(FLAG_SCOPE, 'classFolder'));
+      if (found) return found;
+      return Folder.create({
+        name: game.i18n.localize('CHRONICLE.ActorSync.ClassFolder'), type: 'Item', flags: { [FLAG_SCOPE]: { classFolder: true } },
+      }, syncOptions());
+    })().finally(() => { this._classFolderMaking = null; });
+    return this._classFolderMaking;
   }
 
   /**
@@ -1851,6 +1861,7 @@ export class ActorSync {
     if (!made.length) return;
     // A cached list would hold the entry as it was before the edit.
     this._entryCache?.delete(def.key);
+    this._classSettled?.clear();
     for (const item of made) await this._ensureClassItem(item.name);
   }
 
