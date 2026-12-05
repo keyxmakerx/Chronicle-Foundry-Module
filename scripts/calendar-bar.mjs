@@ -237,7 +237,7 @@ export function renderCalendarBar() {
 /** The glass's size on screen, in CSS pixels. */
 const GLASS_PX = 150;
 
-/** The row under the glass: drag, the GM's hour steps and the date. Lock, shrink and put away fan out from the glass, as on every widget. */
+/** The row under the glass: drag, the GM's hour steps and the time, with the date on hover. Lock, shrink and put away fan out from the glass, as on every widget. */
 function hourglassTools(v) {
   const arrow = (dir) => (v.gm
     ? `<button type="button" class="ccal-step" data-dir="${dir}" ${v.readOnly ? 'disabled' : ''} title="${esc(v.readOnly ? t('RealTime') : t(dir < 0 ? 'BackHour' : 'ForwardHour'))}" aria-label="${esc(t(dir < 0 ? 'BackHour' : 'ForwardHour'))}">${dir < 0 ? '&#8249;' : '&#8250;'}</button>`
