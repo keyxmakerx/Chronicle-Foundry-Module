@@ -20,6 +20,14 @@ import { promptDialog } from './_dialogs.mjs';
 import { openCalendarWindow } from './player-notebook.mjs';
 import { currentMotion } from './motion.mjs';
 import { SkyClock } from './sky-clock.mjs';
+import { putAwayWidget } from './widget-drawer.mjs';
+
+/** Put the calendar away and say where it comes back from, since nothing left on the table would. */
+async function putAway() {
+  closeMonth();
+  await putAwayWidget('calendar');
+  ui.notifications.info(t('PutAwayDone'));
+}
 import {
   clampPlace, daySky, eventsOn, formatDate, formatTemperature, formatTime, isUsableSnapshot,
   monthGrid, monthName, moonIconClass, shiftMonth, skyGradient, skyParticles, weatherIconClass,
@@ -118,7 +126,8 @@ function stripHtml(v) {
     ${weather}${more ? `<span class="ccal-more">${more}</span>` : ''}
     ${arrow(1)}
     <button type="button" class="ccal-lock" aria-pressed="${v.locked ? 'true' : 'false'}" title="${esc(t(v.locked ? 'Unlock' : 'Lock'))}" aria-label="${esc(t(v.locked ? 'Unlock' : 'Lock'))}"><i class="fa-solid ${v.locked ? 'fa-lock' : 'fa-lock-open'}"></i></button>
-    <button type="button" class="ccal-shrink" title="${esc(t('Shrink'))}" aria-label="${esc(t('Shrink'))}"><i class="fa-regular fa-clock"></i></button>`;
+    <button type="button" class="ccal-shrink" title="${esc(t('Shrink'))}" aria-label="${esc(t('Shrink'))}"><i class="fa-regular fa-clock"></i></button>
+    <button type="button" class="ccal-away" title="${esc(t('PutAway'))}" aria-label="${esc(t('PutAway'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`;
 }
 
 /** The person's saved spot and size; per client so each player keeps their own. */
@@ -155,6 +164,7 @@ function renderGlobe(v, place) {
       t: (key, data) => (data ? game.i18n.format(`CHRONICLE.SkyClock.${key}`, data) : game.i18n.localize(`CHRONICLE.SkyClock.${key}`)),
       source,
       savePlace,
+      putAway,
       motion: currentMotion,
       // A shrunk calendar grows back to the person's look; the strip comes back with its month open.
       grow: async () => {
@@ -249,6 +259,7 @@ async function onClick(ev) {
     savePlace({ locked: !savedPlace().locked });
     return;
   }
+  if (ev.target.closest('.ccal-away')) { putAway(); return; }
   if (ev.target.closest('.ccal-shrink')) {
     closeMonth();
     savePlace({ mini: true });

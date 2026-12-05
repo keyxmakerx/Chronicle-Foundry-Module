@@ -293,6 +293,8 @@
       "Lock": "Lock in place",
       "Unlock": "Unlock to move",
       "Shrink": "Shrink to a small globe",
+      "PutAway": "Put the calendar away",
+      "PutAwayDone": "Calendar put away. The Widgets drawer in the Chronicle tools puts it back.",
       "RealTime": "This calendar follows real time, so its date can't be moved here.",
       "StepRefused": "Chronicle didn't take the new time. The Calendar tab of the Chronicle dashboard says why.",
       "SetRefused": "Chronicle didn't take that date. Check that it exists in the calendar.",
@@ -311,6 +313,7 @@
     },
     "SkyClock": {
       "Shrink": "Make it smaller",
+      "PutAway": "Put the calendar away",
       "Lock": "Lock in its corner",
       "Unlock": "Unlock to move",
       "MiniLabel": "{date}. Click to make it bigger.",

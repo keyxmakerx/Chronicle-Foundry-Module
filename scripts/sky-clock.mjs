@@ -316,7 +316,8 @@ export class SkyClock {
         <div class="csc-shine"></div><div class="csc-flash"></div>
       </div></div>
       <button type="button" class="csc-tool csc-lock" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${LOCK_OPEN}"/></svg></button>
-      <button type="button" class="csc-tool csc-shrink" aria-label="${esc(t('Shrink'))}" title="${esc(t('Shrink'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>`;
+      <button type="button" class="csc-tool csc-shrink" aria-label="${esc(t('Shrink'))}" title="${esc(t('Shrink'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+      <button type="button" class="csc-tool csc-away" aria-label="${esc(t('PutAway'))}" title="${esc(t('PutAway'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>`;
     document.body.appendChild(el);
     this.el = el;
     this.back = el.querySelector('.csc-back'); this.bctx = this.back.getContext('2d');
@@ -520,6 +521,7 @@ export class SkyClock {
   }
 
   onClick(ev) {
+    if (ev.target.closest('.csc-away')) { this.closeCradle(true); this.o.putAway?.(); return; }
     if (ev.target.closest('.csc-lock')) { this.o.savePlace({ locked: !this.locked }); return; }
     if (ev.target.closest('.csc-shrink')) { this.closeCradle(true); this.o.savePlace({ mini: true }); return; }
     if (ev.target.closest('.csc-cradle')) return;
