@@ -36,6 +36,8 @@ import { applyIdentityPlan, applyEntryRefresh, journalMentions } from './_identi
 import { planIdentityClears, withoutClearedPicks, releaseSentClears, withheldKeys } from './_identity-clears.mjs';
 import { planEntryRefresh, effectPathsChange, findEntry } from './_campaign-entry-item.mjs';
 import { planEntryAbilities } from './_entry-abilities.mjs';
+import { classFieldDef, ENTRY_CLASS_FLAG } from './_class-entry-item.mjs';
+import { applyClassEntry } from './_class-entry-apply.mjs';
 import { planSetFields, noteSentGranted, pruneSentGranted, SET_GRANTED_FLAG } from './_set-fields.mjs';
 import {
   planListItems, LIST_APPLIED_FLAG, LIST_SEEDED_FLAG, CHOICES_SUFFIX, heldListKeys, sentListRecord, seedListApplied,
@@ -261,7 +263,10 @@ export class ActorSync {
     }
     if (msg.type === 'system_entry.changed') {
       const fieldKey = msg.payload?.fieldKey;
-      if (typeof fieldKey === 'string' && fieldKey) await this._refreshMadeItems(fieldKey);
+      if (typeof fieldKey === 'string' && fieldKey) {
+        await this._refreshMadeItems(fieldKey);
+        await this._refreshClassItems(fieldKey);
+      }
       return;
     }
 
@@ -465,6 +470,7 @@ export class ActorSync {
     // page, so the items made from entries are checked against them here.
     try {
       await this._refreshMadeItems();
+      await this._refreshClassItems();
     } catch (err) {
       console.warn('Chronicle: could not refresh items made from campaign entries', err);
     }
@@ -1382,6 +1388,9 @@ export class ActorSync {
       const next = pickToFinish(items, pick);
       const current = actor.getFlag?.(FLAG_SCOPE, CLASS_PICK_FLAG) ?? null;
       if (pickChanged(current, next)) await this._setActorFlag(actor, CLASS_PICK_FLAG, next);
+      // A class the campaign wrote itself has no item for the owner to be
+      // handed until one is made from its entry.
+      if (next) await this._ensureClassItem(next.name);
       // A class or level Chronicle changed on a hero that already has its
       // class item is noted for the owner the same way; Foundry's own
       // level-up or class change does it, never sync.
@@ -1803,6 +1812,87 @@ export class ActorSync {
       }
     }
     return out;
+  }
+
+  /**
+   * Make, or bring up to date, the world's class item for a class the
+   * campaign wrote itself, so "Finish your hero" finds it and the system's
+   * own level-up runs from its level table. Draw Steel only: the advancement
+   * shape is that system's. A class the world or a compendium already has is
+   * left as it is, and one GM's client writes.
+   * @param {string} name - the class as Chronicle names it
+   * @private
+   */
+  _ensureClassItem(name) {
+    const def = classFieldDef(this._adapter?.fieldDefs);
+    const key = String(name ?? '').trim().toLowerCase();
+    if (!isActiveGM() || game.system?.id !== 'draw-steel' || !def || !key) return Promise.resolve();
+    this._classMaking ??= new Map();
+    // Asked on every pull while the hero lacks its class: once it is settled,
+    // or has failed, it is not tried again until a class entry changes.
+    this._classSettled ??= new Set();
+    if (this._classSettled.has(key)) return Promise.resolve();
+    if (this._classMaking.has(key)) return this._classMaking.get(key);
+    const run = (async () => {
+      try {
+        const entry = findEntry((await this._campaignEntries([def.key]))[def.key], name);
+        if (!entry) return;
+        this._classSettled.add(key);
+        const config = globalThis.ds?.CONFIG ?? globalThis.CONFIG?.DRAW_STEEL ?? {};
+        let folder = null;
+        const res = await applyClassEntry(game, entry, {
+          create: async (data) => {
+            folder ??= await this._classFolder();
+            return Item.implementation.createDocuments(data.map((d) => ({ ...d, folder: folder?.id ?? null })), syncOptions());
+          },
+          update: (item, changes) => item.update(changes, syncOptions()),
+          remove: globalThis._del,
+          entryFields: def.foundry_entry_fields, mentionId: journalMentions(game), known: this._knownAbilityKeys(),
+          skills: config.skills?.list ?? null, languages: config.languages ?? null,
+        });
+        if (res.status === 'kept') return;
+        const left = [...res.skipped, ...res.held.map((n) => `“${n}” (GM-only text)`)];
+        ui.notifications?.info(game.i18n.format(left.length ? 'CHRONICLE.ActorSync.ClassMadePartly' : 'CHRONICLE.ActorSync.ClassMade', {
+          cls: noticeText(entry.name), left: noticeText(left.join('; ')),
+        }), left.length ? { permanent: true } : undefined);
+      } catch (err) {
+        this._classSettled.add(key);
+        console.error(`Chronicle: could not make the class "${name}" from the campaign's entry`, err);
+        ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ClassFailed', { cls: noticeText(name) }));
+      }
+    })().finally(() => this._classMaking.delete(key));
+    this._classMaking.set(key, run);
+    return run;
+  }
+
+  /** The Item folder the classes sync makes, and their features, go in. */
+  _classFolder() {
+    // One folder, even when two classes are made at once.
+    this._classFolderMaking ??= (async () => {
+      const found = game.folders?.find((f) => f.type === 'Item' && f.getFlag(FLAG_SCOPE, 'classFolder'));
+      if (found) return found;
+      return Folder.create({
+        name: game.i18n.localize('CHRONICLE.ActorSync.ClassFolder'), type: 'Item', flags: { [FLAG_SCOPE]: { classFolder: true } },
+      }, syncOptions());
+    })().finally(() => { this._classFolderMaking = null; });
+    return this._classFolderMaking;
+  }
+
+  /**
+   * Bring the class items sync made up to date with their entries, after a
+   * class entry changed or on connect. An unchanged entry writes nothing.
+   * @param {string} [fieldKey] - the field whose entries changed, or every field
+   * @private
+   */
+  async _refreshClassItems(fieldKey) {
+    const def = classFieldDef(this._adapter?.fieldDefs);
+    if (!def || (fieldKey && fieldKey !== def.key)) return;
+    const made = Array.from(game.items ?? []).filter((it) => it.type === 'class' && it.getFlag?.(FLAG_SCOPE, ENTRY_CLASS_FLAG) != null);
+    if (!made.length) return;
+    // A cached list would hold the entry as it was before the edit.
+    this._entryCache?.delete(def.key);
+    this._classSettled?.clear();
+    for (const item of made) await this._ensureClassItem(item.name);
   }
 
   /**

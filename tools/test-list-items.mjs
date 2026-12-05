@@ -31,6 +31,11 @@ const TITLES = {
   foundry_writable: true,
 };
 const FEATURES = { key: 'features_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['feature'] };
+// As the package maps features once Chronicle writes them.
+const FEATURES_WRITTEN = {
+  ...FEATURES, json_list: true, foundry_writable: true,
+  foundry_item_fields: { name: 'name', description: 'system.description.value', level: 'system.prerequisites.level', dsid: 'system._dsid', sourceBook: 'system.source.book' },
+};
 const added = (field) => ({ [FLAG]: { [LIST_FIELD_FLAG]: field } });
 
 test('only written list fields of one item type are planned; class, single and read-only ones are not', () => {
@@ -242,4 +247,37 @@ test('a copy without the trait key removes nothing and records the actor\'s own 
   assert.deepEqual(first, { steps: [], record: { [TRAITS.key]: [] } }, 'a hero with none releases the hold, so Foundry picks reach Chronicle');
   const cleared = planListItems({ items, fields: [TRAITS], fieldsData: { [TRAITS.key]: '[]' }, applied });
   assert.deepEqual(cleared.steps, [{ fieldKey: TRAITS.key, itemType: 'ancestryTrait', add: [], removeIds: ['t1'] }], 'an explicit empty list still clears');
+});
+
+test('a feature Chronicle added at level-up is found by name in the world, then a compendium, else made from Chronicle\'s text', async () => {
+  assert.deepEqual(listItemFieldDefs([FEATURES, FEATURES_WRITTEN]).map((f) => f.key), ['features_json']);
+  const list = JSON.stringify([
+    { name: 'Growing Ferocity', level: 1 }, { name: 'World Feature' }, { name: 'Pack Feature' },
+    { name: 'Table Feature', description: 'Once a round, shift 1.', level: 4 },
+  ]);
+  // The hero already holds the first; only the three it lacks are added.
+  const { steps, record } = planListItems({
+    items: [{ id: 'f1', name: 'Growing Ferocity', type: 'feature' }], fields: [FEATURES_WRITTEN], fieldsData: { features_json: list }, applied: null,
+  });
+  assert.deepEqual(steps, [{ fieldKey: 'features_json', itemType: 'feature', add: ['World Feature', 'Pack Feature', 'Table Feature'], removeIds: [] }]);
+  assert.deepEqual(record.features_json, ['Growing Ferocity', 'World Feature', 'Pack Feature', 'Table Feature']);
+  const packDoc = { toObject: () => ({ _id: 'pk1', name: 'Pack Feature', type: 'feature', system: { source: { book: 'Heroes' } } }) };
+  const game = {
+    items: [{ id: 'w1', name: 'World Feature', type: 'feature', toObject: () => ({ _id: 'w1', name: 'World Feature', type: 'feature', system: { _dsid: 'world-feature' } }) },
+      // Same name, another type: never taken for the feature.
+      { id: 'w2', name: 'Table Feature', type: 'perk', toObject: () => ({ _id: 'w2', name: 'Table Feature', type: 'perk' }) }],
+    packs: [{ collection: 'ds.features', documentName: 'Item', metadata: { packageType: 'system' },
+      getIndex: async () => [{ _id: 'pk1', name: 'Pack Feature', type: 'feature' }], getDocument: async () => packDoc }],
+  };
+  const actor = fakeActor();
+  const out = await applyListItems(actor, steps, game, { fieldsByKey: { features_json: FEATURES_WRITTEN }, fieldsData: { features_json: list } });
+  assert.deepEqual(out, { done: ['features_json'], failed: [] });
+  const [world, pack, made] = actor.writes[0].data;
+  assert.deepEqual(world, { name: 'World Feature', type: 'feature', system: { _dsid: 'world-feature' }, flags: { [FLAG]: { [LIST_FIELD_FLAG]: 'features_json' } } });
+  assert.deepEqual(pack, { name: 'Pack Feature', type: 'feature', system: { source: { book: 'Heroes' } }, flags: { [FLAG]: { [LIST_FIELD_FLAG]: 'features_json' } } });
+  assert.deepEqual(made, {
+    name: 'Table Feature', type: 'feature',
+    flags: { [FLAG]: { chronicleMade: true, [LIST_FIELD_FLAG]: 'features_json' } },
+    system: { description: { value: '<p>Once a round, shift 1.</p>' }, prerequisites: { level: 4 } },
+  });
 });

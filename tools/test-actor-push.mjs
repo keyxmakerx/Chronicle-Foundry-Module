@@ -393,4 +393,7 @@ test('a list Chronicle writes goes only when an item of its own type changed; a 
   const gone = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { feature: 'deleted' } });
   assert.equal('features_json' in gone, true);
   assert.equal('perks_json' in gone, false);
+  // An item of a type no written list holds sends the Foundry-led list alone.
+  const rope = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { equipment: 'changed' } });
+  assert.deepEqual(Object.keys(rope ?? {}).filter((k) => k.endsWith('_json')), []);
 });

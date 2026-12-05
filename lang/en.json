@@ -565,6 +565,10 @@
       "ClaimantUnmapped": "Chronicle: a player owns {actor} in Chronicle but has no Foundry user mapped, so Foundry ownership was not changed. Link them in Chronicle Sync, under Settings, Players.",
       "EntryTextHeld": "Chronicle: The text of {entries} still has GM-only parts, so {actor}'s item has its numbers but no text. It fills in once those parts are gone from the entry in Chronicle.",
       "IdentityItemFailed": "Chronicle: Could not update {actor}'s ancestry, culture, career or kit item ({fields}). The sheet was left as it was; see the console for details.",
+      "ClassMade": "Chronicle: {cls} is now a class in this world's Items, made from your campaign's entry, with its level table as the class's level-up steps.",
+      "ClassMadePartly": "Chronicle: {cls} is now a class in this world's Items, made from your campaign's entry. Left out, because Draw Steel has no level-up step for it or it could not be matched: {left}",
+      "ClassFailed": "Chronicle: could not make the class {cls} from your campaign's entry. Nothing was changed; see the console for details.",
+      "ClassFolder": "Chronicle: Classes",
       "ListItemFailed": "Chronicle: Could not bring {actor}'s perks or bought traits from Chronicle ({fields}). The sheet was left as it was and sync tries again on the next change; see the console for details."
     },
     "Dashboard": {
