@@ -8,14 +8,26 @@
  * token. A picture is set only when Chronicle's choice changes, so a token the
  * GM swapped in Foundry stays until the page's picture changes. An actor made
  * before pictures synced keeps any picture the GM gave it.
+ *
+ * A creature set to Moving (`token_motion`) with a loop (`token_loop`) uses
+ * the copied loop for its token; if the loop could not be copied it keeps the
+ * still, and when the page goes back to Still the still returns unless the GM
+ * swapped the token by hand since. The page's framed picture (`framed_image`)
+ * is copied too, for hover art.
  */
 
 import { MEDIA_ID_RE } from './_inline-pictures.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 
 export const TOKEN_FIELD = 'token_image';
+export const LOOP_FIELD = 'token_loop';
+export const MOTION_FIELD = 'token_motion';
+export const FRAMED_FIELD = 'framed_image';
 export const GENERIC_TOKEN = 'modules/chronicle-sync/assets/generic-monster-token.svg';
-/** Actor flag: the picture choice last applied, `{ img, token }`. */
+/**
+ * Actor flag: the picture choice last applied, `{ img, token }`, with the
+ * world paths sync set (`imgPath`, `tokenPath`) so a GM's own pick is told apart.
+ */
 export const PICTURES_FLAG = 'creaturePictures';
 const GENERIC = 'generic';
 
@@ -25,16 +37,92 @@ export function mediaId(value) {
   return MEDIA_ID_RE.test(s) ? s.toLowerCase() : '';
 }
 
-/** Which media each role wants: an id, or 'generic'. */
+/** The moving token's media id when the page is set to Moving, else ''. */
+export function loopChoice(entity) {
+  const f = entity?.fields_data;
+  return f?.[MOTION_FIELD] === 'moving' ? mediaId(f?.[LOOP_FIELD]) : '';
+}
+
+/**
+ * Which media each role wants: an id, or 'generic'. `loop` (the moving token)
+ * and `framed` (hover art) are present only when the page has them; `token`
+ * stays the still, which is what the token falls back to.
+ */
 export function pictureChoice(entity) {
   const art = mediaId(entity?.image_path);
   const token = mediaId(entity?.fields_data?.[TOKEN_FIELD]);
-  return { img: art || token || GENERIC, token: token || art || GENERIC };
+  const loop = loopChoice(entity);
+  const framed = mediaId(entity?.fields_data?.[FRAMED_FIELD]);
+  return {
+    img: art || token || GENERIC,
+    token: token || art || GENERIC,
+    ...(loop ? { loop } : {}),
+    ...(framed ? { framed } : {}),
+  };
 }
 
-/** The ids the store must copy for this choice. */
+/** The ids the store must copy as pictures for this choice. */
 export function pictureIds(choice) {
-  return [...new Set([choice.img, choice.token].filter((k) => k !== GENERIC))];
+  return [...new Set([choice.img, choice.token, choice.framed].filter((k) => k && k !== GENERIC))];
+}
+
+/** The ids the store must copy as moving tokens for this choice. */
+export function loopIds(choice) {
+  return choice.loop ? [choice.loop] : [];
+}
+
+/** Whether the actor already carries everything this choice asks for. */
+export function pictureUpToDate(applied, choice) {
+  return !!applied && applied.img === choice.img && applied.token === choice.token
+    && (applied.loop || '') === (choice.loop || '') && (applied.framed || '') === (choice.framed || '');
+}
+
+/**
+ * Record the framed picture's copy on `done` (the flag being built), so hover
+ * art can find it. A page that no longer has one drops it; one whose copy
+ * failed keeps the old path until the next pull retries.
+ */
+export function noteFramed(choice, local, done) {
+  if (!choice.framed) {
+    delete done.framed;
+    delete done.framedPath;
+    return;
+  }
+  const p = local?.get(choice.framed);
+  if (p) {
+    done.framed = choice.framed;
+    done.framedPath = p;
+  }
+}
+
+/**
+ * The token-document ids to repaint after sync changes an actor's token
+ * picture: placed tokens still showing the path sync last applied. A token
+ * whose picture is anything else is a GM's own choice and is left alone.
+ * @param {{appliedPath?: string, newPath?: string, tokens: Array<{id: string, src?: string}>}} p
+ */
+export function placedRepaintIds({ appliedPath, newPath, tokens }) {
+  if (!appliedPath || !newPath || appliedPath === newPath) return [];
+  return (tokens || []).filter((t) => t.src === appliedPath).map((t) => t.id);
+}
+
+/**
+ * The copy of the page's framed picture that hover art may use: only while the
+ * actor's portrait is still the file sync applied, so a GM's own portrait wins.
+ * @param {string} actorImg
+ * @param {...object} flags - the pictures flags (creature, hero) to look in
+ */
+export function framedPathFor(actorImg, ...flags) {
+  for (const f of flags) {
+    if (f?.framedPath && f.imgPath && f.imgPath === actorImg) return f.framedPath;
+  }
+  return '';
+}
+
+/** Whether two flag records differ in any key, absent keys counting. */
+export function flagChanged(done, applied) {
+  const keys = new Set([...Object.keys(done), ...Object.keys(applied || {})]);
+  return [...keys].some((k) => done[k] !== applied?.[k]);
 }
 
 /** A picture Foundry or the system put there, not one a GM chose. */
@@ -53,17 +141,35 @@ export function picturePlan({ choice, local, applied, current }) {
   const changes = {};
   const done = { ...(applied || {}) };
   const path = (key) => (key === GENERIC ? GENERIC_TOKEN : local?.get(key) || '');
+  // The token's media: the loop when it was copied, else the still.
+  const loopPath = choice.loop ? local?.get(choice.loop) || '' : '';
+  const keys = { img: choice.img, token: loopPath ? choice.loop : choice.token };
+  const appliedKeys = { img: applied?.img, token: applied?.loop || applied?.token };
   for (const [role, target] of [['img', 'img'], ['token', 'prototypeToken.texture.src']]) {
-    if (applied && applied[role] === choice[role]) continue;
-    if (!applied?.[role] && current && !isStockPicture(current[role])) {
+    if (applied && appliedKeys[role] === keys[role]) continue;
+    // A loop that fails to copy again leaves the one already on the token.
+    if (role === 'token' && choice.loop && !loopPath && applied?.loop === choice.loop) continue;
+    const onLoop = role === 'token' && !!loopPath;
+    const hand = role === 'token' && applied?.loop && !onLoop
+      ? current && current.token !== applied.tokenPath && !isStockPicture(current.token)
+      : !applied?.[role] && current && !isStockPicture(current[role]);
+    if (hand) {
       done[role] = choice[role];
+      if (role === 'token') { delete done.loop; delete done.tokenPath; } else done.imgPath = '';
       continue;
     }
-    const p = path(choice[role]);
+    const p = onLoop ? loopPath : path(choice[role]);
     if (!p) continue;
     changes[target] = p;
     done[role] = choice[role];
+    if (role === 'token') {
+      done.tokenPath = p;
+      if (onLoop) done.loop = choice.loop; else delete done.loop;
+    } else {
+      done.imgPath = p;
+    }
   }
-  if (Object.keys(done).some((k) => done[k] !== applied?.[k])) changes[`flags.${FLAG_SCOPE}.${PICTURES_FLAG}`] = done;
+  noteFramed(choice, local, done);
+  if (flagChanged(done, applied)) changes[`flags.${FLAG_SCOPE}.${PICTURES_FLAG}`] = done;
   return changes;
 }

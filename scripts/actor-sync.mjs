@@ -57,9 +57,10 @@ import { usersWithHero, planPlayerHeroes, memberClaims, assignsCharacter } from 
 import { memberKey } from './_member-mapping.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { PictureStore, MAX_PICTURE_BYTES } from './picture-store.mjs';
-import { heroChoice, heroPictureIds, heroPicturePlan, HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
-import { TOKEN_FIELD } from './_creature-pictures.mjs';
-import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
+import { repaintPlacedTokens } from './placed-tokens.mjs';
+import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
+import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
+import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
 import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
@@ -1343,12 +1344,13 @@ export class ActorSync {
     try {
       const choice = heroChoice(entity);
       const ids = heroPictureIds(choice);
-      if (ids.length === 0) return {};
+      const loops = heroLoopIds(choice);
+      if (ids.length === 0 && loops.length === 0) return {};
       const applied = actor?.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG) || null;
-      if (applied && applied.img === choice.img && applied.token === choice.token) return {};
+      if (heroUpToDate(applied, choice)) return {};
       const current = actor ? { img: actor.img, token: actor.prototypeToken?.texture?.src } : null;
       this._pictures ??= new PictureStore({ api: this._api });
-      const local = await this._pictures.ensure(ids);
+      const local = await this._pictures.ensure(ids, { loops });
       return heroPicturePlan({ choice, local, applied, current });
     } catch (err) {
       console.warn(`Chronicle: could not bring in the pictures for "${entity?.name ?? entity?.id}"`, err);
@@ -1953,7 +1955,9 @@ export class ActorSync {
       const holds = () => this._fence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entity.id);
       if (!holds()) return true;
       if (Object.keys(changes).length > 0) {
+        const wore = actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.tokenPath;
         await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+        await repaintPlacedTokens(actor, wore, changes);
       }
 
       if (!npc) {
@@ -2517,9 +2521,10 @@ export class ActorSync {
           if (!this._aimsAt(actor, entityId)) return wrote;
           if (role === 'img') await this._api.put(`/entities/${entityId}/image`, { image_path: id, ...acting });
           else {
-            const answer = await this._putFieldsMerged(entityId, { [TOKEN_FIELD]: id }, actingUserId, actor);
+            const fieldsFor = (page) => tokenPushFields({ id, applied, current: page });
+            const answer = await this._putFieldsMerged(entityId, fieldsFor, actingUserId, actor);
             // A token Chronicle held back is not sent; the next change tries again.
-            if (heldKeysOf(answer).some((h) => h.key === TOKEN_FIELD)) continue;
+            if (heldKeysOf(answer).some((h) => h.key === TOKEN_FIELD || h.key === MOTION_FIELD)) continue;
           }
           wrote = true;
           const update = sentFlag(applied, role, id, path);
@@ -2593,7 +2598,8 @@ export class ActorSync {
    * is the same result there. A failed read throws rather than risk a
    * partial set wiping the rest on an older server.
    * @param {string} entityId
-   * @param {object} fields
+   * @param {object|((current: object|undefined) => object)} fields - or a
+   *   function of the page's current fields, for a change that depends on them.
    * @param {string|null} [actingUserId] - Chronicle member a player's change is for.
    * @param {Actor|null} [actor] - the actor the fields come from; nothing is
    *   sent unless it is still linked to `entityId` and not fenced.
@@ -2603,9 +2609,10 @@ export class ActorSync {
   async _putFieldsMerged(entityId, fields, actingUserId = null, actor = null) {
     const current = (await this._api.get(`/entities/${entityId}`))?.fields_data;
     if (actor && !this._aimsAt(actor, entityId)) return null;
+    const changes = typeof fields === 'function' ? fields(current) : fields;
     const merged = current && typeof current === 'object' && !Array.isArray(current)
-      ? { ...current, ...fields }
-      : fields;
+      ? { ...current, ...changes }
+      : changes;
     return this._api.put(`/entities/${entityId}/fields`, {
       fields_data: merged,
       ...(actingUserId ? { actingUserId } : {}),

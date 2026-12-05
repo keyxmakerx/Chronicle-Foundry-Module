@@ -1430,6 +1430,33 @@ the plain read. Re-verify by: 2026-12-28 (Chronicle
 `internal/plugins/syncapi/media_api_handler.go` `GetMedia`,
 `internal/plugins/media/player_audience.go`, from Chronicle PR #2978)
 
+**Moving tokens.** For a token loop the answer has `usage_type` `token_loop`,
+`mime_type` `video/webm`, and `url` is the signed `/media/loops/<id>?expires=…&sig=…`
+link, not `/media/<id>`. Chronicle serves it only on that route, as exactly
+`Content-Type: video/webm`, at most 2 MiB (2,097,152 bytes), with the EBML magic
+`1A 45 DF A3`. The module (`PictureStore._copyLoop`) refuses a copy unless the
+record says `token_loop` and `video/webm`, the link is the `/media/loops/<id>`
+path of that id on the `apiUrl` host (`isChronicleLoopUrl`), the response type is
+exactly `video/webm`, the declared and the actual size are within the cap and the
+first four bytes are the magic; it stores the file as `<id>.webm` and the token
+keeps its still when any check fails. A loop is never uploaded by the module:
+`POST /media` answers 400 for `usage_type=token_loop`, and hero picture push
+skips every `.webm`. Re-verify by: 2027-01-05 (Chronicle
+`internal/plugins/syncapi/media_api_handler.go` `apiMediaFileResponse`,
+`internal/plugins/media/signed_url.go` `SignFile`, `internal/plugins/media/handler.go`
+`ServeLoop`)
+
+#### Token fields in `fields_data`
+Read from an entity's `fields_data` for creatures and heroes
+(`scripts/_creature-pictures.mjs`, `scripts/_hero-pictures.mjs`): `token_image`
+(media id of the still token, never a loop), `token_loop` (media id of the
+moving token), `token_motion` (`"moving"` or `"still"`; absent means still; a loop
+is used only when this is `"moving"`) and `framed_image` (media id of the page
+picture's framed copy, which hover art prefers to the raw picture). `token_framing`
+is the token maker's own reopening state and is not read by the module. Ids that
+are not 36-character UUIDs are ignored. Re-verify by: 2027-01-05 (Chronicle
+`internal/plugins/entities/token_fields.go`)
+
 #### DELETE /media/:mediaId
 Deletes a media file.
 

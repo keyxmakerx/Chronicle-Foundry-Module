@@ -12,6 +12,8 @@
 
 import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
 import { HOVER_ART_FLAG, HOVER_DELAY_MS, hoverArtFor, previewPlace, tokenArt } from './_hover-art.mjs';
+import { PICTURES_FLAG, framedPathFor } from './_creature-pictures.mjs';
+import { HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
 import { npcHoverCard } from './_npc-hover.mjs';
 import { VILLAIN_FLAG, hasStatBlock, villainKey, villainMarks } from './_npc-looks.mjs';
 import { isTalkLive } from './_npc-presence.mjs';
@@ -61,11 +63,21 @@ export function registerHoverArt() {
   window.addEventListener('blur', hidePreview);
 }
 
+/** The copy of the page's framed picture, while the actor's portrait is still sync's own. */
+function _framedFor(actor) {
+  return framedPathFor(
+    actor?.img,
+    actor?.getFlag?.(FLAG_SCOPE, PICTURES_FLAG),
+    actor?.getFlag?.(FLAG_SCOPE, HERO_PICTURES_FLAG),
+  );
+}
+
 function _artFor(token) {
   const doc = token?.document;
   if (!doc) return '';
   return hoverArtFor({
     actorImg: token.actor?.img,
+    framedImg: _framedFor(token.actor),
     tokenSrc: doc.texture?.src,
     flag: doc.getFlag(FLAG_SCOPE, HOVER_ART_FLAG),
     disposition: doc.disposition,
@@ -342,7 +354,7 @@ function _onRenderHud(hud, html) {
   if (!col || !token) return;
   col.querySelectorAll('.chronicle-hover-art-hud').forEach((el) => el.remove());
   // Only tokens with art to show get the button.
-  if (!tokenArt({ actorImg: token.actor?.img, tokenSrc: token.document.texture?.src })) return;
+  if (!tokenArt({ actorImg: token.actor?.img, framedImg: _framedFor(token.actor), tokenSrc: token.document.texture?.src })) return;
   const on = token.document.getFlag(FLAG_SCOPE, HOVER_ART_FLAG) !== false;
   const tag = col.querySelector('.control-icon')?.tagName === 'BUTTON' ? 'button' : 'div';
   const el = document.createElement(tag);

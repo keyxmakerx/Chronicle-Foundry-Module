@@ -36,7 +36,7 @@ test('a new actor gets both pictures and the record of them', () => {
   const ch = picturePlan({ choice: { img: A, token: T }, local, applied: null, current: null });
   assert.equal(ch.img, local.get(A));
   assert.equal(ch['prototypeToken.texture.src'], local.get(T));
-  assert.deepEqual(ch[FLAG], { img: A, token: T });
+  assert.deepEqual(ch[FLAG], { img: A, token: T, imgPath: local.get(A), tokenPath: local.get(T) });
   const none = picturePlan({ choice: { img: 'generic', token: 'generic' }, local: new Map(), applied: null, current: null });
   assert.equal(none.img, GENERIC_TOKEN);
   assert.equal(none['prototypeToken.texture.src'], GENERIC_TOKEN);
@@ -49,20 +49,20 @@ test('nothing is written while Chronicle’s choice is unchanged, so a GM’s sw
 test('a changed token replaces only the token', () => {
   const ch = picturePlan({ choice: { img: A, token: T }, local, applied: { img: A, token: A }, current: { img: 'a', token: 'b' } });
   assert.deepEqual(Object.keys(ch).sort(), [FLAG, 'prototypeToken.texture.src'].sort());
-  assert.deepEqual(ch[FLAG], { img: A, token: T });
+  assert.deepEqual(ch[FLAG], { img: A, token: T, tokenPath: local.get(T) });
 });
 
 test('a picture that could not be copied is left as it is and retried later', () => {
   const ch = picturePlan({ choice: { img: A, token: T }, local: new Map([[A, local.get(A)]]), applied: null, current: null });
   assert.equal(ch['prototypeToken.texture.src'], undefined);
-  assert.deepEqual(ch[FLAG], { img: A });
+  assert.deepEqual(ch[FLAG], { img: A, imgPath: local.get(A) });
 });
 
 test('an actor from before keeps a picture its GM chose, and takes the next change', () => {
   const kept = picturePlan({ choice: { img: A, token: A }, local, applied: null, current: { img: 'tokens/goblin.webp', token: 'icons/svg/mystery-man.svg' } });
   assert.equal(kept.img, undefined, 'the GM’s portrait stays');
   assert.equal(kept['prototypeToken.texture.src'], local.get(A), 'the stock token is replaced');
-  assert.deepEqual(kept[FLAG], { img: A, token: A });
+  assert.deepEqual(kept[FLAG], { img: A, token: A, imgPath: '', tokenPath: local.get(A) });
   const later = picturePlan({ choice: { img: T, token: A }, local, applied: kept[FLAG], current: { img: 'tokens/goblin.webp', token: local.get(A) } });
   assert.equal(later.img, local.get(T));
 });

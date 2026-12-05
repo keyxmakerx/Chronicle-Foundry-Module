@@ -667,6 +667,22 @@ Needs a GM and a player client on the same scene, and a creature actor whose por
 - [ ] A Foundry-only NPC (no Chronicle page) with motivations set on its own sheet, talking -> a player's card shows none of them
 - [ ] The token HUD switch and both settings above turn the card off too
 
+### Moving tokens
+
+Needs a Chronicle with the token maker and a creature page (and a hero page) with a saved moving token and a still token; Sync Creatures on. Chronicle Sync dashboard open in another tab is not needed.
+
+- [ ] In Chronicle set the creature to Moving, then in Foundry use Add to Foundry (or sync it). Open the actor's Prototype Token: the image path ends in `chronicle-media/<id>.webm`, and the token on the scene loops. Broken: a still, a broken-image icon, or a path that points at Chronicle
+- [ ] In Foundry's file browser open the world's `chronicle-media` folder: the loop is there as `<id>.webm`
+- [ ] With a token of that creature already on the scene, set the page back to Still and sync -> the actor's token and the token on the scene both show the still without re-placing it. Then set Moving again -> both loop again. Broken: the scene token keeps its old picture
+- [ ] Give the token on the scene a picture of your own (Token Configuration, Appearance), then switch the page between Moving and Still and sync -> that scene token keeps your picture; the actor's own token still follows the page
+- [ ] Set it to Moving again, then change the actor's token image by hand, then set the page to Still and sync -> your hand-picked token stays
+- [ ] Set a page to Moving whose loop cannot be fetched (stop Chronicle's media route) -> the token shows the still, never a broken image, and the browser console has a "not copying moving token" warning
+- [ ] Hero: set a claimed hero to Moving -> its token loops; change nothing in Foundry, wait for a sync -> the hero's Chronicle page still shows the still in `token_image` and the loop in its moving token (nothing was sent back). Broken: the page's still turns into a video or an error toast appears
+- [ ] Hero: choose a new token picture in Foundry's token config while the hero is on Still -> it is sent to Chronicle as before
+- [ ] Hero: with the hero on Moving, pick your own token picture in Foundry's token config and wait for a sync (or Pull) -> your picture stays; on the hero's Chronicle page the token is your picture and Motion now says Still. Broken: the token flips back to the loop on the next pull
+- [ ] Hover art: change the actor's portrait by hand in Foundry on a page that has a framed picture -> hover shows your portrait, not the framed copy
+- [ ] Hover over a token whose page has a framed picture (Picture tab in the token maker): the hover art is the framed copy, not the raw portrait. A page without one still shows the portrait. A hidden or Secret token still shows nothing to a player
+
 ## Creature Forms (Change Form)
 
 Needs Sync Creatures on, a GM and a player client on the same scene, a Chronicle creature page with a second form (Draw Steel: Add a form on its stat block), and its token on the scene. The GM's Chronicle must have the system-state write route (keyxmakerx/Chronicle#1504) for the page steps.

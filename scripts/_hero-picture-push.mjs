@@ -7,10 +7,12 @@
  * is no choice, so it is never sent; nor is a file sync itself wrote from
  * Chronicle, or one already sent, both recorded in the `heroPictures` flag.
  * Only a world file is read: an outside address would be another site's
- * picture, which the module never fetches.
+ * picture, which the module never fetches. A moving token (a WebM loop copied
+ * from Chronicle) is never sent: Chronicle's token_image is a still, and the
+ * loop already lives there as the page's own token_loop.
  */
 
-import { isStockPicture } from './_creature-pictures.mjs';
+import { isStockPicture, TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
 import { HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 
@@ -20,6 +22,23 @@ export const PICTURES_CHANGED = 'chroniclePictures';
 /** Whether a Foundry actor diff changes the portrait or the token picture. */
 export function changesPictures(change) {
   return change?.img !== undefined || change?.prototypeToken?.texture?.src !== undefined;
+}
+
+/** A WebM path: a moving token or some other video, never a picture to send. */
+export function isMovingToken(path) {
+  return /\.webm(?:[?#]|$)/i.test(String(path ?? ''));
+}
+
+/**
+ * The fields a hand-set token is sent as. A token chosen in Foundry is a still,
+ * so a page set to Moving (the flag holds a loop, or the page says so) is set
+ * back to Still in the same write; otherwise the next pull would put the loop
+ * back over the GM's choice.
+ * @param {{id: string, applied: object|null, current: object|null}} p
+ */
+export function tokenPushFields({ id, applied, current }) {
+  const moving = !!applied?.loop || current?.[MOTION_FIELD] === 'moving';
+  return { [TOKEN_FIELD]: id, ...(moving ? { [MOTION_FIELD]: 'still' } : {}) };
 }
 
 /** Picture types Chronicle keeps as media; an SVG can carry script. */
@@ -59,9 +78,10 @@ export function sameOriginUrl(route, origin) {
  */
 export function picturesToPush({ img, token, applied }) {
   const out = [];
-  const wanted = (path, pathKey) => isWorldFile(path) && !isStockPicture(path) && applied?.[pathKey] !== path;
+  const wanted = (path, pathKey) => isWorldFile(path) && !isStockPicture(path) && !isMovingToken(path) && applied?.[pathKey] !== path;
   if (wanted(img, 'imgPath')) out.push({ role: 'img', path: img });
-  if (wanted(token, 'tokenPath')) out.push({ role: 'token', path: token });
+  const onLoop = !!applied?.loop && !!applied.tokenPath && token === applied.tokenPath;
+  if (!onLoop && wanted(token, 'tokenPath')) out.push({ role: 'token', path: token });
   return out;
 }
 
@@ -85,5 +105,7 @@ export function pictureName(path) {
  */
 export function sentFlag(applied, role, mediaId, path) {
   const done = { ...(applied || {}), [role]: mediaId, [`${role}Path`]: path };
+  // A still sent for the token replaces whatever loop was on it.
+  if (role === 'token') delete done.loop;
   return { [`flags.${FLAG_SCOPE}.${HERO_PICTURES_FLAG}`]: done };
 }

@@ -1,0 +1,31 @@
+/**
+ * Chronicle Sync - repaint tokens already on scenes
+ *
+ * Changing an actor's prototype token does not touch tokens already placed, so
+ * a Moving/Still switch would only show on new ones. The tokens that still wear
+ * the file sync last applied are moved to the new one; anything else is a GM's
+ * own pick (`placedRepaintIds`). A failure is logged and never stops the pull.
+ */
+
+import { syncOptions } from './constants.mjs';
+import { placedRepaintIds } from './_creature-pictures.mjs';
+
+/**
+ * @param {Actor} actor
+ * @param {string} appliedPath - the token path sync last applied, read before the update
+ * @param {object} changes - the dot-path changes just applied to the actor
+ */
+export async function repaintPlacedTokens(actor, appliedPath, changes) {
+  const newPath = changes?.['prototypeToken.texture.src'];
+  if (!appliedPath || !newPath || appliedPath === newPath) return;
+  for (const scene of game.scenes?.contents ?? []) {
+    try {
+      const tokens = scene.tokens.filter((t) => t.actorId === actor.id).map((t) => ({ id: t.id, src: t.texture?.src }));
+      const ids = placedRepaintIds({ appliedPath, newPath, tokens });
+      if (ids.length === 0) continue;
+      await scene.updateEmbeddedDocuments('Token', ids.map((_id) => ({ _id, 'texture.src': newPath })), syncOptions());
+    } catch (err) {
+      console.warn(`Chronicle: could not update the tokens of "${actor?.name}" on "${scene?.name}"`, err);
+    }
+  }
+}
