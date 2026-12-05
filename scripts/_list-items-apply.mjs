@@ -22,9 +22,10 @@ const writeOptions = () => syncOptions({ [APPLY_OPTION]: true });
  * @param {object} ctx.fieldsData - Chronicle `fields_data`
  * @param {Record<string, object|null>} [ctx.entryByField] - the campaign entry each field's step names
  * @param {(name: string) => string|null} [ctx.mentionId]
+ * @param {object} [ctx.known] - the system's own ability keys, when they could be read
  * @returns {Promise<{done: string[], failed: string[]}>} field keys
  */
-export async function applyListItems(actor, steps, game, { fieldsByKey, fieldsData, entryByField = {}, mentionId } = {}) {
+export async function applyListItems(actor, steps, game, { fieldsByKey, fieldsData, entryByField = {}, mentionId, known } = {}) {
   const done = [];
   const failed = [];
   for (const step of steps) {
@@ -43,7 +44,7 @@ export async function applyListItems(actor, steps, game, { fieldsByKey, fieldsDa
           data.flags = { ...(data.flags ?? {}), [FLAG_SCOPE]: { ...(data.flags?.[FLAG_SCOPE] ?? {}), [LIST_FIELD_FLAG]: step.fieldKey } };
         } else {
           data = madeListItem({
-            field, name, listed: listEntry(fieldsData?.[step.fieldKey], name), entry: entryByField[step.fieldKey] ?? null, mentionId,
+            field, name, listed: listEntry(fieldsData?.[step.fieldKey], name), entry: entryByField[step.fieldKey] ?? null, mentionId, known,
           });
         }
         create.push(data);

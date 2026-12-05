@@ -27,6 +27,7 @@ import { parseNames } from './_set-fields.mjs';
 import { hasClearSecrets } from './_gm-secrets.mjs';
 import { _sanitizeIncomingHTML } from './_html-sanitizer.mjs';
 import { entryTextHTML } from './_entry-text.mjs';
+import { listAbilitySystem } from './_list-ability.mjs';
 
 /** Item flag naming the list field sync added an item for. */
 export const LIST_FIELD_FLAG = 'listField';
@@ -36,6 +37,8 @@ export const LIST_APPLIED_FLAG = 'listApplied';
 export const LIST_SEEDED_FLAG = 'listSeeded';
 /** A field holding what a hero bought from the entry its step names ("ancestry" → "ancestry_choices_json"). */
 export const CHOICES_SUFFIX = '_choices_json';
+
+const DSID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
@@ -195,20 +198,34 @@ export function buyList(entry) {
  * @param {object|null} [p.listed] - the Chronicle list's object for the name
  * @param {object|null} [p.entry] - the campaign entry the step names
  * @param {(name: string) => string|null} [p.mentionId]
+ * @param {object} [p.known] - the system's own ability keys, when they could be read
  * @returns {object}
  */
-export function madeListItem({ field, name, listed, entry, mentionId }) {
+export function madeListItem({ field, name, listed, entry, mentionId, known }) {
   const data = {
     name: String(name).trim().slice(0, 200),
     type: singleType(field),
     flags: { [FLAG_SCOPE]: { chronicleMade: true, [LIST_FIELD_FLAG]: field.key } },
   };
+  // A Draw Steel ability is built field by field (`_list-ability.mjs`), not copied as scalars.
+  if (data.type === 'ability') {
+    const system = listAbilitySystem(listed, { known, html: (text) => descriptionHTML(text, mentionId) });
+    if (Object.keys(system).length) data.system = system;
+    return data;
+  }
   const system = {};
   const proj = field.foundry_item_fields && typeof field.foundry_item_fields === 'object' ? field.foundry_item_fields : {};
   for (const [outKey, path] of Object.entries(proj)) {
     if (outKey === 'name' || typeof path !== 'string' || !path.startsWith('system.')) continue;
     const v = listed?.[outKey];
     if (v == null || (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean')) continue;
+    // The system refuses a malformed id, which would fail the whole field.
+    if (outKey === 'dsid' && !(typeof v === 'string' && DSID.test(v))) continue;
+    if (outKey === 'echelon') {
+      const n = echelonNumber(v);
+      if (n !== null) setPath(system, path.slice('system.'.length), n);
+      continue;
+    }
     if (path.endsWith('description.value')) {
       const html = descriptionHTML(String(v), mentionId);
       if (html) setPath(system, path.slice('system.'.length), html);
@@ -225,6 +242,12 @@ export function madeListItem({ field, name, listed, entry, mentionId }) {
   }
   if (Object.keys(system).length) data.system = system;
   return data;
+}
+
+/** An echelon as the system stores it: a whole number 1-4 from a number or text such as "2nd"; null otherwise. */
+function echelonNumber(v) {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*[1-4](st|nd|rd|th)?\s*$/i.test(v) ? parseInt(v, 10) : NaN;
+  return Number.isInteger(n) && n >= 1 && n <= 4 ? n : null;
 }
 
 function setPath(obj, path, value) {

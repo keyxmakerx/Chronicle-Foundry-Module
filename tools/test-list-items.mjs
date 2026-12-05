@@ -25,6 +25,11 @@ const TRAITS = {
   key: 'ancestry_choices_json', type: 'string', json_list: true, foundry_collection: 'items', foundry_item_type: ['ancestryTrait'],
   foundry_item_fields: { name: 'name', points: 'system.points' }, foundry_format: 'names', foundry_writable: true,
 };
+const TITLES = {
+  key: 'titles_json', type: 'string', json_list: true, foundry_collection: 'items', foundry_item_type: ['title'],
+  foundry_item_fields: { name: 'name', echelon: 'system.echelon', description: 'system.description.value', story: 'system.story', dsid: 'system._dsid' },
+  foundry_writable: true,
+};
 const FEATURES = { key: 'features_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['feature'] };
 const added = (field) => ({ [FLAG]: { [LIST_FIELD_FLAG]: field } });
 
@@ -122,6 +127,19 @@ test('a bought trait no Foundry item matches is made from the hero\'s ancestry e
   assert.deepEqual(listEntry('[{"name":"Wings","points":2}]', 'WINGS'), { name: 'Wings', points: 2 });
 });
 
+test('a title is made with its description, story and an echelon that is a whole number 1 to 4', () => {
+  const made = (listed) => madeListItem({ field: TITLES, name: 'Doorwarden', listed });
+  const full = made({ name: 'Doorwarden', echelon: 2, description: '<p>Guards doors.</p>', story: 'Won it at the gate.' });
+  assert.equal(full.type, 'title');
+  assert.deepEqual(full.system, { echelon: 2, description: { value: '<p>Guards doors.</p>' }, story: 'Won it at the gate.' });
+  assert.equal(made({ name: 'D', echelon: '2nd' }).system.echelon, 2);
+  assert.equal(made({ name: 'D', echelon: '3' }).system.echelon, 3);
+  for (const bad of ['first', '9th', 0, 5, 2.5, '', true]) {
+    assert.equal(made({ name: 'D', echelon: bad }).system, undefined, `echelon ${JSON.stringify(bad)} is left out`);
+  }
+  assert.equal(made({ name: 'D', description: 'Just words' }).system.echelon, undefined, 'none is never guessed');
+});
+
 /** An actor whose embedded writes are recorded. */
 function fakeActor(items = []) {
   const writes = [];
@@ -207,4 +225,10 @@ test('a list a push sent is recorded, so a perk the GM removes after making the 
   // A push without a list field, or with an unreadable one, records nothing.
   assert.equal(sentListRecord({ fields: [PERKS], sent: { hp: 5 }, applied: null, seeded: null }), null);
   assert.equal(sentListRecord({ fields: [PERKS], sent: { perks_json: '[{' }, applied: null, seeded: null }), null);
+});
+
+test('a made item keeps a dsid only in the system form', () => {
+  const field = { key: 'titles_json', foundry_item_type: ['title'], foundry_item_fields: { name: 'name', dsid: 'system._dsid' } };
+  assert.equal(madeListItem({ field, name: 'A', listed: { name: 'A', dsid: 'ancient-loremaster' } }).system._dsid, 'ancient-loremaster');
+  assert.equal(madeListItem({ field, name: 'B', listed: { name: 'B', dsid: 'Not a dsid!' } }).system, undefined);
 });

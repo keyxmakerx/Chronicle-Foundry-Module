@@ -388,3 +388,34 @@ test('a made career carries its renown and wealth; a refresh leaves them as made
   assert.equal('system.renown' in plan.update, false, 'renown stays as the hero was given it');
   assert.equal('system.wealth' in plan.update, false, 'wealth too');
 });
+
+const ADVANCED = {
+  fieldKey: 'complication', slug: 'advanced-studies', name: 'Advanced Studies', description: '<p>You studied.</p>',
+  properties: {
+    benefit: 'You gain two skills:\n\n- Lore\n- Magic',
+    drawback: 'Your tutor calls in favours.\n\nYou owe them.',
+    kind: 'Education',
+  },
+  updatedAt: '2026-10-18T10:00:00Z',
+};
+
+test('long text properties become their own sections, short scalars stay in the list', () => {
+  const html = entryDescriptionHTML(ADVANCED);
+  assert.match(html, /<ul><li><strong>Kind:<\/strong> Education<\/li><\/ul>/);
+  assert.match(html, /<h3>Benefit<\/h3><p>You gain two skills:<\/p>\s*<ul>\s*<li>Lore<\/li>\s*<li>Magic<\/li>\s*<\/ul>/);
+  assert.match(html, /<h3>Drawback<\/h3><p>Your tutor calls in favours\.<\/p>\s*<p>You owe them\.<\/p>/);
+  assert.ok(!html.includes('<strong>Benefit:'), 'not a one-line scalar');
+});
+
+test('a secret in a long property drops only that section and sets held', () => {
+  const secret = { ...ADVANCED, properties: { ...ADVANCED.properties, drawback: 'Line one\n\n<span data-secret="true">twist</span>' } };
+  const html = entryDescriptionHTML(secret);
+  assert.ok(html.includes('<h3>Benefit</h3>') && !html.includes('Drawback') && !html.includes('twist'));
+  assert.equal(entryTextHeld(secret), true);
+  assert.equal(entryTextHeld(ADVANCED), false);
+});
+
+test('a one-line text property is still a list row, and the format was raised', () => {
+  assert.match(entryDescriptionHTML({ properties: { special: 'Once per day.' } }), /<li><strong>Special:<\/strong> Once per day\.<\/li>/);
+  assert.ok(ENTRY_TEXT_FORMAT >= 6);
+});
