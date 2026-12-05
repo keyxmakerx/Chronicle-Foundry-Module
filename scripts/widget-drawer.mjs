@@ -21,7 +21,7 @@ import { escapeHtml } from './_escape-html.mjs';
 import { clampBox, parsePlacement, withPlacement } from './_jot-placement.mjs';
 import { JOT_TAB_HOOK, notebookAvailable } from './player-notebook.mjs';
 import {
-  WIDGETS, cleanLayout, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction,
+  WIDGETS, cleanLayout, hasSpot, layoutFrom, pickDefault, placePatch, planDefaults, toFraction, widgetInView,
 } from './_widget-drawer.mjs';
 
 const FLAG = 'widgetLayout';
@@ -301,7 +301,8 @@ function drawBadges() {
 
 /**
  * Keep each × on its widget's corner, every frame while the drawer is open,
- * so it moves with a widget the player is dragging by its own handle.
+ * so it moves with a widget the player is dragging by its own handle. A
+ * widget covered by a window hides its ×, which would otherwise sit on top.
  */
 function followBadges() {
   followFrame = 0;
@@ -310,6 +311,8 @@ function followBadges() {
     const el = ELEMENTS[b.dataset.wdAway]?.();
     if (!el) { b.hidden = true; continue; }
     const r = el.getBoundingClientRect();
+    const under = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!widgetInView(under, el, (n) => n.classList?.contains('cs-wd-x'))) { b.hidden = true; continue; }
     b.hidden = false;
     b.style.left = `${Math.round(r.right - 10)}px`;
     b.style.top = `${Math.round(Math.max(0, r.top - 10))}px`;
