@@ -125,6 +125,15 @@ async function putAway(key) {
   redraw();
 }
 
+/**
+ * A widget's own × (on the widget itself, drawer closed): put it away for
+ * this person, the same as the drawer's ×, so a scene default leaves it away.
+ * @param {string} key
+ */
+export async function putAwayWidget(key) {
+  await putAway(key);
+}
+
 // ---- Default layouts ----
 
 /** The default that applies now, and whether it is the fight layout. `ended` is a combat being deleted. */

@@ -2399,7 +2399,7 @@ body.chronicle-jot-dragging iframe {
 #chronicle-calendar-bar .ccal-time { opacity: 0.85; font-variant-numeric: tabular-nums; }
 #chronicle-calendar-bar .ccal-more { max-width: 0; overflow: hidden; opacity: 0.85; transition: max-width 0.35s ease; }
 #chronicle-calendar-bar:hover .ccal-more, #chronicle-calendar-bar:focus-within .ccal-more { max-width: 260px; }
-#chronicle-calendar-bar .ccal-step, #chronicle-calendar-bar .ccal-shrink, #chronicle-calendar-bar .ccal-lock { cursor: pointer; opacity: 0.85; font-size: 13px; }
+#chronicle-calendar-bar .ccal-step, #chronicle-calendar-bar .ccal-shrink, #chronicle-calendar-bar .ccal-lock, #chronicle-calendar-bar .ccal-away { cursor: pointer; opacity: 0.85; font-size: 13px; }
 #chronicle-calendar-bar .ccal-step:disabled { opacity: 0.35; cursor: default; }
 #chronicle-calendar-bar .ccal-star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: ccal-twinkle 3s ease-in-out infinite; }
 #chronicle-calendar-bar .ccal-snow { position: absolute; top: -4px; width: 2px; height: 3px; border-radius: 1px; background: #fff; opacity: 0.85; animation: ccal-fall 2.6s linear infinite; }

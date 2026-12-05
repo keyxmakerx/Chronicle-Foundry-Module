@@ -847,6 +847,7 @@ Needs a synced calendar, the trackers setup above, a GM and a linked player (Mir
 - [ ] Drag the drawer by its title bar -> it moves and stays on screen; close and reopen it, or reload -> it opens where you left it. A press on a tile's Put away or the X is still a click
 - [ ] With the drawer open, drag the jot icon, the ribbon and the calendar by their own handles -> each one's small x moves with it
 - [ ] With the drawer open, each placed widget wears a small x; clicking it puts the widget away, and **Put on table** in the drawer brings it back where it was. Close the drawer -> the x marks go
+- [ ] Drawer closed: hover the calendar strip, the Sky Clock and the small (shrunk) globe in turn -> each shows its own x; clicking it removes the calendar and a notice says the Widgets drawer brings it back. Open the drawer -> the Calendar tile says Put on table, and a GM's scene default does not bring it back for Mira
 - [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
 - [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window
 - [ ] Mira drags the ribbon somewhere else (by its grip or from the drawer). The GM saves scene A again with a different spot -> Mira's ribbon stays where she put it; her calendar, which she never moved, follows the new default
