@@ -178,3 +178,14 @@ export function publicAfterChange(index, formId, seen) {
   // Players' page follows only to a form they have seen.
   return { ...index.pub, v: 1, shown: ordered, current: formId && ordered.includes(formId) ? formId : '' };
 }
+
+/**
+ * Whether a form change's reveal may be sent to other clients: the new name
+ * and picture are the creature's, so never for a token players can't see (the
+ * chat line has the same rule).
+ * @param {{hidden?: boolean}|null} tokenDoc
+ * @returns {boolean}
+ */
+export function revealIsPublic(tokenDoc) {
+  return !!tokenDoc && !tokenDoc.hidden;
+}

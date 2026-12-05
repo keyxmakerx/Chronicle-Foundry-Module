@@ -9,6 +9,7 @@
 import { MODULE_ID, FLAG_SCOPE } from './constants.mjs';
 import { planSettingsSave, settingsView, SETTINGS_KEYS, SYNC_PARTS } from './_settings-form.mjs';
 import { runConnectionTest, stepText } from './_connection-test.mjs';
+import { worldIdentityHeaders } from './_world-identity.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { buildMemberRows, memberKey } from './_member-mapping.mjs';
 import { pickJournalCreateType } from './_journal-create.mjs';
@@ -170,6 +171,7 @@ export async function testConnection(root, button) {
       campaignId: value('campaignId') || current.campaignId,
       foundrySystemId: game.system?.id,
       origin: window.location.origin,
+      extraHeaders: worldIdentityHeaders(),
       fetchImpl: (...args) => fetch(...args),
     });
     const format = (key, data) => game.i18n.format(key, data);

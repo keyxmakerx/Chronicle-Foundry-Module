@@ -38,6 +38,7 @@ import { planEntryAbilities } from './_entry-abilities.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, ownsCharacter } from './_change-author.mjs';
 import { ASK, askModel, sameName } from './_player-asks.mjs';
 import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices } from './_player-picks-held.mjs';
+import { reviewKeysOf, entityWithOnly, ReviewNotices } from './_sheet-review.mjs';
 import { getPlayerAsks, playerName } from './player-asks.mjs';
 import { planLayerEffects, layeredFieldKeys, storedLayers, LAYER_FLAG } from './_layer-effects.mjs';
 import { bringsInActor } from './_actor-catch-up.mjs';
@@ -55,6 +56,7 @@ import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FL
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
+import { othersCanObserve, withoutKeys } from './_owner-only-guard.mjs';
 
 /** How long a read of the campaign's pick-list entries is reused. */
 const ENTRY_CACHE_MS = 30_000;
@@ -148,8 +150,11 @@ export class ActorSync {
     this._pendingPlayers = new Map();
     /** @type {Set<string>} Actors the GM was already told hold a player's unsent change. */
     this._warnedPlayerChange = new Set();
+    /** Actors the GM was told owner-only fields were held back from. */
+    this._warnedOwnerOnly = new Set();
     /** Picks Chronicle held from a player's change, told to the GM once per distinct refusal. */
     this._heldNotices = new HeldNotices();
+    this._reviewNotices = new ReviewNotices();
     /** @type {Map<string, object>} Diffs whose push is in flight, by actor id. */
     this._pushingChanges = new Map();
     // Actors whose Foundry pictures are being sent: a pull meanwhile leaves their pictures alone.
@@ -1027,17 +1032,62 @@ export class ActorSync {
   }
 
   /**
-   * Fields with a layer effect on them are left out of a push (see
-   * layeredFieldKeys).
+   * Fields with a layer effect on them, and owner-only fields held back from
+   * this actor, are left out of a push (see layeredFieldKeys): neither is on
+   * the sheet as Chronicle has it, so sending the sheet's copy would replace
+   * Chronicle's.
    * @private
    */
   _withoutLayered(actor, fields) {
     if (!fields) return fields;
-    const keys = layeredFieldKeys(this._layerEffects(actor));
-    if (keys.size === 0) return fields;
-    const out = {};
-    for (const [k, v] of Object.entries(fields)) if (!keys.has(k)) out[k] = v;
-    return out;
+    const keys = new Set([...layeredFieldKeys(this._layerEffects(actor)), ...this._ownerOnlyWithheld(actor)]);
+    return withoutKeys(fields, keys);
+  }
+
+  /**
+   * The owner-only fields not copied onto this actor: all of them while any
+   * user besides its owner and the GMs can observe it, since they would read
+   * the text off the sheet. Empty otherwise.
+   * @param {Actor} actor
+   * @returns {Set<string>}
+   * @private
+   */
+  _ownerOnlyWithheld(actor) {
+    const keys = this._adapter?.ownerOnlyKeys;
+    if (!keys?.size) return new Set();
+    const chronicleOwner = actor?.getFlag?.(FLAG_SCOPE, 'chronicleOwnerUserId');
+    const owner = chronicleOwner ? this._syncManager?.getFoundryUserId?.(chronicleOwner) : null;
+    const seen = othersCanObserve(actor?.ownership, {
+      users: game.users, ownerIds: new Set(owner ? [owner] : []), levels: CONST.DOCUMENT_OWNERSHIP_LEVELS,
+    });
+    return seen ? keys : new Set();
+  }
+
+  /**
+   * Copy the owner-only fields onto a new hero once its owner is settled, or
+   * tell the GM they were held back.
+   * @private
+   */
+  async _applyOwnerOnlyFields(actor, entity) {
+    const withheld = this._ownerOnlyWithheld(actor);
+    if (withheld.size) return this._tellOwnerOnlyWithheld(actor, entity, withheld);
+    const all = this._adapter.fromChronicleFields(entity);
+    const rest = this._adapter.fromChronicleFields(entity, { skipOwnerOnly: true });
+    const extra = Object.fromEntries(Object.entries(all).filter(([k]) => !(k in rest)));
+    if (Object.keys(extra).length) await actor.update(extra, applyOptions());
+    return undefined;
+  }
+
+  /** Tell the GM once per hero that owner-only text was left off its sheet. @private */
+  _tellOwnerOnlyWithheld(actor, entity, withheld) {
+    if (!withheld.size || this._warnedOwnerOnly.has(actor.id)) return;
+    const present = [...withheld].filter((k) => String(entity?.fields_data?.[k] ?? '').trim() !== '');
+    if (!present.length) return;
+    this._warnedOwnerOnly.add(actor.id);
+    const labels = (this._adapter?.fieldDefs ?? []).filter((f) => present.includes(f.key)).map((f) => f.label || f.key);
+    ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.OwnerOnlyHeld', {
+      name: noticeText(actor.name), fields: noticeText((labels.length ? labels : present).join(', ')),
+    }));
   }
 
   /**
@@ -1110,7 +1160,9 @@ export class ActorSync {
       // Apply adapter field mapping. An NPC takes none: the hero fields are
       // not an NPC's, and its stat block is the GM's. A private page's NPC
       // starts hidden, as the visibility sync would make it.
-      const fieldUpdate = asNpc ? null : this._adapter.fromChronicleFields(entity);
+      // Owner-only fields wait: who can see the new hero isn't settled yet,
+      // and the next copy from Chronicle brings them if nobody else can.
+      const fieldUpdate = asNpc ? null : this._adapter.fromChronicleFields(entity, { skipOwnerOnly: true });
       if (asNpc) _setNestedValue(actorData, 'prototypeToken.hidden', entity.is_private === true);
       if (fieldUpdate) {
         // Merge dot-notation fields into nested structure for creation.
@@ -1131,6 +1183,7 @@ export class ActorSync {
         await this._syncLayers(actor, entity.id);
       }
       await this._applyClaimOwnership(actor, entity.owner_user_id ?? null, null);
+      if (!asNpc) await this._applyOwnerOnlyFields(actor, entity);
       await this._placeInFolder(actor, entity);
 
       // Create sync mapping (idempotent — tolerates a pre-existing
@@ -1451,8 +1504,10 @@ export class ActorSync {
       // Only values that differ are written, marked as ours so the update
       // hook does not push them back. An NPC takes only its name.
       const npc = this._isLinkedNpc(actor);
+      const withheld = npc ? new Set() : this._ownerOnlyWithheld(actor);
+      this._tellOwnerOnlyWithheld(actor, entity, withheld);
       const changes = planActorApply({
-        update: npc ? (entity.name ? { name: entity.name } : {}) : this._adapter.fromChronicleFields(entity),
+        update: npc ? (entity.name ? { name: entity.name } : {}) : this._adapter.fromChronicleFields(entity, { skipOwnerOnly: withheld.size > 0 }),
         actor,
       });
       // A field with a local edit still waiting in the push debounce, or
@@ -1937,7 +1992,9 @@ export class ActorSync {
       let wrote = false;
       if (fields && Object.keys(fields).length > 0) {
         const answer = await this._putFieldsMerged(entityId, fields, acting, actor);
-        this._tellHeld(actor, heldKeysOf(answer));
+        const held = heldKeysOf(answer);
+        this._tellHeld(actor, held.filter((h) => !h.forReview));
+        await this._sendForReview(actor, entityId, reviewKeysOf(held), fields, players);
         wrote = true;
       }
       if (change[PICTURES_CHANGED] && (await this._pushPictures(actor, entityId, acting))) wrote = true;
@@ -2100,6 +2157,52 @@ export class ActorSync {
       actor: noticeText(actor.name),
       reasons: noticeText(describeHeld(held)),
     }));
+  }
+
+  /**
+   * Chronicle filed these numbers for the GM's review instead of storing
+   * them: put the sheet back to the number Chronicle holds, so Foundry never
+   * shows one Chronicle does not, and tell the player once that the change
+   * went to their GM. The approved number arrives through the ordinary pull.
+   * A failed reset is logged and the GM told, never thrown: the push itself
+   * has already landed.
+   * @param {Actor} actor
+   * @param {string} entityId
+   * @param {string[]} keys - the keys Chronicle held for review.
+   * @param {object} sent - the fields this push sent, by key.
+   * @param {Set<string>|undefined} players - Foundry user ids behind the burst.
+   * @private
+   */
+  async _sendForReview(actor, entityId, keys, sent, players) {
+    if (!keys.length) return;
+    try {
+      const entity = await this._api.get(`/entities/${entityId}`);
+      if (!entity || !this._aimsAt(actor, entityId)) return;
+      const changes = planActorApply({
+        update: this._adapter.fromChronicleFields(entityWithOnly(entity, keys)),
+        actor,
+      });
+      if (Object.keys(changes).length > 0) {
+        await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+      }
+    } catch (err) {
+      console.error(`Chronicle: could not put "${actor.name}" back after sending a change for review`, err);
+      ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ReviewResetFailed', { actor: noticeText(actor.name) }));
+    }
+    const fresh = this._reviewNotices.fresh(actor.id, keys, sent);
+    if (!fresh.length) return;
+    const text = game.i18n.format('CHRONICLE.ActorSync.SentForReview', {
+      actor: noticeText(actor.name),
+      fields: noticeText(fresh.join(', ')),
+    });
+    const to = [...(players ?? [])].filter((id) => game.users?.get(id) && !game.users.get(id).isGM);
+    if (to.length) {
+      try {
+        await ChatMessage.create({ content: `<p>${text}</p>`, whisper: to, speaker: { alias: 'Chronicle' } });
+      } catch (err) {
+        console.warn('Chronicle: could not tell the player their change went for review', err);
+      }
+    }
   }
 
   /**
@@ -2641,7 +2744,11 @@ export class ActorSync {
       await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
       return true;
     }
-    await this._putFieldsMerged(entityId, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)), null, actor);
+    // A pick Chronicle refused is not offered again; the player's item stays
+    // in Foundry and the GM was already told why.
+    const fields = this._withoutLayered(actor, this._adapter.toChronicleFields(actor));
+    for (const key of this._heldNotices.heldKeys(actor.id)) delete fields[key];
+    await this._putFieldsMerged(entityId, fields, null, actor);
     if (await this._pushPictures(actor, entityId)) await this._refreshChronicleVersion(actor, entityId);
     await this._setActorFlag(actor, 'lastSync', new Date().toISOString());
     console.debug(`Chronicle: Re-pushed actor "${actor.name}" → entity ${entityId}`);

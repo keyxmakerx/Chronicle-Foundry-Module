@@ -18,6 +18,26 @@ Omitted when unreadable. An older Chronicle's CORS refuses the header; the
 module retries that request once without it and stops sending it for the
 session (`scripts/_module-version.mjs`). WebSocket connections do not send it.
 
+A key belongs to one Foundry world. The module makes a random identity for the
+world once (hidden world setting `worldIdentity`) and sends it on every request:
+```
+X-Device-Fingerprint: <32 hex characters>
+```
+The WebSocket upgrade cannot set headers, so it carries the same value as
+`?device=<identity>`. Chronicle locks a key to the first identity it sees.
+Afterwards a request with no identity or a different one is refused:
+```
+HTTP 403
+{"error":"key_locked_to_other_world","message":"this key is locked to the Foundry world it was set up in; ..."}
+```
+A refused different identity is kept on the key for the campaign owner, who
+presses Allow in Chronicle's Foundry settings to move the lock. A key that is
+not locked yet still accepts requests with no identity (modules from before the
+lock). The module shows one notification per session on this error
+(`scripts/_world-identity.mjs`, `scripts/api-client.mjs`). Re-verify by:
+2027-02-04 (Chronicle `internal/plugins/syncapi/service.go` `CheckDeviceLock`,
+`internal/websocket/auth.go`)
+
 `GET /api/version` is public and outside the campaign path: `{"version": "<build>"}`
 (a release tag, a commit, or `unknown`). The module reads it on connect without
 the key (`scripts/_chronicle-version.mjs`).
@@ -369,7 +389,7 @@ Chronicle then judges the write as that member with the web door's hero-choice c
 ```json
 { "status": "ok", "held": [ { "key": "class", "reason": "\"Wizard\" is not on the class list" } ] }
 ```
-`held` is absent when nothing was held. A held key is not an error: the module leaves the player's change in Foundry, tells the GM the `reason` once, and never writes anything back for it. A member who does not own the page, or is not in the campaign, is a 403; a Scribe, Director or Co-DM author, or no `actingUserId`, is judged as the key's own user and holds nothing. A Chronicle from before this field ignores it and stores everything, so a player's picks there are not checked.
+A number the game system keeps for the Director during play (its play block says `edit: "gm"`) is held too, unless sent back unchanged: Chronicle does not store it, files it in the Director's "Waiting for review" list (one waiting change per hero and field, a newer one replacing the older) and answers `{ "key": "gp", "reason": "sent to your GM for review", "forReview": true }`. `forReview` is absent on every other held key. A Director's yes stores the number through the ordinary entity update, so it comes back to Foundry through the change feed and WebSocket like any edit; a no leaves it. Numbers with no play block, or ones the owner may change in play, are stored as before. A held key with `forReview` is the one case where the module does write back: it puts the sheet at Chronicle's stored number and tells the player once. `held` is absent when nothing was held. Any other held key is not an error: the module leaves the player's change in Foundry, tells the GM the `reason` once, and never writes anything back for it. A member who does not own the page, or is not in the campaign, is a 403; a Scribe, Director or Co-DM author, or no `actingUserId`, is judged as the key's own user and holds nothing. A Chronicle from before this field ignores it and stores everything, so a player's picks there are not checked.
 
 Re-verify by: 2027-01-15 (Chronicle `internal/plugins/syncapi/acting_player.go` `judgeActingPlayer`, `internal/plugins/entities/owner_picks_check.go` `PlayerPicksHeld`)
 
@@ -1120,6 +1140,24 @@ opaque.
 
 #### GET /maps/:mapId/markers
 Lists map markers (pins/notes on the map).
+
+**Players' view.** `GET /maps/:mapId/markers`, `/drawings`, `/tokens` and `/layers`
+take `?audience=players`: Chronicle answers as a plain player with no per-user
+grants (hex fog, shadow areas, Director layers, hidden tokens, per-user allow
+and deny lists, links to pages and maps a player cannot open), whatever the
+key's role. It only narrows, and any other `audience` value is a 400. An answer
+filtered this way carries the header `X-Chronicle-Audience: players` (exposed to
+browsers through CORS). An older Chronicle ignores the parameter and answers the
+key's own list without the header, so only the header proves the filter ran;
+the module never takes a 200 alone for it. The hex fog's explored cells are not
+otherwise on this API, so the module writes positioned items into the flags
+players read from these answers only; for a list with no such answer (the
+header missing, a 400 or 404, any failure) a hex map, or a map not known to be
+square, gets none, and a square map is filtered by the module's own rules. The
+module's own filters also run on the filtered answer. **Used by:**
+`MapSync._refreshSubResources` (`_fetchPlayersList`), token drags
+(`_scheduleTokenFlags`).
+Re-verify by: 2027-01-04 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `mapViewer`, `internal/middleware/cors.go`)
 
 #### POST /maps/:mapId/markers
 Creates a map marker.

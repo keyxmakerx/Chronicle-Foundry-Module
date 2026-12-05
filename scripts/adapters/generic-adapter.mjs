@@ -19,6 +19,7 @@
 import { touchedScalarKeys, ITEMS_CHANGED } from '../_actor-field-diff.mjs';
 import { identityFieldDefs } from '../_identity-item-plan.mjs';
 import { clearableGmFields, pageGmOnlyKeys } from '../_gm-field-clear.mjs';
+import { ownerOnlyFieldKeys } from '../_owner-only-guard.mjs';
 
 /**
  * Create a generic adapter instance by fetching field definitions from the API.
@@ -70,6 +71,9 @@ export async function createGenericAdapter(api, chronicleSystemId) {
 
     /** GM-only fields with a path an earlier sync may have written them to (_gm-field-clear.mjs). */
     gmClearFields: clearableGmFields(fieldDefs.fields),
+
+    /** Keys of the mapped fields only the GM and the hero's player may see (_owner-only-guard.mjs). */
+    ownerOnlyKeys: ownerOnlyFieldKeys(mappedFields),
 
     /** Single-item collection fields Chronicle may change on the sheet (ancestry, culture, career, kit). */
     identityFields: identity,
@@ -149,15 +153,18 @@ export async function createGenericAdapter(api, chronicleSystemId) {
      * Returns dot-notation keys for actor.update().
      *
      * @param {object} entity - Chronicle entity with fields_data.
+     * @param {{skipOwnerOnly?: boolean}} [opts] leave out the owner-only fields,
+     *   for a hero other players can observe
      * @returns {object} Foundry Actor update data.
      */
-    fromChronicleFields(entity) {
+    fromChronicleFields(entity, { skipOwnerOnly = false } = {}) {
       const f = entity.fields_data || {};
       const update = {};
       const hiddenHere = pageGmOnlyKeys(entity);
 
       for (const field of writableFields) {
         if (hiddenHere.has(field.key)) continue;
+        if (skipOwnerOnly && field.owner_only) continue;
         const value = f[field.key];
         if (value == null) continue;
 

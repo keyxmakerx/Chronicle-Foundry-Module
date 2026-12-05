@@ -437,6 +437,9 @@
       "Back": "Chronicle: Reconnected.",
       "ReconnectingNow": "Chronicle: Reconnecting…"
     },
+    "KeyLocked": {
+      "Notice": "Chronicle: this key is locked to another Foundry world. Open Chronicle's Foundry settings and press Allow."
+    },
     "Notifications": {
       "LinksUndoneOnConnect": "Chronicle: {count} link(s) to Chronicle pages were not made by a GM's sync, so they were undone: {names}. Link them again from the Chronicle Sync dashboard if they should sync.",
       "PlayerLinkUndone": "Chronicle: a player changed which Chronicle page \"{name}\" is linked to. Only sync may change that, so \"{name}\" was unlinked. Link it again from the Chronicle Sync dashboard if it should sync.",
@@ -500,7 +503,10 @@
     },
     "ActorSync": {
       "PlayerChangeNotSent": "Chronicle: a player's change to \"{actor}\" wasn't sent, because the character isn't claimed in Chronicle by the member that player is matched to. Have them claim it there, or make the change yourself.",
+      "OwnerOnlyHeld": "Chronicle: {name} can be seen by players besides its owner, so its owner-only text ({fields}) was not copied onto the sheet. Limit the other players' access to the hero to bring it in. Text an earlier sync already put there stays until you remove it.",
       "PlayerPicksHeld": "Chronicle: not saved to Chronicle for {actor}: {reasons}. Their change stays in Foundry. Ask the player to choose from the list, or change it in Chronicle yourself.",
+      "SentForReview": "Chronicle: your change to {fields} on {actor} was sent to your GM for review. The sheet shows the old number until they approve it.",
+      "ReviewResetFailed": "Chronicle: a change to {actor} went to your GM for review, but the sheet could not be put back to Chronicle's number. Re-sync the character to fix it.",
       "PreviousOwnerKept": "Chronicle: {player} is no longer the owner of {actor} in Chronicle, but still owns the actor in Foundry. Change this in the actor's Ownership settings if you want.",
       "ClaimantUnmapped": "Chronicle: a player owns {actor} in Chronicle but has no Foundry user mapped, so Foundry ownership was not changed. Link them in Chronicle Sync, under Settings, Players.",
       "EntryTextHeld": "Chronicle: The text of {entries} still has GM-only parts, so {actor}'s item has its numbers but no text. It fills in once those parts are gone from the entry in Chronicle.",
@@ -921,6 +927,7 @@
       "PinDeleteConfirm": "Delete this pin?",
       "LocalPinShared": "Personal annotation, visible to all players in this world",
       "LocalPinGmOnly": "Personal annotation, GM only",
+      "PrivatePinKeptHere": "The private pin could not be saved to Chronicle. It stays on this computer and is tried again on the next sync.",
       "MarkerAudienceEveryone": "Chronicle marker, visible to everyone",
       "MarkerAudienceDm": "Chronicle marker, GM only",
       "PlaceChronicleMarker": "Place Chronicle marker",
@@ -1830,6 +1837,7 @@
       "AuthFailed": "The API key was refused. Make a new connect line in Chronicle.",
       "Forbidden": "The API key is missing a permission. It needs Read, Write and Sync.",
       "CampaignMissing": "No campaign with the id {campaignId}.",
+      "KeyLocked": "This key is locked to a different Foundry world. Open Chronicle's Foundry settings and press Allow if this is the world you want to use.",
       "WrongCampaign": "This API key belongs to a different campaign than {campaignId}. Paste the connect line from the campaign you want.",
       "NotChronicle": "Something other than Chronicle answered at {url}, perhaps a sign-in page in front of it. Check the address.",
       "RateLimited": "Chronicle is limiting requests right now. Try again in a moment.",

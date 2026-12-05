@@ -27,6 +27,8 @@ import { newJournalSheetFlags } from './chronicle-sheet.mjs';
 import { playerSafeFacts } from './_chronicle-sheet-model.mjs';
 import { defaultLevelForVisibility } from './_ownership.mjs';
 import { inDmOnlyCategory } from './_dm-only-category.mjs';
+import { hideUnviewableMentions, restoreHiddenMentions } from './_mention-hiding.mjs';
+import { pageAccessOf, playersCanOpenPage } from './_page-visibility.mjs';
 import { isCalendarNoteJournal } from './calendar-sync.mjs';
 import { _isAllowedImageHost, _describeRejection } from './_url-validation.mjs';
 import { walkEntityPages, unwrapEntityList } from './_entity-page-walk.mjs';
@@ -133,6 +135,12 @@ const LEAD_CONTENT = 'Content';
 const LEAD_OVERVIEW = 'Overview';
 const LEAD_PAGE_NAMES = new Set([LEAD_CONTENT, LEAD_OVERVIEW]);
 
+function hiddenMentionText() {
+  const key = 'CHRONICLE.Mentions.Hidden';
+  const text = globalThis.game?.i18n?.localize?.(key);
+  return text && text !== key ? text : 'a hidden page';
+}
+
 function secretPlaceholderText() {
   const key = 'CHRONICLE.Secrets.Placeholder';
   const text = globalThis.game?.i18n?.localize?.(key);
@@ -155,7 +163,7 @@ export class JournalSync {
 
     // Chronicle's categories, sidebar folders and the parents of pages seen,
     // for placing journals in matching Foundry folders (_folder-tree.mjs).
-    this._tree = { types: new Map(), folders: new Map(), parents: new Map() };
+    this._tree = { types: new Map(), folders: new Map(), parents: new Map(), access: new Map() };
     /** Folder creates in flight by level key, so a burst makes one folder. */
     this._folderMaking = new Map();
 
@@ -1083,6 +1091,22 @@ export class JournalSync {
   _rememberEntity(entity) {
     if (!entity?.id) return;
     this._tree.parents.set(entity.id, { parent_id: entity.parent_id ?? null, parent_node_id: entity.parent_node_id ?? null });
+    this._tree.access.set(entity.id, pageAccessOf(entity, this._tree.types));
+  }
+
+  /**
+   * Whether players can open a page, for text and flags every player reads.
+   * A page sync has not seen counts as hidden.
+   * @param {string} entityId
+   * @returns {boolean}
+   */
+  playersCanOpenPage(entityId) {
+    const id = String(entityId ?? '');
+    return playersCanOpenPage(
+      this._tree.access.get(id),
+      this._findJournal(id)?.ownership?.default,
+      CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER,
+    );
   }
 
   /**
@@ -2390,10 +2414,15 @@ export class JournalSync {
   /** @private */
   async _forPush(journal, html, entityId, { fetch = true } = {}) {
     const label = secretPlaceholderText();
-    let r = restoreSecrets(html, this._piecesOf(entityId), label, _sanitizeIncomingHTML);
+    const restore = () => {
+      const secrets = restoreSecrets(html, this._piecesOf(entityId), label, _sanitizeIncomingHTML);
+      const mentions = restoreHiddenMentions(secrets.html, this._piecesOf(entityId));
+      return { html: mentions.html, missing: [...secrets.missing, ...mentions.missing] };
+    };
+    let r = restore();
     if (r.missing.length && fetch && entityId) {
       await this._loadSecretPieces(entityId);
-      r = restoreSecrets(html, this._piecesOf(entityId), label, _sanitizeIncomingHTML);
+      r = restore();
     }
     if (r.missing.length) {
       if (!this._warnedUnrestored.has(journal.id)) {
@@ -2441,7 +2470,13 @@ export class JournalSync {
       await this._withPictures(toFoundrySecrets(html)), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
     );
     this._keepPieces(entityId, pieces);
-    return _sanitizeIncomingHTML(hidden);
+    // Mentions of pages players can't open, after the secrets so one inside
+    // a secret block is already gone.
+    const mentions = await hideUnviewableMentions(
+      hidden, (id) => this.playersCanOpenPage(id), hiddenMentionText(), secretKeyer(getSetting('apiKey'), entityId),
+    );
+    this._keepPieces(entityId, mentions.pieces);
+    return _sanitizeIncomingHTML(mentions.html);
   }
 
   /** Remember a page's GM-only pieces, each under the page it came from. */
@@ -2481,6 +2516,12 @@ export class JournalSync {
           toFoundryPictures(toFoundrySecrets(html), () => undefined), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
         );
         this._keepPieces(entityId, pieces);
+        // Every mention's original, so a placeholder left in a saved page
+        // can be put back whether or not it is hidden now.
+        const mentions = await hideUnviewableMentions(
+          html, () => false, hiddenMentionText(), secretKeyer(getSetting('apiKey'), entityId),
+        );
+        this._keepPieces(entityId, mentions.pieces);
       }
     })().finally(() => this._secretLoads.delete(entityId));
     this._secretLoads.set(entityId, load);

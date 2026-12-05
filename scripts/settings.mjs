@@ -182,11 +182,31 @@ export function registerSettings() {
     type: Object,
     default: {},
   });
+  // Map pins their author did not share, by page id (local-pins.mjs): held
+  // until Chronicle has them as Director-only markers, and kept for good on a
+  // page with no linked map. Client scope because a page flag would reach
+  // every player.
+  game.settings.register(MODULE_ID, 'gmLocalPins', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+  });
   game.settings.register(MODULE_ID, 'journalTabView', {
     scope: 'client',
     config: false,
     type: String,
     default: 'table',
+  });
+
+  // Names this world to Chronicle so a sync key stays locked to it
+  // (_world-identity.mjs). World scope on purpose: it must outlive any one
+  // browser and follow the world when it is copied; the API key stays client-scoped.
+  game.settings.register(MODULE_ID, 'worldIdentity', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
   });
 
   game.settings.register(MODULE_ID, 'skipIncomingSanitization', {
