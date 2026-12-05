@@ -8,6 +8,7 @@
 
 import { registerSettings, migrateApiKeyToClientScope } from './settings.mjs';
 import { SyncManager } from './sync-manager.mjs';
+import { ensureCurrentWorldIdentity } from './_world-identity.mjs';
 import { JournalSync } from './journal-sync.mjs';
 import { MapSync } from './map-sync.mjs';
 import { ShopWidget } from './shop-widget.mjs';
@@ -19,6 +20,7 @@ import { ItemSync } from './item-sync.mjs';
 import { StashSync } from './stash-sync.mjs';
 import { registerStashSocket } from './stash-client.mjs';
 import { CraftingSync, registerCraftingSocket } from './crafting-relay.mjs';
+import { LevelUpHoldSync, registerHoldGuard, registerLevelUpHoldSocket } from './level-up-hold.mjs';
 import { registerCraftingButton } from './crafting-button.mjs';
 import { registerSpoilsPrompt } from './spoils-prompt.mjs';
 import { registerStashChat } from './stash-chat.mjs';
@@ -49,7 +51,8 @@ import { registerTableView } from './table-view.mjs';
 import { notebookAvailable, openCalendarWindow, registerPlayerNotebook } from './player-notebook.mjs';
 import { openSatchel } from './satchel.mjs';
 import { addChronicleControls } from './_scene-controls.mjs';
-import { registerShortcuts } from './_keybindings.mjs';
+import { registerQuickRollKey, registerShortcuts } from './_keybindings.mjs';
+import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbon } from './tracker-ribbon.mjs';
 import { registerMotion } from './motion.mjs';
 import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
@@ -57,6 +60,11 @@ import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
 import { questLive, registerQuestBoard } from './quest-board.mjs';
 import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
+import { HomebrewAsks } from './homebrew-asks.mjs';
+import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
+import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
+import { DecksRelay, registerDecks } from './decks-relay.mjs';
+import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { removedFolder } from './_set-aside.mjs';
@@ -130,9 +138,11 @@ Hooks.once('init', () => {
       openSatchel: () => { openSatchel(); },
       openCalendar: () => { openCalendarWindow(); },
       toggleHoverArt: () => { toggleHoverArt(); },
+      toggleTrackerRibbon: () => { toggleTrackerRibbon(); },
     },
     connected: notebookAvailable,
   });
+  registerQuickRollKey(game.keybindings, MODULE_ID, { state: ribbonState, open: toggleQuickRoll });
 
   // Register Chronicle Map Viewer as an alternate sheet for image journal pages.
   DocumentSheetConfig.registerSheet(JournalEntryPage, 'chronicle-sync', MapViewerSheet, {
@@ -194,6 +204,14 @@ Hooks.once('init', () => {
 Hooks.once('ready', async () => {
   console.debug('Chronicle Sync | Ready');
 
+  // The world's identity must exist before the first request to Chronicle.
+  // Without it requests go out unnamed, which an unlocked key still accepts.
+  try {
+    await ensureCurrentWorldIdentity();
+  } catch (err) {
+    console.warn('Chronicle Sync | Could not store this world\'s identity', err);
+  }
+
   syncManager = new SyncManager();
 
   // Register all sync modules.
@@ -211,12 +229,16 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(new StashSync());
   syncManager.registerModule(new PlayerAsks());
   syncManager.registerModule(new CraftingSync());
+  syncManager.registerModule(new LevelUpHoldSync());
   syncManager.registerModule(npcSpotlightRelay);
   syncManager.registerModule(negotiationMirror);
   syncManager.registerModule(rollRelay);
   syncManager.registerModule(diceLookSync);
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
+  syncManager.registerModule(new TrackersRelay());
+  syncManager.registerModule(new DecksRelay());
+  syncManager.registerModule(new HomebrewAsks());
 
   // Create UI first so it's always available, even if start() fails.
   dashboard = new SyncDashboard();
@@ -225,6 +247,7 @@ Hooks.once('ready', async () => {
   registerCharacterClaimIndicator();
   try {
     registerFinishHero();
+    registerHoldGuard();
   } catch (err) {
     console.warn('Chronicle Sync | Finish-your-hero card unavailable', err);
   }
@@ -250,6 +273,7 @@ Hooks.once('ready', async () => {
   }
   try {
     registerCraftingSocket();
+    registerLevelUpHoldSocket();
     registerCraftingButton();
     registerSpoilsPrompt();
   } catch (err) {
@@ -285,6 +309,27 @@ Hooks.once('ready', async () => {
     registerCutscenes();
   } catch (err) {
     console.warn('Chronicle Sync | Cut scenes unavailable', err);
+  }
+  try {
+    // Players' Trackers tab asks the active GM's client, which reads the
+    // board for their own member; asks for the Director get a GM-only card.
+    registerTrackers();
+    registerDecks();
+    registerHomebrewAsksChat();
+  } catch (err) {
+    console.warn('Chronicle Sync | Trackers and asks unavailable', err);
+  }
+  try {
+    // The optional ribbon of trackers; each person turns it on for themselves.
+    registerTrackerRibbon(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
+  }
+  try {
+    // The widgets drawer, and the GM's default layouts players start from.
+    registerWidgetDrawer();
+  } catch (err) {
+    console.warn('Chronicle Sync | Widgets drawer unavailable', err);
   }
   try {
     // The dice button by the chat box, for every user; needs no connection.
@@ -478,6 +523,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       satchel: () => { openSatchel(); },
       calendar: () => { openCalendarWindow(); },
       diceMat: () => { openDiceMat(); },
+      widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
     },
     titles: {
@@ -486,6 +532,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
+      widgets: game.i18n.localize('CHRONICLE.SceneControl.Widgets'),
       link: game.i18n.localize('CHRONICLE.PlayerLink.Tool'),
     },
   });

@@ -343,15 +343,34 @@ function moveTo(el, pos) {
  * Let a press on `handle` drag `box` around the screen. A press that barely
  * moves stays a click. Pointer capture alone doesn't stop a frame from
  * another site taking the pointer, so frames ignore it while dragging.
+ *
+ * The box follows the pointer with no easing: its size is read once at the
+ * press, each move writes its spot at most once a frame, and the
+ * dragging class turns off any transition the box inherits (a button's
+ * eased left and top made it trail the pointer).
  * @returns {() => boolean} whether the last press was a drag (to skip its click)
  */
 function dragToMove(handle, box, onMoved) {
   let start = null;
   let dragged = false;
+  let frame = 0;
+  let next = null;
+  const paint = () => {
+    frame = 0;
+    if (!start || !next) return;
+    const at = clampBox(next, start.size, viewport());
+    box.style.left = `${at.left}px`;
+    box.style.top = `${at.top}px`;
+    box.style.right = 'auto';
+    box.style.bottom = 'auto';
+  };
   handle.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || event.target.closest('.chronicle-jot-close')) return;
     const rect = box.getBoundingClientRect();
-    start = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, id: event.pointerId };
+    start = {
+      x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, id: event.pointerId,
+      size: { width: rect.width, height: rect.height },
+    };
     dragged = false;
     handle.setPointerCapture?.(event.pointerId);
   });
@@ -360,13 +379,19 @@ function dragToMove(handle, box, onMoved) {
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (!dragged && !pastThreshold(dx, dy)) return;
-    dragged = true;
-    document.body.classList.add('chronicle-jot-dragging');
-    moveTo(box, { left: start.left + dx, top: start.top + dy });
+    if (!dragged) {
+      dragged = true;
+      document.body.classList.add('chronicle-jot-dragging');
+    }
+    next = { left: start.left + dx, top: start.top + dy };
+    if (!frame) frame = requestAnimationFrame(paint);
   });
   const end = (event) => {
     if (!start || event.pointerId !== start.id) return;
+    if (frame) { cancelAnimationFrame(frame); frame = 0; }
+    paint();
     start = null;
+    next = null;
     handle.releasePointerCapture?.(event.pointerId);
     document.body.classList.remove('chronicle-jot-dragging');
     if (dragged) {
@@ -485,13 +510,15 @@ function buildJotTab() {
   tab.type = 'button';
   tab.id = 'chronicle-jot-tab';
   tab.className = 'chronicle-jot-tab';
-  tab.title = t('TabHint');
+  tab.title = `${t('JotsTitle')}. ${t('TabHint')}`;
+  tab.setAttribute('aria-label', t('JotsTitle'));
   tab.setAttribute('aria-expanded', 'false');
   tab.setAttribute('aria-controls', panel.id);
   const icon = document.createElement('i');
   icon.className = 'fa-solid fa-pen';
   icon.setAttribute('aria-hidden', 'true');
-  tab.append(icon, ` ${t('JotsTitle')}`);
+  // An icon alone, so it sits anywhere on the table without covering it.
+  tab.append(icon);
   const wasDrag = dragToMove(tab, tab, (pos) => savePlacement('tab', pos));
   tab.addEventListener('click', () => {
     if (wasDrag()) return;
@@ -526,13 +553,35 @@ function onSheetClose(app) {
   jotHost?.setPage(pages.current());
 }
 
+/** Hook fired when the jot tab is switched on or off, or moved from the widgets drawer. */
+export const JOT_TAB_HOOK = 'chronicleJotTabChanged';
+
+/**
+ * Show or remove the jot tab as this person's setting says, in its saved spot.
+ * The widgets drawer can switch it off; it is on unless they did.
+ */
+export function refreshJotTab() {
+  if (!notebookAvailable()) return;
+  if (getSetting('jotTab') === false) {
+    closeJots();
+    document.getElementById('chronicle-jot-tab')?.remove();
+    document.getElementById('chronicle-jot-panel')?.remove();
+    jotHost?.destroy();
+    jotHost = null;
+    return;
+  }
+  buildJotTab();
+  placeJotTab();
+}
+
 /**
  * Add the jot tab and follow which Chronicle page is open. Called once at
  * ready, for every user, when the world is connected to Chronicle.
  */
 export function registerPlayerNotebook() {
   if (!notebookAvailable()) return;
-  buildJotTab();
+  refreshJotTab();
+  Hooks.on(JOT_TAB_HOOK, refreshJotTab);
   window.addEventListener('resize', placeJotTab);
   Hooks.on('collapseSidebar', () => requestAnimationFrame(placeJotTab));
   Hooks.on('renderSidebar', () => requestAnimationFrame(placeJotTab));

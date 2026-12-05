@@ -1,0 +1,160 @@
+/* Chronicle's page trackers, rolling-table rolls and Homebrew asks in the
+   module's windows (scripts/_tracker-view.mjs, dm-tables.mjs,
+   homebrew-asks.mjs). Everything is drawn on the shared tokens
+   (styles/tokens.css) so it follows Foundry's light and dark themes. */
+
+/* One tracker, read-only: shared by the DM Screen's Trackers tab and the
+   Satchel's. The amber edge means only the Director sees it. */
+.cs-trk-list { display: grid; gap: 14px; align-content: start; color: var(--cs-text); }
+.cs-trk-group { display: grid; gap: 8px; }
+.cs-trk-page { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cs-text-muted); border: 0; }
+.cs-trk { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--cs-line); border-radius: 6px; background: var(--cs-surface); }
+.cs-trk.is-dm { border-left: 3px solid var(--cs-warn); }
+.cs-trk-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cs-trk-top > b { font-weight: 600; overflow-wrap: anywhere; }
+.cs-trk-who { font-size: 11.5px; color: var(--cs-text-muted); }
+.cs-trk.is-dm .cs-trk-who { color: var(--cs-warn); }
+.cs-trk-val { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cs-trk-now { font-size: 12.5px; color: var(--cs-text-2); overflow-wrap: anywhere; }
+.cs-trk-clock { display: flex; align-items: center; gap: 10px; }
+.cs-trk-ring { width: 32px; height: 32px; flex: none; }
+.cs-trk-ring .cs-trk-on { fill: var(--cs-accent); }
+.cs-trk-ring .cs-trk-off { fill: var(--cs-accent-soft); }
+.cs-trk-bar { display: flex; gap: 3px; }
+.cs-trk-bar > i { flex: 1; height: 6px; border-radius: 3px; background: var(--cs-accent-soft); }
+.cs-trk-bar > i.cs-trk-on { background: var(--cs-accent); }
+.cs-trk-steps { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11.5px; }
+.cs-trk-steps > span { padding: 2px 8px; border: 1px solid var(--cs-line); border-radius: 10px; color: var(--cs-text-muted); }
+.cs-trk-steps > span.cs-trk-on { border-color: var(--cs-accent); color: var(--cs-text); }
+.cs-trk-steps > span.is-current { background: var(--cs-accent); border-color: transparent; color: var(--cs-on-accent); font-weight: 600; }
+.cs-trk-link { justify-self: start; font-size: 12px; color: var(--cs-text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.cs-trk-link:hover, .cs-trk-link:focus-visible { color: var(--cs-text); }
+
+/* The Satchel's Trackers tab. */
+.cs-satchel-trackers .cs-trk-list { padding-top: 8px; }
+
+/* The pin button on a tracker card: keeps it on this person's ribbon. */
+.cs-trk-pin { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; line-height: 1; border: 0; background: none; box-shadow: none; color: var(--cs-text-muted); cursor: pointer; opacity: .6; }
+.cs-trk-pin:hover, .cs-trk-pin:focus-visible, .cs-trk-pin[aria-pressed="true"] { opacity: 1; color: var(--cs-accent); }
+.cs-trk-pin:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.cs-trk-pin[aria-pressed="true"] i { transform: rotate(-35deg); }
+
+/* The tracker ribbon (scripts/tracker-ribbon.mjs): a slim bar the person
+   drags anywhere. The amber left edge means only the Director sees it. */
+#chronicle-tracker-ribbon { position: fixed; z-index: 60; display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 16px); padding: 4px; touch-action: none;
+  border-radius: 22px; background: color-mix(in srgb, var(--cs-surface) 92%, transparent); color: var(--cs-text); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised); backdrop-filter: blur(6px); font-size: 13px; }
+#chronicle-tracker-ribbon.is-mini { padding: 2px; }
+#chronicle-tracker-ribbon button { margin: 0; width: auto; height: 32px; line-height: 1; box-shadow: none; }
+.cs-rib-grip { cursor: grab; padding: 0 2px 0 6px; letter-spacing: -2px; font-size: 12px; color: var(--cs-text-muted); user-select: none; }
+.cs-rib-grip:active { cursor: grabbing; }
+.cs-rib-chip { display: flex; align-items: center; gap: 7px; padding: 0 12px 0 8px; border: 0; border-radius: 16px; background: var(--cs-accent-soft); color: var(--cs-text); white-space: nowrap; cursor: pointer; }
+.cs-rib-chip:hover { background: var(--cs-surface-2); }
+.cs-rib-chip:focus-visible, .cs-rib-pill:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.cs-rib-chip.is-dm { box-shadow: inset 3px 0 0 var(--cs-warn); }
+.cs-rib-chip.is-more { padding: 0 10px; font-weight: 700; }
+.cs-rib-chip.is-ico { width: 32px; padding: 0; justify-content: center; background: none; color: var(--cs-text-muted); }
+.cs-rib-chip.is-ico:hover { background: var(--cs-surface-2); color: var(--cs-text); }
+.cs-rib-chip.is-ask { background: color-mix(in srgb, var(--cs-attention) 22%, transparent); }
+.cs-rib-chip .cs-trk-ring { width: 22px; height: 22px; }
+.cs-rib-ico { width: 22px; text-align: center; color: var(--cs-accent); font-size: 12px; }
+.cs-rib-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+.cs-rib-val { font-weight: 700; font-variant-numeric: tabular-nums; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+.cs-rib-sep { width: 1px; height: 20px; background: var(--cs-line); }
+.cs-rib-note { padding: 0 10px; color: var(--cs-text-muted); }
+.cs-rib-badge { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--cs-attention); color: var(--cs-on-status); font-size: 11px; font-weight: 700; text-align: center; }
+.cs-rib-pill { position: relative; display: grid; place-items: center; width: 32px; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--cs-text); cursor: pointer; }
+.cs-rib-pill .cs-rib-badge { position: absolute; top: -4px; right: -4px; }
+.cs-rib-dot { position: absolute; bottom: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--cs-attention); }
+
+/* Quick roll: the box the ribbon's die and "/" open. */
+#chronicle-quick-roll { position: fixed; z-index: 61; width: 520px; max-width: calc(100vw - 16px); overflow: hidden; border-radius: 12px; background: var(--cs-surface); color: var(--cs-text); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised); transform-origin: 50% 100%; }
+.cs-qr-in { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--cs-line); }
+.cs-qr-in input { flex: 1; min-width: 0; height: 30px; font-size: 16px; border: 0; background: none; box-shadow: none; color: var(--cs-text); }
+.cs-qr-in input:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
+.cs-qr-list { max-height: 300px; overflow-y: auto; }
+.cs-qr-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 13.5px; cursor: pointer; }
+.cs-qr-row.is-sel { background: var(--cs-accent-soft); }
+.cs-qr-row:hover { background: var(--cs-surface-2); }
+.cs-qr-name b { color: var(--cs-accent-strong); }
+.cs-qr-dm { color: var(--cs-warn); font-size: 11.5px; }
+.cs-qr-k { margin-left: auto; color: var(--cs-text-muted); font-size: 11.5px; }
+.cs-qr-note { margin: 0; padding: 12px 14px; color: var(--cs-text-muted); font-size: 12.5px; }
+.cs-qr-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 14px; border-top: 1px solid var(--cs-line); font-size: 11.5px; color: var(--cs-text-muted); }
+.cs-qr-foot kbd { border: 1px solid var(--cs-line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: inherit; font-size: 11px; background: none; color: var(--cs-text-muted); }
+
+/* The whispered GM card for an ask, and the chat message for a table roll.
+   Buttons keep Foundry's own look; only layout and colour come from here. */
+.chronicle-hb-card, .chronicle-roll-card { display: flex; flex-direction: column; gap: 4px; }
+.chronicle-hb-title { font-weight: 600; }
+.chronicle-hb-rule, .chronicle-hb-after, .chronicle-roll-foot, .chronicle-roll-brief { font-size: 12px; color: var(--cs-text-muted); }
+.chronicle-hb-actions { display: flex; gap: 6px; }
+.chronicle-hb-actions button { flex: 1; }
+.chronicle-hb-actions .chronicle-hb-yes { border-color: var(--cs-ok); color: var(--cs-ok); }
+.chronicle-hb-reply { display: flex; gap: 6px; }
+.chronicle-hb-reply[hidden] { display: none; }
+.chronicle-hb-reply input { flex: 1; min-width: 0; }
+.chronicle-hb-answer { font-weight: 600; }
+.chronicle-hb-yes.chronicle-hb-answer, .chronicle-hb-answer.chronicle-hb-yes { color: var(--cs-ok); }
+.chronicle-hb-answer.chronicle-hb-gone, .chronicle-hb-answer.chronicle-hb-taken_back { color: var(--cs-text-muted); }
+.chronicle-roll-entry { font-size: 13.5px; }
+
+/* Card decks: the Satchel's Cards tab and the DM Screen's Cards tab
+   (cards-tab.mjs, dm-cards.mjs). A plain card in the module's own look; the
+   deck's Chronicle look cannot load inside Foundry. A rare card has an accent
+   edge; a played card waiting for the Director is dimmed with a note. */
+.cs-deck-list { display: grid; gap: 14px; align-content: start; color: var(--cs-text); }
+.cs-satchel-cards .cs-deck-list { padding-top: 8px; }
+.cs-deck-sec { display: grid; gap: 8px; }
+.cs-deck-sec h4, .cs-deck-head h4 { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cs-text-muted); border: 0; }
+.cs-deck-sec h5 { margin: 2px 0 0; font-size: 11.5px; font-weight: 600; color: var(--cs-text-muted); }
+.cs-deck-head { display: flex; align-items: center; gap: 10px; }
+.cs-deck-head .cs-deck-btn { margin-left: auto; }
+.cs-deck-sub { font-size: 12px; color: var(--cs-text-muted); }
+.cs-deck-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.cs-deck-card { display: grid; gap: 4px; align-content: start; padding: 8px 10px; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); min-height: 96px; }
+.cs-deck-card.is-rare { border-color: var(--cs-accent); box-shadow: inset 0 0 0 1px var(--cs-accent-soft); }
+.cs-deck-card.is-waiting { opacity: .75; }
+.cs-deck-card.is-back { place-items: center; text-align: center; background: var(--cs-surface-2); color: var(--cs-text-muted); }
+.cs-deck-card.is-back > i { font-size: 20px; color: var(--cs-accent); }
+.cs-deck-top { display: flex; align-items: baseline; gap: 6px; }
+.cs-deck-name { font-weight: 600; overflow-wrap: anywhere; }
+.cs-deck-corner { margin-left: auto; font-size: 11.5px; color: var(--cs-text-muted); }
+.cs-deck-kind { justify-self: start; padding: 1px 8px; border: 1px solid var(--cs-line); border-radius: 10px; font-size: 11px; color: var(--cs-text-muted); }
+.cs-deck-words { margin: 0; font-size: 12.5px; color: var(--cs-text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.cs-deck-when { margin: 0; font-size: 11.5px; font-style: italic; color: var(--cs-text-muted); }
+.cs-deck-wait { margin: 0; font-size: 11.5px; color: var(--cs-warn); }
+.cs-deck-from { font-size: 11px; color: var(--cs-text-muted); }
+.cs-deck-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.cs-deck-acts select { flex: 1 1 100%; min-width: 0; }
+.cs-deck-btn { flex: none; width: auto; margin: 0; padding: 2px 10px; height: 26px; line-height: 1; font-size: 12px; }
+.cs-deck-draw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--cs-line); }
+.cs-deck-draw select { width: auto; }
+.cs-deck-others { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; }
+.cs-deck-err { margin: 4px 0 0; font-size: 12px; color: var(--cs-bad); }
+
+/* The widgets drawer: hangs beside the scene controls; tiles drag onto the table. */
+#chronicle-widget-drawer { position: fixed; z-index: 70; left: 72px; top: 80px; width: 260px; max-height: calc(100vh - 120px); overflow: auto; padding: 10px 12px;
+  border-radius: 10px; background: var(--cs-surface); color: var(--cs-text); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised); font-size: 13px; }
+#chronicle-widget-drawer header { display: flex; align-items: center; justify-content: space-between; }
+#chronicle-widget-drawer h4 { margin: 8px 0 4px; border: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cs-text-2); }
+#chronicle-widget-drawer header h4 { margin-top: 0; }
+.cs-wd-close { flex: none; width: 26px; height: 26px; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; box-shadow: none; color: var(--cs-text-muted); cursor: pointer; }
+.cs-wd-close:hover { border-color: var(--cs-line); color: var(--cs-text); }
+.cs-wd-close:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.cs-wd-hint, .cs-wd-foot { margin: 0 0 8px; color: var(--cs-text-muted); font-size: 12px; line-height: 1.4; }
+.cs-wd-foot { margin: 10px 0 0; }
+.cs-wd-tile { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 8px; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface-2); cursor: grab; }
+.cs-wd-tile:active { cursor: grabbing; }
+.cs-wd-tile.is-on { box-shadow: inset 3px 0 0 var(--cs-accent); }
+.cs-wd-pv { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: var(--cs-accent-soft); color: var(--cs-accent); }
+.cs-wd-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cs-wd-txt small { color: var(--cs-text-muted); font-size: 11px; }
+.cs-wd-gm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cs-wd-btn { width: auto; margin: 0; padding: 4px 10px; border: 1px solid var(--cs-line); border-radius: 6px; background: var(--cs-surface-2); box-shadow: none; color: var(--cs-text); font-size: 12px; cursor: pointer; }
+.cs-wd-btn:hover { border-color: var(--cs-accent); }
+.cs-wd-btn:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.cs-wd-x { position: fixed; z-index: 75; width: 22px; height: 22px; margin: 0; padding: 0; display: grid; place-items: center; border: 1px solid var(--cs-line); border-radius: 50%;
+  background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised); color: var(--cs-text-muted); font-size: 11px; line-height: 1; cursor: pointer; }
+.cs-wd-x:hover { color: var(--cs-bad); border-color: var(--cs-bad); }
+.cs-wd-x:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+body.cs-wd-dragging #board { outline: 2px dashed var(--cs-accent); outline-offset: -6px; }

@@ -367,9 +367,40 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] Pick a name that exists nowhere (a campaign's own entry) -> a plain item with that name appears on the sheet
 - [ ] Culture, career and kit behave the same way
 - [ ] Clear the value in Chronicle -> the Foundry item stays
-- [ ] Class, subclass and level changed in Chronicle do not touch the Foundry sheet
+- [ ] Class, subclass and level changed in Chronicle do not touch the Foundry sheet by themselves (see the next section for what is offered)
 - [ ] Nothing in the Dashboard activity log or Chronicle's sync history shows the item swap coming back as a Foundry change
 - [ ] As a non-GM player nothing is swapped on their client (only the GM's client applies it)
+
+### Class or level changed in Chronicle on a built hero
+Needs a hero that already has its class item on the Foundry sheet, a GM logged in, and the hero's player logged in as a second user.
+- [ ] In Chronicle, open the hero's page and raise Level by one -> within a minute the player sees a card "Update <hero>" naming the new class and level and what the sheet has now, with **Update in Foundry** and **Later**
+- [ ] Before pressing anything, the class item's level on the sheet is still the old one (sync wrote nothing)
+- [ ] D&D 5e: **Update in Foundry** opens the level-up window; finish it -> the sheet shows the new level and the sheet line is gone
+- [ ] Draw Steel: **Update in Foundry** opens the sheet with a notice to use the system's level-up. Do that -> the line goes. Broken: no card ever appears, or the card appears after the player already levelled up in Foundry
+- [ ] Press **Later**, reload -> the card is offered once more, and the sheet shows a line "Chronicle now has this hero as ..." with the button; as the GM the line and button show too, and the GM's button opens the same level-up, no card pops up for the GM
+- [ ] Change the class name in Chronicle instead -> the card says the class differs, and **Update in Foundry** only opens the sheet with a notice; no class item is removed by the module
+- [ ] Level the hero up in Foundry first -> Chronicle's level follows and no card appears
+
+### Level-up hold (needs Chronicle with the hold, D&D 5e world)
+- [ ] As the player, press **Update in Foundry** on a hero with a pending level change -> the level-up window opens; in Chronicle, Manage -> Sync history shows "level-up hold taken" for that hero
+- [ ] While it is open, as the GM press **Update in Foundry** on the same hero -> a dialog "Take over ...'s level-up?" with **Take over** and **Wait**; Wait changes nothing
+- [ ] Press **Take over** -> the GM's window opens; within about 30 seconds the player's window closes with "The level-up on ... was stopped". Broken: both stay open
+- [ ] Close the window without finishing -> within a moment the history shows "level-up hold released", and the other side can press Update
+- [ ] Open the window, then close the browser tab -> after about 2 minutes the other side can take the hold
+- [ ] Stop Chronicle, then press Update -> "Chronicle did not answer", no window opens
+- [ ] Older Chronicle without the hold (404): Update still opens the window
+- [ ] With a level-up open in Chronicle on a hero, open that hero's sheet in Foundry -> a bar says it is being levelled up in Chronicle; try to change the class item's level -> refused with a notice. Broken: the change goes through, or the bar never shows
+- [ ] As the GM, press **Take over** in that bar -> the bar goes and the class level can change; Chronicle's level-up no longer holds
+
+### Skills, languages, perks and bought traits (Draw Steel)
+Update Chronicle Sync in every world before installing the Draw Steel package that maps these fields: an older module writes them wrongly.
+- [ ] On a linked hero's Chronicle sheet, tick two skills and type two languages (one from the book, e.g. Caelian, and a homemade one) -> within a few seconds the Foundry sheet lists both skills and both languages; the homemade language shows as typed
+- [ ] On a hero whose career grants a skill through its advancement, untick that skill in Chronicle -> the skill stays on the Foundry sheet (the career gives it); remove the career in Foundry -> the skill goes with it and leaves Chronicle's list; edit any other field in Chronicle -> the skill does not come back
+- [ ] Pick two perks in Chronicle, one from the book and one the compendium lacks -> the book's perk arrives with its compendium text; the other arrives as a plain perk with its name
+- [ ] Buy a trait with the ancestry's points in Chronicle (e.g. Wings for a devil) -> the trait item arrives on the Foundry sheet with its points; its signature trait is not touched
+- [ ] Untick a perk sync added in Chronicle -> it leaves the Foundry sheet. Add a perk by hand in Foundry, then untick it in Chronicle -> it stays in Foundry (and comes back in Chronicle on the next Foundry edit)
+- [ ] Add or remove a perk or bought trait in Foundry -> Chronicle's sheet shows the change within a few seconds, with no other edit; a removed one is not added back
+- [ ] On a hero linked before this version, remove a perk in Foundry, then change anything on its Chronicle page -> the perk does not come back to the Foundry sheet
 
 ### Carried treasures (Draw Steel, after Items switch to the treasure fields)
 - [ ] Before the switch: give a hero an item in Chronicle -> Foundry behaves as before (no treasure data)
@@ -672,6 +703,62 @@ GM only. Needs a Chronicle that serves its DM Screen (Chronicle's own name for i
 - [ ] **Cast** lists the scene's tokens that belong to a Chronicle page and no player, hidden ones marked Hidden. Spotlight, Talk as (then Stop talking) and Page do what the token's own buttons do; a player's hero never appears
 - [ ] **Party** shows each shared stash with its money and items, **Move things** opens a hero's Stashes window, and each shop's **Open** opens its shop room. With stashes off in Chronicle, it says so
 
+### GM Screen: Tables, Trackers and Waiting
+
+GM only, owner's or a co-DM's key. Needs a Chronicle with page trackers, rolling tables and Homebrew asks, one page with trackers (a clock, a count, one Director-only, one shown to chosen players), a few tables (one Director only) and a Homebrew rule with an "Ask the Director" step; two player clients linked to Chronicle members.
+
+- [ ] The tab row ends **Tables**, **Trackers**, **Cards**, **Waiting**; opening any widens the right-hand panel and the opening animation is unchanged
+- [ ] **Tables**: **Find a table** narrows the list; each row shows its line count and, for the Director-only table, an amber **Director only**
+- [ ] **Roll** on a normal table: the result shows in **Last roll** ("shown to players") and a public chat message appears for everyone saying it was rolled in Chronicle; **Roll for me only** (eye button) posts the same only to the GM; a Director-only table's **Roll** is whispered to the GM too, and a player never sees it
+- [ ] **Roll again** rolls the same table the same way; with Chronicle unreachable a notice says no result came and the list stays
+- [ ] **Trackers**: grouped by page; the clock reads "4 of 6" with a segmented ring, a bounded count has a segmented bar, steps are chips with the current one filled; the Director-only one has an amber edge and "Director only"; the chosen-players one says "Shown to N players"; **Change in Chronicle** opens the page
+- [ ] Change a tracker in Chronicle -> the open tab updates by itself within a second
+- [ ] **Waiting**: a Homebrew rule that asks makes the tab's count badge show 1 and the ask appear with **Yes**, **No** and **Other**; **Other** opens a reply box, **Send** with it empty also works
+- [ ] The same ask arrives as a chat card whispered to the GMs only (check as a player: nothing appears); answering on the card marks the card answered and clears the ask from **Waiting**; answering in **Waiting** or in Chronicle does the same to the card; reload Foundry mid-wait -> no second card for the same ask
+- [ ] With two GMs logged in, only one card is posted per ask
+
+### Satchel: Trackers (players)
+
+- [ ] A player's Satchel has a **Trackers** tab; the GM's Satchel has none
+- [ ] It lists, from every page, exactly the trackers that player may see in Chronicle (everyone's, and the ones naming them), read-only, with no Director-only tracker; the Director's own view shows more
+- [ ] Change a tracker in Chronicle while the tab is open -> it updates by itself
+- [ ] A player not linked to a Chronicle member sees "Your GM hasn't linked you to Chronicle yet"; with the GM logged out the tab says "Trackers show while your GM is in the game", and fills in when the GM returns
+
+### Card decks: GM Screen Cards and Satchel Cards
+
+Needs Card decks switched on in Chronicle, a hero deck held by Mira's hero with a few cards (one "ask first", one with an effect on Stamina if that work has landed), an event deck, and the player clients from above.
+
+- [ ] GM Screen -> **Cards**: each deck shows how many cards are in the pile; decks picked for Chronicle's Card decks section come first; **Open the deck workshop in Chronicle** opens the workshop
+- [ ] **Draw** on the event deck -> a card appears under it with its name and words; **Deal** with Mira's hero chosen puts it in Mira's hand (check Chronicle); **To the table** lays it face up for everyone; **Put back** returns it to the pile
+- [ ] Draw six times without dealing -> the sixth says at most five can be shown, under the deck, and nothing else changes
+- [ ] With Card decks switched off in Chronicle the tab says so, with no error styling
+- [ ] As Mira: the Satchel has a **Cards** tab (the GM's Satchel has none). Her hero's hand shows, face-down cards as backs with **Turn over**
+- [ ] **Turn over** shows the face to Mira only: Brannoc's player sees a count, not the face
+- [ ] **Play** on a normal card moves it as the deck's rule says; if it has an effect, the hero's sheet in Foundry changes within a few seconds through the normal sync
+- [ ] **Ask to play** on the ask-first card -> the card shows "Waiting for the Director", and the GM's **Waiting** tab gets the ask; Yes plays it, No returns it to the hand
+- [ ] **Show the table** on a face-up card -> other players who may see that deck can now see its face
+- [ ] **Draw a card** on a deck open to Mira -> one card arrives in her hand and "draws left" goes down; with none left the button's message says so under the deck
+- [ ] Change anything in Chronicle while the tab is open -> it updates by itself
+- [ ] Mira unlinked, or no GM logged in: the same "not linked" and "waiting for the GM" states as the Trackers tab
+
+### Tracker ribbon
+
+Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a steps tracker, one Director-only, one shown to a chosen player), a few rolling tables (one Director only), a waiting Homebrew ask, and a GM and a linked player logged in on two browsers.
+
+- [ ] Off by default: neither the GM nor the player sees a ribbon. Settings -> Configure Settings -> Chronicle Sync -> **Show the tracker ribbon** turns it on for that person only; the other browser stays without one
+- [ ] Configure Controls lists **Show or hide the tracker ribbon** with no key bound; binding one toggles the ribbon
+- [ ] It appears with a small rise-in, centred above the hotbar. Drag it by the dotted grip, reload -> it is where you left it, and the other person's is not moved; it never goes off screen, even after making the window smaller
+- [ ] **Shrink** (minus button) makes a small pill with the tracker count; drag it; click it -> the ribbon is back. After a drag, the first click on a chip still works (it is not swallowed). Moving or shrinking the ribbon does not make it flash or reload. Motion set to Off: no animation at all
+- [ ] GM: one chip per tracker: the clock has a segmented ring and reads like "4/6", a count shows its value, steps show the current step's name; the Director-only chip has an amber left edge. Resting the cursor on a chip shows its name and what it means now
+- [ ] Player (Mira): only the trackers she may see; no amber chip, no die, no asks chip
+- [ ] Change a tracker in Chronicle -> both ribbons update within a second without a reload
+- [ ] With more trackers than fit, the last chip reads **+N**; clicking it (or any chip) opens the GM's DM Screen on **Trackers** and the player's Satchel on **Trackers**
+- [ ] In either Trackers tab, the pin button on a card keeps it on your ribbon: pin two trackers -> only those two show; unpin both -> all show again. Pins are yours alone
+- [ ] Player with the GM logged out: the ribbon shows one muted line "Trackers show while your GM is in the game", and fills in when the GM returns
+- [ ] GM: a waiting ask adds an asks chip with the count; clicking it opens the DM Screen on **Waiting**; answer the ask -> the chip goes
+- [ ] GM: the die opens the quick-roll box with a small grow-in. Typing narrows the tables by name (matching letters in bold); Up and Down move, wrapping; **Enter** rolls for everyone (public chat card, "rolled in Chronicle"); **Shift+Enter** whispers it to the GMs only; a Director-only table is always whispered; **Esc** or a click outside closes it. With Chronicle unreachable a notice says no result came and the box stays open
+- [ ] **/** opens quick roll when the ribbon is shown and you are not typing; it does nothing while the cursor is in the chat box, a sheet field, a journal page being edited or a search box (a typed "/" still types), and nothing while the ribbon is off or shrunk. A player pressing it gets nothing
+
 ## Encounters (GM Screen tab)
 
 GM only. Needs a Chronicle that serves encounters, a key for the campaign owner or a co-DM, creature sync on (so creature pages have actors), and a scene with a grid open. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one planned "arrives later".
@@ -749,6 +836,25 @@ Needs Chronicle's crafting addon on, a character linked to an actor, and a playe
 - [ ] With no GM connected, a player's tab says crafting waits for the GM, and fills in by itself once the GM joins
 - [ ] A player cannot reach another player's hero: the tab only ever shows the character they own
 
+### Widgets drawer and default layouts
+
+Needs a synced calendar, the trackers setup above, a GM and a linked player (Mira) on two browsers, and two scenes.
+
+- [ ] Both GM and Mira see a **Widgets drawer** button in the Chronicle tools; a world not connected to Chronicle shows none
+- [ ] Click it -> a drawer opens beside the tools with Calendar, Tracker ribbon and Jot notes (the GM's has no Jot notes; with calendar sync off there is no Calendar tile). Click it again, the X, or press Escape -> it closes. Escape while typing in a chat box or the jot panel does not close it
+- [ ] Drag the Tracker ribbon tile onto the bottom left of the table -> the ribbon appears there, full size, and the tile shows a coloured left edge. The other browser is not changed
+- [ ] Drag Calendar to the top right -> the strip appears there; with the Sky Clock look, the globe goes to the top right corner. Drag Jot notes (Mira) to the middle -> the pen icon moves there
+- [ ] With the drawer open, each placed widget wears a small x; clicking it puts the widget away, and **Put on table** in the drawer brings it back where it was. Close the drawer -> the x marks go
+- [ ] Reload -> every widget is where it was left. Turning the ribbon on or off in Configure Settings still works and the drawer shows the same state
+- [ ] GM, scene A: arrange the ribbon top centre and the calendar bottom right, then **Save for this scene**. Mira, who has not used the drawer on those widgets, sees them move to the same part of her screen when she views scene A, even on a smaller window
+- [ ] Mira drags the ribbon somewhere else (by its grip or from the drawer). The GM saves scene A again with a different spot -> Mira's ribbon stays where she put it; her calendar, which she never moved, follows the new default
+- [ ] GM: arrange a fight layout, **Save for any fight**, then start a combat on scene A -> Mira's unarranged widgets move to it; end the combat -> they go back to scene A's layout
+- [ ] A player who had already dragged the ribbon somewhere before this update keeps that spot when the GM first saves a default
+- [ ] With the drawer open, drag an actor from the sidebar onto the canvas -> a token is placed as usual, no widget moves
+- [ ] **Clear this scene's** and **Clear the fight's** remove the defaults; nothing moves on Mira's table when they are cleared
+- [ ] The GM's own widgets are never moved by a default
+- [ ] Motion set to Off: the drawer opens with no animation
+
 ### The end-of-combat spoils prompt
 
 Needs a drop list on two creature pages in Chronicle (Crafting → Spoils tab → Edit), their actors in Foundry from creature sync, and a planned encounter with one stage for the second half.
@@ -785,8 +891,9 @@ Needs Chronicle's Cut scenes add-on on with one saved scene (Chronicle → the c
 - [ ] A player's **Stash** tab shows their character's Stashes window (move, history, report a problem); a player with no Chronicle character, and the GM, see a line saying where to look instead
 - [ ] First use: **Connect to Chronicle** opens Chronicle's Allow window; **Allow** closes it and the player's own Journal appears in the frame
 - [ ] A player whose Foundry user is not matched to a Chronicle member sees the "hasn't matched your Foundry login" message; one who allows with a different Chronicle account sees the "isn't the one your GM matched" message
-- [ ] Open a Chronicle-linked journal, then the Jot notes tab -> the jots follow the page in view; opening another linked journal moves them
-- [ ] Drag the Jot notes tab somewhere else -> it moves and stays closed or open as it was; a plain click still opens and closes it. Drag the open panel by the slim bar on its top edge -> it moves, even across the notebook window; the X closes it. Reload Foundry -> both are where you left them
+- [ ] Jot notes is a round pen icon near the bottom right. Drag it quickly in circles -> it stays under the pointer with no trailing; release and reload -> it is where you left it. A plain click opens and closes the notes, and the icon is filled while they are open. Dragging the notes panel by its bar also keeps up with the pointer
+- [ ] Open a Chronicle-linked journal, then the Jot notes icon -> the jots follow the page in view; opening another linked journal moves them
+- [ ] Drag the Jot notes icon somewhere else -> it moves and stays closed or open as it was; a plain click still opens and closes it. Drag the open panel by the slim bar on its top edge -> it moves, even across the notebook window; the X closes it. Reload Foundry -> both are where you left them
 - [ ] Disconnect the player in Chronicle -> the frame shows "no longer accepts this connection" with a Connect button
 - [ ] The old "Chronicle Notes" journal folder, if the world had one, is moved into "Chronicle: removed" on the GM's world load and nothing in it is deleted
 

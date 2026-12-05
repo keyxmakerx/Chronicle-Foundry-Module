@@ -320,6 +320,18 @@ export class SyncManager {
     console.debug('Chronicle: Sync manager started');
   }
 
+  /**
+   * Whether players can open a Chronicle page. False when journal sync isn't
+   * loaded or doesn't know the page: callers write into documents every
+   * player reads.
+   * @param {string} entityId
+   * @returns {boolean}
+   */
+  playersCanOpenPage(entityId) {
+    const journals = this._modules.find((m) => typeof m.playersCanOpenPage === 'function');
+    return journals ? journals.playersCanOpenPage(entityId) === true : false;
+  }
+
   /** The connected Chronicle's version, or null before it is known. */
   getChronicleVersion() {
     return this._chronicleVersion;

@@ -24,6 +24,8 @@
  * player's machine reads only the page flags the GM client wrote.
  */
 
+import { PIN_ICONS } from './_pin-icons.mjs';
+import { moveUnsharedPinsOut, pageHasPins, migrateUnsharedPins } from './local-pins.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { getSetting } from './settings.mjs';
@@ -42,8 +44,13 @@ import {
   playerSafeMapItems,
   shadowAreasOf,
   flagListsToWrite,
-  isTokenSafeForPlayerFlags,
   isLayerSafeForPlayerFlags,
+  playerSafeTokens,
+  gmLayerIdsOf,
+  playerFlagItems,
+  isPlayersAudienceAnswer,
+  PLAYERS_AUDIENCE_QUERY,
+  hexFogUnreadable,
 } from './_map-flag-filter.mjs';
 
 /** Folder name for materialized Chronicle maps. */
@@ -81,18 +88,8 @@ const ITEM_FLAGS = Object.freeze({
   marker: 'chronicleMarkers', drawing: 'chronicleDrawings', token: 'chronicleTokens', layer: 'chronicleLayers',
 });
 
-/**
- * Pin category → Foundry icon and color mapping.
- * Re-exported for backward compatibility with map-viewer.mjs which uses
- * the same icon set for local-pin rendering.
- */
-export const PIN_ICONS = {
-  location: { icon: 'icons/svg/village.svg', color: '#3B82F6', faIcon: 'fa-map-pin' },
-  danger:   { icon: 'icons/svg/skull.svg',   color: '#EF4444', faIcon: 'fa-skull' },
-  treasure: { icon: 'icons/svg/chest.svg',   color: '#F59E0B', faIcon: 'fa-gem' },
-  quest:    { icon: 'icons/svg/book.svg',    color: '#8B5CF6', faIcon: 'fa-scroll' },
-  note:     { icon: 'icons/svg/eye.svg',     color: '#6B7280', faIcon: 'fa-map-pin' },
-};
+/** Pin category → Foundry icon and colour; the viewer draws local pins from it too. */
+export { PIN_ICONS };
 
 /**
  * Convert a Chronicle map's image fields to a usable image src for Foundry.
@@ -170,8 +167,13 @@ export class MapSync {
      */
     this._look = null;
 
+    /** Maps whose private pins are being pushed now, so a refresh inside the push doesn't start a second one. @type {Set<string>} */
+    this._pinPushing = new Set();
+
     /** Pending token-position flag writes keyed by mapId. */
     this._tokenFlagTimers = new Map();
+    /** Maps whose player copy was last written from Chronicle's own players lists. @type {Set<string>} */
+    this._playersFiltered = new Set();
 
     /** Open-viewer registry: mapId → count of open MapViewerSheets needing data. */
     this._openCounts = new Map();
@@ -1078,6 +1080,37 @@ export class MapSync {
   }
 
   /**
+   * Save this client's unshared pins for a map as Director-only markers in
+   * Chronicle, then drop the local copies. Create-only: nothing already in
+   * Chronicle is changed or deleted. A pin that can't be sent stays on this
+   * client (never in the page flags) and is tried again on the next sync.
+   * @param {string} mapId
+   * @returns {Promise<{pushed: number, failed: number}>}
+   */
+  async pushPrivatePins(mapId) {
+    const none = { pushed: 0, failed: 0 };
+    if (!game.user.isGM || !this._api || !mapId || this._pinPushing.has(mapId)) return none;
+    // Same gate as any marker write: a map set to flow from Chronicle only is not written to.
+    if (this._syncManager?.pushGate?.('maps') === 'drop') return none;
+    const page = this.findPageByMapId(mapId);
+    if (!page) return none;
+    this._pinPushing.add(mapId);
+    try {
+      const result = await migrateUnsharedPins(page, {
+        existing: this._cache.get(mapId)?.markers || [],
+        push: async (payload) => !!(await this._api.post(`/maps/${mapId}/markers`, payload))?.id,
+      });
+      if (result.pushed) await this._refreshSubResources(mapId);
+      return result;
+    } catch (err) {
+      console.warn(`Chronicle: private pins for map ${mapId} not saved to Chronicle`, err);
+      return none;
+    } finally {
+      this._pinPushing.delete(mapId);
+    }
+  }
+
+  /**
    * Build a deep-link URL to the Chronicle web editor for a map.
    * @param {string} mapId
    * @returns {string|null}
@@ -1241,8 +1274,8 @@ export class MapSync {
       // a GM-only shadow are caught by the full refresh that follows.
       const storedMarkers = page.getFlag(FLAG_SCOPE, 'chronicleMarkers') || [];
       const storedDrawings = page.getFlag(FLAG_SCOPE, 'chronicleDrawings') || [];
-      const stored = playerSafeMapItems(storedMarkers, storedDrawings);
-      if (stored.markers.length !== storedMarkers.length) {
+      const stored = playerSafeMapItems(storedMarkers, storedDrawings, this._flagFilterOpts(meta, null, this._playersFiltered.has(mapData.id)));
+      if (JSON.stringify(stored.markers) !== JSON.stringify(storedMarkers)) {
         updates[`flags.${FLAG_SCOPE}.chronicleMarkers`] = stored.markers;
       }
       if (stored.drawings.length !== storedDrawings.length) {
@@ -1250,9 +1283,17 @@ export class MapSync {
       }
 
       const storedTokens = page.getFlag(FLAG_SCOPE, 'chronicleTokens') || [];
-      const safeStoredTokens = storedTokens.filter(isTokenSafeForPlayerFlags);
+      const safeStoredTokens = playerSafeTokens(storedTokens, this._flagFilterOpts(meta, null, this._playersFiltered.has(mapData.id)));
       if (safeStoredTokens.length !== storedTokens.length) {
         updates[`flags.${FLAG_SCOPE}.chronicleTokens`] = safeStoredTokens;
+      }
+
+      // A pin kept to the GM that an older version left in the flags every
+      // player reads moves to this client's own storage.
+      try {
+        await moveUnsharedPinsOut(page);
+      } catch (err) {
+        console.warn('Chronicle: could not move unshared pins out of the map page', err);
       }
 
       await page.update(updates);
@@ -1314,6 +1355,9 @@ export class MapSync {
       description: mapData.description || '',
       image_id: shadowed ? null : (mapData.image_id || null),
       player_image: shadowed,
+      // The hex fog can't be read with the key; a hex map's player copy comes
+      // only from Chronicle's own players lists (see `playerFlagItems`).
+      hexGrid: mapData.display_settings?.grid?.type === 'hex',
       // imageSrc is already the host-validated, fully-resolved URL from
       // `_mapImageSrc` / `_resolveMediaUrl`. Never fall back to the raw
       // `mapData.image_url`/`image_path` here — that would bypass the
@@ -1361,12 +1405,13 @@ export class MapSync {
         return FETCH_FAILED;
       });
 
-    const [markersR, drawingsR, tokensR, layersR, fogR] = await Promise.all([
+    const [markersR, drawingsR, tokensR, layersR, fogR, players] = await Promise.all([
       sub('markers'),
       sub('drawings'),
       sub('tokens'),
       sub('layers'),
       sub('fog'),
+      this._fetchPlayersLists(mapId),
     ]);
 
     // Chronicle answers an empty list as `null`, which is a known (empty)
@@ -1393,6 +1438,9 @@ export class MapSync {
       layers,
       fog,
       drawingsKnown,
+      // Whether Chronicle filtered the tokens for players: a later drag
+      // asks it again for the new position instead of trusting this list.
+      playersTokens: players.tokens,
       lastFetched: Date.now(),
     });
 
@@ -1400,13 +1448,56 @@ export class MapSync {
     // drawings in the player copy are left as they were rather than
     // rewritten from data that might sit under a shadow.
     await this._refreshPageFlags(mapId, {
-      markers, drawings, tokens, layers, drawingsKnown,
+      markers, drawings, tokens, layers, drawingsKnown, players,
       markersKnown: markersR !== FETCH_FAILED,
       tokensKnown: tokensR !== FETCH_FAILED,
       layersKnown: layersR !== FETCH_FAILED,
     });
     if (drawingsKnown) await this._noteShadows(mapId, drawings);
+    // Pins kept on this client move into Chronicle once the cache can tell
+    // whether a marker for them already exists.
+    if (failures === 0) await this.pushPrivatePins(mapId);
+
     return { complete: failures === 0 };
+  }
+
+  /**
+   * One map list as Chronicle filters it for players (hex fog, shadows, Director
+   * layers, per-user rules). Null unless Chronicle says it did: an older one
+   * ignores the query and answers the Director's list, and a failed fetch
+   * proves nothing, so either way the caller falls back to its own filters.
+   * @param {string} mapId
+   * @param {'markers'|'drawings'|'tokens'|'layers'} kind
+   * @returns {Promise<object[]|null>}
+   * @private
+   */
+  async _fetchPlayersList(mapId, kind) {
+    if (typeof this._api?.fetch !== 'function') return null;
+    let filtered = false;
+    try {
+      const resp = await this._api.fetch(`/maps/${mapId}/${kind}?${PLAYERS_AUDIENCE_QUERY}`, {
+        method: 'GET',
+        onHeaders: (h) => { filtered = isPlayersAudienceAnswer(h); },
+      });
+      return filtered ? this._coerceArray(resp) : null;
+    } catch (err) {
+      console.warn(`Chronicle: players' ${kind} for map ${mapId} not available; using the Director's list with the module's own filters`, err);
+      return null;
+    }
+  }
+
+  /**
+   * The four lists that go into the players' flags, each as Chronicle filtered
+   * it or null.
+   * @param {string} mapId
+   * @returns {Promise<{markers: object[]|null, drawings: object[]|null, tokens: object[]|null, layers: object[]|null}>}
+   * @private
+   */
+  async _fetchPlayersLists(mapId) {
+    const [markers, drawings, tokens, layers] = await Promise.all(
+      ['markers', 'drawings', 'tokens', 'layers'].map((k) => this._fetchPlayersList(mapId, k)),
+    );
+    return { markers, drawings, tokens, layers };
   }
 
   /**
@@ -1422,7 +1513,7 @@ export class MapSync {
    *   stored list untouched.
    * @private
    */
-  async _refreshPageFlags(mapId, { markers, drawings, tokens, layers, drawingsKnown = true, markersKnown = true, tokensKnown = true, layersKnown = true }) {
+  async _refreshPageFlags(mapId, { markers, drawings, tokens, layers, drawingsKnown = true, markersKnown = true, tokensKnown = true, layersKnown = true, players = null }) {
     const page = this.findPageByMapId(mapId);
     if (!page) return;
 
@@ -1430,14 +1521,40 @@ export class MapSync {
       markers: markersKnown, drawings: drawingsKnown, tokens: tokensKnown, layers: layersKnown,
     });
     const updates = {};
-    if (write.tokens) updates[`flags.${FLAG_SCOPE}.chronicleTokens`] = (tokens || []).filter(isTokenSafeForPlayerFlags);
-    if (write.layers) updates[`flags.${FLAG_SCOPE}.chronicleLayers`] = (layers || []).filter(isLayerSafeForPlayerFlags);
-    if (write.markers || write.drawings) {
-      const safe = playerSafeMapItems(markers, drawings);
-      if (write.markers) updates[`flags.${FLAG_SCOPE}.chronicleMarkers`] = safe.markers;
-      if (write.drawings) updates[`flags.${FLAG_SCOPE}.chronicleDrawings`] = safe.drawings;
-    }
+    // The gm layer ids come from the list as fetched, or the cached one when
+    // that fetch failed; unknown rules out every layered item.
+    const layersUsable = layersKnown || (this._cache.get(mapId)?.layers?.length ?? 0) > 0;
+    const filterOpts = this._flagFilterOpts(page.getFlag(FLAG_SCOPE, 'chronicleMapMeta'), layersUsable ? layers : null);
+    const out = playerFlagItems({ markers, drawings, tokens, layers }, players, {
+      meta: page.getFlag(FLAG_SCOPE, 'chronicleMapMeta'),
+      gmLayerIds: filterOpts.gmLayerIds,
+      pageVisible: filterOpts.pageVisible,
+    });
+    if (write.tokens) updates[`flags.${FLAG_SCOPE}.chronicleTokens`] = out.tokens;
+    if (write.layers) updates[`flags.${FLAG_SCOPE}.chronicleLayers`] = out.layers;
+    if (write.markers) updates[`flags.${FLAG_SCOPE}.chronicleMarkers`] = out.markers;
+    if (write.drawings) updates[`flags.${FLAG_SCOPE}.chronicleDrawings`] = out.drawings;
     if (Object.keys(updates).length) await page.update(updates);
+    const all = players && ['markers', 'drawings', 'tokens'].every((k) => Array.isArray(players[k]));
+    if (all) this._playersFiltered.add(mapId); else this._playersFiltered.delete(mapId);
+  }
+
+  /**
+   * What the player-copy filters need besides the items: which layers are the
+   * Director's, whether players can open a linked page, and whether the hex
+   * fog is unreadable.
+   * @param {{hexGrid?: boolean}|null} meta the map's page meta
+   * @param {object[]|null} layers the map's layer list, null when unknown
+   * @param {boolean} [playersFiltered] the stored copy came from Chronicle's own players lists
+   * @returns {{gmLayerIds: Set<string>|null, pageVisible: function(string): boolean, fogUnreadable: boolean}}
+   * @private
+   */
+  _flagFilterOpts(meta, layers, playersFiltered = false) {
+    return {
+      gmLayerIds: gmLayerIdsOf(layers),
+      pageVisible: (id) => this._syncManager?.playersCanOpenPage?.(id) === true,
+      fogUnreadable: hexFogUnreadable(meta, playersFiltered),
+    };
   }
 
   /**
@@ -1540,12 +1657,12 @@ export class MapSync {
     }
 
     const entry = page.parent;
-    const localPins = page.getFlag(FLAG_SCOPE, 'pins') || [];
+    const hasLocalPins = pageHasPins(page);
 
     // Strip Chronicle linkage either way; the page and its entry are the GM's.
     await page.update(flagRemoval(FLAG_SCOPE, 'mapId', 'chronicleMapMeta', 'chronicleMarkers', 'chronicleDrawings', 'chronicleTokens', 'chronicleLayers'));
 
-    if (localPins.length > 0) {
+    if (hasLocalPins) {
       if (entry && !entry.name.endsWith('(archived)')) {
         await entry.update({ name: `${entry.name} (archived)` });
       }
@@ -1614,11 +1731,25 @@ export class MapSync {
   /** Debounced write of a map's player-safe tokens from the cache. @private */
   _scheduleTokenFlags(mapId) {
     clearTimeout(this._tokenFlagTimers.get(mapId));
-    this._tokenFlagTimers.set(mapId, setTimeout(() => {
+    this._tokenFlagTimers.set(mapId, setTimeout(async () => {
       this._tokenFlagTimers.delete(mapId);
       const page = this.findPageByMapId(mapId);
-      const tokens = this._cache.get(mapId)?.tokens || [];
-      page?.update({ [`flags.${FLAG_SCOPE}.chronicleTokens`]: tokens.filter(isTokenSafeForPlayerFlags) })
+      const cached = this._cache.get(mapId);
+      // Where Chronicle filtered the tokens (hex fog included) it is asked
+      // again, since the new position may be in an unexplored hex; a failed
+      // ask leaves the stored positions as they were.
+      let players = null;
+      if (cached?.playersTokens) {
+        players = await this._fetchPlayersList(mapId, 'tokens');
+        if (!players) return;
+        cached.playersTokens = players;
+      }
+      const tokens = playerFlagItems(
+        { markers: [], drawings: [], layers: [], tokens: cached?.tokens || [] },
+        { tokens: players },
+        { meta: page?.getFlag(FLAG_SCOPE, 'chronicleMapMeta'), gmLayerIds: gmLayerIdsOf(cached?.layers) },
+      ).tokens;
+      page?.update({ [`flags.${FLAG_SCOPE}.chronicleTokens`]: tokens })
         .catch((err) => console.warn(`Chronicle: token positions not saved for map ${mapId}`, err));
     }, NOTIFY_DEBOUNCE_MS));
   }

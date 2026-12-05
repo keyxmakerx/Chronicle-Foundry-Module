@@ -6,7 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openWorld, closeWorld, settle, recordRequests, waitFor, traffic, benchAdapter } from './world.mjs';
+import { openWorld, closeWorld, settle, recordRequests, waitFor, traffic, benchAdapter, benchHeroConfig } from './world.mjs';
 import { FLAG, writes, scenario } from './scenario.mjs';
 
 const ON = { syncCharacters: true };
@@ -19,6 +19,12 @@ const CHARACTER_FIELDS = [
   { key: 'ancestry', type: 'text' },
   { key: 'kit', type: 'text' },
   { key: 'subclass', type: 'text' },
+  { key: 'skills_json', type: 'text' },
+  { key: 'languages_json', type: 'text' },
+  { key: 'perks_json', type: 'text' },
+  { key: 'ancestry_choices_json', type: 'text' },
+  { key: 'titles_json', type: 'text' },
+  { key: 'abilities_json', type: 'text' },
 ];
 
 /** A character made in Chronicle by someone else. */
@@ -443,6 +449,35 @@ test('a class picked in Chronicle is noted on the actor for its player and never
   await closeWorld(world);
 }, { settings: ON }));
 
+test('a level raised in Chronicle on a built hero is noted for its player and never written to the class item, and the note goes once the sheet matches', () => scenario('chr-class-change', async ({ seed, world }) => {
+  await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+  const e = await chronicleCharacter(seed, 'Orla', 10);
+  await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+  await settle();
+  const actor = actorFor(world, e.id);
+
+  // A built hero: the class item is there and Chronicle agrees with it.
+  await actor.createEmbeddedDocuments('Item', [{ name: 'Fury', type: 'class', system: { level: 2, levels: 2 } }], { chronicleSyncApply: true });
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { class: 'Fury', level: 2 } });
+  await waitFor(() => actor.getFlag(FLAG, 'classSeen'), 10000, 'class recorded');
+  await settle();
+  assert.ok(!actor.getFlag(FLAG, 'classChange'), 'nothing to change while Chronicle and the sheet agree');
+
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { level: 3 } });
+  await waitFor(() => actor.getFlag(FLAG, 'classChange'), 10000, 'level change noted');
+  assert.deepEqual(actor.getFlag(FLAG, 'classChange'), { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 });
+  const item = actor.items.find((i) => i.type === 'class');
+  assert.equal(item.system.levels, 2, 'sync never writes the class item');
+
+  // The player levels up in Foundry; the next Chronicle change clears the note.
+  await item.update({ system: { level: 3, levels: 3 } }, { chronicleSyncApply: true });
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 8 } });
+  await waitFor(() => actor.system.hp === 8, 10000, 'hp applied');
+  await settle();
+  assert.ok(!actor.getFlag(FLAG, 'classChange'), 'the sheet matches');
+  await closeWorld(world);
+}, { settings: ON }));
+
 test('a kit the GM swaps in Foundry survives a later Chronicle edit to another field', () => scenario('chr-identity-gm-swap', async ({ seed, world }) => {
   const modules = { modules: ['journals', 'actors', 'items'] };
   await openWorld(world, modules);
@@ -470,6 +505,63 @@ test('a kit the GM swaps in Foundry survives a later Chronicle edit to another f
   await waitFor(() => actor.items.some((i) => i.name === 'Chosen Kit'), 10000, 'Chronicle\'s new pick applied');
   await settle();
   assert.deepEqual(actor.items.filter((i) => i.type === 'kit').map((i) => i.name), ['Chosen Kit']);
+  await closeWorld(world);
+}, { settings: ON }));
+
+test('a kit cleared in Chronicle keeps its item here and stays cleared through later Foundry edits and a re-push, until the GM swaps it', () => scenario('chr-identity-clear-holds', async ({ seed, world }) => {
+  await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+  const e = await chronicleCharacter(seed, 'Wren', 10);
+  await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { kit: 'Old Kit' } });
+  const actor = actorFor(world, e.id);
+  await waitFor(() => actor.items.find((i) => i.type === 'kit'), 10000, 'kit item made');
+  await settle();
+  const fieldsData = async () => (await seed.chronicle.get(`/entities/${e.id}`)).fields_data ?? {};
+  const kit = async () => (await fieldsData()).kit ?? '';
+
+  // Cleared in Chronicle the way its own editors do it: a null in the patch
+  // deletes the key, so the copy arrives without one. The item stays, since
+  // sync never deletes unasked.
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { kit: null } });
+  await settle();
+  assert.equal('kit' in (await fieldsData()), false, 'Chronicle holds no kit at all');
+  assert.deepEqual(actor.items.filter((i) => i.type === 'kit').map((i) => i.name), ['Old Kit'], 'the item stays');
+
+  // An unrelated sheet edit, then an edit to the kit item itself.
+  await actor.update({ 'system.hp': 7 });
+  await settle();
+  const item = actor.items.find((i) => i.type === 'kit');
+  await item.update({ 'system.description': 'Worn straps' });
+  await settle();
+  assert.equal((await fieldsData()).hp, 7, 'the edit itself reached Chronicle');
+  assert.equal(await kit(), '', 'the kit was not sent back');
+
+  // A full re-push ("Push to Chronicle") holds it too.
+  const actorSync = world.syncManager._modules.find((m) => m.constructor.name === 'ActorSync');
+  const repushed = await recordRequests(async () => { await actorSync.repushActor(actor.id); await settle(); });
+  const sent = repushed.filter((r) => r.method === 'PUT' && r.url.endsWith('/fields')).map((r) => JSON.parse(r.body).fields_data);
+  assert.ok(sent.length && sent.every((f) => !('kit' in f)), 'the re-push sent the sheet without the kit');
+  assert.equal(await kit(), '', 'the re-push did not send it');
+
+  // The GM swaps in a kit while Chronicle can't be reached, so that push
+  // fails. A Chronicle edit to another field then brings the empty kit again:
+  // the hold must not move onto the new kit.
+  traffic.offline = true;
+  await actor.createEmbeddedDocuments('Item', [{ name: 'Panther Kit', type: 'kit' }]);
+  await actor.deleteEmbeddedDocuments('Item', [item.id]);
+  await waitFor(() => !actorSync._pendingChanges.has(actor.id) && !actorSync._pushingChanges.has(actor.id), 15000, 'the swap push to fail');
+  traffic.offline = false;
+  assert.equal(await kit(), '', 'the failed swap did not reach Chronicle');
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 9 } });
+  await waitFor(() => actor.system.hp === 9, 10000, 'the Chronicle edit pulled');
+  await settle();
+  assert.deepEqual(actor.getFlag(FLAG, 'identityCleared')?.kit?.items, [], 'the hold released, not moved onto Panther Kit');
+
+  // The next push carries the GM's pick.
+  await actorSync.repushActor(actor.id);
+  await settle();
+  assert.equal(await kit(), 'Panther Kit', 'the swap was pushed');
+  await waitFor(() => !actor.getFlag(FLAG, 'identityCleared')?.kit, 10000, 'the note dropped once Chronicle names a pick');
   await closeWorld(world);
 }, { settings: ON }));
 
@@ -958,3 +1050,270 @@ test('an NPC actor whose page becomes a hero in Chronicle is offered as a hero; 
   await settle();
   assert.equal(actor.getFlag(FLAG, 'entityId'), e.id, 'still linked');
 }, DRAW_STEEL));
+
+/** A system compendium holding these items, found by name as Draw Steel's are. */
+function heroPacks(world, docs) {
+  world.game.packs = [{
+    collection: 'bench.hero-options', documentName: 'Item', metadata: { packageType: 'system' },
+    getIndex: async () => docs.map((d) => ({ _id: d._id, name: d.name, type: d.type })),
+    getDocument: async (id) => {
+      const d = docs.find((x) => x._id === id);
+      return d && { name: d.name, type: d.type, toObject: () => JSON.parse(JSON.stringify(d)) };
+    },
+  }];
+}
+const fieldsOf = async (seed, id) => (await seed.chronicle.get(`/entities/${id}`)).fields_data ?? {};
+const listOf = (raw) => JSON.parse(raw || '[]').map((x) => (typeof x === 'string' ? x : x.name));
+
+test('skills, languages, perks and bought traits picked in Chronicle reach the hero, with nothing pushed back; a repeat changes nothing', () => scenario('chr-hero-lists', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, [
+      { _id: 'pkArcane', name: 'Arcane Trick', type: 'perk', system: { perkType: 'lore' } },
+      { _id: 'trWings', name: 'Wings', type: 'ancestryTrait', system: { points: 2 } },
+    ]);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Vessa', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+
+    const before = world.log.writes.length;
+    const reqs = await recordRequests(async () => {
+      await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: {
+        skills_json: '["lie","Handle Animals"]',
+        languages_json: '["Caelian","High Kuric","Anvilic"]',
+        perks_json: '["Arcane Trick","Homebrew Perk"]',
+        ancestry_choices_json: '["Wings"]',
+      } });
+      await waitFor(() => actor.items.find((i) => i.type === 'ancestryTrait'), 10000, 'trait added');
+      await settle();
+    });
+
+    assert.deepEqual(actor.system.skills?.value, ['lie', 'handleAnimals'], 'skills as the system\'s keys');
+    assert.deepEqual(actor.system.biography?.languages, ['caelian', 'highKuric', 'Anvilic'], 'languages as keys, a homemade one as written');
+    const perks = actor.items.filter((i) => i.type === 'perk');
+    assert.deepEqual(perks.map((i) => i.name).sort(), ['Arcane Trick', 'Homebrew Perk']);
+    const arcane = perks.find((i) => i.name === 'Arcane Trick');
+    assert.equal(arcane.system.perkType, 'lore', 'the compendium\'s perk');
+    assert.equal(arcane.getFlag(FLAG, 'listField'), 'perks_json');
+    assert.equal(perks.find((i) => i.name === 'Homebrew Perk').getFlag(FLAG, 'chronicleMade'), true, 'one nowhere in Foundry is made');
+    const wings = actor.items.find((i) => i.type === 'ancestryTrait');
+    assert.equal(wings.name, 'Wings');
+    assert.equal(wings.system.points, 2);
+    assert.deepEqual(
+      writes(reqs).filter((r) => !/^\/sync/.test(r.url)).map((r) => `${r.method} ${r.url}`),
+      [], 'nothing pushed back',
+    );
+    const itemWrites = world.log.writes.slice(before).filter((w) => w.type === 'Item');
+    assert.ok(itemWrites.length > 0 && itemWrites.every((w) => w.options.chronicleSyncApply), 'item writes marked as applied');
+    const actorWrites = world.log.writes.slice(before).filter((w) => w.type === 'Actor' && (w.change.system));
+    assert.ok(actorWrites.every((w) => w.options.chronicleSyncApply), 'set writes marked as applied');
+
+    // The same lists arriving again change nothing.
+    const again = world.log.writes.length;
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 11 } });
+    await waitFor(() => actor.system.hp === 11, 10000, 'next change applied');
+    await settle();
+    assert.deepEqual(world.log.writes.slice(again).filter((w) => w.type === 'Item'), [], 'no item churn on a repeat');
+    assert.deepEqual(world.log.writes.slice(again).filter((w) => w.type === 'Actor' && (w.change.system?.skills || w.change.system?.biography)), [], 'no set rewrite on a repeat');
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
+test('titles named in Chronicle become title items with a whole-number echelon, and nothing is pushed back', () => scenario('chr-hero-titles', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Isolde', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    const reqs = await recordRequests(async () => {
+      await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: {
+        titles_json: JSON.stringify([{ name: 'Doorwarden', echelon: '2nd', description: 'Guards doors.', story: 'Won at the gate.' }, 'Plain Title']),
+      } });
+      await waitFor(() => actor.items.filter((i) => i.type === 'title').length === 2, 10000, 'titles added');
+      await settle();
+    });
+    const door = actor.items.find((i) => i.name === 'Doorwarden');
+    assert.equal(door.system.echelon, 2, 'text "2nd" is the number 2');
+    assert.equal(door.system.story, 'Won at the gate.');
+    assert.match(door.system.description.value, /Guards doors\./);
+    assert.equal(door.getFlag(FLAG, 'listField'), 'titles_json');
+    assert.equal(actor.items.find((i) => i.name === 'Plain Title').system.echelon, undefined, 'no echelon is guessed');
+    assert.deepEqual(
+      writes(reqs).filter((r) => !/^\/sync/.test(r.url)).map((r) => `${r.method} ${r.url}`),
+      [], 'nothing pushed back',
+    );
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
+test('abilities named in Chronicle become ability items, one a hero already has is not doubled, and nothing is pushed back', () => scenario('chr-hero-abilities', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Maren', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    // An ability the hero already has (as a class or kit would grant it).
+    await actor.createEmbeddedDocuments('Item', [{ name: 'Heroic Strike', type: 'ability', system: {} }], { chronicleSync: true, chronicleSyncApply: true });
+    const reqs = await recordRequests(async () => {
+      await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: {
+        abilities_json: JSON.stringify([
+          { name: 'heroic strike', type: 'main' },
+          { name: 'Shadow Lunge', type: 'maneuver', category: 'heroic', cost: 3, keywords: ['Melee'], powerRollChars: ['agility'], effects: [{ description: 'You slip away.', before: false }] },
+        ]),
+      } });
+      await waitFor(() => actor.items.find((i) => i.name === 'Shadow Lunge'), 10000, 'ability added');
+      await settle();
+    });
+    const lunge = actor.items.find((i) => i.name === 'Shadow Lunge');
+    assert.equal(lunge.system.type, 'maneuver');
+    assert.equal(lunge.system.resource, 3);
+    assert.deepEqual([...lunge.system.keywords], ['Melee']);
+    assert.deepEqual([...lunge.system.power.roll.characteristics], ['agility']);
+    assert.equal(lunge.getFlag(FLAG, 'listField'), 'abilities_json');
+    assert.equal(actor.items.filter((i) => i.name.toLowerCase() === 'heroic strike').length, 1, 'not doubled');
+    assert.deepEqual(
+      writes(reqs).filter((r) => !/^\/sync/.test(r.url)).map((r) => `${r.method} ${r.url}`),
+      [], 'nothing pushed back',
+    );
+    // Chronicle clears the list: the one sync added goes, the hero's own stays.
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { abilities_json: '[]' } });
+    await waitFor(() => !actor.items.find((i) => i.name === 'Shadow Lunge'), 10000, 'sync\'s ability removed');
+    await settle();
+    assert.ok(actor.items.find((i) => i.name === 'Heroic Strike'), 'the hero\'s own ability stays');
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
+test('a perk or trait Chronicle drops takes away only what sync added; the GM\'s own perk stays and is not added back', () => scenario('chr-hero-lists-removed', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Corwen', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { perks_json: '["Homebrew Perk"]', ancestry_choices_json: '["Wings"]' } });
+    await waitFor(() => actor.items.find((i) => i.type === 'ancestryTrait'), 10000, 'trait added');
+    await settle();
+
+    // The GM adds a perk of their own in Foundry: it reaches Chronicle.
+    await actor.createEmbeddedDocuments('Item', [{ name: 'Lucky Dog', type: 'perk', system: {} }]);
+    await settle();
+    assert.deepEqual(listOf((await fieldsOf(seed, e.id)).perks_json).sort(), ['Homebrew Perk', 'Lucky Dog'], 'GM\'s perk pushed');
+
+    // Chronicle drops every perk and the trait.
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { perks_json: '[]', ancestry_choices_json: '[]' } });
+    await waitFor(() => !actor.items.find((i) => i.name === 'Homebrew Perk'), 10000, 'sync\'s perk removed');
+    await settle();
+    assert.deepEqual(actor.items.filter((i) => i.type === 'perk').map((i) => i.name), ['Lucky Dog'], 'the GM\'s own perk stays');
+    assert.equal(actor.items.filter((i) => i.type === 'ancestryTrait').length, 0, 'sync\'s trait removed');
+    const deletes = world.log.writes.filter((w) => w.type === 'Item' && w.op === 'delete');
+    assert.ok(deletes.every((w) => w.options.chronicleSyncApply), 'removals marked as applied');
+
+    // The GM removes a perk Chronicle still names: it leaves Chronicle and does not come back.
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { perks_json: '["Lucky Dog","Arcane Trick"]' } });
+    await waitFor(() => actor.items.find((i) => i.name === 'Arcane Trick'), 10000, 'perk added');
+    await settle();
+    await actor.deleteEmbeddedDocuments('Item', [actor.items.find((i) => i.name === 'Arcane Trick').id]);
+    await settle();
+    assert.deepEqual(listOf((await fieldsOf(seed, e.id)).perks_json), ['Lucky Dog'], 'removal pushed');
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 12 } });
+    await waitFor(() => actor.system.hp === 12, 10000, 'next change applied');
+    await settle();
+    assert.ok(!actor.items.find((i) => i.name === 'Arcane Trick'), 'not added back');
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
+test('skills, languages, perks and bought traits changed on the sheet in Foundry reach Chronicle; a signature trait is not a bought one', () => scenario('fdy-hero-lists-push', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Ilse', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+
+    await actor.update({ 'system.skills.value': ['sneak', 'lie'], 'system.biography.languages': ['variac'] });
+    await settle();
+    let f = await fieldsOf(seed, e.id);
+    assert.deepEqual(JSON.parse(f.skills_json), ['sneak', 'lie'], 'skills pushed');
+    assert.deepEqual(JSON.parse(f.languages_json), ['variac'], 'languages pushed');
+
+    await actor.createEmbeddedDocuments('Item', [
+      { name: 'Arcane Trick', type: 'perk', system: { perkType: 'lore' } },
+      { name: 'Barbed Tail', type: 'ancestryTrait', system: { points: 1 } },
+      { name: 'Silver Tongue', type: 'ancestryTrait', system: { points: null } },
+    ]);
+    await settle();
+    f = await fieldsOf(seed, e.id);
+    assert.deepEqual(listOf(f.perks_json), ['Arcane Trick'], 'perk pushed');
+    assert.equal(f.ancestry_choices_json, '["Barbed Tail"]', 'only the bought trait, as names');
+
+    // Nothing pushed comes back as a second item or a rewrite.
+    const again = world.log.writes.length;
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 9 } });
+    await waitFor(() => actor.system.hp === 9, 10000, 'next change applied');
+    await settle();
+    assert.deepEqual(world.log.writes.slice(again).filter((w) => w.type === 'Item'), [], 'no item churn');
+    assert.equal(actor.items.filter((i) => i.type === 'perk').length, 1);
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
+test('a perk the GM removes from a hero linked before lists were written is not added back by the first pull; a new Chronicle pick still arrives', () => scenario('fdy-hero-lists-upgrade', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, []);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Maren', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { perks_json: '["Arcane Trick","Lucky Dog"]' } });
+    await waitFor(() => actor.items.filter((i) => i.type === 'perk').length === 2, 10000, 'perks added');
+    await settle();
+
+    // As an older module left it: plain perk items and no record of an apply.
+    const quiet = { chronicleSync: true, chronicleSyncApply: true };
+    await actor.update({ [`flags.${FLAG}.-=listApplied`]: null }, quiet);
+    for (const it of actor.items.filter((i) => i.type === 'perk')) await it.update({ [`flags.${FLAG}.-=listField`]: null }, quiet);
+    await settle();
+    assert.equal(actor.getFlag(FLAG, 'listApplied'), undefined);
+
+    // The GM removes a perk before any pull: the list is not pushed yet.
+    await actor.deleteEmbeddedDocuments('Item', [actor.items.find((i) => i.name === 'Arcane Trick').id]);
+    await settle();
+    assert.deepEqual(listOf((await fieldsOf(seed, e.id)).perks_json), ['Arcane Trick', 'Lucky Dog'], 'not pushed before an apply');
+    assert.equal(actor.getFlag(FLAG, 'listSeeded')?.perks_json, true, 'record seeded from the perks before the removal');
+
+    // The first pull still names it, with a new pick: only the new pick is added.
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { perks_json: '["Arcane Trick","Lucky Dog","Homebrew Perk"]' } });
+    await waitFor(() => actor.items.find((i) => i.name === 'Homebrew Perk'), 10000, 'new pick added');
+    await settle();
+    assert.ok(!actor.items.find((i) => i.name === 'Arcane Trick'), 'the removed perk is not added back');
+    assert.equal(actor.getFlag(FLAG, 'listSeeded'), undefined, 'a real apply clears the seed');
+
+    // The next perk change pushes the list as Foundry has it.
+    await actor.createEmbeddedDocuments('Item', [{ name: 'Polymath', type: 'perk', system: {} }]);
+    await settle();
+    assert.deepEqual(listOf((await fieldsOf(seed, e.id)).perks_json).sort(), ['Homebrew Perk', 'Lucky Dog', 'Polymath']);
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));

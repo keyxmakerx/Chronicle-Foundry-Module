@@ -15,6 +15,7 @@ import {
   moduleVersionHeaders,
   shouldRetryWithoutVersionHeader,
 } from './_module-version.mjs';
+import { isKeyLockedError, worldIdentityHeaders, worldIdentityQuery, currentWorldIdentity } from './_world-identity.mjs';
 import { MAX_RATE_LIMIT_RETRIES, RateLimitGate, parseRetryAfter } from './_rate-limit-gate.mjs';
 
 /**
@@ -79,10 +80,18 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   'creature_add.',
   'roll.',
   'cutscene.',
+  // A page tracker changed (no payload), and a Homebrew ask was made or
+  // answered (the run id and state only): screens read the lists again.
+  'trackers.',
+  'homebrew.',
+  // Someone's view of the card decks changed (no payload): hands are read again.
+  'decks.',
   // A campaign entry was made, saved or deleted: the field only, Directors and keys only.
   'system_entry.',
   // A shop's wares changed: the shop page id only, no payload.
   'shop.',
+  // The quest board's live refresh: the board or quest that changed, no secrets.
+  'quest.', 'notice_boards.',
 ]);
 
 /**
@@ -270,13 +279,17 @@ export class ChronicleAPI {
   }
 
   /** One request to Chronicle; `fetch` wraps it. @private */
-  async _request(url, method, path, options) {
+  async _request(url, method, path, rawOptions) {
+    // `onHeaders` is ours, not a fetch option: it hands a caller the headers of
+    // a successful answer (a filtered list says so in one).
+    const { onHeaders, ...options } = rawOptions;
     const apiKey = getSetting('apiKey');
 
     const headers = {
       'Authorization': `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
       ...moduleVersionHeaders(),
+      ...worldIdentityHeaders(),
       ...options.headers,
     };
 
@@ -332,12 +345,18 @@ export class ChronicleAPI {
         // Not JSON — a plain-text body or an HTML error page from a proxy.
         // status alone still classifies it.
       }
+      if (isKeyLockedError(err)) this._noteKeyLocked();
       throw err;
     }
 
     // Success.
     this.health.restSuccessCount++;
     this.health.lastRestSuccess = Date.now();
+    this._keyLockedNoted = false;
+
+    if (typeof onHeaders === 'function') {
+      try { onHeaders(response.headers); } catch { /* a caller's callback never fails the request */ }
+    }
 
     // Handle 204 No Content.
     if (response.status === 204) return null;
@@ -351,6 +370,20 @@ export class ChronicleAPI {
       this._logError('warn', method, path, response.status, 'Invalid JSON response body');
       return null;
     }
+  }
+
+  /**
+   * Tell the GM, once per session, that Chronicle has locked this key to a
+   * different Foundry world. Every later request is refused the same way, so
+   * repeating the toast would only bury it.
+   * @private
+   */
+  _noteKeyLocked() {
+    if (this._keyLockedNoted) return;
+    this._keyLockedNoted = true;
+    try {
+      ui?.notifications?.error?.(game.i18n.localize('CHRONICLE.KeyLocked.Notice'), { permanent: true });
+    } catch { /* notifications not ready */ }
   }
 
   /**
@@ -465,7 +498,7 @@ export class ChronicleAPI {
     const campaignId = _validateCampaignIdOrThrow(getSetting('campaignId'));
 
     const url = `${baseUrl}/api/v1/campaigns/${campaignId}${path}`;
-    const headers = { 'Authorization': `Bearer ${apiKey}`, ...moduleVersionHeaders() };
+    const headers = { 'Authorization': `Bearer ${apiKey}`, ...moduleVersionHeaders(), ...worldIdentityHeaders() };
     let response;
     await this.rateLimit.wait();
     try {
@@ -514,7 +547,7 @@ export class ChronicleAPI {
     formData.append('file', file, filename || file.name);
 
     const url = `${baseUrl}/api/v1/campaigns/${campaignId}/media`;
-    const headers = { 'Authorization': `Bearer ${apiKey}`, ...moduleVersionHeaders() };
+    const headers = { 'Authorization': `Bearer ${apiKey}`, ...moduleVersionHeaders(), ...worldIdentityHeaders() };
     let response;
     await this.rateLimit.wait();
     try {
@@ -971,7 +1004,7 @@ export class ChronicleAPI {
     // `client=foundry-module` is consumed by the Chronicle server for the
     // "Connected to Foundry" presence pill on map detail pages.
     const wsUrl = baseUrl.replace(/^http/, 'ws')
-      + `/ws?token=${encodeURIComponent(apiKey)}&client=foundry-module`;
+      + `/ws?token=${encodeURIComponent(apiKey)}&client=foundry-module${worldIdentityQuery(currentWorldIdentity())}`;
 
     this._setState('connecting');
 

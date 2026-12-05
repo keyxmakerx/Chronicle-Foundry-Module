@@ -110,3 +110,77 @@ export function subclassPickChanged(current, next) {
   if (!a || !b) return a !== b;
   return a.length !== b.length || a.some((n, i) => n !== b[i]);
 }
+
+/** Actor flag: Chronicle's class and level as of the last pull that recorded them. */
+export const CLASS_SEEN_FLAG = 'classSeen';
+/** Actor flag: a class or level Chronicle now names that the built class item does not match. */
+export const CLASS_CHANGE_FLAG = 'classChange';
+
+const norm = (s) => String(s ?? '').trim().toLowerCase();
+
+const getPath = (obj, path) => String(path).split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+
+/**
+ * The level a class item carries: the path the level field maps, else
+ * `system.levels` (dnd5e), else `system.level`. Null when none is a number.
+ * @param {object|null} item
+ * @param {Array<object>} fieldDefs
+ * @returns {number|null}
+ */
+export function classItemLevel(item, fieldDefs) {
+  if (!item) return null;
+  const mapped = (fieldDefs || []).find((d) => d?.key === 'level')?.foundry_item_fields?.level;
+  for (const path of [mapped, 'system.levels', 'system.level']) {
+    if (!path) continue;
+    const n = Number(getPath(item, path));
+    if (Number.isFinite(n)) return Math.trunc(n);
+  }
+  return null;
+}
+
+/**
+ * The class or level change to offer: Chronicle names a class or level the
+ * built class item lacks, and Chronicle (not Foundry) moved. Class and level
+ * are Foundry-led, so a difference Chronicle did not cause is left for the
+ * next push to carry back. Sync never edits the class item; the system's own
+ * level-up or class change does.
+ * @param {object} p
+ * @param {Array<object>} p.items - the actor's embedded items.
+ * @param {Array<object>} p.fieldDefs
+ * @param {{name: string, level: number}|null} p.pick - Chronicle's class and level.
+ * @param {{name: string, level: number}|null} p.seen - what Chronicle held at the last recording.
+ * @param {object|null} p.current - the actor's flag now.
+ * @returns {{name: string, level: number, fromName: string, fromLevel: number|null}|null}
+ */
+export function classChangeToFinish({ items, fieldDefs, pick, seen, current }) {
+  if (!pick) return null;
+  const classes = (items || []).filter((it) => it?.type === 'class');
+  // Several class items (multiclass) cannot be compared with one page level.
+  if (classes.length !== 1) return null;
+  const cls = classes[0];
+  const fromLevel = classItemLevel(cls, fieldDefs);
+  const fromName = String(cls.name ?? '');
+  const matches = norm(pick.name) === norm(fromName) && (fromLevel == null || pick.level === fromLevel);
+  if (matches) return null;
+  const want = { name: pick.name, level: pick.level, fromName, fromLevel };
+  const unchanged = !!seen && norm(seen.name) === norm(pick.name) && seen.level === pick.level;
+  if (!unchanged) {
+    // The sheet moving away from where it was last recorded (the open ask's
+    // starting point, else what Chronicle held) is Foundry's own change.
+    const base = current && typeof current === 'object' ? { name: current.fromName, level: current.fromLevel } : seen;
+    const sheetMoved = !base || norm(base.name) !== norm(fromName) || (fromLevel != null && base.level !== fromLevel);
+    return sheetMoved ? null : want;
+  }
+  // Same ask as before: keep it only while the sheet is still where it was.
+  const asked = current && norm(current.name) === norm(pick.name) && current.level === pick.level
+    && norm(current.fromName) === norm(fromName) && current.fromLevel === fromLevel;
+  return asked ? want : null;
+}
+
+/** Whether two class-change flag values differ (null and a missing flag are the same). */
+export function classChangeChanged(current, next) {
+  const a = current && typeof current === 'object' ? current : null;
+  const b = next && typeof next === 'object' ? next : null;
+  if (!a || !b) return a !== b;
+  return a.name !== b.name || a.level !== b.level || a.fromName !== b.fromName || a.fromLevel !== b.fromLevel;
+}

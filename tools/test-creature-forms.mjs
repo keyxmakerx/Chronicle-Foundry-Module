@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FORM_FLAG, appliedVersion, cleanForm, formChoices, formEntity, formIndex, formKey, isFormsKey,
-  publicAfterChange, staminaAfter,
+  publicAfterChange, revealIsPublic, staminaAfter,
 } from '../scripts/_creature-forms.mjs';
 
 const ART = '0b8a3f1e-1111-4222-8333-444455556666';
@@ -190,4 +190,11 @@ test('an older Chronicle without the write route still changes form here', async
   const out = await sync.changeForm(tokenDoc, 'swarm');
   assert.equal(flags.creatureForm, 'swarm');
   assert.equal(out.recorded, false);
+});
+
+test('the reveal reaches other clients only for a token players can see', () => {
+  assert.equal(revealIsPublic({ hidden: false }), true);
+  assert.equal(revealIsPublic({ hidden: true }), false);
+  assert.equal(revealIsPublic({}), true);
+  assert.equal(revealIsPublic(null), false);
 });

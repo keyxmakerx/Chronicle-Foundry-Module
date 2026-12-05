@@ -10,7 +10,7 @@
 import { installFoundry } from './fake-foundry.mjs';
 import { CHRONICLE_URL } from './chronicle.mjs';
 import { buildChronicleFields } from '../scripts/adapters/generic-adapter.mjs';
-import { ITEMS_CHANGED } from '../scripts/_actor-field-diff.mjs';
+import { ITEMS_CHANGED, touchedScalarKeys } from '../scripts/_actor-field-diff.mjs';
 
 // The module narrates on console.debug/log; keep the bench output to results
 // unless asked (BENCH_VERBOSE=1). Warnings and errors still print.
@@ -96,6 +96,43 @@ function benchNumbers(system) {
 }
 
 /**
+ * Draw Steel's hero lists, mapped as its package maps them: skills and
+ * languages as sets of the system's keys, perks and bought ancestry traits
+ * as items. The CONFIG slice is the part of Draw Steel's those sets read.
+ */
+export const BENCH_SET_FIELDS = [
+  { key: 'skills_json', type: 'string', foundry_path: 'system.skills.value', foundry_format: 'set', foundry_choices: 'DRAW_STEEL.skills.list' },
+  { key: 'languages_json', type: 'string', foundry_path: 'system.biography.languages', foundry_format: 'set', foundry_choices: 'DRAW_STEEL.languages' },
+];
+export const BENCH_LIST_FIELDS = [
+  {
+    key: 'perks_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['perk'], foundry_writable: true,
+    foundry_item_fields: { name: 'name', perkType: 'system.perkType', description: 'system.description.value' },
+  },
+  {
+    key: 'ancestry_choices_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['ancestryTrait'], foundry_writable: true,
+    foundry_item_fields: { name: 'name', points: 'system.points' }, foundry_format: 'names',
+  },
+  {
+    key: 'titles_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['title'], foundry_writable: true,
+    foundry_item_fields: { name: 'name', echelon: 'system.echelon', description: 'system.description.value', story: 'system.story' },
+  },
+  {
+    key: 'abilities_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['ability'], foundry_writable: true,
+    foundry_item_fields: {
+      name: 'name', type: 'system.type', category: 'system.category', cost: 'system.resource', keywords: 'system.keywords',
+      powerRollChars: 'system.power.roll.characteristics', trigger: 'system.trigger', effects: 'system.effects',
+    },
+  },
+];
+export const benchHeroConfig = {
+  DRAW_STEEL: {
+    skills: { list: { lie: { label: 'Lie' }, sneak: { label: 'Sneak' }, handleAnimals: { label: 'Handle Animals' } } },
+    languages: { caelian: { label: 'Caelian' }, highKuric: { label: 'High Kuric' }, variac: { label: 'Variac' } },
+  },
+};
+
+/**
  * A minimal game-system adapter: Chronicle `fields_data.hp` is Foundry
  * `system.hp` (Victories and XP sit under `system.hero` as Draw Steel keeps
  * them), and the name follows the entity.
@@ -117,7 +154,11 @@ export const benchAdapter = {
     { key: 'victories', type: 'number', foundry_path: 'system.hero.victories' },
     { key: 'xp', type: 'number', foundry_path: 'system.hero.xp' },
     { key: 'subclass', type: 'string', foundry_collection: 'items', foundry_item_type: ['subclass'], foundry_item_single: true, foundry_item_join: true },
+    ...BENCH_SET_FIELDS,
+    ...BENCH_LIST_FIELDS,
   ],
+  setFields: BENCH_SET_FIELDS,
+  listItemFields: BENCH_LIST_FIELDS,
   fromChronicleFields(entity) {
     const out = {};
     if (entity?.name) out.name = entity.name;
@@ -127,15 +168,22 @@ export const benchAdapter = {
     }
     return out;
   },
+  // A full push carries each identity pick the actor has an item for, as
+  // the generic adapter's does.
   toChronicleFields(actor) {
-    return benchNumbers(actor.system);
+    return { ...benchNumbers(actor.system), ...buildChronicleFields(actor, benchAdapter.identityFields) };
   },
   // The item types those fields read, so adding, editing or removing one in
   // Foundry pushes it as the generic adapter does.
-  itemFieldTypes: new Set(['ancestry', 'kit', 'subclass']),
+  itemFieldTypes: new Set(['ancestry', 'kit', 'subclass', 'perk', 'ancestryTrait']),
   toChronicleFieldsChanged(actor, change) {
     const out = benchNumbers(change?.system);
+    // A set the edit touched goes as the generic adapter sends it.
+    const sets = BENCH_SET_FIELDS.filter((f) => touchedScalarKeys(change || {}, [f]).length);
+    Object.assign(out, buildChronicleFields(actor, sets));
     const items = change?.[ITEMS_CHANGED];
+    // A list goes when an item of its type changed.
+    if (items) Object.assign(out, buildChronicleFields(actor, BENCH_LIST_FIELDS.filter((f) => f.foundry_item_type.some((t) => t in items))));
     if (items) {
       for (const def of benchAdapter.identityFields) {
         const got = buildChronicleFields(actor, [def]);

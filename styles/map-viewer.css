@@ -181,7 +181,7 @@
 /* Pin type colors applied via inline style color, but we add glow per type */
 .chronicle-map-viewer .map-pin.location .pin-icon { color: #3B82F6; }
 .chronicle-map-viewer .map-pin.danger .pin-icon   { color: #EF4444; }
-.chronicle-map-viewer .map-pin.treasure .pin-icon  { color: #F59E0B; }
+.chronicle-map-viewer .map-pin.treasure .pin-icon  { color: #DB2777; }
 .chronicle-map-viewer .map-pin.quest .pin-icon     { color: #8B5CF6; }
 .chronicle-map-viewer .map-pin.note .pin-icon      { color: #6B7280; }
 .chronicle-map-viewer .map-pin.text .pin-icon      { color: #e2e8f0; }

@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { registerShortcuts, SHORTCUTS } from '../scripts/_keybindings.mjs';
+import { registerQuickRollKey, registerShortcuts, SHORTCUTS } from '../scripts/_keybindings.mjs';
 
 const en = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8'));
 const lookup = (key) => key.split('.').reduce((o, p) => o?.[p], en);
@@ -41,8 +41,36 @@ test('each shortcut names keys found in en.json', () => {
   }
 });
 
-test('five shortcuts: Chronicle Sync, DM Screen, Satchel, Calendar and token art', () => {
-  assert.deepEqual(SHORTCUTS.map((s) => s.action), ['openDashboard', 'openDMScreen', 'openSatchel', 'openCalendar', 'toggleHoverArt']);
+test('six shortcuts: Chronicle Sync, DM Screen, Satchel, Calendar, token art and the tracker ribbon', () => {
+  assert.deepEqual(SHORTCUTS.map((s) => s.action), ['openDashboard', 'openDMScreen', 'openSatchel', 'openCalendar', 'toggleHoverArt', 'toggleTrackerRibbon']);
+});
+
+function quickRoll({ shown = true, gm = true, open = false, focus = { tagName: 'BODY' } } = {}) {
+  let bound;
+  let opened = 0;
+  registerQuickRollKey({ register: (ns, action, opts) => { bound = { ns, action, opts }; } }, 'chronicle-sync', {
+    state: () => ({ shown, gm, open }), open: () => { opened++; return true; }, focused: () => focus,
+  });
+  return { bound, opened: () => opened };
+}
+
+test('quick roll is the one key bound by default (Slash), GM only, with names in en.json', () => {
+  const { bound } = quickRoll();
+  assert.equal(bound.action, 'quickRoll');
+  assert.deepEqual(bound.opts.editable, [{ key: 'Slash', modifiers: [] }]);
+  assert.equal(bound.opts.restricted, true);
+  assert.equal(typeof lookup(bound.opts.name), 'string');
+  assert.equal(typeof lookup(bound.opts.hint), 'string');
+});
+
+test('quick roll takes the key only with the ribbon shown and focus outside a text field', () => {
+  const free = quickRoll();
+  assert.equal(free.bound.opts.onDown(), true);
+  assert.equal(free.opened(), 1);
+  for (const blocked of [quickRoll({ shown: false }), quickRoll({ focus: { tagName: 'TEXTAREA' } }), quickRoll({ focus: { tagName: 'DIV', isContentEditable: true } })]) {
+    assert.equal(blocked.bound.opts.onDown(), false);
+    assert.equal(blocked.opened(), 0);
+  }
 });
 
 test('a pressed shortcut opens its window and consumes the key', () => {

@@ -16,11 +16,12 @@ import { entryTextHTML } from './_entry-text.mjs';
 /**
  * How an item is filled from its entry: the description's HTML, since 3 the
  * system's mapped values, since 4 the effect its numbers give the hero, and
- * since 5 the safe parts of a description that holds a GM-only part.
+ * since 5 the safe parts of a description that holds a GM-only part, since 6
+ * long text properties as sections of their own.
  * Raised when that changes, so items filled the old way are rewritten even
  * though their entry hasn't.
  */
-export const ENTRY_TEXT_FORMAT = 5;
+export const ENTRY_TEXT_FORMAT = 6;
 
 /** Flag on the one Active Effect sync puts on an item it made. */
 export const ENTRY_EFFECT_FLAG = 'entryEffect';
@@ -91,6 +92,14 @@ export function entryDescriptionHTML(entry, opts = {}) {
 }
 
 /**
+ * Long text is any string with a line break: a benefit or drawback written as
+ * paragraphs or a Markdown list, which one list row would run together.
+ */
+function isLongText(value) {
+  return /\n/.test(value.trim());
+}
+
+/**
  * The description built part by part: each part holding GM-only content is
  * left out and `held` says one was, so a secret in one trait's text costs the
  * item only that text.
@@ -106,14 +115,23 @@ function describe(entry, opts) {
   const props = entry?.properties && typeof entry.properties === 'object' ? entry.properties : {};
   const scalars = [];
   const lists = [];
+  const sections = [];
   for (const [key, value] of Object.entries(props)) {
     if (Array.isArray(value)) lists.push(listHTML(key, value, held));
+    else if (typeof value === 'string' && isLongText(value)) {
+      // A part holding a secret is dropped alone, like a trait's text.
+      const html = entryTextHTML(value, opts);
+      if (html && keep(html, held)) {
+        const clean = _sanitizeIncomingHTML(html);
+        if (clean) sections.push(`<h3>${escapeHTML(label(key))}</h3>${clean}`);
+      }
+    }
     else if (['string', 'number', 'boolean'].includes(typeof value) && value !== '' && keep(String(value), held)) {
       scalars.push(`<li><strong>${escapeHTML(label(key))}:</strong> ${escapeHTML(value)}</li>`);
     }
   }
   if (scalars.length) parts.push(`<ul>${scalars.join('')}</ul>`);
-  const html = parts.concat(lists.filter(Boolean)).join('');
+  const html = parts.concat(sections, lists.filter(Boolean)).join('');
   // Backstop: anything the part checks missed leaves the whole text out.
   if (hasClearSecrets(html)) return { html: '', held: true };
   return { html, held: held.any };
