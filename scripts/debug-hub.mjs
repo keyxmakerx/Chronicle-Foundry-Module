@@ -342,8 +342,15 @@ export function registerDebugHub() {
   Hooks.on('updateJournalEntry', changed);
   Hooks.on('deleteJournalEntry', changed);
   // The entry is data, not a journal to browse: keep it out of the sidebar.
+  // The sidebar is drawn before `ready`, so the hook alone misses the first
+  // draw and the entry shows until something else redraws the tab.
   Hooks.on('renderJournalDirectory', hideStoreFromDirectory);
-  if (game.user.isGM) ensureStore().catch((err) => log.warn('Debug: could not prepare the report store', err));
+  hideStoreFromDirectory(null, ui.journal?.element);
+  if (game.user.isGM) {
+    ensureStore()
+      .then(() => hideStoreFromDirectory(null, ui.journal?.element))
+      .catch((err) => log.warn('Debug: could not prepare the report store', err));
+  }
 
   game.socket.on(SOCKET_CHANNEL, (data, senderId) => {
     if (!isDebugMessage(data) || typeof data.requestId !== 'string') return;
@@ -401,8 +408,12 @@ async function takeEncryptedReport(data, senderId) {
 
 /** Remove the store's row from a rendered Journal directory (v12 jQuery or v13 element). */
 function hideStoreFromDirectory(_app, html) {
-  const store = findStore();
-  const root = html instanceof HTMLElement ? html : html?.[0];
-  if (!store || !root?.querySelector) return;
-  root.querySelector(`[data-entry-id="${store.id}"], [data-document-id="${store.id}"]`)?.remove();
+  try {
+    const store = findStore();
+    const root = html instanceof HTMLElement ? html : html?.[0];
+    if (!store || !root?.querySelectorAll) return;
+    for (const el of root.querySelectorAll(`[data-entry-id="${store.id}"], [data-document-id="${store.id}"]`)) el.remove();
+  } catch (err) {
+    log.warn('Debug: could not hide the report store from the Journal tab', err);
+  }
 }

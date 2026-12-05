@@ -238,13 +238,13 @@ test('a made item keeps a dsid only in the system form', () => {
   assert.equal(madeListItem({ field, name: 'B', listed: { name: 'B', dsid: 'Not a dsid!' } }).system, undefined);
 });
 
-test('a copy without the trait key leaves the traits and the record alone', () => {
+test('a copy without the trait key removes nothing and records the actor\'s own traits, so a push puts them back', () => {
   const items = [{ id: 't1', name: 'Graceful Retreat', type: 'ancestryTrait', system: { points: 1 }, flags: { [FLAG]: { [LIST_FIELD_FLAG]: TRAITS.key } } }];
-  const applied = { [TRAITS.key]: ['Graceful Retreat'] };
+  const applied = { [TRAITS.key]: ['Graceful Retreat', 'Hover'] };
   const absent = planListItems({ items, fields: [TRAITS], fieldsData: { ancestry: 'Fairy' }, applied });
-  assert.deepEqual(absent, { steps: [], record: {} });
-  const first = planListItems({ items, fields: [TRAITS], fieldsData: {}, applied: null });
-  assert.deepEqual(first.record, {}, 'no record, so the push keeps holding the list');
+  assert.deepEqual(absent, { steps: [], record: { [TRAITS.key]: ['Graceful Retreat'] } });
+  const first = planListItems({ items: [], fields: [TRAITS], fieldsData: {}, applied: null });
+  assert.deepEqual(first, { steps: [], record: { [TRAITS.key]: [] } }, 'a hero with none releases the hold, so Foundry picks reach Chronicle');
   const cleared = planListItems({ items, fields: [TRAITS], fieldsData: { [TRAITS.key]: '[]' }, applied });
   assert.deepEqual(cleared.steps, [{ fieldKey: TRAITS.key, itemType: 'ancestryTrait', add: [], removeIds: ['t1'] }], 'an explicit empty list still clears');
 });

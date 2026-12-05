@@ -22,6 +22,7 @@ import {
   chronicleOrigin,
   embedUrl,
   frameMessage,
+  jotTarget,
   PageTracker,
   usableGrant,
   withGrant,
@@ -31,8 +32,10 @@ import {
   panelBesideTab,
   parsePlacement,
   pastThreshold,
+  withLocked,
   withPlacement,
 } from './_jot-placement.mjs';
+import { armRail, railHtml } from './widget-rail.mjs';
 import { openSatchel } from './satchel.mjs';
 import { calendarWindowSize } from './_calendar-window.mjs';
 
@@ -140,6 +143,8 @@ export class FrameHost {
     this.frame = null;
     this.entityId = '';
     this.noteId = '';
+    this.jotTarget = null;
+    this.jotKey = '';
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
   }
@@ -156,6 +161,15 @@ export class FrameHost {
     window.removeEventListener('message', this._onMessage);
     this.container.replaceChildren();
     this.frame = null;
+  }
+
+  /** Where a new jot goes changed (jots only); see jotTarget. */
+  setJotTarget(target) {
+    const key = `${target.entityId}|${target.source}`;
+    if (key === this.jotKey) return;
+    this.jotKey = key;
+    this.jotTarget = target;
+    this._post({ type: 'chronicle:jot-target', ...target });
   }
 
   /** The Chronicle page in view changed (jots only). */
@@ -218,6 +232,7 @@ export class FrameHost {
       if (!grant) return this._showMessage(t('NotConnected'), true);
       this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId });
       if (this.noteId) this._post({ type: 'chronicle:open-note', noteId: this.noteId });
+      if (this.jotTarget) this._post({ type: 'chronicle:jot-target', ...this.jotTarget });
     } else if (d.type === 'chronicle:grant-rejected') {
       storeGrant(this.ctx, null).catch(() => {});
       this._showMessage(t('Rejected'), true);
@@ -350,7 +365,7 @@ function moveTo(el, pos) {
  * eased left and top made it trail the pointer).
  * @returns {() => boolean} whether the last press was a drag (to skip its click)
  */
-function dragToMove(handle, box, onMoved) {
+function dragToMove(handle, box, onMoved, canDrag = () => true) {
   let start = null;
   let dragged = false;
   let frame = 0;
@@ -365,7 +380,7 @@ function dragToMove(handle, box, onMoved) {
     box.style.bottom = 'auto';
   };
   handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target.closest('.chronicle-jot-close')) return;
+    if (event.button !== 0 || event.target.closest('.chronicle-jot-close, .cs-rail') || !canDrag()) return;
     const rect = box.getBoundingClientRect();
     start = {
       x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, id: event.pointerId,
@@ -413,11 +428,11 @@ function dragToMove(handle, box, onMoved) {
  * sidebar until they move it; keep a moved panel on screen.
  */
 function placeJotTab() {
-  const tab = document.getElementById('chronicle-jot-tab');
-  if (!tab) return;
+  const dock = document.getElementById('chronicle-jot-dock');
+  if (!dock) return;
   const saved = placement();
   if (saved.tab) {
-    moveTo(tab, saved.tab);
+    moveTo(dock, saved.tab);
   } else {
     const right = document.getElementById('ui-right') || document.getElementById('sidebar');
     const rect = right?.getBoundingClientRect?.();
@@ -466,9 +481,39 @@ async function toggleJots() {
   if (!jotHost) {
     jotHost = new FrameHost('jots', panel.querySelector('.chronicle-notes-host'));
     jotHost.entityId = pages.current();
+    refreshJotTarget();
     jotHost.start();
   } else if (!jotHost.frame) {
     jotHost.start();
+  }
+}
+
+/** The jot tab's rail: lock and ×, no shrink (the tab is already an icon). */
+function drawJotRail(dock) {
+  const locked = placement().locked;
+  dock.classList.toggle('is-locked', locked);
+  dock.querySelector('.cs-rail')?.remove();
+  dock.insertAdjacentHTML('beforeend', railHtml({ label: t('JotsTitle'), locked, lock: 'cs-jot-lock', away: 'cs-jot-away' }));
+  armRail(dock);
+}
+
+function onJotRailClick(ev) {
+  const dock = ev.currentTarget;
+  if (ev.target.closest('.cs-jot-lock')) {
+    const next = withLocked(getSetting('jotPlacement'), !placement().locked);
+    Promise.resolve(game.settings.set(MODULE_ID, 'jotPlacement', next))
+      .then(() => {
+        drawJotRail(dock);
+        dock.querySelector('.cs-jot-lock')?.focus();
+      })
+      .catch(() => {});
+    return;
+  }
+  if (ev.target.closest('.cs-jot-away')) {
+    // Loaded on use: the drawer module imports this one.
+    import('./widget-drawer.mjs').then((m) => m.putAwayWidget('jot')).catch((err) => {
+      console.debug('Chronicle: putting the jot tab away failed', err?.message);
+    });
   }
 }
 
@@ -519,13 +564,20 @@ function buildJotTab() {
   icon.setAttribute('aria-hidden', 'true');
   // An icon alone, so it sits anywhere on the table without covering it.
   tab.append(icon);
-  const wasDrag = dragToMove(tab, tab, (pos) => savePlacement('tab', pos));
+  // The tab and its rail (lock and ×) share one dock, so the rail moves with the tab.
+  const dock = document.createElement('div');
+  dock.id = 'chronicle-jot-dock';
+  dock.className = 'chronicle-jot-dock';
+  dock.append(tab);
+  drawJotRail(dock);
+  dock.addEventListener('click', onJotRailClick);
+  const wasDrag = dragToMove(tab, dock, (pos) => savePlacement('tab', pos), () => !placement().locked);
   tab.addEventListener('click', () => {
     if (wasDrag()) return;
     toggleJots();
   });
 
-  document.body.append(panel, tab);
+  document.body.append(panel, dock);
   placeJotTab();
 }
 
@@ -546,11 +598,51 @@ function appKey(app) {
 function onSheetRender(app) {
   pages.opened(appKey(app), sheetEntity(app));
   jotHost?.setPage(pages.current());
+  refreshJotTarget();
 }
 
 function onSheetClose(app) {
   pages.closed(appKey(app));
   jotHost?.setPage(pages.current());
+  refreshJotTarget();
+}
+
+/** The token this player selected last, while it is still selected. */
+let lastToken = null;
+
+const pageOf = (doc) => doc?.getFlag?.(FLAG_SCOPE, 'entityId') ?? '';
+
+function onControlToken(token, controlled) {
+  if (controlled) lastToken = token;
+  else if (lastToken === token) lastToken = canvas?.tokens?.controlled?.at?.(-1) ?? null;
+  refreshJotTarget();
+}
+
+let jotTargetQueued = false;
+
+/**
+ * Tell the jot window what is in front of this player now. Switching tokens
+ * releases one and controls the next in the same turn, so the answer is
+ * worked out once, after both.
+ */
+function refreshJotTarget() {
+  if (jotTargetQueued) return;
+  jotTargetQueued = true;
+  queueMicrotask(() => {
+    jotTargetQueued = false;
+    sendJotTarget();
+  });
+}
+
+function sendJotTarget() {
+  if (!jotHost) return;
+  const token = lastToken?.controlled ? lastToken : canvas?.tokens?.controlled?.at?.(-1);
+  jotHost.setJotTarget(jotTarget({
+    sheet: pages.current(),
+    token: pageOf(token?.actor),
+    scene: pageOf(canvas?.scene?.journal),
+    hero: pageOf(game.user?.character),
+  }));
 }
 
 /** Hook fired when the jot tab is switched on or off, or moved from the widgets drawer. */
@@ -564,7 +656,7 @@ export function refreshJotTab() {
   if (!notebookAvailable()) return;
   if (getSetting('jotTab') === false) {
     closeJots();
-    document.getElementById('chronicle-jot-tab')?.remove();
+    document.getElementById('chronicle-jot-dock')?.remove();
     document.getElementById('chronicle-jot-panel')?.remove();
     jotHost?.destroy();
     jotHost = null;
@@ -587,6 +679,12 @@ export function registerPlayerNotebook() {
   Hooks.on('renderSidebar', () => requestAnimationFrame(placeJotTab));
   // Hooks fire for every class a sheet inherits from, so these two pairs
   // cover all actor, item and journal sheets in v12 (V1) and v13+ (V2).
+  // Where a new jot goes follows the selected token, the scene and the
+  // player's hero, as well as the open sheet.
+  Hooks.on('controlToken', onControlToken);
+  Hooks.on('canvasReady', () => { lastToken = null; refreshJotTarget(); });
+  Hooks.on('updateScene', (scene, change) => { if (scene === canvas?.scene && 'journal' in change) refreshJotTarget(); });
+  Hooks.on('updateUser', (user, change) => { if (user === game.user && 'character' in change) refreshJotTarget(); });
   for (const cls of ['DocumentSheet', 'DocumentSheetV2']) {
     Hooks.on(`render${cls}`, onSheetRender);
     Hooks.on(`close${cls}`, onSheetClose);

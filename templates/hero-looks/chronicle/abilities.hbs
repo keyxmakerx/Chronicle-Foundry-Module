@@ -1,0 +1,78 @@
+{{!-- The Abilities tab. Draw Steel's own list markup (the item rows, their
+uuid, the open-in-place description and the actions its handlers read), drawn
+as one-line rows: picture, name, cost, distance, target, Roll. Clicking the name
+opens the ability in place with Draw Steel's own text; a bar under it holds
+"Edges and odds", which fills the three results with their chances, and the
+Roll button. Every field read here is one Draw Steel's abilities tab reads,
+plus the sheet's own `cs` figures. --}}
+<section class="tab abilities cs-abilities {{tab.cssClass}}" data-group="primary" data-tab="abilities">
+  {{#each abilities as |abilityType|}}
+  {{#if abilityType.showHeader}}
+  <section class="item-list-container">
+    <div class="item-header cs-ab-head">
+      <div class="item-column item-name">{{abilityType.label}}</div>
+      <div class="item-column item-controls">
+        {{#if abilityType.showAdd}}
+        {{#with (localize "DRAW_STEEL.SHEET.Add" itemName=(localize "TYPES.Item.ability")) as |addItemTooltip|}}
+        <a class="createDoc" data-action="createDoc" data-document-class="Item" data-type="ability" data-render-sheet="true" data-system.type="{{@key}}" data-tooltip-text="{{addItemTooltip}}" aria-label="{{addItemTooltip}}">
+          <i class="fa-solid fa-plus" inert></i>
+        </a>
+        {{/with}}
+        {{/if}}
+      </div>
+    </div>
+    <ol class="item-list abilities-list">
+      {{#each abilityType.abilities as |abilityContext|}}
+      <li class="item ability draggable expandable-document cs-ab" data-document-uuid="{{abilityContext.item.uuid}}"{{#if abilityContext.cs.odds}} data-cs-bonus="{{abilityContext.cs.bonus}}" data-cs-edges="{{abilityContext.cs.edges}}" data-cs-banes="{{abilityContext.cs.banes}}" data-cs-crit="{{abilityContext.cs.crit}}"{{/if}}>
+        <div class="item-row cs-ab-row">
+          <div class="item-column item-name cs-ab-name" data-action="csAbilityOpen" role="button" tabindex="0" aria-expanded="{{#if abilityContext.expanded}}true{{else}}false{{/if}}">
+            <img class="item-image" src="{{abilityContext.item.img}}" alt="" inert>
+            {{#if abilityContext.item.system.restricted}}
+            <span class="restricted-warning" data-tooltip="DRAW_STEEL.Item.ability.Restricted"><i class="fa-solid fa-triangle-exclamation" inert></i></span>
+            {{/if}}
+            <span class="label">{{abilityContext.item.name}}</span>
+          </div>
+          <span class="cs-ab-tags">
+            {{#if abilityContext.item.system.resource}}<span class="cs-ab-tag cs-ab-cost" data-tooltip-text="{{@root.abilityFields.resource.label}}">◆ {{abilityContext.item.system.resource}}</span>{{/if}}
+            {{#if abilityContext.formattedLabels.distance}}<span class="cs-ab-tag" data-tooltip-text="{{@root.abilityFields.distance.label}}">{{abilityContext.formattedLabels.distance}}</span>{{/if}}
+            {{#if abilityContext.formattedLabels.target}}<span class="cs-ab-tag" data-tooltip-text="{{@root.abilityFields.target.label}}">◎ {{abilityContext.formattedLabels.target}}</span>{{/if}}
+          </span>
+          <button type="button" class="cs-ab-roll" data-action="csRollAbility" {{#unless @root.owner}}disabled{{/unless}}>
+            ◆ {{#if abilityContext.cs.rolls}}{{localize "CHRONICLE.HeroSheet.Abilities.Roll"}}{{else}}{{localize "CHRONICLE.HeroSheet.Abilities.Use"}}{{/if}}
+          </button>
+          <div class="item-column item-controls">
+            <a class="fa-fw fa-solid fa-ellipsis-vertical" data-action="documentListContext" aria-label="{{localize "CHRONICLE.HeroSheet.Abilities.More"}}"></a>
+            <a class="fa-fw fa-solid fa-angle-{{ifThen abilityContext.expanded "down" "right"}}" data-action="toggleDocumentDescription" aria-hidden="true"></a>
+          </div>
+        </div>
+        <div class="cs-ab-body">
+          <div class="cs-ab-inner"{{#unless abilityContext.expanded}} inert{{/unless}}>
+            <div class="document-description item-embed {{#if abilityContext.expanded}}expanded{{/if}}">
+              {{#if abilityContext.expanded}}{{{abilityContext.embed.outerHTML}}}{{/if}}
+            </div>
+            <div class="cs-ab-bar">
+              {{#if abilityContext.item.system.story}}
+              <button type="button" class="cs-ab-quiet" data-action="csAbilityStory" aria-expanded="false">{{localize "CHRONICLE.HeroSheet.Abilities.Story"}}</button>
+              {{/if}}
+              {{#if abilityContext.cs.odds}}
+              <button type="button" class="cs-ab-quiet" data-action="csAbilityOdds" aria-expanded="false"><i class="fa-solid fa-angle-right" inert></i> {{localize "CHRONICLE.HeroSheet.Abilities.Odds"}}</button>
+              <span class="cs-ab-slot"><span class="cs-ab-nudge" role="group" aria-label="{{localize "CHRONICLE.HeroSheet.Abilities.EdgeOrBane"}}">
+                <button type="button" data-action="csAbilityNudge" data-step="-1" aria-label="{{localize "CHRONICLE.HeroSheet.Abilities.TowardBane"}}">‹</button>
+                <output data-cs-net-label>{{localize "CHRONICLE.HeroSheet.Abilities.Net.0"}}</output>
+                <button type="button" data-action="csAbilityNudge" data-step="1" aria-label="{{localize "CHRONICLE.HeroSheet.Abilities.TowardEdge"}}">›</button>
+              </span></span>
+              {{/if}}
+              <span class="cs-ab-gap"></span>
+              {{#if @root.owner}}
+              <button type="button" class="cs-ab-go" data-action="csRollAbility">◆ {{#if abilityContext.cs.odds}}<span data-cs-roll-label>{{abilityContext.cs.label}}</span>{{else}}{{#if abilityContext.cs.rolls}}{{localize "CHRONICLE.HeroSheet.Abilities.Roll"}}{{else}}{{localize "CHRONICLE.HeroSheet.Abilities.Use"}}{{/if}}{{/if}}</button>
+              {{/if}}
+            </div>
+          </div>
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+  </section>
+  {{/if}}
+  {{/each}}
+</section>

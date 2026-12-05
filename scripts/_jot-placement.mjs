@@ -25,12 +25,17 @@ function point(p) {
  * Read the saved placement. Anything unreadable means "not moved yet", so
  * a bad value only puts things back in their corner.
  * @param {string} raw - the client setting's JSON
- * @returns {{tab: {left:number, top:number}|null, panel: {left:number, top:number}|null}}
+ * @returns {{tab: {left:number, top:number}|null, panel: {left:number, top:number}|null, locked: boolean}}
  */
 export function parsePlacement(raw) {
   let v = null;
   try { v = JSON.parse(raw || '{}'); } catch { v = null; }
-  return { tab: point(v?.tab), panel: point(v?.panel) };
+  return { tab: point(v?.tab), panel: point(v?.panel), locked: v?.locked === true };
+}
+
+/** The placement with the tab locked in place, or not, as the setting's JSON. */
+export function withLocked(raw, locked) {
+  return JSON.stringify({ ...parsePlacement(raw), locked: !!locked });
 }
 
 /** The placement with one part replaced, as the setting's JSON. */

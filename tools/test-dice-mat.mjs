@@ -12,8 +12,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
+import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import {
-  MAT_FILES, MAT_MESSAGE, cleanChoices, isMatRoll, matMessage, matView, readMatMessage,
+  MAT_FILES, MAT_MESSAGE, MAT_POOL_SIDES, cleanChoices, cleanShape, createSeats, isMatRoll, matMessage, matView,
+  readMatMessage, seatColor, seatKey, seatSpot,
 } from '../scripts/_dice-mat.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -117,4 +119,92 @@ test('vendored files match Chronicle (needs CHRONICLE_DIR)', { skip: !rolls && '
     assert.equal(readFileSync(join(VENDOR, f), 'utf8'), readFileSync(join(rolls, f), 'utf8'),
       `vendor/chronicle/${f} differs from Chronicle's; copy it again from internal/plugins/rolls/static/js/`);
   }
+});
+
+test('the window shows its choices and saves them to the same client settings', () => {
+  const src = read('scripts/dice-mat.mjs');
+  assert.match(src, /this\._host\.replaceChildren\(body, this\._rollRow\(\), this\._choicesRow\(c\)\)/);
+  assert.match(src, /game\.settings\.set\(MODULE_ID, setting, value\)/);
+  assert.match(src, /finish\.hidden = c\.level !== 'detailed'/);
+  assert.match(src, /this\._paintChoices\(this\._host\?\.querySelector\('\.cs-mat-set'\), c\)/);
+  const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
+  for (const k of ['Level', 'Finish', 'OthersShort', 'Shape']) assert.ok(lang.Choice[k], k);
+  assert.ok(lang.On && lang.Off);
+});
+
+
+test('a tray shape is a tower unless it is exactly bowl', () => {
+  assert.equal(cleanShape('bowl'), 'bowl');
+  for (const bad of [undefined, null, '', 'Bowl', '<svg>', 5, {}]) assert.equal(cleanShape(bad), 'tower');
+});
+
+test('the seats copy the vendored core: sides, order, colours and mat size', () => {
+  const core = readFileSync(join(VENDOR, 'dice_tray_core.js'), 'utf8');
+  assert.match(core, /var NEAR = Math\.PI \/ 2, OTHERS = \[Math\.PI, -Math\.PI \/ 2, 0\];/);
+  assert.match(core, /var TAGS = \['#4f46e5', '#0f766e', '#92400e', '#a16207', '#9d174d', '#166534', '#9a3412', '#1d4ed8'\];/);
+  assert.match(core, /var HW = 4\.6, HD = 3, EDGE = 0\.75;/);
+  assert.match(core, /function keyOf\(v\) \{ return v\.mine \? 'me' : \(v\.rollerId \|\| 'n:' \+ \(v\.rollerName \|\| ''\)\); \}/);
+  assert.match(core, /return key === 'me' \? TAGS\[0\] : TAGS\[1 \+ hash\(key\) % \(TAGS\.length - 1\)\];/);
+  assert.match(core, /if \(st\.sides\[key\] == null\) st\.sides\[key\] = OTHERS\[st\.nextSide\+\+ % OTHERS\.length\];/);
+  assert.match(core, /function hash\(s\) \{ var h = 0; for \(var i = 0; i < s\.length; i\+\+\) h = \(h \* 31 \+ s\.charCodeAt\(i\)\) \| 0; return Math\.abs\(h\); \}/);
+  assert.deepEqual(MAT_POOL_SIDES, [4, 6, 8, 10, 12, 20]);
+});
+
+test('each roller takes the next side once, a repeat id is ignored, and each side keeps its latest roller', () => {
+  const seats = createSeats();
+  const a = seats.take(roll({ id: 'a1', rollerId: 'ua' }), { fid: 'fa' });
+  const b = seats.take(roll({ id: 'b1', rollerId: 'ub' }));
+  const me = seats.take(roll({ id: 'm1', mine: true }));
+  assert.equal(seats.take(roll({ id: 'a1', rollerId: 'ua' })), null);
+  const a2 = seats.take(roll({ id: 'a2', rollerId: 'ua' }));
+  const c = seats.take(roll({ id: 'c1', rollerId: 'uc' }));
+  const d = seats.take(roll({ id: 'd1', rollerId: '', rollerName: 'Guest' }));
+  assert.equal(a.side, Math.PI);
+  assert.equal(b.side, -Math.PI / 2);
+  assert.equal(me.side, Math.PI / 2);
+  assert.equal(a2.side, Math.PI);
+  assert.equal(c.side, 0);
+  assert.equal(d.side, Math.PI);
+  assert.equal(d.key, 'n:Guest');
+  assert.equal(a.fid, 'fa');
+  assert.deepEqual(seats.others().map((s) => s.key).sort(), ['n:Guest', 'ub', 'uc']);
+  assert.equal(seatKey({ mine: true, rollerId: 'x' }), 'me');
+  assert.equal(seatColor('me'), '#4f46e5');
+  assert.equal(seatColor('ua'), seatColor('ua'));
+});
+
+test('a seat stands on the border of its own edge, opening toward the middle', () => {
+  const near = seatSpot(Math.PI / 2);
+  assert.equal(near.left, 50);
+  assert.ok(near.top > 85 && near.top < 100);
+  assert.equal(near.turn, 0);
+  const left = seatSpot(Math.PI);
+  assert.ok(left.left > 0 && left.left < 10);
+  assert.equal(left.top, 50);
+  assert.equal(left.turn, 90);
+  assert.ok(seatSpot(-Math.PI / 2).top < 15);
+  assert.ok(seatSpot(0).left > 90);
+});
+
+test('the roll row makes an ordinary Foundry roll and its keys stand down while typing', () => {
+  const src = read('scripts/dice-mat.mjs');
+  assert.match(src, /new Roll\(f\);\s*await roll\.toMessage\(\{ speaker:/);
+  assert.match(src, /if \(el\?\.isContentEditable \|\| \/\^\(input\|textarea\|select\)\$\/i\.test/);
+  assert.match(src, /if \(diceIn\(next\) > POOL_MAX\) return;/);
+  // A roller's shape comes from their own user flag, cleaned; the seats take every roll the core does.
+  assert.match(src, /cleanShape\(game\.users\?\.get\(foundryId\)\?\.getFlag\?\.\(MODULE_ID, SHAPE_FLAG\)\)/);
+  assert.match(src, /const seat = this\._seats\.take\(entry\.view, \{ fid: entry\.fid \}\);\s*this\._tray\.roll\(entry\.view\);/);
+  assert.match(read('scripts/module.mjs'), /registerDiceMatHooks\(\);/);
+  const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
+  for (const k of ['tower', 'bowl', 'Name', 'Hint']) assert.ok(lang.Shape[k], k);
+  assert.ok(lang.Choice.Shape && lang.Choice.Roll && lang.RollHint);
+});
+
+// three.js is the dice's library too; the hourglass calendar loads this copy.
+test('vendored three.js matches Chronicle (needs CHRONICLE_DIR)', { skip: !chronicleDir && 'CHRONICLE_DIR not set' }, () => {
+  const theirs = join(resolve(chronicleDir), 'static', 'vendor', THREE_FILE);
+  assert.ok(existsSync(theirs),
+    `Chronicle has no static/vendor/${THREE_FILE}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
+  assert.ok(readFileSync(theirs).equals(readFileSync(join(VENDOR, THREE_FILE))),
+    `vendor/chronicle/${THREE_FILE} differs from Chronicle's; copy it again from static/vendor/`);
 });
