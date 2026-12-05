@@ -32,8 +32,10 @@ import {
   panelBesideTab,
   parsePlacement,
   pastThreshold,
+  withLocked,
   withPlacement,
 } from './_jot-placement.mjs';
+import { armRail, railHtml } from './widget-rail.mjs';
 import { openSatchel } from './satchel.mjs';
 import { calendarWindowSize } from './_calendar-window.mjs';
 
@@ -363,7 +365,7 @@ function moveTo(el, pos) {
  * eased left and top made it trail the pointer).
  * @returns {() => boolean} whether the last press was a drag (to skip its click)
  */
-function dragToMove(handle, box, onMoved) {
+function dragToMove(handle, box, onMoved, canDrag = () => true) {
   let start = null;
   let dragged = false;
   let frame = 0;
@@ -378,7 +380,7 @@ function dragToMove(handle, box, onMoved) {
     box.style.bottom = 'auto';
   };
   handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target.closest('.chronicle-jot-close')) return;
+    if (event.button !== 0 || event.target.closest('.chronicle-jot-close, .cs-rail') || !canDrag()) return;
     const rect = box.getBoundingClientRect();
     start = {
       x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, id: event.pointerId,
@@ -426,11 +428,11 @@ function dragToMove(handle, box, onMoved) {
  * sidebar until they move it; keep a moved panel on screen.
  */
 function placeJotTab() {
-  const tab = document.getElementById('chronicle-jot-tab');
-  if (!tab) return;
+  const dock = document.getElementById('chronicle-jot-dock');
+  if (!dock) return;
   const saved = placement();
   if (saved.tab) {
-    moveTo(tab, saved.tab);
+    moveTo(dock, saved.tab);
   } else {
     const right = document.getElementById('ui-right') || document.getElementById('sidebar');
     const rect = right?.getBoundingClientRect?.();
@@ -486,6 +488,35 @@ async function toggleJots() {
   }
 }
 
+/** The jot tab's rail: lock and ×, no shrink (the tab is already an icon). */
+function drawJotRail(dock) {
+  const locked = placement().locked;
+  dock.classList.toggle('is-locked', locked);
+  dock.querySelector('.cs-rail')?.remove();
+  dock.insertAdjacentHTML('beforeend', railHtml({ label: t('JotsTitle'), locked, lock: 'cs-jot-lock', away: 'cs-jot-away' }));
+  armRail(dock);
+}
+
+function onJotRailClick(ev) {
+  const dock = ev.currentTarget;
+  if (ev.target.closest('.cs-jot-lock')) {
+    const next = withLocked(getSetting('jotPlacement'), !placement().locked);
+    Promise.resolve(game.settings.set(MODULE_ID, 'jotPlacement', next))
+      .then(() => {
+        drawJotRail(dock);
+        dock.querySelector('.cs-jot-lock')?.focus();
+      })
+      .catch(() => {});
+    return;
+  }
+  if (ev.target.closest('.cs-jot-away')) {
+    // Loaded on use: the drawer module imports this one.
+    import('./widget-drawer.mjs').then((m) => m.putAwayWidget('jot')).catch((err) => {
+      console.debug('Chronicle: putting the jot tab away failed', err?.message);
+    });
+  }
+}
+
 function buildJotTab() {
   if (document.getElementById('chronicle-jot-tab')) return;
 
@@ -533,13 +564,20 @@ function buildJotTab() {
   icon.setAttribute('aria-hidden', 'true');
   // An icon alone, so it sits anywhere on the table without covering it.
   tab.append(icon);
-  const wasDrag = dragToMove(tab, tab, (pos) => savePlacement('tab', pos));
+  // The tab and its rail (lock and ×) share one dock, so the rail moves with the tab.
+  const dock = document.createElement('div');
+  dock.id = 'chronicle-jot-dock';
+  dock.className = 'chronicle-jot-dock';
+  dock.append(tab);
+  drawJotRail(dock);
+  dock.addEventListener('click', onJotRailClick);
+  const wasDrag = dragToMove(tab, dock, (pos) => savePlacement('tab', pos), () => !placement().locked);
   tab.addEventListener('click', () => {
     if (wasDrag()) return;
     toggleJots();
   });
 
-  document.body.append(panel, tab);
+  document.body.append(panel, dock);
   placeJotTab();
 }
 
@@ -618,7 +656,7 @@ export function refreshJotTab() {
   if (!notebookAvailable()) return;
   if (getSetting('jotTab') === false) {
     closeJots();
-    document.getElementById('chronicle-jot-tab')?.remove();
+    document.getElementById('chronicle-jot-dock')?.remove();
     document.getElementById('chronicle-jot-panel')?.remove();
     jotHost?.destroy();
     jotHost = null;

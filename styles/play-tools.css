@@ -153,12 +153,35 @@
 .cs-wd-btn { width: auto; margin: 0; padding: 4px 10px; border: 1px solid var(--cs-line); border-radius: 6px; background: var(--cs-surface-2); box-shadow: none; color: var(--cs-text); font-size: 12px; cursor: pointer; }
 .cs-wd-btn:hover { border-color: var(--cs-accent); }
 .cs-wd-btn:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
-.cs-wd-x { position: fixed; z-index: 75; width: 22px; height: 22px; margin: 0; padding: 0; display: grid; place-items: center; border: 1px solid var(--cs-line); border-radius: 50%;
-  background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised); color: var(--cs-text-muted); font-size: 11px; line-height: 1; cursor: pointer; }
-.cs-wd-x:hover { color: var(--cs-bad); border-color: var(--cs-bad); }
-.cs-wd-x[hidden] { display: none; }
-.cs-wd-x:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
 body.cs-wd-dragging #board { outline: 2px dashed var(--cs-accent); outline-offset: -6px; }
 body.cs-wd-dragging, body.cs-wd-dragging #chronicle-widget-drawer header, body.cs-wd-dragging .cs-wd-tile { cursor: grabbing; }
 body.cs-wd-dragging iframe { pointer-events: none; }
 .cs-wd-ghost { position: fixed; z-index: 80; pointer-events: none; padding: 6px 10px; border: 1px solid var(--cs-accent); border-radius: 8px; background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised); color: var(--cs-text); font-size: 13px; white-space: nowrap; }
+
+/* The controls every widget on the table wears (scripts/widget-rail.mjs):
+   lock, shrink, × as round buttons that fan out on an arc from the widget's
+   end or middle when it is pointed at, tabbed to or tapped. The rail is a
+   zero-size anchor; each button's place on the arc is --cs-fan-x/y. Hiding
+   waits a moment, so the pointer can cross from the widget to a button. */
+.cs-rail { position: absolute; z-index: 3; width: 0; height: 0; }
+.cs-rail-host > .cs-rail .cs-rail-btn { position: absolute; left: -13px; top: -13px; visibility: hidden; opacity: 0; transform: translate(0, 0) scale(0.6);
+  transition: opacity 120ms ease 220ms, transform 180ms ease-in 220ms, visibility 0s 400ms; }
+.cs-rail-host:hover > .cs-rail .cs-rail-btn,
+.cs-rail-host:focus-within > .cs-rail .cs-rail-btn,
+.cs-rail-host.cs-rail-on > .cs-rail .cs-rail-btn {
+  visibility: visible; opacity: 1; transform: translate(var(--cs-fan-x, 0), var(--cs-fan-y, 0)) scale(1);
+  transition: opacity 140ms ease calc(var(--cs-fan-n, 0) * 35ms), transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--cs-fan-n, 0) * 35ms), visibility 0s; }
+:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock) .cs-rail-btn {
+  width: 26px; height: 26px; min-width: 0; margin: 0; padding: 0; display: grid; place-items: center;
+  border: 1px solid var(--cs-line); border-radius: 50%; background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised);
+  color: var(--cs-text); font-size: 11px; line-height: 1; cursor: pointer; }
+:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock) .cs-rail-btn:hover { border-color: var(--cs-accent); background: var(--cs-surface-2); }
+:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock) .cs-rail-btn:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.cs-rail-btn[aria-pressed="true"] { color: var(--cs-accent); }
+/* A locked widget has no grip and does not look draggable. */
+#chronicle-tracker-ribbon.is-locked, #chronicle-tracker-ribbon.is-locked .cs-rib-pill, .chronicle-jot-dock.is-locked .chronicle-jot-tab { cursor: pointer; }
+/* Calm: the buttons fade in at their places, nothing travels. Off: they simply appear. */
+html[data-cs-motion="calm"] .cs-rail-host > .cs-rail .cs-rail-btn { transform: translate(var(--cs-fan-x, 0), var(--cs-fan-y, 0)); }
+html[data-cs-motion="off"] .cs-rail-host > .cs-rail .cs-rail-btn { transform: translate(var(--cs-fan-x, 0), var(--cs-fan-y, 0)); transition: opacity 0s 220ms, visibility 0s 220ms; }
+html[data-cs-motion="off"] .cs-rail-host:is(:hover, :focus-within, .cs-rail-on) > .cs-rail .cs-rail-btn { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cs-rail-host > .cs-rail .cs-rail-btn { transform: translate(var(--cs-fan-x, 0), var(--cs-fan-y, 0)); } }

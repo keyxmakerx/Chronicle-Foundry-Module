@@ -7,6 +7,7 @@ import {
   panelBesideTab,
   parsePlacement,
   pastThreshold,
+  withLocked,
   withPlacement,
 } from '../scripts/_jot-placement.mjs';
 
@@ -20,16 +21,16 @@ test('a small wobble on a click is not a drag', () => {
 
 test('a bad or missing saved value means not moved', () => {
   for (const raw of ['', '{}', 'not json', 'null', '{"tab":{"left":"x","top":1}}', '{"panel":5}']) {
-    assert.deepEqual(parsePlacement(raw), { tab: null, panel: null }, raw);
+    assert.deepEqual(parsePlacement(raw), { tab: null, panel: null, locked: false }, raw);
   }
 });
 
 test('saving one part keeps the other', () => {
   let raw = withPlacement('{}', 'tab', { left: 100.4, top: 850 });
   raw = withPlacement(raw, 'panel', { left: 20, top: 30 });
-  assert.deepEqual(parsePlacement(raw), { tab: { left: 100, top: 850 }, panel: { left: 20, top: 30 } });
+  assert.deepEqual(parsePlacement(raw), { tab: { left: 100, top: 850 }, panel: { left: 20, top: 30 }, locked: false });
   raw = withPlacement(raw, 'panel', null);
-  assert.deepEqual(parsePlacement(raw), { tab: { left: 100, top: 850 }, panel: null });
+  assert.deepEqual(parsePlacement(raw), { tab: { left: 100, top: 850 }, panel: null, locked: false });
 });
 
 test('boxes stay fully on screen', () => {
@@ -47,4 +48,14 @@ test('an unmoved panel opens above the tab, or below it near the top', () => {
   assert.deepEqual(panelBesideTab(low, size, screen), { left: 940, top: 348 });
   const high = { left: 10, top: 20, width: 100, height: 28 };
   assert.deepEqual(panelBesideTab(high, size, screen), { left: 0, top: 52 });
+});
+
+test('the tab lock is kept beside its spot, and survives a move', () => {
+  let raw = withPlacement('{}', 'tab', { left: 10, top: 20 });
+  raw = withLocked(raw, true);
+  assert.equal(parsePlacement(raw).locked, true);
+  raw = withPlacement(raw, 'panel', { left: 1, top: 2 });
+  assert.deepEqual(parsePlacement(raw), { tab: { left: 10, top: 20 }, panel: { left: 1, top: 2 }, locked: true });
+  assert.equal(parsePlacement(withLocked(raw, false)).locked, false);
+  assert.equal(parsePlacement('{"locked":"yes"}').locked, false, 'only true locks');
 });
