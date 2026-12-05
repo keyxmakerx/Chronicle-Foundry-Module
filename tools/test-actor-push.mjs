@@ -363,3 +363,34 @@ test('a deletion stays noted when the same burst re-adds an item of that type', 
   assert.equal(burst[ITEMS_CHANGED].subclass, 'changed');
   assert.equal(burst[ITEMS_DELETED].subclass, true);
 });
+
+test('a list Chronicle writes goes only when an item of its own type changed; a stamina edit sends no such list', async () => {
+  const defs = { fields: [
+    { key: 'stamina', foundry_path: 'system.stamina.value', type: 'number' },
+    { key: 'perks_json', foundry_collection: 'items', foundry_item_type: 'perk', foundry_writable: true, type: 'json' },
+    { key: 'abilities_json', foundry_collection: 'items', foundry_item_type: 'ability', foundry_writable: true, type: 'json' },
+    { key: 'features_json', foundry_collection: 'items', foundry_item_type: 'feature', foundry_writable: true, type: 'json' },
+    { key: 'inventory', foundry_collection: 'items', foundry_item_type: 'equipment', type: 'json' },
+  ] };
+  const adapter = await createGenericAdapter({ get: async () => defs }, 'drawsteel');
+  const items = [
+    { type: 'perk', name: 'Team Leader' },
+    { type: 'ability', name: 'Charge' },
+    { type: 'feature', name: 'Growing Ferocity' },
+    { type: 'equipment', name: 'Rope' },
+  ];
+  const actor = actorDoc({ items: { contents: items }, system: { stamina: { value: 20 } } });
+  // A stamina tick: the scalar and the Foundry-led list, never a list Chronicle
+  // writes, so a pick Chronicle made since the last pull is not sent back stale.
+  const tick = adapter.toChronicleFieldsChanged(actor, { system: { stamina: { value: 20 } } });
+  assert.deepEqual(Object.keys(tick).sort(), ['inventory', 'stamina']);
+  // A perk change sends the perks and leaves the other written lists alone.
+  const perk = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { perk: 'changed' } });
+  assert.equal('perks_json' in perk, true);
+  assert.equal('abilities_json' in perk, false);
+  assert.equal('features_json' in perk, false);
+  // A removed feature still goes.
+  const gone = adapter.toChronicleFieldsChanged(actor, { [ITEMS_CHANGED]: { feature: 'deleted' } });
+  assert.equal('features_json' in gone, true);
+  assert.equal('perks_json' in gone, false);
+});
