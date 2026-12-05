@@ -345,7 +345,7 @@ test('WS dispatch: every prefix in ALLOWED_WS_TYPE_PREFIXES is accepted', () => 
     const allowedPrefixes = [
       'entity.', 'entity_type.', 'map.', 'marker.', 'drawing.',
       'token.', 'layer.', 'fog.', 'note.', 'calendar.', 'relation.', 'sync.',
-      'stash.', 'downtime.', 'npc.', 'system_state.', 'hero_layers.', 'creature_add.', 'roll.', 'cutscene.', 'system_entry.', 'shop.',
+      'stash.', 'downtime.', 'npc.', 'system_state.', 'hero_layers.', 'creature_add.', 'roll.', 'cutscene.', 'system_entry.', 'shop.', 'quest.', 'notice_boards.',
     ];
     for (const prefix of allowedPrefixes) {
       let fired = false;
@@ -355,6 +355,24 @@ test('WS dispatch: every prefix in ALLOWED_WS_TYPE_PREFIXES is accepted', () => 
       dispatch(api, { type, payload: {} });
       assert.ok(fired, `prefix "${prefix}" must be accepted (type=${type})`);
     }
+  } finally { uninstallWebSocketStub(); }
+});
+
+test('WS dispatch: quest.updated and notice_boards.updated reach their listeners', () => {
+  installWebSocketStub();
+  try {
+    const api = makeApi();
+    api.connect();
+    const seen = [];
+    api.on('quest.updated', (m) => seen.push(m.type));
+    api.on('notice_boards.updated', (m) => seen.push(m.type));
+    dispatch(api, { type: 'quest.updated', payload: {} });
+    dispatch(api, { type: 'notice_boards.updated', payload: {} });
+    assert.deepEqual(seen, ['quest.updated', 'notice_boards.updated']);
+    let fired = false;
+    api.on('quests.updated', () => { fired = true; });
+    dispatch(api, { type: 'quests.updated', payload: {} });
+    assert.equal(fired, false, 'an unrelated type must still be dropped');
   } finally { uninstallWebSocketStub(); }
 });
 
