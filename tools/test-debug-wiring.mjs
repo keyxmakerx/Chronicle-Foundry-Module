@@ -79,6 +79,12 @@ test('reports live in a journal entry nobody but GMs can see, found by flag', ()
   assert.match(read('scripts/import-wizard.mjs'), /REPORT_STORE_FLAG/);
 });
 
+test('the report store is hidden from a Journal tab drawn before ready, not only on later draws', () => {
+  const reg = body(hub, 'export function registerDebugHub() {');
+  assert.match(reg, /Hooks\.on\('renderJournalDirectory',\s*hideStoreFromDirectory\)/);
+  assert.match(reg, /hideStoreFromDirectory\(null,\s*ui\.journal\?\.element\)/);
+});
+
 test('the side by side only reads', () => {
   const src = body(hub, 'export async function gatherSideBySide');
   assert.equal(/\.(post|put|patch|delete)\(/.test(src), false);
