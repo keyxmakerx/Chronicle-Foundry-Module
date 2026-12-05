@@ -3,8 +3,9 @@
  *
  * Chronicle's own calendar inside Foundry, in the look each person picks: a
  * thin strip with the date, time and weather over a tiny live sky, which
- * anyone can drag anywhere, or the Sky Clock (`sky-clock.mjs`), a glass globe
- * in a corner. Either shrinks to a small globe (the spot, look and size are
+ * anyone can drag anywhere, the Sky Clock (`sky-clock.mjs`), a glass globe
+ * in a corner, or the hourglass (`hourglass.mjs`), a small 3D glass with the
+ * sky above the day's sand. Each shrinks to a small globe (the spot, look and size are
  * kept per person). Clicking the date opens the
  * month, where each day up to today shows its sky and weather. The GM's strip
  * has small arrows that step an hour, and the month has Set date and Add
@@ -20,6 +21,8 @@ import { promptDialog } from './_dialogs.mjs';
 import { openCalendarWindow } from './player-notebook.mjs';
 import { currentMotion } from './motion.mjs';
 import { SkyClock } from './sky-clock.mjs';
+import { Hourglass } from './hourglass.mjs';
+import { momentsOf } from './_hourglass.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
@@ -49,6 +52,10 @@ let wid = null;
 let popover = null;
 /** @type {SkyClock|null} the globe, while the calendar shows as one. */
 let globe = null;
+/** @type {Hourglass|null} the 3D glass, while the calendar shows as one. */
+let glass = null;
+/** Set when the glass could not draw here (no WebGL, or three.js or the sky failed to load); the globe stands in. */
+let hourglassFailed = false;
 /** Month the open month view shows. */
 let shown = null;
 /** GM: events and day weather fetched for months outside the nearby window, keyed "y-m". */
@@ -151,13 +158,25 @@ function savePlace(patch) {
   });
 }
 
-/** The Sky Clock shows for the globe look, and for either look while shrunk. */
+/** The person's look; an hourglass that can't draw here shows as the globe. */
+function look() {
+  const chosen = getSetting('calendarLook');
+  return chosen === 'hourglass' && hourglassFailed ? 'globe' : chosen;
+}
+
+/** The Sky Clock shows for the globe look, and for any look while shrunk. */
 function showsGlobe(place) {
-  return !!place.mini || getSetting('calendarLook') === 'globe';
+  return !!place.mini || look() === 'globe';
+}
+
+/** Take the strip or the glass off the table. */
+function dropWid() {
+  glass?.destroy(); glass = null;
+  wid?.remove(); wid = null;
 }
 
 function renderGlobe(v, place) {
-  wid?.remove(); wid = null; closeMonth();
+  dropWid(); closeMonth();
   if (!globe) {
     globe = new SkyClock({
       t: (key, data) => (data ? game.i18n.format(`CHRONICLE.SkyClock.${key}`, data) : game.i18n.localize(`CHRONICLE.SkyClock.${key}`)),
@@ -171,7 +190,7 @@ function renderGlobe(v, place) {
           console.debug('Chronicle: saving the calendar size failed', err?.message);
         });
         renderCalendarBar();
-        if (getSetting('calendarLook') !== 'globe') openMonth();
+        if (look() === 'strip') openMonth();
       },
     });
   }
@@ -182,13 +201,17 @@ function renderGlobe(v, place) {
 export function renderCalendarBar() {
   const v = currentView();
   if (!v) {
-    wid?.remove(); wid = null; closeMonth();
+    dropWid(); closeMonth();
     globe?.destroy(); globe = null;
     return;
   }
   const place = savedPlace();
   if (showsGlobe(place)) { renderGlobe(v, place); return; }
   globe?.destroy(); globe = null;
+  v.locked = !!place.locked;
+  const hourglass = look() === 'hourglass';
+  if (wid && wid.classList.contains('ccal-hourglass') !== hourglass) dropWid();
+  if (hourglass) { renderHourglass(v); return; }
   if (!wid) {
     wid = document.createElement('div');
     wid.id = 'chronicle-calendar-bar';
@@ -198,7 +221,6 @@ export function renderCalendarBar() {
     wid.addEventListener('click', onClick);
     wid.addEventListener('pointerdown', onDragStart);
   }
-  v.locked = !!place.locked;
   wid.classList.toggle('ccal-locked', v.locked);
   wid.classList.toggle('ccal-gm', v.gm);
   wid.style.setProperty('--ccal-sky', skyGradient(v.calendar, v.date.hour));
@@ -210,6 +232,92 @@ export function renderCalendarBar() {
   armRail(wid);
   restoreRailFocus(wid, focused);
   if (popover) { renderMonth(); placeMonth(); }
+}
+
+/** The glass's size on screen, in CSS pixels. */
+const GLASS_PX = 150;
+
+/** The row under the glass: drag, the GM's hour steps and the date. Lock, shrink and put away fan out from the glass, as on every widget. */
+function hourglassTools(v) {
+  const arrow = (dir) => (v.gm
+    ? `<button type="button" class="ccal-step" data-dir="${dir}" ${v.readOnly ? 'disabled' : ''} title="${esc(v.readOnly ? t('RealTime') : t(dir < 0 ? 'BackHour' : 'ForwardHour'))}" aria-label="${esc(t(dir < 0 ? 'BackHour' : 'ForwardHour'))}">${dir < 0 ? '&#8249;' : '&#8250;'}</button>`
+    : '');
+  return `${v.locked ? '' : `<span class="ccal-grip" title="${esc(t('Drag'))}" aria-hidden="true">&#8942;&#8942;</span>`}
+    ${arrow(-1)}<span class="ccal-hg-date">${esc(formatDate(v.calendar, v.date))} <span class="ccal-time">${esc(formatTime(v.calendar, v.date))}</span></span>${arrow(1)}
+`;
+}
+
+/** What the glass says to a screen reader and on hover: the date, the time and today's moments. */
+function hourglassLabel(v) {
+  const moments = momentsOf(v).map((m) => `${formatTime(v.calendar, m.time)} ${m.name}`);
+  const date = t('HourglassLabel', { date: formatDate(v.calendar, v.date), time: formatTime(v.calendar, v.date) });
+  return moments.length ? `${date} ${t('HourglassMoments', { list: moments.join(', ') })}` : date;
+}
+
+/**
+ * The hourglass look. The glass's canvas is made once and kept across
+ * renders (it holds the WebGL context); only the row of tools under it is
+ * redrawn. If the glass can't draw here, the globe takes its place.
+ */
+function renderHourglass(v) {
+  if (!wid) {
+    wid = document.createElement('div');
+    wid.id = 'chronicle-calendar-bar';
+    wid.className = 'ccal-hourglass';
+    wid.setAttribute('role', 'group');
+    wid.setAttribute('aria-label', t('Label'));
+    wid.innerHTML = `<button type="button" class="ccal-open ccal-glass" aria-haspopup="dialog" aria-expanded="false"><canvas width="${GLASS_PX}" height="${GLASS_PX}" aria-hidden="true"></canvas></button>
+      <div class="ccal-hg-tools"></div><div class="ccal-hg-tip" aria-hidden="true"></div>`;
+    document.body.appendChild(wid);
+    wid.addEventListener('click', onClick);
+    wid.addEventListener('pointerdown', onDragStart);
+    const canvas = wid.querySelector('canvas');
+    canvas.addEventListener('pointermove', onGlassHover);
+    canvas.addEventListener('pointerleave', () => showTip(null));
+    const made = new Hourglass(canvas, { size: GLASS_PX, motion: currentMotion });
+    glass = made;
+    made.start().catch((err) => {
+      if (glass !== made) return;
+      console.warn('Chronicle Sync | the hourglass can\'t draw here; showing the Sky Clock instead', err?.message);
+      hourglassFailed = true;
+      dropWid();
+      renderCalendarBar();
+    });
+  }
+  wid.classList.toggle('ccal-locked', v.locked);
+  wid.classList.toggle('ccal-gm', v.gm);
+  const focused = railFocus(wid);
+  wid.querySelector('.ccal-hg-tools').innerHTML = hourglassTools(v);
+  wid.querySelector(':scope > .cs-rail')?.remove();
+  wid.insertAdjacentHTML('beforeend', railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink') }));
+  const open = wid.querySelector('.ccal-glass');
+  const label = hourglassLabel(v);
+  open.setAttribute('aria-label', `${label} ${t('OpenCalendar')}`);
+  open.title = label;
+  open.setAttribute('aria-expanded', popover ? 'true' : 'false');
+  glass?.show(v);
+  applyPlace();
+  armRail(wid);
+  restoreRailFocus(wid, focused);
+  if (popover) { renderMonth(); placeMonth(); }
+}
+
+/** Over a stone, a small label names its moment. */
+function onGlassHover(ev) {
+  const m = glass?.momentAt(ev.clientX, ev.clientY);
+  const v = m && currentView();
+  showTip(m && v ? { m, v, x: ev.clientX, y: ev.clientY } : null);
+}
+
+function showTip(at) {
+  const tip = wid?.querySelector('.ccal-hg-tip');
+  if (!tip) return;
+  if (!at) { tip.classList.remove('ccal-on'); return; }
+  tip.innerHTML = `<span class="ccal-dot" style="--ccal-dot:${esc(at.m.color)}"></span>${esc(formatTime(at.v.calendar, at.m.time))} · ${esc(at.m.name)}`;
+  const box = wid.getBoundingClientRect();
+  tip.style.left = `${at.x - box.left + 12}px`;
+  tip.style.top = `${at.y - box.top - 10}px`;
+  tip.classList.add('ccal-on');
 }
 
 let drag = null;

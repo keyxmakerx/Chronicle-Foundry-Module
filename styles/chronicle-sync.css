@@ -2436,6 +2436,34 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 #chronicle-calendar-month .ccal-tools { display: flex; gap: 6px; margin-top: 4px; }
 #chronicle-calendar-month .ccal-tools button { width: auto; flex: 0 0 auto; border: 1px solid #6b5a2b; background: #3a3426; color: inherit; border-radius: 4px; padding: 2px 6px; font-size: 11px; line-height: 1.4; }
 .ccal-form .form-fields input[type="number"] { max-width: 6em; }
+/* The hourglass look: just the timepiece, no card behind it. The row of tools
+   shows on hover or focus and the lock, shrink and put away fan out as on every
+   widget, so the glass stands alone on the table.
+   A column of flex, not grid, so a GM's wider row of tools overhangs both
+   sides evenly instead of pushing the glass off centre. */
+#chronicle-calendar-bar.ccal-hourglass {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; height: auto; padding: 0; border: 0; border-radius: 0;
+  box-shadow: none; overflow: visible; background: none; color: var(--cs-text);
+}
+#chronicle-calendar-bar.ccal-hourglass .ccal-glass { display: block; padding: 0; cursor: pointer; border-radius: 50%; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-glass:focus-visible { outline: 2px solid var(--cs-accent, #c9a14a); outline-offset: -8px; }
+#chronicle-calendar-bar.ccal-hourglass canvas { display: block; width: 150px; height: 150px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.5)); }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tools {
+  display: flex; flex: none; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font-size: 11px;
+  background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow);
+  opacity: 0; transition: opacity 0.15s ease;
+}
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tools button { font-size: 12px; opacity: 0.8; cursor: pointer; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tools .ccal-step:disabled { opacity: 0.35; cursor: default; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-date { color: var(--cs-text-2); }
+#chronicle-calendar-bar.ccal-hourglass:hover .ccal-hg-tools, #chronicle-calendar-bar.ccal-hourglass:focus-within .ccal-hg-tools { opacity: 1; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tip {
+  position: absolute; display: flex; align-items: center; gap: 6px; padding: 2px 8px; white-space: nowrap; pointer-events: none;
+  border-radius: 6px; background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised);
+  font-size: 12px; opacity: 0; transition: opacity 0.15s ease;
+}
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tip.ccal-on { opacity: 1; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ccal-dot); box-shadow: 0 0 6px var(--ccal-dot); }
 @keyframes ccal-twinkle { 50% { opacity: 0.25; } }
 @keyframes ccal-fall { to { transform: translate(-6px, 30px); } }
 @keyframes ccal-open { from { transform: scale(0.96); opacity: 0; } }

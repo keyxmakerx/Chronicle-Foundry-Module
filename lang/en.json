@@ -333,6 +333,8 @@
       "ForwardHour": "Forward one hour",
       "Drag": "Drag to move",
       "Shrink": "Shrink to a small globe",
+      "HourglassLabel": "{date}, {time}.",
+      "HourglassMoments": "Today: {list}.",
       "PutAwayDone": "Calendar put away. The Widgets drawer in the Chronicle tools puts it back.",
       "RealTime": "This calendar follows real time, so its date can't be moved here.",
       "StepRefused": "Chronicle didn't take the new time. The Calendar tab of the Chronicle dashboard says why.",
@@ -424,9 +426,10 @@
       },
       "CalendarLook": {
         "Name": "Calendar look",
-        "Hint": "The strip: a thin bar with the date, time and weather that you can drag anywhere. The Sky Clock: a small glass globe with the day carved in stone under Chronicle's sky, which sits in a corner. For you only.",
+        "Hint": "The strip: a thin bar with the date, time and weather that you can drag anywhere. The Sky Clock: a small glass globe with the day carved in stone under Chronicle's sky, which sits in a corner. The Hourglass: a small 3D hourglass with Chronicle's sky in the top bulb and the day's sand below, today's events glowing in it; it turns over at midnight and needs WebGL (without it, the Sky Clock shows). For you only.",
         "Strip": "Strip",
-        "Globe": "Sky Clock"
+        "Globe": "Sky Clock",
+        "Hourglass": "Hourglass"
       },
       "Motion": {
         "Name": "Motion",

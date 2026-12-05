@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
+import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import {
   MAT_FILES, MAT_MESSAGE, MAT_POOL_SIDES, cleanChoices, cleanShape, createSeats, isMatRoll, matMessage, matView,
   readMatMessage, seatColor, seatKey, seatSpot,
@@ -197,4 +198,13 @@ test('the roll row makes an ordinary Foundry roll and its keys stand down while 
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
   for (const k of ['tower', 'bowl', 'Name', 'Hint']) assert.ok(lang.Shape[k], k);
   assert.ok(lang.Choice.Shape && lang.Choice.Roll && lang.RollHint);
+});
+
+// three.js is the dice's library too; the hourglass calendar loads this copy.
+test('vendored three.js matches Chronicle (needs CHRONICLE_DIR)', { skip: !chronicleDir && 'CHRONICLE_DIR not set' }, () => {
+  const theirs = join(resolve(chronicleDir), 'static', 'vendor', THREE_FILE);
+  assert.ok(existsSync(theirs),
+    `Chronicle has no static/vendor/${THREE_FILE}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
+  assert.ok(readFileSync(theirs).equals(readFileSync(join(VENDOR, THREE_FILE))),
+    `vendor/chronicle/${THREE_FILE} differs from Chronicle's; copy it again from static/vendor/`);
 });

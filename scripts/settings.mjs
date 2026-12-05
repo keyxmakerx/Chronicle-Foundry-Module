@@ -308,7 +308,7 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
   });
 
-  // How this person's calendar looks: the strip, or the Sky Clock globe.
+  // How this person's calendar looks: the strip, the Sky Clock globe, or the hourglass.
   game.settings.register(MODULE_ID, 'calendarLook', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Hint'),
@@ -318,6 +318,7 @@ export function registerSettings() {
     choices: {
       strip: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Strip'),
       globe: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Globe'),
+      hourglass: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Hourglass'),
     },
     default: 'strip',
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
