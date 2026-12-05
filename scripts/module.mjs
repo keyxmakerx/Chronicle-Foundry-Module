@@ -54,6 +54,7 @@ import { addChronicleControls } from './_scene-controls.mjs';
 import { registerQuickRollKey, registerShortcuts } from './_keybindings.mjs';
 import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbon } from './tracker-ribbon.mjs';
 import { registerMotion } from './motion.mjs';
+import { registerHitFeel } from './hit-feel.mjs';
 import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
@@ -123,6 +124,7 @@ Hooks.once('init', () => {
   registerDiceTraySetting();
   registerDiceMatSettings();
   registerMotion();
+  registerHitFeel();
   try {
     // Every client, not only the GM: each one registers the rune dice with
     // its own Dice So Nice, which starts after Foundry's ready.
