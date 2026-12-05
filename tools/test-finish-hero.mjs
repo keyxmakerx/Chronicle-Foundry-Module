@@ -135,10 +135,19 @@ import { withoutPendingClassChange } from '../scripts/_finish-hero.mjs';
 test('while Chronicle\'s class or level change waits, the sheet\'s old class and level are not sent back', () => {
   const change = { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 };
   const fields = { class: 'Fury', level: 2, stamina: 30 };
-  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change }), { stamina: 30 });
-  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change: null }), fields, 'nothing waits: sent as usual');
-  assert.equal(withoutPendingClassChange({ fields: null, fieldDefs: DS, change }), null);
+  const items = [fury(2)];
+  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items }), { stamina: 30 });
+  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change: null, items }), fields, 'nothing waits: sent as usual');
+  assert.equal(withoutPendingClassChange({ fields: null, fieldDefs: DS, change, items }), null);
   const renamed = [{ ...DS[0], key: 'hero_class' }];
-  assert.deepEqual(withoutPendingClassChange({ fields: { hero_class: 'Fury', level: 2, hp: 1 }, fieldDefs: renamed, change }), { hp: 1 }, 'the mapped class key');
+  assert.deepEqual(withoutPendingClassChange({ fields: { hero_class: 'Fury', level: 2, hp: 1 }, fieldDefs: renamed, change, items }), { hp: 1 }, 'the mapped class key');
   assert.deepEqual(fields, { class: 'Fury', level: 2, stamina: 30 }, 'the input is not changed');
+});
+
+test('a note the sheet has met or moved past never holds back a push', () => {
+  const change = { name: 'Fury', level: 3, fromName: 'Fury', fromLevel: 2 };
+  const fields = { class: 'Fury', level: 6 };
+  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [fury(3)] }), fields, 'the sheet met the ask');
+  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [fury(6)] }), fields, 'the sheet moved on its own');
+  assert.deepEqual(withoutPendingClassChange({ fields, fieldDefs: DS, change, items: [] }), fields, 'no class item');
 });

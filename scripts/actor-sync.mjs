@@ -1592,6 +1592,7 @@ export class ActorSync {
     return withoutClearedPicks({
       fields: withoutPendingClassChange({
         fields, fieldDefs: this._adapter?.fieldDefs, change: actor.getFlag?.(FLAG_SCOPE, CLASS_CHANGE_FLAG) ?? null,
+        items: actor.items?.contents ?? Array.from(actor.items ?? []),
       }),
       fieldDefs: this._adapter?.identityFields ?? [],
       items: actor.items?.contents ?? Array.from(actor.items ?? []),
