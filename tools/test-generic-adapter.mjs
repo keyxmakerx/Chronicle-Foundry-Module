@@ -180,6 +180,15 @@ test('buildChronicleFields sets null for a missing scalar path', () => {
   assert.equal(out.speed, null);
 });
 
+test('buildChronicleFields sends a boolean on a number field as 1 or 0 (Draw Steel hover)', () => {
+  const def = [{ key: 'movement_hover', foundry_path: 'system.movement.hover', type: 'number' }];
+  assert.equal(buildChronicleFields({ system: { movement: { hover: true } } }, def).movement_hover, 1);
+  assert.equal(buildChronicleFields({ system: { movement: { hover: false } } }, def).movement_hover, 0);
+  // Any other field type keeps the boolean as it is.
+  const asBool = [{ ...def[0], type: 'boolean' }];
+  assert.equal(buildChronicleFields({ system: { movement: { hover: true } } }, asBool).movement_hover, true);
+});
+
 // ── normalizeFoundryValue ─────────────────────────────────────────────────
 
 test('normalizeFoundryValue passes primitives and plain values through', () => {
