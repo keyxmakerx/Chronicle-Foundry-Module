@@ -5,7 +5,9 @@
  * Chronicle link are never touched. Pure: `tools/test-npc-stat-block.mjs`.
  */
 
-/** Actor flag naming the monster a stat block came from: `{uuid, name}`. */
+import { fingerprint } from './_creature-abilities.mjs';
+
+/** Actor flag naming the monster a stat block came from: `{uuid, name, ref?}`. */
 export const STAT_BLOCK_FROM_FLAG = 'statBlockFrom';
 
 /** Item flag on an ability or feature a dropped stat block brought. */
@@ -80,16 +82,18 @@ export function statBlockSystem(source, target) {
 /**
  * The items a stat block brings and the ones it replaces. An NPC fights with
  * one stat block, so every ability and feature it had goes, however it came,
- * along with anything else an earlier drop brought; its other items stay. A
+ * along with anything else an earlier stat block brought; its other items
+ * stay. With `onlyFlagged` (the page replacing what it gave) only what an
+ * earlier stat block brought goes, so an ability the Director added stays. A
  * monster's item keeps its id, which its own text may link to, unless an
  * item that stays already has it.
  * @param {{sourceItems: object[], targetItems: Array<{id: string, type?: string, fromStatBlock?: boolean}>,
- *   scope: string, newId: () => string}} p
+ *   scope: string, newId: () => string, onlyFlagged?: boolean}} p
  * @returns {{removeIds: string[], add: object[]}}
  */
-export function statBlockItems({ sourceItems, targetItems, scope, newId }) {
+export function statBlockItems({ sourceItems, targetItems, scope, newId, onlyFlagged = false }) {
   const have = Array.isArray(targetItems) ? targetItems : [];
-  const goes = (i) => !!i?.fromStatBlock || STAT_BLOCK_ITEM_TYPES.includes(i?.type);
+  const goes = (i) => !!i?.fromStatBlock || (!onlyFlagged && STAT_BLOCK_ITEM_TYPES.includes(i?.type));
   const removeIds = have.filter(goes).map((i) => i.id);
   const taken = new Set(have.filter((i) => !goes(i)).map((i) => i.id));
   const add = [];
@@ -121,11 +125,13 @@ export function statBlockTokenSize(sourceToken) {
 // ---- Following the NPC's Chronicle page ---------------------------------
 
 /**
- * The page field naming the monster an NPC fights as, a JSON object:
- * `{from: 'book', id, name, stats}` (a monster from the Draw Steel book, with
- * its numbers as the page shows them), `{from: 'page', id, name}` (a creature
- * page in the campaign) or `{from: 'foundry', name, pack}` (a monster in
- * Foundry: a world actor when `pack` is empty, else that compendium's).
+ * The page's system-state key naming the monster an NPC fights as. Its `gm`
+ * half holds `{from: 'book', id, name, stats}` (a monster from the Draw Steel
+ * book, with its numbers as the page shows them), `{from: 'page', id, name}`
+ * (a creature page in the campaign) or `{from: 'foundry', name, pack}` (a
+ * monster in Foundry: a world actor when `pack` is empty, else that
+ * compendium's); `{}` when it fights as none. The Director's alone, so a
+ * player never learns what an NPC really is.
  */
 export const FIGHTS_AS_KEY = 'fights_as';
 
@@ -138,8 +144,8 @@ const PAGE_REF = /^(own|book|page|foundry):/;
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 /**
- * The page's `fights_as`, checked, or null when it is absent or not one this
- * module can follow. Accepts the stored JSON string or an object.
+ * The page's choice, checked, or null when it is absent or not one this
+ * module can follow. Accepts an object or its JSON.
  * @param {unknown} raw
  * @returns {{from: 'book'|'page'|'foundry', name: string, id?: string, pack?: string, stats?: object}|null}
  */
@@ -176,16 +182,19 @@ export function hasOwnStatBlock(fields) {
  * What the NPC's page asks of its Foundry actor.
  * - `own`: build the stat block from the page's own numbers.
  * - `book`, `page`, `foundry`: borrow the named monster's (`fightsAs`).
- * - `clear`: the page stopped naming one; the stat block the page gave goes.
- * - `none`: nothing to do. A stat block dropped on the sheet without the
- *   page knowing stays: only what the page gave, the page takes away.
- * @param {{fields: object|null|undefined, applied: {ref?: string}|null|undefined}} p
+ * - `clear`: the page names none; the stat block the page gave goes.
+ * - `none`: nothing to do. A stat block made in Foundry without the page
+ *   knowing stays, and a choice this module can't read changes nothing.
+ * @param {{fields: object|null|undefined, choice: unknown, applied: {ref?: string}|null|undefined}} p
+ *   `choice` is the `gm` half of the page's `fights_as` state.
  * @returns {{kind: 'own'|'book'|'page'|'foundry'|'clear'|'none', fightsAs?: object}}
  */
-export function npcStatBlockPlan({ fields, applied }) {
+export function npcStatBlockPlan({ fields, choice, applied }) {
   if (hasOwnStatBlock(fields)) return { kind: 'own' };
-  const fightsAs = readFightsAs(fields?.[FIGHTS_AS_KEY]);
+  const fightsAs = readFightsAs(choice);
   if (fightsAs) return { kind: fightsAs.from, fightsAs };
+  const empty = choice === null || choice === undefined || (isObject(choice) && Object.keys(choice).length === 0);
+  if (!empty) return { kind: 'none' };
   return pageMade(applied) ? { kind: 'clear' } : { kind: 'none' };
 }
 
@@ -199,8 +208,8 @@ export function pageMade(applied) {
  * gives the same ref, so a pull that changes nothing writes nothing, and the
  * Director's own edits to the sheet stand until the page changes.
  * @param {{kind: string, fightsAs?: object, version?: string}} p - `version`
- *   is a fingerprint of the numbers (own, book) or the borrowed page's
- *   `updated_at` (page).
+ *   is a fingerprint of the numbers that make the stat block (own, book,
+ *   page), or of the Foundry monster a creature page plays (page).
  * @returns {string|null}
  */
 export function statBlockRef({ kind, fightsAs, version = '' }) {
@@ -209,6 +218,22 @@ export function statBlockRef({ kind, fightsAs, version = '' }) {
   if (kind === 'page' && fightsAs?.id) return `page:${fightsAs.id}@${version}`;
   if (kind === 'foundry' && fightsAs?.name) return `foundry:${fightsAs.pack ?? ''}:${fightsAs.name}`;
   return null;
+}
+
+/**
+ * A fingerprint of the page fields that make a stat block: the creature
+ * fields that reach Foundry, and the abilities, but not the ones Foundry
+ * owns (current Stamina, conditions), so a fight's damage sent back to a
+ * creature page is not a new stat block.
+ * @param {object|null|undefined} fields
+ * @param {{fields?: Array<{key: string, foundry_path?: string}>, foundry_pull_fields?: string[]}} defs
+ * @returns {string}
+ */
+export function statFingerprint(fields, defs) {
+  const pull = defs?.foundry_pull_fields || [];
+  const keys = (defs?.fields || []).filter((d) => d.foundry_path).map((d) => d.key).filter((k) => !pull.includes(k));
+  for (const k of ['abilities_json', 'villain_actions_json']) if (!keys.includes(k)) keys.push(k);
+  return fingerprint(keys.map((k) => fields?.[k] ?? null));
 }
 
 /**

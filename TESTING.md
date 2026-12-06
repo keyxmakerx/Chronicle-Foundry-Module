@@ -377,9 +377,11 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays (no second copy of each ability)
 - [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers, abilities and features for the new monster's, your own ability included (an NPC fights with one stat block)
 - [ ] On another NPC's page in Chronicle, choose Fights as… -> The book -> Human Brawler -> within a few seconds that NPC's Foundry sheet shows the Brawler's numbers and abilities and "Fights as Human Brawler"
-- [ ] On that page press Stop -> the Foundry sheet goes back to "No stat block yet"; the NPC's own items that are not abilities or features stay
+- [ ] On that page press Stop -> the Foundry sheet goes back to "No stat block yet"; the NPC's own items that are not abilities or features stay, and so does an ability you added in Foundry
+- [ ] Log in to Chronicle as a player who can see that NPC's page -> no "Fights as" line and no borrowed stat block (the choice is DM-only)
+- [ ] Take an NPC you built a stat block for by hand in Foundry (its page has none), then choose Fights as… on its page -> Foundry asks "Replace the stat block?" once; No leaves the sheet alone and further edits to the page don't ask again; choosing a different monster on the page asks again
 - [ ] Give an NPC's page a stat block of its own (Build its stat block, or Copy to edit) -> the Foundry sheet shows those numbers and abilities; drop a monster on that sheet -> a notice says the page has its own stat block, and nothing changes
-- [ ] With Sync Creatures on, have an NPC fight as a creature page (Fights as… -> This campaign), then change that creature's Stamina in Chronicle -> the NPC's Stamina in Foundry follows
+- [ ] With Sync Creatures on, have an NPC fight as a creature page (Fights as… -> This campaign), then change that creature's Stamina in Chronicle -> the NPC's Stamina in Foundry follows. Damage the creature's own token in a fight -> the NPC's Stamina does not change
 - [ ] Have an NPC's page name a Foundry monster that this world doesn't have -> one notice says Foundry has no monster by that name; the sheet is unchanged
 - [ ] Drop a hero on the NPC, and drop a monster on a creature page's actor -> each is refused with a notice and nothing changes. As a player who owns an NPC, drop a monster on it -> nothing happens
 

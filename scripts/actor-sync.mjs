@@ -65,6 +65,7 @@ import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HER
 import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, pendingSubclassesToKeep, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { followNpcPage } from './npc-stat-block.mjs';
+import { FIGHTS_AS_KEY } from './_npc-stat-block.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
 import { othersCanObserve, withoutKeys, playerOwnerIds } from './_owner-only-guard.mjs';
@@ -261,6 +262,15 @@ export class ActorSync {
 
     if (msg.type === 'hero_layers.changed') {
       await this._onLayersChanged(msg.resourceId);
+      return;
+    }
+    if (msg.type === 'system_state.updated') {
+      // A DM picked or cleared the monster an NPC page fights as. Not awaited:
+      // following can ask the GM first, and that must not hold other sync.
+      if (msg.payload?.key === FIGHTS_AS_KEY && msg.resourceId) {
+        const actor = game.actors?.find((a) => a.getFlag(FLAG_SCOPE, 'entityId') === msg.resourceId);
+        if (actor) followNpcPage(actor, { id: msg.resourceId }, this._api);
+      }
       return;
     }
     if (msg.type === 'system_entry.changed') {
@@ -1975,8 +1985,10 @@ export class ActorSync {
       }
 
       if (npc) {
+        // Not awaited: following can ask the GM first, and this page's
+        // queue must not wait on that answer.
         if (!holds()) return true;
-        await followNpcPage(actor, entity, this._api);
+        followNpcPage(actor, entity, this._api);
       } else {
         if (!holds()) return true;
         await this._applyIdentityItems(actor, entity);

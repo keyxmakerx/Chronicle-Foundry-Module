@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
  * An NPC made for a Chronicle character page takes its stat block from that
- * page: its own numbers, or the monster the page says it fights as. The page
- * taking the choice back takes away only what the page gave, and a monster
- * dropped on the sheet is saved on the page.
+ * page: its own numbers, or the monster the page says it fights as (kept in
+ * the page's DM-only system state). The page taking the choice back takes
+ * away only what the page gave, a stat block made in Foundry is replaced
+ * only on the Director's yes, and a monster dropped on the sheet is saved on
+ * the page.
  *
  * Run: `node --test tools/test-npc-fights-as.mjs`
  */
@@ -11,12 +13,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FIGHTS_AS_KEY, STAT_BLOCK_FROM_FLAG, STAT_BLOCK_ITEM_FLAG,
-  fightsAsFromDrop, hasOwnStatBlock, npcStatBlockPlan, pageMade, readFightsAs, statBlockRef, systemFromPaths,
+  fightsAsFromDrop, hasOwnStatBlock, npcStatBlockPlan, pageMade, readFightsAs, statBlockRef, statFingerprint, systemFromPaths,
 } from '../scripts/_npc-stat-block.mjs';
 import { followNpcPage, refollowBorrowers, takeStatBlock } from '../scripts/npc-stat-block.mjs';
 
 const SCOPE = 'chronicle-sync';
 const FROM = `flags.${SCOPE}.${STAT_BLOCK_FROM_FLAG}`;
+const FROM_WHOLE = `flags.${SCOPE}.==${STAT_BLOCK_FROM_FLAG}`;
+
+const DEFS = {
+  system_id: 'drawsteel',
+  foundry_pull_fields: ['stamina_current'],
+  fields: [
+    { key: 'level', foundry_path: 'system.monster.level', foundry_format: 'integer' },
+    { key: 'organization', foundry_path: 'system.monster.organization' },
+    { key: 'role', foundry_path: 'system.monster.role' },
+    { key: 'stamina', foundry_path: 'system.stamina.max', foundry_format: 'integer' },
+    { key: 'stamina_current', foundry_path: 'system.stamina.value', foundry_format: 'integer' },
+    { key: 'faction' },
+  ],
+};
 
 // ---- The rules ------------------------------------------------------------
 
@@ -44,14 +60,24 @@ test('a page has its own stat block when it has a level and an organization', ()
 });
 
 test('the plan: own numbers win, then the monster named, and only what the page gave is taken away', () => {
-  const fa = JSON.stringify({ from: 'foundry', name: 'Ogre' });
-  assert.equal(npcStatBlockPlan({ fields: { level: 1, organization: 'solo', [FIGHTS_AS_KEY]: fa } }).kind, 'own');
-  assert.deepEqual(npcStatBlockPlan({ fields: { [FIGHTS_AS_KEY]: fa } }), { kind: 'foundry', fightsAs: { from: 'foundry', name: 'Ogre', pack: '' } });
-  assert.equal(npcStatBlockPlan({ fields: {}, applied: { ref: 'foundry::Ogre' } }).kind, 'clear');
-  assert.equal(npcStatBlockPlan({ fields: {}, applied: { uuid: 'Actor.x', name: 'Ogre' } }).kind, 'none', 'a drop the page never knew of stays');
-  assert.equal(npcStatBlockPlan({ fields: {}, applied: null }).kind, 'none');
-  assert.equal(npcStatBlockPlan({ fields: { [FIGHTS_AS_KEY]: '{broken' }, applied: { ref: 'own:1' } }).kind, 'clear');
+  const fa = { from: 'foundry', name: 'Ogre' };
+  assert.equal(npcStatBlockPlan({ fields: { level: 1, organization: 'solo' }, choice: fa }).kind, 'own');
+  assert.deepEqual(npcStatBlockPlan({ fields: {}, choice: fa }), { kind: 'foundry', fightsAs: { from: 'foundry', name: 'Ogre', pack: '' } });
+  assert.equal(npcStatBlockPlan({ fields: {}, choice: {}, applied: { ref: 'foundry::Ogre' } }).kind, 'clear');
+  assert.equal(npcStatBlockPlan({ fields: {}, choice: null, applied: { ref: 'own:1' } }).kind, 'clear');
+  assert.equal(npcStatBlockPlan({ fields: {}, choice: {}, applied: { uuid: 'Actor.x', name: 'Ogre' } }).kind, 'none', 'a drop the page never knew of stays');
+  assert.equal(npcStatBlockPlan({ fields: {}, choice: {}, applied: null }).kind, 'none');
+  assert.equal(npcStatBlockPlan({ fields: {}, choice: { from: 'web', name: 'x' }, applied: { ref: 'own:1' } }).kind, 'none',
+    'a choice this version cannot read changes nothing, rather than taking the stat block away');
   assert.equal(pageMade({ ref: 'mine' }), false);
+});
+
+test('the fingerprint counts only what reaches the sheet', () => {
+  const a = statFingerprint({ level: 2, stamina: 60, stamina_current: 60, faction: 'Guild' }, DEFS);
+  assert.equal(statFingerprint({ level: 2, stamina: 60, stamina_current: 12, faction: 'Guild' }, DEFS), a, 'damage taken');
+  assert.equal(statFingerprint({ level: 2, stamina: 60, stamina_current: 60, faction: 'Crown' }, DEFS), a, 'a field Foundry never gets');
+  assert.notEqual(statFingerprint({ level: 2, stamina: 70, stamina_current: 60, faction: 'Guild' }, DEFS), a);
+  assert.notEqual(statFingerprint({ level: 2, stamina: 60, abilities_json: '[{}]' }, DEFS), a);
 });
 
 test('refs name what was given, so the same page state gives the same ref', () => {
@@ -120,7 +146,7 @@ class Actor {
     for (const [k, v] of Object.entries(change)) {
       if (k === '==system') this._system = v;
       else if (k.includes('.-=')) { const [path, key] = k.split('.-='); const at = path.split('.').reduce((o, p) => o?.[p], this); if (at) delete at[key]; }
-      else if (k.startsWith('flags.')) set(this, k, v);
+      else if (k.startsWith('flags.')) set(this, k.replace('.==', '.'), v);
     }
   }
   async deleteEmbeddedDocuments(type, ids, options) {
@@ -148,17 +174,6 @@ const gannet = (flags = {}, items = []) => new Actor({
   items,
 });
 
-const DEFS = {
-  foundry_pull_fields: ['stamina_current'],
-  fields: [
-    { key: 'level', foundry_path: 'system.monster.level', foundry_format: 'integer' },
-    { key: 'organization', foundry_path: 'system.monster.organization' },
-    { key: 'role', foundry_path: 'system.monster.role' },
-    { key: 'stamina', foundry_path: 'system.stamina.max', foundry_format: 'integer' },
-    { key: 'stamina_current', foundry_path: 'system.stamina.value', foundry_format: 'integer' },
-    { key: 'faction' },
-  ],
-};
 const deps = { loadDefs: async () => DEFS };
 
 function world({ actors = [], packs = [], gm = true } = {}) {
@@ -185,77 +200,98 @@ function world({ actors = [], packs = [], gm = true } = {}) {
   return notices;
 }
 
-/** A Chronicle stand-in: pages by id, with the fields PUTs it took. */
+/**
+ * A Chronicle stand-in: pages by id, each page's fights-as choice (the gm
+ * half of its system state) by `choice:<id>`, and the PUTs it took.
+ */
 function chronicle(pages, { failPut = false } = {}) {
   const puts = [];
+  const notFound = () => { const err = new Error('not found'); err.status = 404; return err; };
   return {
     puts,
     async get(path) {
+      const state = /^\/entities\/([^/]+)\/system-state\/drawsteel\/fights_as$/.exec(path);
+      if (state) {
+        if (!(`choice:${state[1]}` in pages)) throw notFound();
+        return { gm: JSON.parse(JSON.stringify(pages[`choice:${state[1]}`])), public: {} };
+      }
       const m = /^\/entities\/([^/]+)(\/foundry-match)?$/.exec(path);
       if (m?.[2]) return { match: pages[`match:${m[1]}`] ?? null };
       if (m && pages[m[1]]) return JSON.parse(JSON.stringify(pages[m[1]]));
-      const err = new Error('not found'); err.status = 404; throw err;
+      throw notFound();
     },
     async put(path, body) {
       if (failPut) throw new Error('down');
       puts.push([path, body]);
-      const id = /^\/entities\/([^/]+)\/fields$/.exec(path)[1];
-      pages[id].fields_data = body.fields_data;
+      const id = /^\/entities\/([^/]+)\/system-state\/drawsteel\/fights_as$/.exec(path)[1];
+      pages[`choice:${id}`] = body.gm;
     },
   };
 }
 
+/** Gannet's page with this choice saved. */
+const withChoice = (choice, more = {}) => ({ 'choice:npc-1': choice, ...more });
+
 const page = (fields) => ({ id: 'npc-1', name: 'Gannet Holl', fields_data: fields, updated_at: 't1' });
+
+const BRAWLER = { from: 'foundry', name: 'Human Brawler' };
 
 test('a page naming a Foundry monster gives its stat block, once', async () => {
   const source = brawler();
   const target = gannet();
   world({ actors: [source, target] });
-  const fields = { [FIGHTS_AS_KEY]: JSON.stringify({ from: 'foundry', name: 'human brawler' }) };
-  const api = chronicle({});
-  await followNpcPage(target, page(fields), api, deps);
+  const api = chronicle(withChoice({ from: 'foundry', name: 'human brawler' }));
+  await followNpcPage(target, page({}), api, deps);
   assert.deepEqual(target.calls.map((c) => c[0]), ['update', 'create']);
   const change = target.calls[0][1];
   assert.equal(change['==system'].stamina.max, 40);
   assert.deepEqual(change['==system'].negotiation, { interest: 3, patience: 4 }, 'the NPC keeps who it is');
-  assert.deepEqual(change[FROM], { uuid: 'Actor.brawler', name: 'Human Brawler', ref: 'foundry::human brawler' });
+  assert.deepEqual(change[FROM_WHOLE], { uuid: 'Actor.brawler', name: 'Human Brawler', ref: 'foundry::human brawler' });
   assert.equal(change.name, undefined);
 
   target.calls = [];
-  await followNpcPage(target, page(fields), api, deps);
+  await followNpcPage(target, page({}), api, deps);
   assert.deepEqual(target.calls, [], 'the same page again writes nothing');
 });
 
 test('only the active GM follows, and only an NPC', async () => {
   const target = gannet();
-  const fields = { [FIGHTS_AS_KEY]: JSON.stringify({ from: 'foundry', name: 'Human Brawler' }) };
   world({ actors: [brawler(), target], gm: false });
-  await followNpcPage(target, page(fields), chronicle({}), deps);
+  await followNpcPage(target, page({}), chronicle(withChoice(BRAWLER)), deps);
   assert.deepEqual(target.calls, []);
   const hero = new Actor({ name: 'Vell', type: 'hero', flags: { [SCOPE]: { entityId: 'npc-1' } } });
   world({ actors: [brawler(), hero] });
-  await followNpcPage(hero, page(fields), chronicle({}), deps);
+  await followNpcPage(hero, page({}), chronicle(withChoice(BRAWLER)), deps);
   assert.deepEqual(hero.calls, []);
 });
 
 test('a page that stops naming one takes away what it gave, and leaves a drop it never knew of', async () => {
   const given = gannet({ [STAT_BLOCK_FROM_FLAG]: { uuid: 'Actor.brawler', name: 'Human Brawler', ref: 'foundry::Human Brawler' } }, [
-    { _id: 'a1', name: 'Haymaker', type: 'ability' },
+    { _id: 'a1', name: 'Haymaker', type: 'ability', flags: { [SCOPE]: { [STAT_BLOCK_ITEM_FLAG]: true } } },
+    { _id: 'a2', name: 'Shield Bash', type: 'ability' },
     { _id: 'k', name: 'Yard Key', type: 'treasure' },
   ]);
   world({ actors: [given] });
-  await followNpcPage(given, page({}), chronicle({}), deps);
+  await followNpcPage(given, page({}), chronicle(withChoice({})), deps);
   assert.deepEqual(given.calls.map((c) => c[0]), ['update', 'delete']);
   const change = given.calls[0][1];
   assert.equal(change['==system'].stamina.max, 0, "Draw Steel's blank numbers");
   assert.deepEqual(change['==system'].negotiation, { interest: 3, patience: 4 });
   assert.equal(`flags.${SCOPE}.-=${STAT_BLOCK_FROM_FLAG}` in change, true, 'the borrowed name goes');
-  assert.deepEqual(given.items.contents.map((i) => i.name), ['Yard Key']);
+  assert.deepEqual(given.items.contents.map((i) => i.name), ['Shield Bash', 'Yard Key'], 'an ability the Director added stays');
 
+  // The page never had a choice saved at all (its state reads 404).
   const dropped = gannet({ [STAT_BLOCK_FROM_FLAG]: { uuid: 'Actor.brawler', name: 'Human Brawler' } });
   world({ actors: [dropped] });
   await followNpcPage(dropped, page({}), chronicle({}), deps);
   assert.deepEqual(dropped.calls, []);
+});
+
+test('a choice this version cannot read leaves the sheet as it is', async () => {
+  const given = gannet({ [STAT_BLOCK_FROM_FLAG]: { uuid: 'Actor.brawler', name: 'Human Brawler', ref: 'foundry::Human Brawler' } });
+  world({ actors: [given] });
+  await followNpcPage(given, page({}), chronicle(withChoice({ from: 'somewhere-new', name: 'Ogre' })), deps);
+  assert.deepEqual(given.calls, []);
 });
 
 test("the page's own numbers become the stat block, abilities included, and win over a monster named", async () => {
@@ -265,29 +301,28 @@ test("the page's own numbers become the stat block, abilities included, and win 
   const fields = {
     level: 2, organization: 'elite', role: 'defender', stamina: 60, stamina_current: 12, faction: 'Guild',
     abilities_json: JSON.stringify(abilities),
-    [FIGHTS_AS_KEY]: JSON.stringify({ from: 'foundry', name: 'Human Brawler' }),
   };
-  const api = chronicle({});
+  const api = chronicle(withChoice(BRAWLER));
   await followNpcPage(target, page(fields), api, deps);
   const change = target.calls[0][1];
   const sys = change['==system'];
   assert.deepEqual([sys.monster.level, sys.monster.organization, sys.monster.role], [2, 'elite', 'defender']);
   assert.deepEqual([sys.stamina.max, sys.stamina.value], [60, 60], 'Stamina starts full; the current value is not the stat block');
-  assert.equal(change[FROM].name, 'Gannet Holl');
-  assert.match(change[FROM].ref, /^own:/);
+  assert.equal(change[FROM_WHOLE].name, 'Gannet Holl');
+  assert.match(change[FROM_WHOLE].ref, /^own:/);
   const created = target.calls.find((c) => c[0] === 'create')[1];
   assert.deepEqual(created.map((i) => i.name), ['Iron Grip']);
   assert.equal(created[0].flags[SCOPE][STAT_BLOCK_ITEM_FLAG], true);
 
   target.calls = [];
-  await followNpcPage(target, page({ ...fields, stamina_current: 3 }), api, deps);
-  assert.deepEqual(target.calls, [], 'a change to current Stamina is not a new stat block');
+  await followNpcPage(target, page({ ...fields, stamina_current: 3, faction: 'Crown' }), api, deps);
+  assert.deepEqual(target.calls, [], 'damage taken or a new faction is not a new stat block');
   await followNpcPage(target, page({ ...fields, stamina: 70 }), api, deps);
   assert.equal(target.calls[0][1]['==system'].stamina.max, 70);
 });
 
 test("a book monster comes from Draw Steel's own compendium, else from the numbers the page keeps", async () => {
-  const fields = { [FIGHTS_AS_KEY]: JSON.stringify({ from: 'book', id: 'human-brawler', name: 'Human Brawler', stats: { level: 1, organization: 'platoon', stamina: 40 } }) };
+  const choice = { from: 'book', id: 'human-brawler', name: 'Human Brawler', stats: { level: 1, organization: 'platoon', stamina: 40 } };
   const fromPack = new Actor({ name: 'Human Brawler', uuid: 'Compendium.draw-steel.monsters.Actor.hb', system: { ...BLANK, stamina: { value: 41, max: 41 } } });
   const pack = (collection, label, docs) => ({
     collection, documentName: 'Actor', metadata: { label },
@@ -299,48 +334,55 @@ test("a book monster comes from Draw Steel's own compendium, else from the numbe
 
   let target = gannet();
   world({ actors: [target], packs: [pack('world.mine', 'Mine', [homebrew]), pack('draw-steel.monsters', 'Monsters', [fromPack])] });
-  await followNpcPage(target, page(fields), chronicle({}), deps);
+  await followNpcPage(target, page({}), chronicle(withChoice(choice)), deps);
   assert.equal(target.calls[0][1]['==system'].stamina.max, 41);
-  assert.match(target.calls[0][1][FROM].ref, /^book:human-brawler:/);
+  assert.match(target.calls[0][1][FROM_WHOLE].ref, /^book:human-brawler:/);
 
   target = gannet();
   world({ actors: [target], packs: [pack('world.mine', 'Mine', [homebrew])] });
-  await followNpcPage(target, page(fields), chronicle({}), deps);
+  await followNpcPage(target, page({}), chronicle(withChoice(choice)), deps);
   assert.equal(target.calls[0][1]['==system'].stamina.max, 40, "the book's numbers the page keeps");
-  assert.equal(target.calls[0][1][FROM].name, 'Human Brawler');
+  assert.equal(target.calls[0][1][FROM_WHOLE].name, 'Human Brawler');
 });
 
 test('a creature page is read as it is now, and its Foundry monster plays when the page says so', async () => {
-  const fields = { [FIGHTS_AS_KEY]: JSON.stringify({ from: 'page', id: 'c1', name: 'Goblin Boss' }) };
-  const creature = { id: 'c1', name: 'Goblin Boss', updated_at: 'u1', fields_data: { level: 2, organization: 'leader', stamina: 80 } };
+  const choice = { from: 'page', id: 'c1', name: 'Goblin Boss' };
+  const creature = { id: 'c1', name: 'Goblin Boss', updated_at: 'u1', fields_data: { level: 2, organization: 'leader', stamina: 80, stamina_current: 80 } };
   let target = gannet();
   world({ actors: [target] });
-  const pages = { c1: creature };
-  await followNpcPage(target, page(fields), chronicle(pages), deps);
+  const pages = withChoice(choice, { c1: creature, 'npc-1': page({}) });
+  await followNpcPage(target, page({}), chronicle(pages), deps);
   assert.equal(target.calls[0][1]['==system'].stamina.max, 80);
-  assert.equal(target.calls[0][1][FROM].ref, 'page:c1@u1');
+  assert.match(target.calls[0][1][FROM_WHOLE].ref, /^page:c1@/);
 
-  // The creature page changed: its borrowers follow.
-  pages.c1 = { ...creature, updated_at: 'u2', fields_data: { ...creature.fields_data, stamina: 90 } };
-  pages['npc-1'] = page(fields);
+  // The creature took damage in a fight: not a new stat block for its borrowers.
+  pages.c1 = { ...creature, updated_at: 'u2', fields_data: { ...creature.fields_data, stamina_current: 20 } };
   target.calls = [];
   await refollowBorrowers('c1', chronicle(pages), deps);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(target.calls, [], "a fight's damage does not heal the NPCs fighting as it");
+
+  // Its stat block changed: they follow.
+  pages.c1 = { ...creature, updated_at: 'u3', fields_data: { ...creature.fields_data, stamina: 90 } };
+  await refollowBorrowers('c1', chronicle(pages), deps);
+  await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 5 && !target.calls.length; i++) await new Promise((r) => setTimeout(r, 0));
   assert.equal(target.calls[0][1]['==system'].stamina.max, 90);
 
   const ogre = new Actor({ name: 'Ogre', system: { ...BLANK, stamina: { value: 100, max: 100 } } });
   target = gannet();
   world({ actors: [target, ogre] });
-  await followNpcPage(target, page(fields), chronicle({ c1: creature, 'match:c1': { state: 'matched', use: 'foundry', monster: { name: 'Ogre', pack: '' } } }), deps);
+  await followNpcPage(target, page({}), chronicle(withChoice(choice, { c1: creature, 'match:c1': { state: 'matched', use: 'foundry', monster: { name: 'Ogre', pack: '' } } })), deps);
   assert.equal(target.calls[0][1]['==system'].stamina.max, 100);
-  assert.equal(target.calls[0][1][FROM].ref, 'page:c1@u1');
+  assert.equal(target.calls[0][1][FROM_WHOLE].ref, 'page:c1@foundry::Ogre');
 });
 
 test('a monster Foundry lacks is said once, and the sheet is left alone', async () => {
   const target = gannet();
   const notices = world({ actors: [target] });
-  const fields = { [FIGHTS_AS_KEY]: JSON.stringify({ from: 'foundry', name: 'Nobody Here' }) };
-  await followNpcPage(target, page(fields), chronicle({}), deps);
-  await followNpcPage(target, page(fields), chronicle({}), deps);
+  const api = chronicle(withChoice({ from: 'foundry', name: 'Nobody Here' }));
+  await followNpcPage(target, page({}), api, deps);
+  await followNpcPage(target, page({}), api, deps);
   assert.deepEqual(target.calls, []);
   assert.equal(notices.length, 1);
   assert.match(notices[0][1], /StatBlock\.Missing/);
@@ -349,11 +391,42 @@ test('a monster Foundry lacks is said once, and the sheet is left alone', async 
 test('a page relinked meanwhile is not followed', async () => {
   const target = gannet({ entityId: 'someone-else' });
   world({ actors: [brawler(), target] });
-  await followNpcPage(target, page({ [FIGHTS_AS_KEY]: JSON.stringify({ from: 'foundry', name: 'Human Brawler' }) }), chronicle({}), deps);
+  await followNpcPage(target, page({}), chronicle(withChoice(BRAWLER)), deps);
   assert.deepEqual(target.calls, []);
 });
 
+test('a stat block made in Foundry is replaced only on a yes, and a no is remembered for that choice', async () => {
+  const handMade = () => gannet({}, [{ _id: 'f1', name: 'Old Soldier', type: 'feature' }]);
+  let asked = 0;
+  let answer = false;
+  let target = handMade();
+  world({ actors: [brawler(), target] });
+  globalThis.foundry.applications.api.DialogV2.confirm = async () => { asked++; return answer; };
+  const api = chronicle(withChoice(BRAWLER));
+  await followNpcPage(target, page({}), api, deps);
+  await followNpcPage(target, page({}), api, deps);
+  assert.equal(asked, 1, 'asked once');
+  assert.deepEqual(target.items.contents.map((i) => i.name), ['Old Soldier']);
+  assert.equal(target.getFlag(SCOPE, STAT_BLOCK_FROM_FLAG), undefined);
+
+  // The page names another monster: asked again.
+  const ogre = new Actor({ name: 'Ogre', system: { ...BLANK, stamina: { value: 100, max: 100 } } });
+  globalThis.game.actors.contents.push(ogre);
+  await followNpcPage(target, page({}), chronicle(withChoice({ from: 'foundry', name: 'Ogre' })), deps);
+  assert.equal(asked, 2);
+
+  answer = true;
+  target = handMade();
+  world({ actors: [brawler(), target] });
+  globalThis.foundry.applications.api.DialogV2.confirm = async () => { asked++; return answer; };
+  await followNpcPage(target, page({}), api, deps);
+  assert.equal(asked, 3);
+  assert.deepEqual(target.items.contents.map((i) => i.name), ['Haymaker'], 'replaced whole, on a yes');
+});
+
 // ---- The drop on a linked NPC ----------------------------------------------
+
+const CHOICE_PATH = '/entities/npc-1/system-state/drawsteel/fights_as';
 
 test('a monster dropped on a linked NPC is saved on the page, and the echo changes nothing', async () => {
   const source = brawler();
@@ -362,11 +435,9 @@ test('a monster dropped on a linked NPC is saved on the page, and the echo chang
   const pages = { 'npc-1': page({ faction: 'Guild' }) };
   const api = chronicle(pages);
   await takeStatBlock(target, { type: 'Actor', uuid: source.uuid }, () => api, deps);
-  assert.equal(api.puts.length, 1);
-  const saved = api.puts[0][1].fields_data;
-  assert.equal(saved.faction, 'Guild', 'the rest of the page is kept');
-  assert.deepEqual(JSON.parse(saved[FIGHTS_AS_KEY]), { from: 'foundry', name: 'Human Brawler', pack: '', level: 1, organization: 'platoon', role: 'brute', ev: 6 });
-  assert.equal(target.calls[0][1][FROM].ref, 'foundry::Human Brawler');
+  assert.deepEqual(api.puts, [[CHOICE_PATH, { gm: { from: 'foundry', name: 'Human Brawler', pack: '', level: 1, organization: 'platoon', role: 'brute', ev: 6 } }]],
+    'only the choice, as DM-only page state; the page itself is not written');
+  assert.equal(target.calls[0][1][FROM_WHOLE].ref, 'foundry::Human Brawler');
   assert.match(notices.at(-1)[1], /StatBlock\.DoneOnPage/);
 
   target.calls = [];
@@ -384,16 +455,17 @@ test("a linked NPC whose page has its own stat block keeps it, without a questio
   assert.match(notices[0][1], /StatBlock\.OwnOnPage/);
 });
 
-test('when the page cannot be told, the stat block is copied here and is not the page\'s to take back', async () => {
+test("when the page cannot be told, the stat block is copied here and is not the page's to take back", async () => {
   const source = brawler();
-  const target = gannet();
+  // It wore a stat block the page gave before.
+  const target = gannet({ [STAT_BLOCK_FROM_FLAG]: { uuid: null, name: 'Goblin Boss', ref: 'page:c1@x' } });
   const notices = world({ actors: [source, target] });
   const api = chronicle({ 'npc-1': page({}) }, { failPut: true });
   await takeStatBlock(target, { type: 'Actor', uuid: source.uuid }, () => api, deps);
-  assert.deepEqual(target.getFlag(SCOPE, STAT_BLOCK_FROM_FLAG), { uuid: 'Actor.brawler', name: 'Human Brawler' });
+  assert.deepEqual(target.getFlag(SCOPE, STAT_BLOCK_FROM_FLAG), { uuid: 'Actor.brawler', name: 'Human Brawler' }, 'no ref left over');
   assert.match(notices.at(-1)[1], /StatBlock\.DoneHereOnly/);
   target.calls = [];
-  await followNpcPage(target, page({}), api, deps);
+  await followNpcPage(target, page({}), chronicle({ 'npc-1': page({}) }), deps);
   assert.deepEqual(target.calls, []);
 });
 
@@ -401,8 +473,12 @@ test("a creature page's actor dropped on a linked NPC saves the page, then follo
   const goblin = new Actor({ name: 'Goblin Boss', uuid: 'Actor.gob', system: { ...BLANK, stamina: { value: 80, max: 80 } }, flags: { [SCOPE]: { creatureEntityId: 'c1' } } });
   const target = gannet();
   world({ actors: [goblin, target] });
-  const api = chronicle({ 'npc-1': page({}), c1: { id: 'c1', name: 'Goblin Boss', updated_at: 'u1', fields_data: { level: 2, organization: 'leader', stamina: 80 } } });
+  const pages = { 'npc-1': page({}), c1: { id: 'c1', name: 'Goblin Boss', updated_at: 'u1', fields_data: { level: 2, organization: 'leader', stamina: 80 } } };
+  const api = chronicle(pages);
   await takeStatBlock(target, { type: 'Actor', uuid: goblin.uuid }, () => api, deps);
-  assert.equal(JSON.parse(api.puts[0][1].fields_data[FIGHTS_AS_KEY]).from, 'page');
-  assert.equal(target.getFlag(SCOPE, STAT_BLOCK_FROM_FLAG).ref, 'page:c1@u1');
+  assert.equal(api.puts[0][1].gm.from, 'page');
+  assert.match(target.getFlag(SCOPE, STAT_BLOCK_FROM_FLAG).ref, /^page:c1@/);
+  target.calls = [];
+  await followNpcPage(target, pages['npc-1'], api, deps);
+  assert.deepEqual(target.calls, [], "the page's echo finds it done");
 });

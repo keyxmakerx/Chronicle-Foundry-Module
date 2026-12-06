@@ -31,11 +31,14 @@ import { flagRemoval } from './_flag-removal.mjs';
 import {
   FIGHTS_AS_KEY, STAT_BLOCK_FROM_FLAG, STAT_BLOCK_ITEM_FLAG,
   claimsDrop, dropVerdict, fightsAsFromDrop, hasOwnStatBlock, npcStatBlockPlan, pageMade,
-  statBlockItems, statBlockRef, statBlockSystem, statBlockTokenSize, systemFromPaths,
+  statBlockItems, statBlockRef, statBlockSystem, statBlockTokenSize, statFingerprint, systemFromPaths,
 } from './_npc-stat-block.mjs';
 
 /** The flag creature sync puts on a creature page's actor (scripts/creature-sync.mjs). */
 const CREATURE_FLAG = 'creatureEntityId';
+
+/** Actor flag: the page ref the Director said No to, so it is asked once. */
+const DECLINED_FLAG = 'statBlockDeclined';
 
 /** The system's creature fields, read once a session by the monster report, which shares them. */
 async function loadDefs(api) {
@@ -87,24 +90,32 @@ function plainSystem(actor) {
   return typeof actor.system?.toObject === 'function' ? actor.system.toObject() : actor.system;
 }
 
+/** The update that sets an actor flag whole, so no key of the old value (an old ref) survives. */
+function flagSet(key, value) {
+  if (typeof globalThis._replace === 'function') return { [`flags.${FLAG_SCOPE}.${key}`]: globalThis._replace(value) };
+  return { [`flags.${FLAG_SCOPE}.==${key}`]: value };
+}
+
 /**
  * Write a stat block onto `target`. The numbers go first and whole, so a
- * write Foundry refuses leaves the NPC as it was; then the abilities and
- * features it had go and the new ones come.
+ * write Foundry refuses leaves the NPC as it was; then the old stat block's
+ * items go and the new ones come.
  * @param {Actor} target
- * @param {{system: object, items: object[], from: object|null, size?: {width: number, height: number}|null}} block
+ * @param {{system: object, items: object[], from: object|null, size?: {width: number, height: number}|null, onlyFlagged?: boolean}} block
  *   `from` is the flag naming where it came from; null removes the flag.
+ *   `onlyFlagged` keeps abilities and features no stat block brought.
  */
-async function writeStatBlock(target, { system, items, from, size = null }) {
+async function writeStatBlock(target, { system, items, from, size = null, onlyFlagged = false }) {
   const plan = statBlockItems({
     sourceItems: items,
     targetItems: itemRows(target),
     scope: FLAG_SCOPE,
     newId: () => foundry.utils.randomID(),
+    onlyFlagged,
   });
   const update = {
     ...systemUpdate(system),
-    ...(from ? { [`flags.${FLAG_SCOPE}.${STAT_BLOCK_FROM_FLAG}`]: from } : flagRemoval(FLAG_SCOPE, STAT_BLOCK_FROM_FLAG)),
+    ...(from ? flagSet(STAT_BLOCK_FROM_FLAG, from) : flagRemoval(FLAG_SCOPE, STAT_BLOCK_FROM_FLAG)),
   };
   // A token's own actor has no prototype token to size.
   if (size && !target.isToken) {
@@ -120,15 +131,17 @@ async function writeStatBlock(target, { system, items, from, size = null }) {
  * Copy `source`'s stat block onto `target`.
  * @param {Actor} target
  * @param {Actor} source
- * @param {string|null} [ref] - set when the NPC's Chronicle page asked for it.
+ * @param {string|null} [ref] - set when the NPC's Chronicle page gives it.
+ * @param {{onlyFlagged?: boolean}} [opts]
  */
-export async function applyStatBlock(target, source, ref = null) {
+export async function applyStatBlock(target, source, ref = null, { onlyFlagged = false } = {}) {
   const plain = source.toObject();
   await writeStatBlock(target, {
     system: statBlockSystem(plain.system, plainSystem(target)),
     items: plain.items,
     from: { uuid: source.uuid, name: source.name, ...(ref ? { ref } : {}) },
     size: statBlockTokenSize(plain.prototypeToken),
+    onlyFlagged,
   });
 }
 
@@ -147,12 +160,11 @@ function blankSystem(type) {
  * Build `target`'s stat block from Chronicle fields: the NPC's own page, a
  * creature page, or the book monster's numbers the page keeps. Mapped the
  * way creature pages are, over a blank NPC, with the page's abilities made
- * into ability items.
- * @returns {Promise<boolean>} false when it could not be built here.
+ * into ability items. Throws when it can't be built here.
  */
-async function applyFieldsStatBlock(target, { entity, defs, name, ref }) {
+async function applyFieldsStatBlock(target, { entity, defs, name, ref, onlyFlagged }) {
   const blank = blankSystem(target.type);
-  if (!blank || !defs?.fields) return false;
+  if (!blank) throw new Error('no blank NPC to build on');
   const { update } = creatureUpdate({
     entity: { ...entity, name: '' },
     fields: defs.fields,
@@ -164,16 +176,15 @@ async function applyFieldsStatBlock(target, { entity, defs, name, ref }) {
     system: statBlockSystem(systemFromPaths(blank, update), plainSystem(target)),
     items,
     from: { uuid: null, name, ref },
+    onlyFlagged,
   });
-  return true;
 }
 
-/** Take away the stat block the page gave: Draw Steel's blank numbers, and no abilities or features. */
+/** Take away the stat block the page gave: Draw Steel's blank numbers, and none of the items it brought. */
 async function clearStatBlock(target) {
   const blank = blankSystem(target.type);
-  if (!blank) return false;
-  await writeStatBlock(target, { system: statBlockSystem(blank, plainSystem(target)), items: [], from: null });
-  return true;
+  if (!blank) return;
+  await writeStatBlock(target, { system: statBlockSystem(blank, plainSystem(target)), items: [], from: null, onlyFlagged: true });
 }
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -210,14 +221,13 @@ async function findMonster({ name, pack = '', exceptId = null, systemOnly = fals
   return null;
 }
 
-/** Refs already told missing, so a page that names a monster Foundry lacks says so once a session. */
-const toldMissing = new Set();
+/** Notices already given this session, so a pull that keeps failing says so once. */
+const told = new Set();
 
-function tellMissing(actor, monster, ref) {
-  const key = `${actor.id}|${ref}`;
-  if (toldMissing.has(key)) return;
-  toldMissing.add(key);
-  globalThis.ui?.notifications?.warn(f('Missing', { npc: noticeText(actor.name), monster: noticeText(monster) }));
+function tellOnce(key, level, text) {
+  if (told.has(key)) return;
+  told.add(key);
+  globalThis.ui?.notifications?.[level]?.(text);
 }
 
 /** One run at a time per NPC, so a drop and the page's echo of it never interleave. */
@@ -240,15 +250,77 @@ async function matchOf(api, entityId) {
   }
 }
 
+/** Where the page's choice lives. */
+function choicePath(entityId, systemId) {
+  return `/entities/${entityId}/system-state/${systemId}/${FIGHTS_AS_KEY}`;
+}
+
+/** The page's choice, the state's `gm` half: `{}` when it has none. Throws when it can't be read. */
+async function readChoice(api, entityId, systemId) {
+  try {
+    const state = await api.get(choicePath(entityId, systemId));
+    return state?.gm ?? {};
+  } catch (err) {
+    if (err?.status === 404) return {};
+    throw err;
+  }
+}
+
+/**
+ * What a plan gives: its ref, and how to write it, or the name Foundry lacks.
+ * @returns {Promise<{ref: string, name: string, write?: (opts: {onlyFlagged: boolean}) => Promise<void>, missing?: string}>}
+ */
+async function resolvePlan(actor, page, plan, api, defs) {
+  const fa = plan.fightsAs;
+  if (plan.kind === 'own') {
+    const ref = statBlockRef({ kind: 'own', version: statFingerprint(page.fields_data, defs) });
+    return { ref, name: page.name, write: (o) => applyFieldsStatBlock(actor, { entity: page, defs, name: page.name, ref, ...o }) };
+  }
+  if (plan.kind === 'foundry') {
+    const ref = statBlockRef(plan);
+    const source = await findMonster({ name: fa.name, pack: fa.pack, exceptId: actor.id });
+    return source ? { ref, name: fa.name, write: (o) => applyStatBlock(actor, source, ref, o) } : { ref, name: fa.name, missing: fa.name };
+  }
+  if (plan.kind === 'book') {
+    const ref = statBlockRef({ ...plan, version: fingerprint(fa.stats ?? null) });
+    // Draw Steel's own compendium monster, with its ready-made abilities,
+    // else the book's numbers the page keeps.
+    const source = await findMonster({ name: fa.name, systemOnly: true });
+    if (source) return { ref, name: fa.name, write: (o) => applyStatBlock(actor, source, ref, o) };
+    if (!fa.stats) return { ref, name: fa.name, missing: fa.name };
+    return { ref, name: fa.name, write: (o) => applyFieldsStatBlock(actor, { entity: { fields_data: fa.stats }, defs, name: fa.name, ref, ...o }) };
+  }
+  // A creature page, as it is now.
+  let creature = null;
+  try { creature = await api.get(`/entities/${fa.id}`); } catch (err) { if (err?.status !== 404) throw err; }
+  if (!creature) return { ref: `page:${fa.id}@gone`, name: fa.name, missing: fa.name };
+  const match = await matchOf(api, fa.id);
+  if (playsFoundry(match)) {
+    const { name, pack = '' } = match.monster;
+    const ref = statBlockRef({ ...plan, version: `foundry:${pack}:${name}` });
+    const source = await findMonster({ name, pack, exceptId: actor.id });
+    return source ? { ref, name: creature.name, write: (o) => applyStatBlock(actor, source, ref, o) } : { ref, name: creature.name, missing: name };
+  }
+  const ref = statBlockRef({ ...plan, version: statFingerprint(creature.fields_data, defs) });
+  return { ref, name: creature.name, write: (o) => applyFieldsStatBlock(actor, { entity: creature, defs, name: creature.name, ref, ...o }) };
+}
+
+/** Whether an actor has a stat block of its own making: numbers, abilities or features. */
+function handMade(actor) {
+  return fights(actor) || count(actor, 'feature') > 0;
+}
+
 /**
  * Bring a linked NPC's stat block in line with its Chronicle page: its own
  * numbers when the page has them, else the monster the page says it fights
  * as, else nothing, taking away only what the page gave. A pull that
- * changes nothing writes nothing. Active GM only; never throws.
+ * changes nothing writes nothing. A stat block made in Foundry is replaced
+ * only on the Director's yes, asked once per change. Active GM only; never
+ * throws.
  * @param {Actor} actor - an NPC made for a character page.
- * @param {object} entity - that page.
+ * @param {object} entity - that page (its fields are read when missing).
  * @param {import('./api-client.mjs').ChronicleAPI|null} api
- * @param {{loadDefs?: (api: object) => Promise<object|null>}} [deps] - stand-ins for the tests.
+ * @param {{loadDefs?: (api: object) => Promise<object|null>, ask?: boolean}} [deps] - stand-ins for the tests.
  */
 export function followNpcPage(actor, entity, api, deps = {}) {
   const game = globalThis.game;
@@ -263,64 +335,32 @@ async function followNow(actor, entity, api, { loadDefs: defsFor = loadDefs } = 
     if (!page.fields_data) page = await api.get(`/entities/${entity.id}`);
     // The actor may have been unlinked or relinked while that was read.
     if (!page || actor.getFlag(FLAG_SCOPE, 'entityId') !== page.id) return;
+    const defs = await defsFor(api);
+    if (!defs?.fields || !defs.system_id) return;
+    const choice = await readChoice(api, page.id, defs.system_id);
     const applied = actor.getFlag(FLAG_SCOPE, STAT_BLOCK_FROM_FLAG) ?? null;
-    const plan = npcStatBlockPlan({ fields: page.fields_data, applied });
+    const plan = npcStatBlockPlan({ fields: page.fields_data, choice, applied });
     if (plan.kind === 'none') return;
     if (plan.kind === 'clear') { await clearStatBlock(actor); return; }
-
-    const same = (ref) => ref && applied?.ref === ref;
-    const fa = plan.fightsAs;
-    if (plan.kind === 'own') {
-      const defs = await defsFor(api);
-      if (!defs?.fields) return;
-      // Foundry-owned fields (current Stamina, conditions) are not the stat block.
-      const pull = defs.foundry_pull_fields || [];
-      const keys = defs.fields.map((d) => d.key).filter((k) => !pull.includes(k)).concat(['abilities_json', 'villain_actions_json']);
-      const ref = statBlockRef({ kind: 'own', version: fingerprint(keys.map((k) => page.fields_data?.[k] ?? null)) });
-      if (!same(ref)) await applyFieldsStatBlock(actor, { entity: page, defs, name: page.name, ref });
+    const got = await resolvePlan(actor, page, plan, api, defs);
+    if (applied?.ref === got.ref) return;
+    if (got.missing) {
+      tellOnce(`missing|${actor.id}|${got.ref}`, 'warn', f('Missing', { npc: noticeText(actor.name), monster: noticeText(got.missing) }));
       return;
     }
-    if (plan.kind === 'foundry') {
-      const ref = statBlockRef(plan);
-      if (same(ref)) return;
-      const source = await findMonster({ name: fa.name, pack: fa.pack, exceptId: actor.id });
-      if (source) await applyStatBlock(actor, source, ref);
-      else tellMissing(actor, fa.name, ref);
-      return;
+    const byPage = pageMade(applied);
+    if (!byPage && handMade(actor)) {
+      if (actor.getFlag(FLAG_SCOPE, DECLINED_FLAG) === got.ref) return;
+      const yes = await confirmDialog({
+        title: t('AskTitle'),
+        content: `<p>${escapeHtml(f('AskPage', { npc: actor.name, monster: got.name }))}</p>`,
+      });
+      if (!yes) { await actor.update(flagSet(DECLINED_FLAG, got.ref), quiet()); return; }
     }
-    if (plan.kind === 'book') {
-      const ref = statBlockRef({ ...plan, version: fingerprint(fa.stats ?? null) });
-      if (same(ref)) return;
-      // Draw Steel's own compendium monster, with its ready-made abilities,
-      // else the book's numbers the page keeps.
-      const source = await findMonster({ name: fa.name, systemOnly: true });
-      if (source) { await applyStatBlock(actor, source, ref); return; }
-      const defs = fa.stats ? await defsFor(api) : null;
-      if (!defs || !(await applyFieldsStatBlock(actor, { entity: { fields_data: fa.stats }, defs, name: fa.name, ref }))) {
-        tellMissing(actor, fa.name, ref);
-      }
-      return;
-    }
-    // A creature page: read it, as it is now.
-    let creature = null;
-    try { creature = await api.get(`/entities/${fa.id}`); } catch (err) { if (err?.status !== 404) throw err; }
-    const ref = statBlockRef({ ...plan, version: creature?.updated_at ?? '' });
-    if (!creature) { tellMissing(actor, fa.name, ref); return; }
-    if (same(ref)) return;
-    const match = await matchOf(api, fa.id);
-    if (playsFoundry(match)) {
-      const source = await findMonster({ name: match.monster.name, pack: match.monster.pack ?? '', exceptId: actor.id });
-      if (source) await applyStatBlock(actor, source, ref);
-      else tellMissing(actor, match.monster.name, ref);
-      return;
-    }
-    const defs = await defsFor(api);
-    if (!defs || !(await applyFieldsStatBlock(actor, { entity: creature, defs, name: creature.name, ref }))) {
-      tellMissing(actor, fa.name, ref);
-    }
+    await got.write({ onlyFlagged: byPage });
   } catch (err) {
     log.warn(`NPC stat block: could not follow the Chronicle page of "${actor?.name}"`, err);
-    globalThis.ui?.notifications?.warn(f('FollowFailed', { npc: noticeText(actor?.name ?? '') }));
+    tellOnce(`failed|${actor?.id}`, 'warn', f('FollowFailed', { npc: noticeText(actor?.name ?? '') }));
   }
 }
 
@@ -329,6 +369,7 @@ async function followNow(actor, entity, api, { loadDefs: defsFor = loadDefs } = 
  * are read again, so each sees the page as it is now.
  * @param {string} creatureId
  * @param {import('./api-client.mjs').ChronicleAPI|null} api
+ * @param {object} [deps]
  */
 export async function refollowBorrowers(creatureId, api, deps = {}) {
   const game = globalThis.game;
@@ -337,22 +378,18 @@ export async function refollowBorrowers(creatureId, api, deps = {}) {
   for (const actor of game.actors?.contents ?? []) {
     const ref = actor.getFlag?.(FLAG_SCOPE, STAT_BLOCK_FROM_FLAG)?.ref;
     const pageId = actor.getFlag?.(FLAG_SCOPE, 'entityId');
-    if (typeof ref === 'string' && ref.startsWith(prefix) && pageId) await followNpcPage(actor, { id: pageId }, api, deps);
+    if (typeof ref === 'string' && ref.startsWith(prefix) && pageId) followNpcPage(actor, { id: pageId }, api, deps);
   }
 }
 
 /**
- * The drop on an NPC made for a character page: the choice is saved on the
- * page, so Chronicle shows it and every GM's Foundry agrees.
- * @param {Actor} target
- * @param {Actor} source
- * @param {import('./api-client.mjs').ChronicleAPI} api
- * @param {object} page - the NPC's page, just read.
- * @returns {Promise<'done'|'local'>} `local` when Chronicle could not be told
- *   and the stat block was copied in Foundry only.
+ * The drop on an NPC made for a character page: the stat block is written
+ * here under the ref the page will give, then the choice is saved on the
+ * page, so its echo finds it done and every GM's Foundry agrees. When the
+ * page can't be told, the stat block stays, as not the page's.
+ * @returns {Promise<'done'|'local'|'missing'>}
  */
-async function takeOnLinkedNpc(target, source, api, page, deps) {
-  const pageId = page.id;
+async function takeOnLinkedNpc(target, source, api, page, defs) {
   const creaturePageId = source.getFlag?.(FLAG_SCOPE, CREATURE_FLAG) || null;
   const packLabel = source.pack ? (globalThis.game.packs?.get(source.pack)?.metadata?.label ?? '') : '';
   const monster = source.system?.monster ?? {};
@@ -361,21 +398,25 @@ async function takeOnLinkedNpc(target, source, api, page, deps) {
     level: monster.level, organization: monster.organization, role: monster.role, ev: source.system?.ev,
   });
   return inTurn(target, async () => {
-    const ref = choice.from === 'foundry' ? statBlockRef({ kind: 'foundry', fightsAs: choice }) : null;
-    // Copied first with the ref the page will give, so the page's echo finds it done.
-    if (ref) await applyStatBlock(target, source, ref);
+    const plan = { kind: choice.from, fightsAs: choice };
+    let ref;
+    if (choice.from === 'foundry') {
+      ref = statBlockRef(plan);
+      await applyStatBlock(target, source, ref);
+    } else {
+      const got = await resolvePlan(target, page, plan, api, defs);
+      if (got.missing) return 'missing';
+      ref = got.ref;
+      await got.write({ onlyFlagged: false });
+    }
     try {
-      const current = (await api.get(`/entities/${pageId}`))?.fields_data;
-      const fields = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
-      await api.put(`/entities/${pageId}/fields`, { fields_data: { ...fields, [FIGHTS_AS_KEY]: JSON.stringify(choice) } });
+      await api.put(choicePath(page.id, defs.system_id), { gm: choice });
     } catch (err) {
       log.warn('NPC stat block: could not save the choice on the page', err);
       // Not on the page, so not the page's to take away.
-      if (ref) await target.update({ [`flags.${FLAG_SCOPE}.${STAT_BLOCK_FROM_FLAG}`]: { uuid: source.uuid, name: source.name } }, quiet());
-      else await applyStatBlock(target, source);
+      await target.update(flagSet(STAT_BLOCK_FROM_FLAG, { uuid: source.uuid, name: source.name }), quiet());
       return 'local';
     }
-    if (!ref) await followNow(target, await api.get(`/entities/${pageId}`), api, deps);
     return 'done';
   });
 }
@@ -399,7 +440,7 @@ export async function takeStatBlock(target, data, getApi = () => null, deps = {}
       target: {
         uuid: target.uuid,
         creaturePage: !!target.getFlag?.(FLAG_SCOPE, CREATURE_FLAG),
-        hasStatBlock: fights(target) || count(target, 'feature') > 0,
+        hasStatBlock: handMade(target),
       },
     });
     const names = { npc: noticeText(target.name), monster: noticeText(source?.name ?? '') };
@@ -410,11 +451,17 @@ export async function takeStatBlock(target, data, getApi = () => null, deps = {}
     // An NPC made for a character page takes the choice on its page, which
     // can't be told while Chronicle is away, and which keeps a stat block of
     // its own: the Director changes that in Chronicle.
-    const linked = !!target.getFlag?.(FLAG_SCOPE, 'entityId');
-    const api = linked ? getApi() : null;
+    const pageId = target.getFlag?.(FLAG_SCOPE, 'entityId');
+    const api = pageId ? getApi() : null;
     let page = null;
+    let defs = null;
     if (api) {
-      try { page = await api.get(`/entities/${target.getFlag(FLAG_SCOPE, 'entityId')}`); } catch (err) { log.warn('NPC stat block: could not read the page', err); }
+      try {
+        page = await api.get(`/entities/${pageId}`);
+        defs = await (deps.loadDefs ?? loadDefs)(api);
+      } catch (err) {
+        log.warn('NPC stat block: could not read the page', err);
+      }
     }
     if (page && hasOwnStatBlock(page.fields_data)) { ui.notifications.warn(f('OwnOnPage', names)); return; }
     if (verdict === 'ask') {
@@ -424,14 +471,15 @@ export async function takeStatBlock(target, data, getApi = () => null, deps = {}
       });
       if (!yes) return;
     }
-    if (!linked) {
+    if (!pageId) {
       await applyStatBlock(target, source);
       ui.notifications.info(f('Done', names));
       return;
     }
-    const outcome = page ? await takeOnLinkedNpc(target, source, api, page, deps) : 'local';
-    if (!page) await inTurn(target, () => applyStatBlock(target, source));
-    if (outcome === 'local') ui.notifications.warn(f('DoneHereOnly', names));
+    const outcome = page && defs?.system_id ? await takeOnLinkedNpc(target, source, api, page, defs) : 'local';
+    if (outcome === 'local' && !(page && defs?.system_id)) await inTurn(target, () => applyStatBlock(target, source));
+    if (outcome === 'missing') ui.notifications.warn(f('Missing', names));
+    else if (outcome === 'local') ui.notifications.warn(f('DoneHereOnly', names));
     else ui.notifications.info(f('DoneOnPage', names));
   } catch (err) {
     console.error('Chronicle Sync | stat block not copied', err);

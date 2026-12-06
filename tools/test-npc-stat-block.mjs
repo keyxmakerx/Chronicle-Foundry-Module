@@ -227,7 +227,7 @@ test('a monster dropped on an NPC with no stat block is copied without a questio
   const [, change, options] = target.calls[0];
   assert.equal(change['==system'].stamina.max, 40);
   assert.deepEqual(change['==system'].negotiation, gannet.negotiation);
-  assert.deepEqual(change[`flags.${SCOPE}.${STAT_BLOCK_FROM_FLAG}`], { uuid: source.uuid, name: 'Human Brawler' });
+  assert.deepEqual(change[`flags.${SCOPE}.==${STAT_BLOCK_FROM_FLAG}`], { uuid: source.uuid, name: 'Human Brawler' });
   assert.equal(change['prototypeToken.width'], 1);
   assert.equal('name' in change, false, 'the name is never written');
   assert.equal(Object.keys(change).some((k) => k.includes('texture') || k === 'img'), false, 'nor the pictures');
