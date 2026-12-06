@@ -212,9 +212,9 @@ test('wiring: roll. is allowed, the relay is registered, and gated to the active
   assert.match(src, /findLinked\(game\.actors, id, FLAG_SCOPE\)/);
   assert.match(src, /ChatMessage\.getSpeaker\(\{ actor \}\)/);
   assert.match(src, /speaker: this\._heroSpeaker\(payload\)/);
-  // The look is the shared "Sync with Chronicle" registration, read on the GM's client.
-  assert.match(src, /appearance: chronicleRollAppearance\(\)/);
-  assert.match(read('scripts/dice-so-nice.mjs'), /export function chronicleRollAppearance\(\)[\s\S]*?state\.syncReady[\s\S]*?syncAppearance\(state\.syncSystem\)/);
+  // The look is the roller's dice from the roll, else the shared "Sync with Chronicle" registration.
+  assert.match(src, /appearance: chronicleRollAppearance\(payload\.rollerDice\)/);
+  assert.match(read('scripts/dice-so-nice.mjs'), /export function chronicleRollAppearance\(rollerDice\)[\s\S]*?rollAppearance\(rollerDice, state\.registered, state\.syncReady \? syncAppearance\(state\.syncSystem\) : null\)/);
   assert.match(src, /options\?\.chronicleSync\) return/);
   assert.match(src, /_routeMissing/);
   assert.ok(JSON.parse(read('lang/en.json')).CHRONICLE.Rolls.FallbackName);
