@@ -101,6 +101,8 @@ export class CreatureSync {
     this._onCreateActor = this._handleCreateActor.bind(this);
     this._onCombatant = this._handleCombatant.bind(this);
     this._turnTimers = new Map();
+    /** Combatants this client already put on their hero's turn, so one the GM takes out stays out. */
+    this._turnGrouped = new Set();
     this._hooked = false;
     this._pictures = null;
     this._formsCache = new Map();
@@ -816,6 +818,7 @@ export class CreatureSync {
       const pets = [];
       const userOf = new Map();
       for (const c of combat.combatants) {
+        if (this._turnGrouped.has(c.id)) continue;
         const entityId = c.actor?.getFlag?.(FLAG_SCOPE, CREATURE_FLAG);
         const owner = entityId ? this._owners.get(entityId) : null;
         const user = owner ? game.users?.get?.(mappings?.[owner]) : null;
@@ -848,6 +851,7 @@ export class CreatureSync {
         }
         if (!groupId) continue;
         await combat.updateEmbeddedDocuments('Combatant', step.combatantIds.map((id) => ({ _id: id, group: groupId })), write);
+        step.combatantIds.forEach((id) => this._turnGrouped.add(id));
       }
     } catch (err) {
       log.warn('Creature sync: could not put a companion on its hero\'s turn', err);

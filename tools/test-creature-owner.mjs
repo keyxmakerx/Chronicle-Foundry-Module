@@ -202,6 +202,9 @@ test("a companion and its hero share one initiative group the player can act on"
   assert.deepEqual(combat.moved[0][1], [{ _id: 'c1', group: 'g1' }, { _id: 'c2', group: 'g1' }]);
   await s._groupCompanions(combat);
   assert.equal(combat.made.length, 1, 'already grouped: nothing more');
+  combat.combatants.get('c2').group = null;
+  await s._groupCompanions(combat);
+  assert.equal(combat.moved.length, 1, 'a pet the GM took out of the group stays out');
   delete globalThis.game.users.get('uA').character;
 });
 
