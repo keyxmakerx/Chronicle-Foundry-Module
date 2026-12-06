@@ -18,6 +18,12 @@ export const DEFAULT_FRAME = 'atlas';
 
 /** Chronicle's pin shapes, in its settings order; the first is the default. */
 export const PIN_STYLES = Object.freeze(['drop', 'seal', 'flag', 'dot', 'shield', 'tack', 'diamond', 'plaque']);
+/**
+ * Chronicle's pin finishes, in its settings order; the first is the default.
+ * Every one but flat is drawn by Chronicle's own map_pin_looks.js, copied
+ * into vendor/chronicle/ (see _pin-finish.mjs); flat uses PIN_STYLES.
+ */
+export const PIN_FINISHES = Object.freeze(['piece', 'enamel', 'medal', 'stamp', 'metal', 'flat']);
 const PIN_SIZES = ['s', 'm', 'l'];
 const PIN_LABELS = ['always', 'hover', 'never'];
 
@@ -48,7 +54,7 @@ function _oneOf(v, allowed, fallback) {
  * frame wins, else the campaign's; tint is on unless the map turned it off.
  * @param {*} displaySettings the map row's `display_settings`
  * @param {string} [campaignFrame] from `GET /maps/look`
- * @returns {{ frame: string, tint: boolean, pinStyle: string, pinSize: string, pinLabels: string }}
+ * @returns {{ frame: string, tint: boolean, pinFinish: string, pinStyle: string, pinSize: string, pinLabels: string }}
  */
 export function resolveMapLook(displaySettings, campaignFrame) {
   const d = _parseDisplay(displaySettings);
@@ -58,6 +64,7 @@ export function resolveMapLook(displaySettings, campaignFrame) {
   return {
     frame: _oneOf(frame.style, FRAMES, campaign),
     tint: frame.tint !== false,
+    pinFinish: _oneOf(pins.finish, PIN_FINISHES, 'piece'),
     pinStyle: _oneOf(pins.style, PIN_STYLES, 'drop'),
     pinSize: _oneOf(pins.size, PIN_SIZES, 'm'),
     pinLabels: _oneOf(pins.labels, PIN_LABELS, 'hover'),
@@ -74,6 +81,7 @@ export function sanitizeLook(look) {
   return {
     frame: _oneOf(l.frame, FRAMES, DEFAULT_FRAME),
     tint: l.tint !== false,
+    pinFinish: _oneOf(l.pinFinish, PIN_FINISHES, 'piece'),
     pinStyle: _oneOf(l.pinStyle, PIN_STYLES, 'drop'),
     pinSize: _oneOf(l.pinSize, PIN_SIZES, 'm'),
     pinLabels: _oneOf(l.pinLabels, PIN_LABELS, 'hover'),

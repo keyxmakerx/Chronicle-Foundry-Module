@@ -139,6 +139,8 @@ test('records an argument exactly as the Draw Steel package does (needs DRAW_STE
   const states = [
     gm(), gm({ used: ['greed'] }), gm({ interest: 4, patience: 1 }), gm({ interest: 1, patience: 1 }),
     gm({ shown: true, interest: 2, patience: 5 }), gm({ over: true }), gm({ found: { motivations: [], pitfalls: ['freedom'] } }),
+    // A full log, so both trim it to the same length.
+    gm({ log: Array.from({ length: 40 }, (_, i) => ({ at: NOW, text: 'line ' + i })) }),
   ];
   const args = [];
   for (const tier of [1, 2, 3]) {
