@@ -1474,8 +1474,8 @@ An entity in `GET /entities` and `GET /entities/:id` may carry
 `"standin": {"image_path": "<media id>", "tag": "<tag name>", "others": ["<tag name>"]}`
 when the page has no `image_path` of its own
 and one of its tags has a picture: the first such tag in the page's tag order.
-`others` names later tags that also have one. A DM-only tag counts only for an
-owner-level key. The module uses `standin.image_path` for both portrait and token
+`others` names later tags that also have one. Only public tags count, whatever
+the key's role, because the module saves the stand-in where players see it. The module uses `standin.image_path` for both portrait and token
 only after the page's own art and token (`_creature-pictures.mjs` `standInChoice`);
 the hero picture push never sends it back because it is a file sync wrote. Absent
 means no stand-in. Re-verify by: 2027-01-06 (Chronicle
