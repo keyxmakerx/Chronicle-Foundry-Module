@@ -43,7 +43,7 @@ test('escapeHtml does not re-escape its own output differently on a second pass 
 const NUMERIC = new Set([
   'count', 'moved', 'n', 'done', 'updated', 'created', 'errors', 'failures', 'materialized',
   'updated + created', 'allEntities.length', 'allEntities.length - skipped', 'maps.length',
-  'unmapped.length', "unmapped.length === 1 ? '' : 's'", 'status ? ` (HTTP ${status})` : \'\'',
+  'unmapped.length', "unmapped.length === 1 ? '' : 's'", 'blanked.length', 'failed.length', 'status ? ` (HTTP ${status})` : \'\'',
   "n === 1 ? '' : 's'", "''", 'r.reason', // r.reason is a fixed code from _notes-grant.mjs
   'status', 'result.deleted', 'result.kept', "done.join(', ') || 'nothing to sync'",
 ]);
