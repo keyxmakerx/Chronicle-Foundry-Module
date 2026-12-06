@@ -27,13 +27,15 @@ import { chroniclePageUrl, conditionList, drawSteelSupported, staminaView } from
 import { LINK_FLAG, TALK_FLAG, castAction } from './npc-presence.mjs';
 import { isTalkLive } from './_npc-presence.mjs';
 import { SHOWN_FLAG } from './_negotiation-mirror.mjs';
+import { argumentChoices, argumentOutcome, isTracker } from './_negotiation-argument.mjs';
+import { choiceWords, failureText, motiveLabel, outcomeWords, recordArgument } from './negotiation-argument.mjs';
 import * as hallNpc from './_npc-look-hall.mjs';
 import * as glassNpc from './_npc-look-glass.mjs';
 import * as gildedNpc from './_npc-look-gilded.mjs';
 import * as skyNpc from './_npc-look-sky.mjs';
 import {
   NPC_MOVE_MS, NPC_ONLY, SHAPE_FLAG, SHAPES, VILLAIN_FLAG,
-  allNpcLookTemplates, hasStatBlock, negotiationView, npcChanges, npcLook, npcLookTemplate, npcPageId, npcParts, onlyYouView,
+  allNpcLookTemplates, hasStatBlock, impressionShown, negotiationView, npcChanges, npcLook, npcLookTemplate, npcPageId, npcParts, onlyYouView,
   npcTabs, openingTab, pageChips, pageText, peopleRows, sheetShape, villainKey, villainMarks, withVillainUse,
 } from './_npc-looks.mjs';
 
@@ -106,6 +108,10 @@ export function makeChronicleNpcSheet(Base) {
         csOpenPage: ChronicleNpcSheet.#onOpenPage,
         csToggleLog: ChronicleNpcSheet.#onToggleLog,
         csOnlyYou: ChronicleNpcSheet.#onOnlyYou,
+        csArgPick: ChronicleNpcSheet.#onArgPick,
+        csArgTier: ChronicleNpcSheet.#onArgTier,
+        csArgToggle: ChronicleNpcSheet.#onArgToggle,
+        csArgRecord: ChronicleNpcSheet.#onArgRecord,
         useAbility: ChronicleNpcSheet.#onUseAbility,
       },
     };
@@ -133,6 +139,9 @@ export function makeChronicleNpcSheet(Base) {
 
     /** What this draw shows, built once per draw for every part. */
     #model = null;
+
+    /** The argument being set up on the Talk tab: never saved, gone with the window. */
+    #arg = { choice: null, tier: 2, repeat: false, natural: false, busy: false };
 
     /** Whether the Director's "Only you" drawer is open; kept across redraws. */
     #onlyYouOpen = false;
@@ -437,6 +446,35 @@ export function makeChronicleNpcSheet(Base) {
       this.#liveAt = Date.now();
     }
 
+    /**
+     * The Talk tab's "New argument" form, from the live tracker: what it can
+     * appeal to, the roll, the two rules for an argument with no motivation,
+     * and what Interest and Patience would become. Null once it is over.
+     */
+    #argueView(gm) {
+      if (!isTracker(gm) || gm.over === true) return null;
+      const a = this.#arg;
+      const choices = argumentChoices(gm, motiveLabel);
+      const picked = choices.find((c) => c.id === a.choice) ?? null;
+      if (!picked) a.choice = null;
+      const none = picked?.type === 'none';
+      const repeat = none && a.repeat;
+      const rolls = !!picked?.rolls && !repeat;
+      const arg = picked ? { type: picked.type, slug: picked.slug, tier: a.tier, natural: none && a.natural && !repeat ? true : undefined, repeat } : null;
+      return {
+        choices: choices.map((c) => ({ id: c.id, words: choiceWords(c), on: c.id === a.choice, again: c.again })),
+        rolls,
+        tiers: [1, 2, 3].map((n) => ({ n, on: n === a.tier })),
+        canRepeat: none,
+        repeat,
+        canNatural: none && !repeat,
+        natural: none && a.natural,
+        outcome: arg ? outcomeWords(argumentOutcome(gm, arg)) : '',
+        canRecord: !!picked && !a.busy,
+        busy: a.busy,
+      };
+    }
+
     /** Read the page again on the next draw (its tracker changed in Chronicle). */
     forgetLive() {
       this.#liveAt = 0;
@@ -468,14 +506,22 @@ export function makeChronicleNpcSheet(Base) {
         shownFlag: actor.getFlag?.(FLAG_SCOPE, SHOWN_FLAG),
         labelOf,
       }) : null;
+      const stamina = sys.stamina ?? {};
+      const statBlock = hasStatBlock({ staminaMax: stamina.max, abilityCount: actor.itemTypes?.ability?.length ?? 0 });
       if (negotiation) {
         const text = (v) => (v === null || v === undefined ? '–' : String(v));
         negotiation.interestText = text(negotiation.interest);
         negotiation.patienceText = text(negotiation.patience);
-        negotiation.impressionText = text(negotiation.impression ?? (isGM && !linked ? sys.negotiation?.impression : null));
+        if (isGM && linked) {
+          const imp = impressionShown({ impression: negotiation.impression, level: sys.monster?.level, hasStats: statBlock });
+          negotiation.impressionText = imp.value === null ? (i18n?.localize('CHRONICLE.NpcSheet.ImpressionUnset') ?? 'Not set')
+            : imp.fromLevel ? (i18n?.format?.('CHRONICLE.NpcSheet.ImpressionFromLevel', { n: imp.value }) ?? String(imp.value))
+              : String(imp.value);
+        } else {
+          negotiation.impressionText = text(negotiation.impression ?? (isGM && !linked ? sys.negotiation?.impression : null));
+        }
       }
 
-      const stamina = sys.stamina ?? {};
       const effects = Object.values(globalThis.CONFIG?.statusEffects ?? {})
         .map((s) => ({ id: s.id, name: s.name ? (i18n?.localize(s.name) ?? s.name) : s.id, img: s.img }));
       const staminaStates = Object.keys(globalThis.ds?.CONST?.staminaEffects ?? { winded: 1, dying: 1 });
@@ -494,7 +540,7 @@ export function makeChronicleNpcSheet(Base) {
         pageId,
         live: !!live,
         liveFailed: linked && isGM && this.#liveFailed,
-        statBlock: hasStatBlock({ staminaMax: stamina.max, abilityCount: actor.itemTypes?.ability?.length ?? 0 }),
+        statBlock,
         chronicle: {
           stamina: staminaView({ value: stamina.value, max: stamina.max, temporary: stamina.temporary, winded: stamina.winded, min: stamina.min }),
           conditions: conditionList(actor.statuses ?? [], effects, staminaStates),
@@ -516,6 +562,7 @@ export function makeChronicleNpcSheet(Base) {
         },
         people: live ? peopleRows(live.relations, pageId) : [],
         onlyYou: shape === 'npc' ? onlyYouView({ isGM, live: !!live, secrets: page.secrets, negotiation }) : null,
+        argue: shape === 'npc' && isGM && live ? this.#argueView(live.gm) : null,
         pageUrl: isGM && pageId ? chroniclePageUrl({ apiUrl: setting('apiUrl', ''), campaignId: setting('campaignId', ''), entityId: pageId }) : null,
         shapes: SHAPES.map((id) => ({ id, label: `CHRONICLE.NpcSheet.Shape.${id}`, checked: id === shape })),
         canShape: !!actor.isOwner,
@@ -587,6 +634,51 @@ export function makeChronicleNpcSheet(Base) {
     static #onOnlyYou() {
       this.#onlyYouOpen = !this.#onlyYouOpen;
       this.#applyOnlyYou({ focus: true });
+    }
+
+    /** Pick what the argument appeals to. */
+    static #onArgPick(event, target) {
+      const id = target?.dataset?.choice;
+      if (!id || this.#arg.busy) return;
+      this.#arg.choice = this.#arg.choice === id ? null : id;
+      this.render({ parts: ['talk'] });
+    }
+
+    /** Pick the roll's tier. */
+    static #onArgTier(event, target) {
+      const n = Number(target?.dataset?.tier);
+      if (![1, 2, 3].includes(n) || this.#arg.busy) return;
+      this.#arg.tier = n;
+      this.render({ parts: ['talk'] });
+    }
+
+    /** "Same argument again" or "Natural 19 or 20", for an argument with no motivation. */
+    static #onArgToggle(event, target) {
+      const which = target?.dataset?.rule;
+      if (!['repeat', 'natural'].includes(which) || this.#arg.busy) return;
+      this.#arg[which] = !this.#arg[which];
+      this.render({ parts: ['talk'] });
+    }
+
+    /** Record the argument on the page's tracker in Chronicle. */
+    static async #onArgRecord() {
+      const a = this.#arg;
+      const pageId = this._csPageId();
+      if (!a.choice || a.busy || !pageId || !globalThis.game?.user?.isGM) return;
+      const none = a.choice === 'none';
+      a.busy = true;
+      this.render({ parts: ['talk'] });
+      const res = await recordArgument(pageId, a.choice, {
+        tier: a.tier, natural: none && a.natural && !a.repeat ? true : null, repeat: none && a.repeat,
+      });
+      a.busy = false;
+      if (res.ok) {
+        this.#arg = { choice: null, tier: 2, repeat: false, natural: false, busy: false };
+      } else {
+        globalThis.ui?.notifications?.warn(failureText(res.reason));
+      }
+      // A recorded argument redraws through chronicleSyncNegotiation; a refusal redraws here.
+      if (!res.ok) this.render({ parts: ['talk'] });
     }
 
     /** Show or hide the argument log, without a redraw. */

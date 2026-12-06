@@ -38,7 +38,7 @@ const KNOWN_ACTIONS = new Set([
 const HERO_ACTIONS = new Set(['csPortraitMenu', 'csUnfold', 'csFold', 'csLookPicker']);
 
 /** The NPC sheet's own actions. useAbility wraps Draw Steel's, so it is not new. */
-const NPC_ACTIONS = new Set(['csTalk', 'csVillain', 'csShape', 'csOpenPage', 'csToggleLog', 'csOnlyYou']);
+const NPC_ACTIONS = new Set(['csTalk', 'csVillain', 'csShape', 'csOpenPage', 'csToggleLog', 'csOnlyYou', 'csArgPick', 'csArgTier', 'csArgToggle', 'csArgRecord']);
 
 /** Draw Steel's stat editors, as its own NPC stats template includes them. */
 const DS_STAT_PARTIALS = ['characteristics', 'combat', 'movement', 'immunities-weaknesses']
@@ -430,6 +430,15 @@ test('the Director\'s screen reads the page live, its secret text only in the "O
   assert.deepEqual(npc.onlyYou.given.map((r) => r.key), ['wealth']);
   assert.equal(npc.onlyYou.impressionText, '7');
   assert.doesNotMatch(JSON.stringify({ ...npc, onlyYou: null }), /sold the party out/);
+  // The Talk tab's "New argument" form, from the same live read; nothing picked yet.
+  assert.deepEqual(npc.argue.choices.map((c) => c.id), ['appeal:legacy', 'none', 'pitfall:power', 'lie']);
+  assert.equal(npc.argue.canRecord, false);
+  assert.equal(npc.argue.outcome, '');
+});
+
+test('a player\'s screen has no argument form', async () => {
+  const { npc } = await figuresAs({ isGM: false, flags: { entityId: 'page-1' } });
+  assert.equal(npc.argue, null);
 });
 
 test('a monster asks Chronicle nothing, even for the Director', async () => {

@@ -2288,8 +2288,23 @@ made from the page, or `npcEntityId`, else a unique NPC name match; heroes
 never), and carries `syncOptions()`, so character sync doesn't send it back.
 It runs once more when a GM links a page by dropping its journal on a token.
 Every GM client then fires the Foundry hook `chronicleSyncNegotiation` with
-the page id, so an open Chronicle NPC sheet reads the page again. Nothing is
-written back: edits on the Foundry sheet don't sync to Chronicle yet.
+the page id, so an open Chronicle NPC sheet reads the page again. It also writes
+the Draw Steel `npc` actor's starting 5 and 5 back while the meters are hidden,
+so numbers shown earlier don't stay on the actor.
+
+`scripts/negotiation-argument.mjs` writes the tracker when the Director records
+an argument in Foundry (the Talk tab, or a word under a test in chat): it reads
+`GET /entities/:entityId/system-state/drawsteel/negotiation` fresh, applies the
+argument by the Draw Steel package's rules (`widgets/negotiation-tracker.js`,
+the parity test runs both), and sends
+`PUT /entities/:entityId/system-state/drawsteel/negotiation` with
+`{ "gm": <whole GM half, only the argument's fields changed>, "public": <derived as the package derives it> }`.
+It needs an owner-level key (403 otherwise, shown as a notice); 404 is "no
+negotiation on this page". Chronicle's `system_state.updated` then drives the
+mirror above. Two writers (Foundry and an open Chronicle page) are not merged:
+the last save wins, as between two Chronicle tabs.
+
+Re-verify by: 2027-01-05 (Chronicle `internal/plugins/syncapi/system_state_api.go` `PutSystemState`, `bindSystemStateBody`; Chronicle-Draw-Steel `widgets/negotiation-tracker.js` `derivePublic`)
 `tools/test-negotiation-mirror.mjs`.
 
 `scripts/npc-looks.mjs` (the Chronicle NPC sheet, Director's screen only)
