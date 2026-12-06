@@ -15,8 +15,8 @@
 /** Interest and Patience run from 0 to 5. */
 const METER_MAX = 5;
 
-/** The tracker keeps its last 30 log lines. */
-const LOG_CAP = 30;
+/** The tracker keeps its last 20 log lines. */
+const LOG_CAP = 20;
 
 /**
  * The Heroes book's argument outcomes, as the Draw Steel package's
