@@ -583,13 +583,13 @@ export function makeChronicleNpcSheet(Base) {
       if (url) globalThis.window?.open(url, 'chronicle-page', 'popup,noopener,width=1100,height=850');
     }
 
-    /** Show or hide the argument log, without a redraw. */
     /** Open or close the Director's "Only you" drawer. */
     static #onOnlyYou() {
       this.#onlyYouOpen = !this.#onlyYouOpen;
       this.#applyOnlyYou({ focus: true });
     }
 
+    /** Show or hide the argument log, without a redraw. */
     static #onToggleLog(event, target) {
       const log = this.element?.querySelector('.cs-log');
       if (!log) return;

@@ -144,6 +144,22 @@ test('the roll bonus is Chronicle\'s own number', () => {
   assert.equal(rollBonus('2d10'), '0');
   assert.equal(rollBonus('Might vs. Agility'), null);
   assert.equal(rollBonus(''), null);
+  // Every way Chronicle's stat block reads a bonus: a wrong 0 here would
+  // roll the ability in the wrong tier.
+  assert.equal(rollBonus('+3'), '3');
+  assert.equal(rollBonus('3'), '3');
+  assert.equal(rollBonus('-1'), '-1');
+  assert.equal(rollBonus('2d10 \u2212 2'), '-2', 'the typographic minus');
+  assert.equal(rollBonus('2D10+4'), '4');
+  assert.equal(rollBonus('2d10 + Might'), null);
+  assert.equal(rollBonus('3d6 + 2'), null);
+});
+
+test('an ability with only a description keeps its text', () => {
+  const item = abilityItem({ name: 'Lurk', type: 'maneuver', description: 'The stalker hides.' }, { key: 'k', hash: 'h', flagScope: SCOPE });
+  assert.match(item.system.effects.after00000000000.description, /The stalker hides\./);
+  const both = abilityItem({ name: 'Lurk', effect: 'Effect wins.', description: 'Not shown.' }, { key: 'k', hash: 'h', flagScope: SCOPE });
+  assert.match(both.system.effects.after00000000000.description, /Effect wins\./);
 });
 
 test('an ability becomes a Draw Steel ability item flagged as made by sync', () => {

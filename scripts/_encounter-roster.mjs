@@ -194,6 +194,17 @@ export function compendiumFallback(row, entries) {
   return (pack && same.find((e) => e.pack === pack)) || same[0] || null;
 }
 
+/**
+ * Whether a row's own creature page can give it an actor when nothing in
+ * Foundry answers: the row names a page and does not play Foundry's monster.
+ * Creature sync makes that actor only for a creature page.
+ * @param {{entityId?: string, foundryMonster?: object}} row
+ * @returns {boolean}
+ */
+export function madeFromPage(row) {
+  return !!row?.entityId && !row.foundryMonster;
+}
+
 // ---- Free squares ------------------------------------------------------
 
 const cell = (i, j) => `${i},${j}`;

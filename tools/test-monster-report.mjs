@@ -11,7 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildMonsterReport, compendiumChoices, indexFields, monsterEntry, monsterPaths,
+  buildMonsterReport, changesMonsterList, compendiumChoices, indexFields, monsterEntry, monsterPaths,
 } from '../scripts/_monster-report.mjs';
 
 const defs = {
@@ -51,6 +51,30 @@ test('the report lists world actors first, then compendium entries, of the creat
   });
   assert.equal(r.truncated, false);
   assert.deepEqual(r.monsters.map((m) => [m.name, m.pack ?? '', !!m.linked]), [['Captain Vex', '', false], ['Goblin', '', true], ['Stalker', 'Monsters', false]]);
+});
+
+test('a character page\'s NPC with nothing to fight with is not a monster to place', () => {
+  const r = buildMonsterReport({
+    actors: [{ doc: npc('Gannet Holl'), page: '', person: true }, { doc: npc('Human Brawler'), page: '' }],
+    packs: [], actorType: 'npc', paths, labelOf,
+  });
+  assert.deepEqual(r.monsters.map((m) => m.name), ['Human Brawler']);
+});
+
+test('the list is sent again for a new name, type or stat block, and nothing else', () => {
+  const cases = [
+    [{ name: 'Vex' }, true],
+    [{ type: 'npc' }, true],
+    [{ flags: { 'chronicle-sync': { statBlockFrom: { uuid: 'a', name: 'Human Brawler' } } } }, true],
+    [{ flags: { 'chronicle-sync': { lastSync: 'now' } } }, false],
+    [{ flags: { other: { statBlockFrom: {} } } }, false],
+    [{ system: { stamina: { value: 3 } } }, false],
+    [{}, false],
+    [undefined, false],
+  ];
+  for (const [change, want] of cases) {
+    assert.equal(changesMonsterList(change, 'chronicle-sync', 'statBlockFrom'), want, JSON.stringify(change));
+  }
 });
 
 test('past the cap the report is cut and says so', () => {

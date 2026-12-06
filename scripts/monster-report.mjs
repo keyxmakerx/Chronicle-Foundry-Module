@@ -14,6 +14,7 @@ import { CREATURE_FLAG } from './creature-sync.mjs';
 import { getSetting } from './settings.mjs';
 import { log } from './logger.mjs';
 import { buildMonsterReport, compendiumChoices, indexFields, monsterPaths } from './_monster-report.mjs';
+import { hasStatBlock } from './_npc-looks.mjs';
 
 /** Marks the folder compendium monsters are brought into. */
 export const COMPENDIUM_FOLDER_FLAG = 'compendiumFolder';
@@ -52,6 +53,15 @@ function labelOf(choicesPath, value) {
   return label ? game.i18n.localize(label) : null;
 }
 
+/**
+ * Whether an actor is a character page's NPC with nothing to fight with: a
+ * person of the story, not a monster a fight can place.
+ */
+function isPerson(actor) {
+  if (!actor.getFlag(FLAG_SCOPE, 'entityId')) return false;
+  return !hasStatBlock({ staminaMax: actor.system?.stamina?.max, abilityCount: actor.itemTypes?.ability?.length ?? 0 });
+}
+
 /** Every Actor compendium's index, with only the fields a report needs. */
 async function readPacks(fields) {
   const out = [];
@@ -83,7 +93,11 @@ export async function buildMonsterBody(api, { fresh = false } = {}) {
   if (fresh || !state.packs) state.packs = await readPacks(indexFields(paths));
   const packs = state.packs;
   state.choices = compendiumChoices(packs, actorType);
-  const actors = (game.actors?.contents ?? []).map((a) => ({ doc: a, page: a.getFlag(FLAG_SCOPE, CREATURE_FLAG) || '' }));
+  const actors = (game.actors?.contents ?? []).map((a) => ({
+    doc: a,
+    page: a.getFlag(FLAG_SCOPE, CREATURE_FLAG) || '',
+    person: isPerson(a),
+  }));
   return buildMonsterReport({ actors, packs, actorType, paths, labelOf });
 }
 

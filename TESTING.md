@@ -1,3 +1,5 @@
+- [ ] Drop a different monster on that NPC -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers, abilities and features for the new monster's, with none of the first monster's left
+- [ ] Drop a monster on a creature page's actor -> refused with a notice and nothing changes. Drop a hero on the NPC, or drop a monster on it as a player who owns it -> nothing happens
 # Foundry VTT Sync Module - E2E Testing Checklist
 
 Live checklist for the sync module. Needs a running Chronicle and Foundry VTT
@@ -371,6 +373,10 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] In a world where NPC pages came in as heroes before this change (Orsen Vey), reload -> one question "Make these Draw Steel NPCs?" lists them, and no real hero is on the list. Yes -> each opens on the NPC sheet, keeps its name, picture, token, notes, folder and gear, drops its ancestry, career and kit and the hero basic actions, and stays linked to its page
 - [ ] Answer No instead -> they stay heroes, and reloading or editing their pages does not ask again
 - [ ] Give an NPC page a kit in Chronicle, or have a player claim it -> one question "Make these Draw Steel heroes?"; Yes -> it opens as a hero with the basic actions and the page's hero details
+- [ ] Open an NPC from a character page ("No stat block yet"), open the Monsters compendium beside it and drag Human Brawler onto the sheet -> a notice says the NPC now fights with Human Brawler's stat block; the sheet shows Stamina, characteristics and the Brawler's abilities; the name, portrait, token picture, notes and Talk tab are unchanged; no new actor appears in the Actors list. Broken: nothing happens, or a second actor is made
+- [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays
+- [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers and the first monster's abilities and keeps your own
+- [ ] Drop a hero on the NPC, and drop a monster on a creature page's actor -> each is refused with a notice and nothing changes. As a player who owns an NPC, drop a monster on it -> nothing happens
 
 ### Identity items (Draw Steel: ancestry, culture, career, kit)
 - [ ] In Chronicle, set an actor's linked character to an ancestry that exists in the system compendium (e.g. Dwarf) -> within a few seconds the Foundry sheet shows the Dwarf ancestry item in place of the old one (data from the compendium); the Chronicle value does not change
@@ -792,7 +798,8 @@ GM only. Needs a Chronicle that serves encounters, a key for the campaign owner 
 
 - [ ] GM Screen, **Encounters** tab: the panel widens; fights marked Ready are listed first with their page name and creature count; typing in **Search planned encounters** finds others after a short pause
 - [ ] A player-role key or a Chronicle without encounters shows a plain message and **Try again**, not an empty list
-- [ ] Open the fight: one row per creature copy ("Hobgoblin Soldier 1", "2", "3"), each with its group and planned start; every row reads **Not placed**; a creature with no actor says "Not in Foundry yet" and its Place is greyed out
+- [ ] Open the fight: one row per creature copy ("Hobgoblin Soldier 1", "2", "3"), each with its group and planned start; every row reads **Not placed**; a creature with no actor, no page and no compendium namesake (or one with a page while creature sync is off) says "Not in Foundry yet" and its Place is greyed out
+- [ ] A fight row naming a Chronicle creature page that no Foundry monster shares a name with, and that has no actor yet (never used, no "Add to Foundry"): its Place is available; placing it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down. Broken: Place greyed out with "Not in Foundry yet"
 - [ ] **Set up the start**, then click the scene: seen and hidden creatures appear on free squares around the click, hidden ones with the hidden look for the GM; the arrives-later ones stay off. Log in as a player in another browser: no hidden token is visible
 - [ ] Each placed token is its own copy: damage one and the others keep their Stamina; the token name is the row name
 - [ ] **Place** on a row, then click the scene: that one creature lands there, hidden. Clicking **Click the scene** again or pressing Escape cancels
