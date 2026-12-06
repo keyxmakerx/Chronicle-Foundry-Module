@@ -29,3 +29,23 @@ export async function repaintPlacedTokens(actor, appliedPath, changes) {
     }
   }
 }
+
+/**
+ * A page's friend-or-foe reaches the actor's tokens already on scenes, since
+ * a prototype change does not. Called when the page's stance differs from the
+ * prototype token, so a token the GM set by hand keeps its setting until the
+ * page's stance and the prototype part again.
+ * @param {Actor} actor
+ * @param {number} disposition
+ */
+export async function restancePlacedTokens(actor, disposition) {
+  for (const scene of game.scenes?.contents ?? []) {
+    try {
+      const ids = scene.tokens.filter((t) => t.actorId === actor.id && t.disposition !== disposition).map((t) => t.id);
+      if (ids.length === 0) continue;
+      await scene.updateEmbeddedDocuments('Token', ids.map((_id) => ({ _id, disposition })), syncOptions());
+    } catch (err) {
+      console.warn(`Chronicle: could not update the tokens of "${actor?.name}" on "${scene?.name}"`, err);
+    }
+  }
+}

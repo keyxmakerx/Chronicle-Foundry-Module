@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+/**
+ * An NPC's stance on its Chronicle page and its Foundry token disposition.
+ *
+ * Run: `node --test tools/test-npc-stance.mjs`
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DISPOSITION, stanceField, dispositionFor, stanceFor, startingDisposition } from '../scripts/_npc-stance.mjs';
+
+test('stanceField finds the stance among a category fields', () => {
+  assert.equal(stanceField(undefined), null);
+  assert.equal(stanceField([{ key: 'race' }, { key: 'faction' }]), null);
+  assert.deepEqual(stanceField([{ key: 'race' }, { key: 'Stance', options: ['Ally', 'Foe'] }]), { key: 'Stance', options: ['Ally', 'Foe'] });
+  assert.deepEqual(stanceField([{ key: 'attitude' }]), { key: 'attitude', options: [] });
+  assert.equal(stanceField([{ key: 'disposition' }, { key: 'stance' }]).key, 'stance', 'stance wins over the others');
+});
+
+test('dispositionFor reads the GM wording', () => {
+  const cases = [
+    [{ stance: 'Friendly' }, DISPOSITION.FRIENDLY],
+    [{ stance: ' ally ' }, DISPOSITION.FRIENDLY],
+    [{ stance: 'Neutral' }, DISPOSITION.NEUTRAL],
+    [{ stance: 'Enemy' }, DISPOSITION.HOSTILE],
+    [{ attitude: 'hostile' }, DISPOSITION.HOSTILE],
+    [{ stance: 'Hidden' }, DISPOSITION.SECRET],
+    [{ stance: '' }, null],
+    [{ stance: 'grumpy' }, null],
+    [{ stance: 3 }, null],
+    [{}, null],
+    [null, null],
+  ];
+  for (const [data, want] of cases) assert.equal(dispositionFor(data), want, JSON.stringify(data));
+  assert.equal(dispositionFor({ stance: 'Foe', mood: 'Friendly' }, 'mood'), DISPOSITION.FRIENDLY, 'a named key is the only one read');
+});
+
+test('stanceFor keeps the GM option wording', () => {
+  assert.equal(stanceFor(DISPOSITION.HOSTILE, ['Ally', 'Neutral', 'Foe']), 'Foe');
+  assert.equal(stanceFor(DISPOSITION.FRIENDLY, ['Ally', 'Foe']), 'Ally');
+  assert.equal(stanceFor(DISPOSITION.SECRET), 'Hidden');
+  assert.equal(stanceFor(DISPOSITION.NEUTRAL), 'Neutral', 'no options: the plain name');
+  assert.equal(stanceFor(DISPOSITION.SECRET, ['Ally', 'Neutral', 'Foe']), null, 'no matching option: nothing written');
+  assert.equal(stanceFor(7), null);
+});
+
+test('a new NPC with no stance starts Neutral, never Hostile', () => {
+  assert.equal(startingDisposition({}), DISPOSITION.NEUTRAL);
+  assert.equal(startingDisposition({ stance: 'Enemy' }), DISPOSITION.HOSTILE);
+});
