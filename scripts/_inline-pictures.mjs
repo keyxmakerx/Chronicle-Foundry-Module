@@ -176,6 +176,35 @@ export function toFoundryPictures(html, localPathFor) {
 }
 
 /**
+ * The media id of a world copy, from its path, or null. Only a file directly
+ * in the picture folder named `<uuid>.<ext>` counts.
+ * @param {string} path
+ * @returns {string|null}
+ */
+export function copyIdOf(path) {
+  let plain = String(path || '').split(/[?#]/)[0];
+  try { plain = decodeURIComponent(plain); } catch { return null; }
+  const m = new RegExp(`(?:^|/)${PICTURE_DIR_NAME}/(${UUID})\\.[a-z0-9]+$`, 'i').exec(plain);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/**
+ * Point every picture in Foundry HTML that shows the world copy of one of
+ * `ids` back at its plain Chronicle path, which only the GM's screen loads.
+ * Other pictures are left exactly as they are.
+ * @param {string} html
+ * @param {string[]} ids
+ * @returns {string}
+ */
+export function uncopyPictures(html, ids) {
+  const wanted = new Set((ids || []).map((id) => String(id).toLowerCase()));
+  return String(html || '').replace(IMG_SRC_RE, (all, pre, q, src) => {
+    const id = copyIdOf(src);
+    return id && wanted.has(id) ? `${pre}${q}/media/${id}${q}` : all;
+  });
+}
+
+/**
  * A src Foundry holds → the plain Chronicle `/media/<uuid>` path, or null
  * when it isn't a Chronicle picture. Recognizes a local copy, the plain
  * path, and a full link on the Chronicle host.
