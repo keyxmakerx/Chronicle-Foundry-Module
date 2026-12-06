@@ -62,6 +62,9 @@
 }
 .chronicle-npc-sheet .cs-talking { color: var(--cs-hero-ok); font-weight: 600; }
 
+/* A borrowed stat block says whose it is, quietly, above the numbers. */
+.chronicle-npc-sheet .cs-fights-as { margin: 14px 0 0; font-size: 13px; color: var(--cs-hero-body); }
+
 /* No stat block yet: Chronicle's dashed edge, a place for something, not a thing. */
 .chronicle-npc-sheet .cs-nostat {
   display: grid;
