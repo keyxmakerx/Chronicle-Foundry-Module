@@ -30,7 +30,7 @@ import {
 import {
   ENCOUNTER_TOKEN_FLAG, cellToPoint, combatantHiddenUpdates, expandRows, groupLetters, hiddenTokenIds,
   layoutItems, occupiedCells, parseEncounter, pickCombat, placedTokenIds, placeHidden, pointToCell,
-  compendiumFallback, resolveActor, rosterState, startRows, tokenRef, trackerAdditions, trackerBadge,
+  compendiumFallback, madeFromPage, resolveActor, rosterState, startRows, tokenRef, trackerAdditions, trackerBadge,
 } from './_encounter-roster.mjs';
 import { bringInMonster, compendiumMonsters } from './monster-report.mjs';
 import { rowAsPlayed, unwrapMatches } from './_creature-matches.mjs';
@@ -331,8 +331,8 @@ export class EncountersPane {
       const found = resolveActor(r, actors);
       // No world actor yet, but a compendium has one: Place brings it in.
       const fromPack = found ? null : compendiumFallback(r, packs);
-      // A page playing its own numbers: Place has creature sync make its actor.
-      const fromPage = !found && r.pageOnly && makesOwn;
+      // A page nothing in Foundry answers: Place has creature sync make its actor.
+      const fromPage = !found && !fromPack && madeFromPage(r) && makesOwn;
       const badge = trackerBadge(r, { trackerOn, inCombat });
       const startLabel = t(`Start.${r.start}`);
       const meta = [r.group ? f('Group', { g: r.group }) : '', startLabel].filter(Boolean).join(' · ');
@@ -605,6 +605,8 @@ export class EncountersPane {
       let actor = found && game.actors.get(found.actor.id);
       if (!actor && row.pageOnly) actor = await creatureSync()?.ensureActor(row.entityId) ?? null;
       if (!actor) actor = await this._fromCompendium(row);
+      // A page with no namesake in Foundry gets its own actor, as a matched one does.
+      if (!actor && !row.pageOnly && madeFromPage(row)) actor = await creatureSync()?.ensureActor(row.entityId) ?? null;
       if (!actor) { noActor.push(row.name); continue; }
       const hidden = placeHidden(row);
       const doc = await actor.getTokenDocument({

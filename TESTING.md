@@ -798,7 +798,8 @@ GM only. Needs a Chronicle that serves encounters, a key for the campaign owner 
 
 - [ ] GM Screen, **Encounters** tab: the panel widens; fights marked Ready are listed first with their page name and creature count; typing in **Search planned encounters** finds others after a short pause
 - [ ] A player-role key or a Chronicle without encounters shows a plain message and **Try again**, not an empty list
-- [ ] Open the fight: one row per creature copy ("Hobgoblin Soldier 1", "2", "3"), each with its group and planned start; every row reads **Not placed**; a creature with no actor says "Not in Foundry yet" and its Place is greyed out
+- [ ] Open the fight: one row per creature copy ("Hobgoblin Soldier 1", "2", "3"), each with its group and planned start; every row reads **Not placed**; a creature with no actor, no page and no compendium namesake (or one with a page while creature sync is off) says "Not in Foundry yet" and its Place is greyed out
+- [ ] A fight row naming a Chronicle creature page that no Foundry monster shares a name with, and that has no actor yet (never used, no "Add to Foundry"): its Place is available; placing it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down. Broken: Place greyed out with "Not in Foundry yet"
 - [ ] **Set up the start**, then click the scene: seen and hidden creatures appear on free squares around the click, hidden ones with the hidden look for the GM; the arrives-later ones stay off. Log in as a player in another browser: no hidden token is visible
 - [ ] Each placed token is its own copy: damage one and the others keep their Stamina; the token name is the row name
 - [ ] **Place** on a row, then click the scene: that one creature lands there, hidden. Clicking **Click the scene** again or pressing Escape cancels

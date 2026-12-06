@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import {
   cellToPoint, combatantHiddenUpdates, compendiumFallback, expandRows, groupLetters, hiddenTokenIds, layoutItems, occupiedCells,
   parseEncounter, pickCombat, placedTokenIds, placeHidden, pointToCell, resolveActor, rosterState,
-  rowKey, startRows, tokenRef, trackerAdditions, trackerBadge,
+  rowKey, startRows, tokenRef, trackerAdditions, trackerBadge, madeFromPage,
 } from '../scripts/_encounter-roster.mjs';
 
 const wire = {
@@ -205,4 +205,15 @@ test('a row no world actor answers falls back on a compendium entry by name, the
   assert.equal(compendiumFallback({ baseName: 'Wyrm' }, entries), null);
   assert.equal(compendiumFallback({ baseName: '' }, entries), null);
   assert.equal(compendiumFallback({ baseName: 'Skeleton Archer' }, undefined), null);
+});
+
+test('a row with a page can get its actor from the page, unless it plays Foundry\'s monster', () => {
+  const cases = [
+    ['a page nothing in Foundry answers', { entityId: 'p1', baseName: 'Yard Hound' }, true],
+    ['a page playing its own numbers', { entityId: 'p1', pageOnly: true }, true],
+    ['a page playing Foundry\'s monster', { entityId: 'p1', foundryMonster: { name: 'Wolf', pack: '' } }, false],
+    ['a name with no page', { entityId: '', baseName: 'Human Brawler' }, false],
+    ['nothing', undefined, false],
+  ];
+  for (const [name, row, want] of cases) assert.equal(madeFromPage(row), want, name);
 });

@@ -201,7 +201,9 @@ export class CreatureSync {
   /**
    * The actor a fight places for a creature page: the one creature sync
    * made, made now if it is missing. Null when creature sync is off here,
-   * the page plays Foundry's own monster, or making it failed.
+   * the page plays Foundry's own monster, the page is not a creature page
+   * (a fight row can name a character page, whose actor is character
+   * sync's), or making it failed.
    * @param {string} entityId
    * @returns {Promise<Actor|null>}
    */
@@ -209,7 +211,16 @@ export class CreatureSync {
     if (!this._active || !entityId) return null;
     await this._refreshMatch(entityId);
     if (playsFoundry(this._matches.get(entityId))) return null;
-    if (!this._findActor(entityId)) await this._upsert({ id: entityId });
+    if (!this._findActor(entityId)) {
+      let entity = null;
+      try {
+        entity = await this._api.get(`/entities/${entityId}`);
+      } catch (err) {
+        log.warn(`Creature sync: could not read the page for ${entityId}`, err);
+      }
+      if (!entity || entity.entity_type_id !== this._typeId) return null;
+      await this._upsert(entity);
+    }
     return this._findActor(entityId);
   }
 
