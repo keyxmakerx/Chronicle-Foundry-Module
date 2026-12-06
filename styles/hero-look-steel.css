@@ -1022,3 +1022,15 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="steel"].cs-move-
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-shine { transform: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="steel"].cs-move-heal .cs-steel-shine { animation-name: cs-steel-glow; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="steel"] :is(button, a, [data-tab], .item-row, .cs-menu-item):active { translate: none !important; }
+
+/* Quick minus and plus: Oswald signs on a slanted gunmetal plate, so they read
+   cleanly over the blade's words; their own hover adds the gold edge. The
+   Stamina number sits at the clipped left end of the blade, so there both
+   signs sit after its "/ 18". */
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-step { width: 26px; font: 500 19px/1 var(--cs-steel-display); color: var(--cs-hero-body); background: linear-gradient(180deg, var(--cs-steel-raise), var(--cs-steel-plate-lo)); clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-step:hover { border-color: transparent; background: linear-gradient(180deg, var(--cs-steel-plate-hi), var(--cs-steel-plate-mid)); color: var(--cs-hero-accent); box-shadow: inset 0 -2px 0 var(--cs-hero-accent); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-step:active { background: var(--cs-steel-plate-lo); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-stam .cs-step[data-cs-step="-1"] { right: auto; left: calc(100% + 6px + var(--cs-step-past, 0px)); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-stam .cs-step[data-cs-step="1"] { left: calc(100% + 32px + var(--cs-step-past, 0px)); }
+.chronicle-hero-sheet[data-cs-look="steel"] > .cs-step-note { border-color: var(--cs-hero-line); background: linear-gradient(180deg, var(--cs-steel-raise), var(--cs-steel-plate-lo)); }
+.chronicle-hero-sheet[data-cs-look="steel"] > .cs-step-note button { font-family: var(--cs-steel-display); letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; }
