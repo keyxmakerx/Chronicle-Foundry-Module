@@ -25,6 +25,7 @@ import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { closeHeroMenu, openHeroMenu } from './hero-menu.mjs';
 import { abilityFigures, nudge, pickedNetOf, refreshOdds, rollFromList, syncInert } from './hero-abilities.mjs';
 import { rollTest, skillChoices, testFigures, testPanelHtml } from './hero-tests.mjs';
+import { closeVitalSteps, wireVitalSteps } from './vital-steps.mjs';
 import {
   DEFAULT_LOOK, DRAW_STEEL_PLUS_MODULE, DRAW_STEEL_PLUS_SHEET, DRAW_STEEL_SHEET, HERO_LOOKS, LOOK_FLAG,
   allLookTemplates, chronicleParts, chroniclePageUrl, chronicleTabs, conditionList, countDiamonds, drawSteelSupported,
@@ -425,6 +426,11 @@ export function makeChronicleHeroSheet(Base) {
       } catch (err) {
         console.warn('Chronicle Sync | test panel unavailable', err);
       }
+      try {
+        wireVitalSteps(this);
+      } catch (err) {
+        console.warn('Chronicle Sync | quick minus and plus unavailable', err);
+      }
       if (!options?.isFirstRender && this.#scrollTop && !this.folded) {
         const content = this.element.querySelector('.window-content');
         if (content) content.scrollTop = this.#scrollTop;
@@ -746,6 +752,11 @@ export function makeChronicleHeroSheet(Base) {
     /** A panel left open doesn't come back when the sheet is opened again. */
     _onClose(options) {
       this.#testOpen = null;
+      try {
+        closeVitalSteps(this);
+      } catch (err) {
+        console.warn('Chronicle Sync | quick change not saved on close', err);
+      }
       return super._onClose?.(options);
     }
 

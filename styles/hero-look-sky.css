@@ -1166,3 +1166,10 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="sky"] :is(.cs-sk
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="sky"] .cs-card-art:hover img { transform: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="sky"] .item-list-container .item-row::before { transform: none; }
 @keyframes cs-sky-aurora-fade { 0%, 100% { opacity: 0; } 50% { opacity: 0.8; } }
+
+/* Quick minus and plus: thin signs in a faint round orbit, which takes the
+   starlight on its own hover, so they read as part of the sky, not as boxes. */
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-step { width: 28px; height: 28px; margin-top: -14px; border-radius: var(--cs-hero-pill); border-color: transparent; font: 300 22px/1 var(--cs-sky-display); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-step:hover { border-color: var(--cs-hero-accent); background: color-mix(in srgb, var(--cs-hero-panel) 70%, transparent); color: var(--cs-hero-accent); text-shadow: 0 0 8px var(--cs-hero-accent); box-shadow: 0 0 14px var(--cs-hero-accent-soft); }
+.chronicle-hero-sheet[data-cs-look="sky"] > .cs-step-note { border-color: var(--cs-hero-line); background: color-mix(in srgb, var(--cs-hero-panel) 85%, transparent); font-family: var(--cs-sky-serif); font-style: italic; font-size: 15px; }
+.chronicle-hero-sheet[data-cs-look="sky"] > .cs-step-note button { font-family: var(--cs-sky-display); font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; font-size: 11px; }

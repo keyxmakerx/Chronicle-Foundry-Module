@@ -194,6 +194,14 @@
       "SpendRecovery": "Spend a recovery",
       "RecoveryHeals": "Each recovery heals {n}",
       "OfStamina": "of {max} Stamina",
+      "Steps": {
+        "Less": "One less {name}",
+        "More": "One more {name}",
+        "Line": "{name} {from} \u2192 {to}",
+        "PutBack": "{name} put back to {value}.",
+        "Undo": "Undo",
+        "Failed": "{name} was not saved, so it is still {value}. Try again."
+      },
       "Metal": {
         "gold": "Gold",
         "bronze": "Bronze",
