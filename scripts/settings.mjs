@@ -378,6 +378,16 @@ export function registerSettings() {
     default: '',
   });
 
+  // Internal: the matched system's rules glossary, trimmed (_rule-cards.mjs).
+  // World-scoped so players, who hold no API key, get Rules at hand too; the
+  // glossary is published rules text with nothing secret in it.
+  game.settings.register(MODULE_ID, 'rulesGlossary', {
+    scope: 'world',
+    config: false,
+    type: Array,
+    default: [],
+  });
+
   // Internal: fingerprint of Chronicle's category and folder layout the
   // journals were last placed for (_folder-tree.mjs).
   game.settings.register(MODULE_ID, 'folderLayout', {

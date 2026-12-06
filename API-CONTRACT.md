@@ -231,6 +231,18 @@ older Chronicle has no route (404). Both leave creature sync off.
 
 Re-verify by: 2026-11-11 (Chronicle `internal/systems/manifest.go` `CreatureFieldsForAPI`, `internal/plugins/syncapi/api_handler.go` `GetCreatureFields`; keyxmakerx/Chronicle#1311)
 
+#### GET /systems/:systemId/rules-glossary
+
+The system's `data/rules-glossary.json` as the package ships it: an array of
+`{slug, name, summary, description, properties: {category}}`. `summary` is
+the rule's one line, `description` the whole rule. An empty array when the
+system ships none; 404 for an unknown system or a Chronicle older than the
+route. The module keeps only rule categories, clamps every text and stores
+it in world setting `rulesGlossary` for Rules at hand (`_rule-cards.mjs`
+`trimGlossary`).
+
+Re-verify by: 2027-01-06 (Chronicle `internal/plugins/syncapi/rules_glossary_api.go` `GetRulesGlossary`)
+
 #### GET /systems/:systemId/item-fields
 Returns item preset field definitions. Same shape as character-fields, plus
 `foundry_item_type` (Draw Steel: `"treasure"`), the Foundry item type a

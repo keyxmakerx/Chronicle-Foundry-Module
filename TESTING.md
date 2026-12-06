@@ -958,6 +958,14 @@ Needs Chronicle's Cut scenes add-on on with one saved scene (Chronicle → the c
 - [ ] Disconnect the player in Chronicle -> the frame shows "no longer accepts this connection" with a Connect button
 - [ ] The old "Chronicle Notes" journal folder, if the world had one, is moved into "Chronicle: removed" on the GM's world load and nothing in it is deleted
 
+## Rules at hand (Draw Steel)
+
+- [ ] Connect as the GM, then open a Draw Steel monster's sheet (a Human Brawler from the monster compendium) -> a book icon sits in the sheet's header, before the close button
+- [ ] Press it -> a drawer opens along the sheet's right edge: "Rules at hand · Human Brawler", then M < 2, Grabbed, Escape Grab, 1 Malice and Concealment, one line each. Broken: no icon, an empty drawer, or Size and Speed listed
+- [ ] Press Grabbed -> the whole rule unfolds under its line; press again -> it folds. Escape closes the drawer and puts focus back on the icon
+- [ ] Log in as a player who owns a hero -> the same icon and drawer on the hero sheet, with no API key on that client
+- [ ] Light and dark interface -> the drawer follows the sheet's colours
+
 ## Import Wizard
 
 - [ ] Chronicle Sync → Settings → Connection -> **Setup Wizard** shows a six-step wizard inside the Chronicle Sync window (no second window): Connect, Scan, Types, Tags, Characters, Review; there are no maps or calendar steps. The Connect step fills in its checks (connection, page types, game system) on its own
