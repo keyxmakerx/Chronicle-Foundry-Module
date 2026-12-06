@@ -169,6 +169,16 @@ export async function seedCampaign(label = 'bench') {
     });
     if (r.status >= 300) throw new Error(`owner assign failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
   };
+  // Tie a page to a hero as their companion; Chronicle then gives it the
+  // hero's owner, as the "Give to a hero as a pet" panel does.
+  const tieCompanion = async (entityId, heroId) => {
+    const r = await fetch(`${CHRONICLE_URL}/campaigns/${campaignId}/entities/${entityId}/companion-of`, {
+      method: 'PUT', redirect: 'manual',
+      headers: { cookie: web.cookie(), 'content-type': 'application/json', 'x-csrf-token': web.csrf() },
+      body: JSON.stringify({ hero_id: heroId }),
+    });
+    if (r.status >= 300) throw new Error(`companion tie failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+  };
   // Sidebar folders are web routes too: make one in a category, nest it
   // under another, and file a page into it.
   const createFolder = async (name, entityTypeId, parentId = null) => {
@@ -285,7 +295,7 @@ export async function seedCampaign(label = 'bench') {
     if (r.status >= 300) throw new Error(`notifications failed: HTTP ${r.status}`);
     return r.json();
   };
-  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, createFolder, fileInFolder, declareFields, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
+  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, tieCompanion, createFolder, fileInFolder, declareFields, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
 }
 
 /** A REST client scoped to one campaign, for scenario setup and assertions. */

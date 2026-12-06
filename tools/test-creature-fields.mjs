@@ -170,6 +170,18 @@ test('sending back is off unless the director turned it on', async (t) => {
   for (const [name, state, want] of cases) await t.test(name, () => assert.equal(sendBackOn(state), want));
 });
 
+test("a player's companion sends back unless the director turned it off", async (t) => {
+  const cases = [
+    ['no state', null, true],
+    ['gm on', { gm: { sendBack: true } }, true],
+    ['gm off', { gm: { sendBack: false } }, false],
+    ['public half says off', { public: { sendBack: false } }, true],
+  ];
+  for (const [name, state, want] of cases) {
+    await t.test(name, () => assert.equal(sendBackOn(state, { companion: true }), want));
+  }
+});
+
 // The D&D monster preset's conversions (Chronicle-DnD-5.5e manifest).
 const DND = {
   'DND5E.creatureTypes': { humanoid: { label: 'Humanoid' }, fiend: { label: 'Fiend' } },

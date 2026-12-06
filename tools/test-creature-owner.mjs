@@ -144,3 +144,74 @@ test('an untied page is dropped from connect, so its old player is not handed it
   await s.reconcileOwnership();
   assert.deepEqual(grants(a), [{ uA: 3 }], 'only the grant from when it was tied');
 });
+
+test("a player's companion sends Foundry changes back with no state set; the director's off still wins", async () => {
+  const s = setup();
+  s._defs = { fields: [], system_id: 'drawsteel' };
+  const states = { e1: null, e2: { gm: { sendBack: false } }, e3: null };
+  s._api = { get: async (path) => {
+    const id = path.split('/')[2];
+    if (states[id] === null) throw Object.assign(new Error('none'), { status: 404 });
+    return states[id];
+  } };
+  s._owners.set('e1', 'cA');
+  s._owners.set('e2', 'cA');
+  assert.equal(await s._sendBackAllowed('e1'), true, 'companion, nothing set');
+  assert.equal(await s._sendBackAllowed('e2'), false, 'companion, director said off');
+  assert.equal(await s._sendBackAllowed('e3'), false, 'no owner: still off by default');
+  s._owners.delete('e1');
+  assert.equal(await s._sendBackAllowed('e1'), false, 'untied: the cached state is read again for the new answer');
+});
+
+function fakeCombat(rows) {
+  const made = [];
+  const moved = [];
+  const groups = [];
+  const combatants = rows.map((r) => ({ id: r.id, actorId: r.actor.id, actor: r.actor, name: r.actor.name, group: null }));
+  combatants.get = (id) => combatants.find((c) => c.id === id);
+  return {
+    id: 'cb1', made, moved, groups, combatants,
+    createEmbeddedDocuments: async (kind, data, opts) => {
+      made.push([kind, data, opts]);
+      const g = { id: `g${groups.length + 1}`, type: data[0].type };
+      groups.push(g);
+      return [g];
+    },
+    updateEmbeddedDocuments: async (kind, data, opts) => {
+      moved.push([kind, data, opts]);
+      for (const u of data) combatants.get(u._id).group = groups.find((g) => g.id === u.group);
+    },
+  };
+}
+
+test("a companion and its hero share one initiative group the player can act on", async () => {
+  const s = setup();
+  const hero = { id: 'ana', name: 'Ana', img: 'ana.webp', getFlag: () => undefined };
+  const wolf = { id: 'wolf', name: 'Wolf', getFlag: (_s, k) => (k === CREATURE_FLAG ? 'e1' : undefined) };
+  globalThis.game.actors = Object.assign([hero, wolf], { get: (id) => [hero, wolf].find((a) => a.id === id) });
+  globalThis.game.users.get('uA').character = hero;
+  globalThis.game.i18n = { format: (k, d) => `${d.hero} and ${d.pets}`, localize: (k) => k };
+  s._owners.set('e1', 'cA');
+  const combat = fakeCombat([{ id: 'c1', actor: hero }, { id: 'c2', actor: wolf }]);
+  await s._groupCompanions(combat);
+  assert.equal(combat.made.length, 1);
+  const [kind, [data], opts] = combat.made[0];
+  assert.equal(kind, 'CombatantGroup');
+  assert.deepEqual(data, { type: 'base', name: 'Ana and Wolf', img: 'ana.webp', ownership: { uA: 3 } });
+  assert.deepEqual(opts, WRITE);
+  assert.deepEqual(combat.moved[0][1], [{ _id: 'c1', group: 'g1' }, { _id: 'c2', group: 'g1' }]);
+  await s._groupCompanions(combat);
+  assert.equal(combat.made.length, 1, 'already grouped: nothing more');
+  delete globalThis.game.users.get('uA').character;
+});
+
+test('a creature no player owns is never grouped', async () => {
+  const s = setup();
+  const hero = { id: 'ana', name: 'Ana', getFlag: () => undefined };
+  const wolf = { id: 'wolf', name: 'Wolf', getFlag: (_s, k) => (k === CREATURE_FLAG ? 'e1' : undefined) };
+  globalThis.game.users.get('uA').character = hero;
+  const combat = fakeCombat([{ id: 'c1', actor: hero }, { id: 'c2', actor: wolf }]);
+  await s._groupCompanions(combat);
+  assert.deepEqual(combat.made, []);
+  delete globalThis.game.users.get('uA').character;
+});

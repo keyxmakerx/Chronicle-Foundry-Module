@@ -213,13 +213,17 @@ export function creaturePull(actor, fields, pullKeys) {
 }
 
 /**
- * Whether the director let Foundry send this creature's Stamina and
- * conditions back: the page's `foundry` system state, GM half.
+ * Whether Foundry sends this creature's Stamina and conditions back: the
+ * page's `foundry` system state, GM half. A player's companion sends back
+ * unless the director turned it off, so the player's changes in Foundry
+ * reach the page they play from, as a hero's do.
  * @param {object|null} state - The system-state response, or null.
+ * @param {{companion?: boolean}} [opts] - companion: a player owns the page.
  * @returns {boolean}
  */
-export function sendBackOn(state) {
-  return state?.gm?.sendBack === true;
+export function sendBackOn(state, { companion = false } = {}) {
+  const set = state?.gm?.sendBack;
+  return set === true || (companion && set !== false);
 }
 
 /**

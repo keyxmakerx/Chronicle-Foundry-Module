@@ -537,7 +537,8 @@
       "ResyncFailed": "Chronicle: Sync again failed: {message}"
     },
     "Creatures": {
-      "Folder": "Chronicle: Creatures"
+      "Folder": "Chronicle: Creatures",
+      "TurnGroup": "{hero} and {pets}"
     },
     "Actors": {
       "HeroesFolder": "Chronicle: Heroes",

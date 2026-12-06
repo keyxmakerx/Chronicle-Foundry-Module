@@ -4,8 +4,8 @@
  * bench stand-in in world.mjs). A page reaches Foundry when it is used: a
  * fight places it or the DM presses "Add to Foundry". Chronicle owns the stat
  * block; Foundry owns only the pull fields, and sends them back only for a
- * page that allows it, which no bench page can (no system is enabled), so
- * here they never go.
+ * page that allows it, which no bench page can (no system is enabled), or
+ * for a player's companion, which sends back unless the director said no.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,6 +74,38 @@ test('a Foundry Stamina change stays in Foundry while the page does not allow se
   });
   assert.deepEqual(writes(reqs).map((r) => `${r.method} ${r.url}`), [], 'nothing sent back');
   assert.equal((await seed.chronicle.get(`/entities/${e.id}`)).fields_data?.hp, 15);
+}, { settings: ON }));
+
+test("a player's companion sends its Foundry Stamina back to its page, with no setting needed", () => scenario('fvtt-companion-edit', async ({ seed, world }) => {
+  await seed.enableClaiming();
+  world.game.users.set('benchPlayer00001', { id: 'benchPlayer00001', name: 'Bench Player', isGM: false, role: 1, flags: {} });
+  await openWorld(world, MODULES);
+  const list = await seed.chronicle.get('/members');
+  const member = (Array.isArray(list) ? list : list.data).find((m) => m.display_name === seed.displayName);
+  const memberId = String(member.user_id ?? member.id);
+  await world.game.settings.set('chronicle-sync', 'userMappings', JSON.stringify({ [memberId]: 'benchPlayer00001' }));
+
+  const types = await seed.chronicle.entityTypes();
+  const heroType = types.find((t) => t.slug === 'character' || /character/i.test(t.name));
+  const hero = await seed.chronicle.post('/entities', { name: 'Sela', entity_type_id: heroType.id, is_private: false });
+  await seed.assignOwner(hero.id, memberId);
+  const e = await chronicleCreature(seed, 'Ash the Wolf', { challenge_rating: '1', hp: 20 });
+  await seed.tieCompanion(e.id, hero.id);
+  await added(seed, world, e);
+  const actor = actorFor(world, e.id);
+  await waitFor(() => actor.ownership.benchPlayer00001 === 3, 10000, 'the player owns the companion');
+  await settle();
+
+  const reqs = await recordRequests(async () => {
+    await actor.update({ 'system.hp': 12, 'system.cr': '9' });
+    await settle();
+  });
+  const sent = writes(reqs).filter((r) => r.method === 'PUT' && r.url.endsWith(`/entities/${e.id}/fields`));
+  assert.equal(sent.length, 1, 'one send-back');
+  assert.deepEqual(JSON.parse(sent[0].body).fields_data, { hp: 12 }, 'only the pull field goes; the stat block stays Chronicle\'s');
+  const page = await seed.chronicle.get(`/entities/${e.id}`);
+  assert.equal(page.fields_data?.hp, 12);
+  assert.equal(page.fields_data?.challenge_rating, '1');
 }, { settings: ON }));
 
 test('creatures changed or removed while Foundry was closed catch up on open; actors are kept, and a second open writes nothing', () => scenario('chr-creature-offline', async ({ seed, world }) => {
