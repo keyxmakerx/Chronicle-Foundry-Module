@@ -17,6 +17,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 // --- Foundry global stubs (must exist before importing the modules) ---
 
@@ -209,6 +210,39 @@ test('rows: mapped member → matched badge + selected option', () => {
   assert.equal(rows[0].foundryUserName, 'Alice');
   const selected = rows[0].options.find((o) => o.selected);
   assert.equal(selected.id, 'fu-1');
+});
+
+test('rows: the role is a word, never the number Chronicle sends', () => {
+  const { rows } = buildMemberRows({
+    members: [
+      { user_id: 'cu-o', display_name: 'Echo', role: 3 },
+      { user_id: 'cu-s', display_name: 'Sam', role: 2 },
+      { user_id: 'cu-p', display_name: 'Pat', role: 1 },
+      { user_id: 'cu-n', display_name: 'Old', role: 'owner' },
+      { user_id: 'cu-x', display_name: 'Odd', role: 0 },
+      { user_id: 'cu-z', display_name: 'None' },
+      { user_id: 'cu-c', display_name: 'Proto', role: 'constructor' },
+    ],
+    mappings: {},
+    foundryUsers: fUsers,
+    keyOf: memberKey,
+  });
+  const labels = rows.map((r) => r.roleLabel);
+  assert.deepEqual(labels, [
+    'CHRONICLE.SettingsWindow.Role.Owner',
+    'CHRONICLE.SettingsWindow.Role.Scribe',
+    'CHRONICLE.SettingsWindow.Role.Player',
+    'CHRONICLE.SettingsWindow.Role.Owner',
+    '',
+    '',
+    '',
+  ]);
+  const lang = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8'));
+  for (const k of ['Owner', 'Scribe', 'Player']) {
+    assert.ok(lang.CHRONICLE.SettingsWindow.Role[k], `lang has Role.${k}`);
+  }
+  const tpl = readFileSync(new URL('../templates/chronicle-settings.hbs', import.meta.url), 'utf8');
+  assert.ok(!/\{\{role\}\}/.test(tpl), 'the settings window never prints the raw role');
 });
 
 test('rows: unmapped member → UNMATCHED + "Unmapped" option selected', () => {

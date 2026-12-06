@@ -2211,6 +2211,11 @@
       "MemberLinked": "Linked",
       "MemberOwnsCharacter": "Owns a character, not linked",
       "MemberFoundryUser": "Foundry player for {name}",
+      "Role": {
+        "Owner": "Owner",
+        "Scribe": "Scribe",
+        "Player": "Player"
+      },
       "NoMembers": "No members yet. Connect, then fetch members again.",
       "NewPageType": "New Foundry journals go to Chronicle as",
       "NewPageTypeHint": "The page type a journal made in Foundry becomes in Chronicle.",

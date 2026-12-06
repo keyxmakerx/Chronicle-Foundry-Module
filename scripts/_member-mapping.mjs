@@ -29,11 +29,34 @@ export function memberKey(member) {
   return id === null || id === undefined || id === '' ? null : String(id);
 }
 
+// Chronicle sends the campaign role as a number (1 player, 2 scribe, 3 owner);
+// older builds sent the name. Either way the row shows a word, never the raw value.
+const ROLE_LABELS = {
+  1: 'CHRONICLE.SettingsWindow.Role.Player',
+  2: 'CHRONICLE.SettingsWindow.Role.Scribe',
+  3: 'CHRONICLE.SettingsWindow.Role.Owner',
+  player: 'CHRONICLE.SettingsWindow.Role.Player',
+  scribe: 'CHRONICLE.SettingsWindow.Role.Scribe',
+  owner: 'CHRONICLE.SettingsWindow.Role.Owner',
+};
+
+/**
+ * Localization key for a member's role, or '' for a value Chronicle doesn't define.
+ *
+ * @param {number|string|undefined} role - `role` from `GET /members`.
+ * @returns {string}
+ */
+export function roleLabelKey(role) {
+  if (role === null || role === undefined) return '';
+  const k = String(role).trim().toLowerCase();
+  return Object.hasOwn(ROLE_LABELS, k) ? ROLE_LABELS[k] : '';
+}
+
 /**
  * @typedef {object} MemberRow
  * @property {string} key          - Chronicle user-id key (mapping table key).
  * @property {string} name         - Member display name.
- * @property {string} [role]       - Chronicle role label, if present.
+ * @property {string} roleLabel    - Localization key for the member's Chronicle role, or '' if unknown.
  * @property {string|null} foundryUserId - Currently mapped Foundry user id, or null.
  * @property {string|null} foundryUserName - Currently mapped Foundry user name, or null.
  * @property {boolean} matched     - True when mapped to a live Foundry user.
@@ -89,7 +112,7 @@ export function buildMemberRows({ members, mappings, foundryUsers, keyOf, claima
     rows.push({
       key,
       name: member.display_name || key,
-      role: member.role || '',
+      roleLabel: roleLabelKey(member.role),
       foundryUserId: mappedId,
       foundryUserName: mappedUser ? mappedUser.name : null,
       matched,
