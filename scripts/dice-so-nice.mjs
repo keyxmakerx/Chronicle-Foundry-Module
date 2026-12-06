@@ -17,7 +17,7 @@ import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { DSN_ID, OPTIONAL_API, REQUIRED_API, judgeDiceSoNice } from './_dice-so-nice-check.mjs';
 import {
-  MANIFEST_PATH, appearanceFor, syncAppearance, buildRegistrations, critRegistrations, critSfx, readLook,
+  MANIFEST_PATH, rollAppearance, syncAppearance, buildRegistrations, critRegistrations, critSfx, readLook,
   readManifest, syncRegistrations,
 } from './_rune-dice.mjs';
 
@@ -182,27 +182,16 @@ async function applySync() {
 }
 
 /**
- * The Dice So Nice look a relayed Chronicle roll carries: "Sync with
- * Chronicle", which every client with Dice So Nice registers from the same
- * world setting, so all viewers see the campaign's set and colour. Null when
- * it isn't registered here; the dice then keep each viewer's own look.
+ * The Dice So Nice look a relayed Chronicle roll carries: its roller's set
+ * and colour, which every client registers, or else "Sync with Chronicle",
+ * registered from the same world setting everywhere. It travels in the
+ * message, so all viewers see the dice Chronicle threw. Null when neither is
+ * registered here; the dice then keep each viewer's own look.
+ * @param {*} [rollerDice] - the roll payload's `rollerDice`
  */
-export function chronicleRollAppearance() {
-  if (!game.dice3d || !state.syncReady) return null;
-  return syncAppearance(state.syncSystem);
-}
-
-/**
- * The Dice So Nice look for one die, for a chat roll built from a Chronicle
- * roll. Null when Dice So Nice isn't running here or the set didn't register;
- * the die then keeps the viewer's own look.
- * TODO(#247): not called yet; the roll relay applies it once Chronicle's
- * roll carries each die's set and colour.
- * @param {{set?: string, colour?: string}} pick
- */
-export function diceAppearance(pick) {
+export function chronicleRollAppearance(rollerDice) {
   if (!game.dice3d) return null;
-  return appearanceFor(pick, state.registered);
+  return rollAppearance(rollerDice, state.registered, state.syncReady ? syncAppearance(state.syncSystem) : null);
 }
 
 /**

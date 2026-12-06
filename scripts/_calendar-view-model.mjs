@@ -411,7 +411,30 @@ export function skyMoons(moons) {
     base_design: str(m?.base_design, 60),
     tint: given(m?.tint),
     size: given(m?.size),
+    ...handSet(m),
   })).filter((m) => m.id !== null);
+}
+
+const HAND_STATES = new Set(['full', 'half', 'crescent', 'dark', 'vanished']);
+
+/**
+ * A moon the Director sets by hand has no cycle: the sky draws it from its
+ * marks, and leaves it out before the first mark players were shown. Without
+ * them the sky would draw it every night, so a moon not yet revealed would
+ * show. The players-audience read already holds only the shown marks.
+ */
+function handSet(m) {
+  if (m?.phase_mode !== 'manual') return {};
+  const marks = (Array.isArray(m.marks) ? m.marks : []).slice(0, 2000)
+    .map((k) => ({ year: given(k?.year), month: given(k?.month), day: given(k?.day), state: str(k?.state, 20) }))
+    .filter((k) => k.year !== null && k.month !== null && k.day !== null && HAND_STATES.has(k.state));
+  const names = {};
+  const own = m.state_names && typeof m.state_names === 'object' ? m.state_names : {};
+  for (const st of HAND_STATES) {
+    const w = str(own[st], 40);
+    if (w) names[st] = w;
+  }
+  return { phase_mode: 'manual', marks, state_names: names };
 }
 
 /** A number that was actually given: null, blanks and junk are null, never 0. */

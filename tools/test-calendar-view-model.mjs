@@ -218,6 +218,26 @@ test('the players\' sky gets the moons a players read sent, without hidden ones 
   assert.equal(s.skyMoons[1].color, null);
 });
 
+test('a moon set by hand reaches the players\' sky with its shown marks, so the sky can leave it out until revealed', () => {
+  const s = VM.buildPlayerSnapshot({
+    calendar: {
+      ...cal,
+      moons: [
+        { id: 4, name: 'Umbra', phase_mode: 'manual', cycle_days: 0, state_names: { full: 'Risen', dark: 7 },
+          marks: [{ year: 1, month: 1, day: 5, state: 'full', shown: true }, { year: 1, month: 1, day: 6, state: 'glowing' }, { year: null, month: 1, day: 1, state: 'dark' }] },
+        { id: 5, name: 'Quiet', phase_mode: 'manual' },
+      ],
+    },
+    dateInfo: { year: 1, month: 1, day: 1, audience: 'players' },
+    isPublic,
+  });
+  assert.deepEqual(s.skyMoons[0].marks, [{ year: 1, month: 1, day: 5, state: 'full' }], 'only well-formed marks, with no extra fields');
+  assert.equal(s.skyMoons[0].phase_mode, 'manual');
+  assert.deepEqual(s.skyMoons[0].state_names, { full: 'Risen' });
+  assert.deepEqual(s.skyMoons[1].marks, [], 'a hand-set moon with no marks stays hand-set, so the sky leaves it out');
+  assert.equal(s.skyMoons[1].phase_mode, 'manual');
+});
+
 test('an event keeps only its moon night for the sky', () => {
   assert.deepEqual(VM.skyNight('{"type":"blood","moons":[1,"2",null],"secret":"x"}'), { type: 'blood', moons: [1, 2] });
   assert.deepEqual(VM.skyNight({ type: 'eclipse', moons: [4] }), { type: 'eclipse', moons: [4] });

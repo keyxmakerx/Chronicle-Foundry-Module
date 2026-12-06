@@ -95,7 +95,7 @@ export const rollRelay = {
         fallbackAlias: game.i18n.localize('CHRONICLE.Rolls.FallbackName'),
         authorId: game.user.id,
         speaker: this._heroSpeaker(payload),
-        appearance: chronicleRollAppearance(),
+        appearance: chronicleRollAppearance(payload.rollerDice),
       });
       // The Roll class rebuilds each term from its saved results, so nothing is rolled again.
       data.rolls = data.rolls.map((r) => Roll.fromData(r));
