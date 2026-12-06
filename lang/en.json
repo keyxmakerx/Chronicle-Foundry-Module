@@ -536,7 +536,7 @@
       "BodyLevel": "Chronicle has this hero at level {level}. If the sheet ends up at a lower level, level it up there.",
       "Finish": "Finish in Foundry",
       "Later": "Later",
-      "SheetLine": "Chronicle picked {cls}, level {level}. The class is not on this sheet yet.",
+      "SheetLine": "Chronicle picked {cls}, level {level}. The class is not on this sheet yet, so it shows level 0 until you finish it.",
       "NoClass": "No {cls} class was found in this world or its compendiums. Add one, then drag it onto the sheet.",
       "DragIt": "Drag the {cls} class from the Items or Compendium tab onto the sheet.",
       "Failed": "Could not add {cls} to {actor}. Drag the class onto the sheet instead.",
