@@ -401,8 +401,10 @@ export function skyNight(payload) {
  * place and paint them, and drops lore links.
  */
 export function skyMoons(moons) {
-  // A hidden moon is left out here too, should an older Chronicle send one.
-  return (Array.isArray(moons) ? moons : []).filter((m) => m && !m.hidden_from_players).slice(0, 12).map((m) => ({
+  // A hidden moon is left out here too, should an older Chronicle send one;
+  // only a player's copy that Chronicle marked revealed_only gets through,
+  // and the sky draws it on its revealed days alone.
+  return (Array.isArray(moons) ? moons : []).filter((m) => m && (!m.hidden_from_players || m.revealed_only === true)).slice(0, 12).map((m) => ({
     id: given(m?.id),
     name: str(m?.name, 80) || '',
     cycle_days: num(m?.cycle_days) ?? 0,
@@ -412,6 +414,7 @@ export function skyMoons(moons) {
     tint: given(m?.tint),
     size: given(m?.size),
     ...handSet(m),
+    ...revealedOnly(m),
   })).filter((m) => m.id !== null);
 }
 
@@ -435,6 +438,27 @@ function handSet(m) {
     if (w) names[st] = w;
   }
   return { phase_mode: 'manual', marks, state_names: names };
+}
+
+/**
+ * A moon shown to players only on some days: the ranges they were shown, as
+ * whole-number dates. With none valid it still says revealed_only, so the sky
+ * leaves it out rather than drawing it every night.
+ */
+function revealedOnly(m) {
+  if (m?.revealed_only !== true) return {};
+  const date = (d) => {
+    const o = { year: given(d?.year), month: given(d?.month), day: given(d?.day) };
+    return Object.values(o).every(Number.isInteger) ? o : null;
+  };
+  const reveals = [];
+  for (const r of (Array.isArray(m.reveals) ? m.reveals : []).slice(0, 2000)) {
+    if (r?.kind !== 'days') continue;
+    const start = date(r.start);
+    const end = r.end ? date(r.end) : start;
+    if (start && end) reveals.push({ kind: 'days', start, end });
+  }
+  return { revealed_only: true, reveals };
 }
 
 /** A number that was actually given: null, blanks and junk are null, never 0. */
