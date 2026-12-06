@@ -218,3 +218,26 @@ test('a creature no player owns is never grouped', async () => {
   assert.deepEqual(combat.made, []);
   delete globalThis.game.users.get('uA').character;
 });
+
+test('two grouping runs in one fight never make two groups', async () => {
+  const s = setup();
+  s._defs = { fields: [] };
+  globalThis.game.system = { id: 'draw-steel' };
+  const hero = { id: 'ana', name: 'Ana', img: 'a.webp', getFlag: () => undefined };
+  const wolf = { id: 'wolf', name: 'Wolf', getFlag: (_s, k) => (k === CREATURE_FLAG ? 'e1' : undefined) };
+  globalThis.game.actors = Object.assign([hero, wolf], { get: (id) => [hero, wolf].find((a) => a.id === id) });
+  globalThis.game.users.get('uA').character = hero;
+  globalThis.game.i18n = { format: (k, d) => `${d.hero} and ${d.pets}`, localize: (k) => k };
+  s._owners.set('e1', 'cA');
+  const combat = fakeCombat([{ id: 'c1', actor: hero }, { id: 'c2', actor: wolf }]);
+  const slow = combat.createEmbeddedDocuments;
+  combat.createEmbeddedDocuments = async (...a) => { await new Promise((r) => setTimeout(r, 400)); return slow(...a); };
+  combat.groups = combat.groups;
+  const fire = () => s._handleCombatant({ parent: combat });
+  fire();
+  await new Promise((r) => setTimeout(r, 350));
+  fire();
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.equal(combat.made.length, 1, 'one group');
+  delete globalThis.game.users.get('uA').character;
+});

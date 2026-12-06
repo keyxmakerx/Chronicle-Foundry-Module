@@ -103,6 +103,9 @@ export class CreatureSync {
     this._turnTimers = new Map();
     /** Combatants this client already put on their hero's turn, so one the GM takes out stays out. */
     this._turnGrouped = new Set();
+    /** One grouping run per combat at a time, so two runs never make two groups. */
+    this._turnRuns = new Map();
+    this._onCombatEnd = (combat) => { for (const c of combat?.combatants ?? []) this._turnGrouped.delete(c.id); };
     this._hooked = false;
     this._pictures = null;
     this._formsCache = new Map();
@@ -166,6 +169,7 @@ export class CreatureSync {
       Hooks.on('createActiveEffect', this._onEffect);
       Hooks.on('deleteActiveEffect', this._onEffect);
       Hooks.on('createCombatant', this._onCombatant);
+      Hooks.on('deleteCombat', this._onCombatEnd);
     }
   }
 
@@ -189,12 +193,15 @@ export class CreatureSync {
       Hooks.off('createActiveEffect', this._onEffect);
       Hooks.off('deleteActiveEffect', this._onEffect);
       Hooks.off('createCombatant', this._onCombatant);
+      Hooks.off('deleteCombat', this._onCombatEnd);
       this._hooked = false;
     }
     for (const t of this._pullTimers.values()) clearTimeout(t);
     this._pullTimers.clear();
     for (const t of this._turnTimers.values()) clearTimeout(t);
     this._turnTimers.clear();
+    this._turnGrouped.clear();
+    this._turnRuns.clear();
     this._sendBack.clear();
     this._known.clear();
     this._inFlight.clear();
@@ -802,7 +809,9 @@ export class CreatureSync {
     clearTimeout(this._turnTimers.get(combat.id));
     this._turnTimers.set(combat.id, setTimeout(() => {
       this._turnTimers.delete(combat.id);
-      this._groupCompanions(combat);
+      const run = (this._turnRuns.get(combat.id) ?? Promise.resolve()).then(() => this._groupCompanions(combat));
+      this._turnRuns.set(combat.id, run);
+      run.finally(() => { if (this._turnRuns.get(combat.id) === run) this._turnRuns.delete(combat.id); });
     }, TURN_DELAY_MS));
   }
 
