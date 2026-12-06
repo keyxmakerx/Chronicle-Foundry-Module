@@ -238,6 +238,34 @@ test('a moon set by hand reaches the players\' sky with its shown marks, so the 
   assert.equal(s.skyMoons[1].phase_mode, 'manual');
 });
 
+test('a moon shown only on some days reaches the players\' sky with clean ranges, and stays revealed_only when it has none', () => {
+  const d = (day) => ({ year: 5, month: 1, day });
+  const s = VM.buildPlayerSnapshot({
+    calendar: {
+      ...cal,
+      moons: [
+        { id: 7, name: 'Umbra', hidden_from_players: true, revealed_only: true, cycle_days: 29,
+          reveals: [{ kind: 'days', start: d(3), end: d(4), event_id: 'x' }, { kind: 'days', start: d(9) }, { kind: 'event', event_id: 'e' },
+            { kind: 'days', start: { year: 5, month: 1, day: 'x' } }, { kind: 'days', start: d(1), end: { year: 5, month: 1.5, day: 2 } }, null] },
+        { id: 8, name: 'None', hidden_from_players: true, revealed_only: true, cycle_days: 29, reveals: 'junk' },
+        { id: 9, name: 'Owner copy', hidden_from_players: true, cycle_days: 29 },
+        { id: 10, name: 'Plain', cycle_days: 29 },
+      ],
+    },
+    dateInfo: { year: 5, month: 1, day: 10, audience: 'players' },
+    isPublic,
+  });
+  assert.deepEqual(s.skyMoons.map((m) => m.id), [7, 8, 10], 'a hidden moon is in only when marked revealed_only');
+  assert.equal(s.skyMoons[0].revealed_only, true);
+  assert.deepEqual(s.skyMoons[0].reveals, [
+    { kind: 'days', start: d(3), end: d(4) },
+    { kind: 'days', start: d(9), end: d(9) },
+  ]);
+  assert.equal(s.skyMoons[1].revealed_only, true);
+  assert.deepEqual(s.skyMoons[1].reveals, []);
+  assert.ok(!('revealed_only' in s.skyMoons[2]));
+});
+
 test('an event keeps only its moon night for the sky', () => {
   assert.deepEqual(VM.skyNight('{"type":"blood","moons":[1,"2",null],"secret":"x"}'), { type: 'blood', moons: [1, 2] });
   assert.deepEqual(VM.skyNight({ type: 'eclipse', moons: [4] }), { type: 'eclipse', moons: [4] });

@@ -16,6 +16,8 @@ export const HP_PATHS = Object.freeze(['system.attributes.hp.value', 'system.sta
 // Chronicle caps a fight's copies and clips names; these keep a body small.
 const MAX_ROWS = 100;
 const MAX_NAME = 200;
+// Chronicle ids are UUIDs; a longer one is not an encounter id.
+const MAX_ID = 36;
 // Creatures held for one encounter between combats.
 const MAX_HELD = 200;
 
@@ -145,14 +147,21 @@ export function promptRows(rows, summaries) {
 
 /**
  * Chronicle's fight body for the ticked rows, or null when none can drop.
- * `name` is the fight's name as the tray shows it.
+ * `name` is the fight's name as the tray shows it. `encounterId` names the
+ * one planned encounter the combat ran, so Chronicle drops nothing twice when
+ * the same fight was also ended on its Fight tab; it is left out for a combat
+ * with none or with several.
  */
-export function fightBody(name, rows, ticked) {
+export function fightBody(name, rows, ticked, encounterId = '') {
   const creatures = rows
     .filter((r) => r.pageId && ticked.has(r.key))
     .slice(0, MAX_ROWS)
     .map((r) => ({ pageId: r.pageId, name: r.name.slice(0, MAX_NAME), down: r.down, copies: Math.max(r.copies, r.down) }));
-  return creatures.length ? { name: str(name).slice(0, MAX_NAME), creatures } : null;
+  if (!creatures.length) return null;
+  const body = { name: str(name).slice(0, MAX_NAME), creatures };
+  const enc = str(encounterId);
+  if (enc && enc.length <= MAX_ID) body.encounterId = enc;
+  return body;
 }
 
 /**

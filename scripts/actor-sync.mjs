@@ -58,7 +58,7 @@ import { memberKey } from './_member-mapping.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { PictureStore, MAX_PICTURE_BYTES } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
-import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
+import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG, TOKEN_LOOK_FLAG, tokenLookOf, tokenLookChanged } from './_hero-pictures.mjs';
 import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
@@ -993,9 +993,36 @@ export class ActorSync {
     }
     try {
       await this._applyLayers(actor, Array.isArray(res?.layers) ? res.layers : [], this._heroLevel(actor, null));
-      return true;
     } catch (err) {
       console.error(`Chronicle: could not update the transformation effects on "${actor.name}"`, err);
+      return false;
+    }
+    return this._applyTokenLook(actor, entityId, tokenLookOf(res));
+  }
+
+  /**
+   * Keep the look Chronicle named for the hero's token and, when it changed,
+   * redraw the token from the page's pictures with it. The token's writes are
+   * marked as sync's own, so a look is never sent back as the hero's token.
+   * @returns {Promise<boolean>} false when the page or a write failed
+   * @private
+   */
+  async _applyTokenLook(actor, entityId, look) {
+    if (this._isLinkedNpc(actor)) return true;
+    const kept = actor.getFlag(FLAG_SCOPE, TOKEN_LOOK_FLAG) ?? null;
+    if (!tokenLookChanged(kept, look)) return true;
+    try {
+      const entity = await this._api.get(`/entities/${entityId}`);
+      if (!this._aimsAt(actor, entityId)) return true;
+      await this._setActorFlag(actor, TOKEN_LOOK_FLAG, look);
+      const changes = await this._picturePlan(entity, actor);
+      if (Object.keys(changes).length === 0) return true;
+      const wore = actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.tokenPath;
+      await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+      await repaintPlacedTokens(actor, wore, changes);
+      return true;
+    } catch (err) {
+      console.warn(`Chronicle: could not change the token of "${actor.name}" for its state`, err);
       return false;
     }
   }
@@ -1334,7 +1361,7 @@ export class ActorSync {
    */
   async _picturePlan(entity, actor) {
     try {
-      const choice = heroChoice(entity);
+      const choice = heroChoice(entity, actor?.getFlag(FLAG_SCOPE, TOKEN_LOOK_FLAG) ?? null);
       const ids = heroPictureIds(choice);
       const loops = heroLoopIds(choice);
       if (ids.length === 0 && loops.length === 0) return {};

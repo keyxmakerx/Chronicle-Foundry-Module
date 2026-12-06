@@ -7,6 +7,7 @@
  */
 
 import { noticeText } from './_escape-html.mjs';
+import { loadRulesGlossary } from './rule-cards.mjs';
 import { ChronicleAPI } from './api-client.mjs';
 import { buildMonsterBody } from './monster-report.mjs';
 import { changesMonsterList } from './_monster-report.mjs';
@@ -274,6 +275,8 @@ export class SyncManager {
 
     // Detect game system and match against Chronicle systems.
     await this._detectSystem();
+    // Rules at hand reads the system's glossary; it never holds up the connect.
+    loadRulesGlossary(this.api);
 
     // Detect enabled addons (player-character-claiming, etc.) so modules can
     // read isPcClaimingEnabled() during their init() call below.

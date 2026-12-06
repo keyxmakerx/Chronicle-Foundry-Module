@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openWorld, closeWorld, settle, recordRequests, waitFor, traffic, benchAdapter, benchHeroConfig } from './world.mjs';
 import { FLAG, writes, scenario } from './scenario.mjs';
+import { CHRONICLE_URL } from './chronicle.mjs';
 
 const ON = { syncCharacters: true };
 const MODULES = { modules: ['journals', 'actors'] };
@@ -1316,4 +1317,50 @@ test('a perk the GM removes from a hero linked before lists were written is not 
   } finally {
     delete globalThis.CONFIG;
   }
+}, { settings: ON }));
+
+// One picture uploaded as campaign media through the Sync API, as the module does.
+async function uploadPicture(seed, bytes, name) {
+  const fd = new FormData();
+  fd.append('file', new Blob([bytes], { type: 'image/png' }), name);
+  const r = await fetch(`${CHRONICLE_URL}/api/v1/campaigns/${seed.campaignId}/media`, { method: 'POST', headers: { authorization: `Bearer ${seed.moduleKey}` }, body: fd });
+  const body = await r.json();
+  assert.ok(r.ok && body.id, `upload failed: HTTP ${r.status}`);
+  return body.id;
+}
+
+test('a player\'s look for a state: the map token wears it while the layer is on, goes back when it comes off, and is never sent back as the hero\'s token', () => scenario('chr-token-state-look', async ({ seed, world }) => {
+  await seed.enableTransformations();
+  await seed.enableClaiming();
+  const player = await seed.addPlayer();
+  await openWorld(world, MODULES);
+  const e = await chronicleCharacter(seed, 'Tyne', 20);
+  await seed.declareFields(e.entity_type_id, [{ key: 'token_image', label: 'Token picture', type: 'string' }]);
+  const everyday = await uploadPicture(seed, PNGS[0], 'tyne.png');
+  const wolf = await uploadPicture(seed, PNGS[1], 'wolf.png');
+  // Looks are made on Chronicle's Hero stage, which saves through the page's
+  // own fields route; the Sync API takes only a category's declared fields.
+  const put = await seed.web.putJSON(`/campaigns/${seed.campaignId}/entities/${e.id}/fields`, { fields_patch: {
+    token_image: everyday,
+    token_looks: [{ state: 'name:wolf form', name: 'Wolf', token_image: wolf }],
+  } });
+  assert.ok(put.status < 300, `the looks were not saved: HTTP ${put.status} ${(await put.text()).slice(0, 200)}`);
+  await seed.assignOwner(e.id, player.userId);
+  await waitFor(() => actorFor(world, e.id)?.prototypeToken?.texture?.src?.includes(everyday), 15000, 'the everyday token on the actor');
+  await settle();
+  const actor = actorFor(world, e.id);
+
+  let layer;
+  const reqs = await recordRequests(async () => {
+    layer = await seed.putOnLayer(e.id, { name: 'Wolf Form', source: '', note: '', changes: [{ field: 'hp', op: 'add', value: 5 }] });
+    await waitFor(() => actor.prototypeToken.texture.src.includes(wolf), 15000, 'the look on the token');
+    await settle();
+  });
+  assert.deepEqual(writes(reqs).map((r) => `${r.method} ${r.url}`), [], 'the look is not sent back to Chronicle');
+  assert.equal((await seed.chronicle.get(`/entities/${e.id}`)).fields_data?.token_image, everyday, 'the hero\'s token in Chronicle is unchanged');
+
+  await seed.takeOffLayer(layer.id);
+  await waitFor(() => actor.prototypeToken.texture.src.includes(everyday), 15000, 'the everyday token back');
+  await settle();
+  await closeWorld(world);
 }, { settings: ON }));

@@ -2657,3 +2657,43 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 li:has(> [data-tool="chronicle-idle"]) {
   display: none !important;
 }
+
+/* Rules at hand (rule-cards.mjs): a drawer inside a Draw Steel sheet, along
+   its right edge under the header, listing the rules the sheet's abilities
+   use. Tool-window colours, so it follows the sheet's light or dark theme. */
+.cs-rah {
+  position: absolute;
+  top: var(--header-height, 36px);
+  right: 0;
+  bottom: 0;
+  width: min(300px, 85%);
+  z-index: 5;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 14px 14px;
+  background: var(--cs-surface);
+  color: var(--cs-text-2);
+  border-left: 1px solid var(--cs-line);
+  box-shadow: -8px 0 20px -12px rgb(0 0 0 / 0.35);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.cs-rah[hidden] { display: none; }
+.cs-rah-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.cs-rah-cap { flex: 1; margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--cs-text-muted); }
+.cs-rah-x { flex: none; width: auto; min-height: 0; padding: 2px 6px; background: none; border: 0; color: var(--cs-text-muted); }
+.cs-rah-x:hover { color: var(--cs-text); }
+.cs-rah-list { list-style: none; margin: 0; padding: 0; }
+.cs-rah-row { border-bottom: 1px solid var(--cs-line); }
+.cs-rah-row:last-child { border-bottom: 0; }
+.cs-rah .cs-rah-b { display: block; width: 100%; height: auto; min-height: 0; padding: 8px 0; text-align: left; background: none; border: 0; border-radius: 0; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
+.cs-rah .cs-rah-b:disabled { cursor: default; }
+.cs-rah .cs-rah-b:focus-visible, .cs-rah-x:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; box-shadow: none; }
+.cs-rah-t { display: flex; gap: 8px; align-items: baseline; }
+.cs-rah-t b { color: var(--cs-text); font-weight: 600; }
+.cs-rah-t small { margin-left: auto; font-size: 12px; color: var(--cs-text-muted); white-space: nowrap; }
+.cs-rah-l { display: block; margin-top: 2px; }
+.cs-rah-full { padding: 0 0 8px; }
+.cs-rah-full p { margin: 0 0 6px; }
+.cs-rah-hint { margin: 8px 0 0; font-size: 12px; color: var(--cs-text-muted); }
+.chronicle-rules-button.is-active { color: var(--cs-accent); }
