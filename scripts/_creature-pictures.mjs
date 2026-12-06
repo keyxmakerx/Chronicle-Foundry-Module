@@ -4,8 +4,9 @@
  * A creature page's art is its page picture (`image_path`) and its token the
  * `token_image` field; both are Chronicle media ids, copied into the world by
  * the picture store. The portrait prefers the art and the token prefers the
- * token, each falling back to the other, then to the module's generic monster
- * token. A picture is set only when Chronicle's choice changes, so a token the
+ * token, each falling back to the other, then to the page's stand-in (the
+ * picture of its first tag that has one, which Chronicle sends as
+ * `standin.image_path`), then to the module's generic monster token. A picture is set only when Chronicle's choice changes, so a token the
  * GM swapped in Foundry stays until the page's picture changes. An actor made
  * before pictures synced keeps any picture the GM gave it.
  *
@@ -37,6 +38,11 @@ export function mediaId(value) {
   return MEDIA_ID_RE.test(s) ? s.toLowerCase() : '';
 }
 
+/** The page's stand-in picture (its tag's), as a media id, or ''. */
+export function standInChoice(entity) {
+  return mediaId(entity?.standin?.image_path);
+}
+
 /** The moving token's media id when the page is set to Moving, else ''. */
 export function loopChoice(entity) {
   const f = entity?.fields_data;
@@ -53,9 +59,10 @@ export function pictureChoice(entity) {
   const token = mediaId(entity?.fields_data?.[TOKEN_FIELD]);
   const loop = loopChoice(entity);
   const framed = mediaId(entity?.fields_data?.[FRAMED_FIELD]);
+  const standIn = standInChoice(entity);
   return {
-    img: art || token || GENERIC,
-    token: token || art || GENERIC,
+    img: art || token || standIn || GENERIC,
+    token: token || art || standIn || GENERIC,
     ...(loop ? { loop } : {}),
     ...(framed ? { framed } : {}),
   };

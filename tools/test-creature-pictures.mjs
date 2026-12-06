@@ -28,6 +28,10 @@ test('the portrait prefers the art and the token the token, each falling back', 
   assert.deepEqual(pictureChoice({ image_path: A, fields_data: {} }), { img: A, token: A });
   assert.deepEqual(pictureChoice({ fields_data: { token_image: T } }), { img: T, token: T });
   assert.deepEqual(pictureChoice({ fields_data: {} }), { img: 'generic', token: 'generic' });
+  // A tag's stand-in fills in only where the page has no picture of its own.
+  assert.deepEqual(pictureChoice({ fields_data: {}, standin: { image_path: A } }), { img: A, token: A });
+  assert.deepEqual(pictureChoice({ image_path: T, fields_data: {}, standin: { image_path: A } }), { img: T, token: T });
+  assert.deepEqual(pictureChoice({ fields_data: {}, standin: { image_path: 'https://evil.example/x.png' } }), { img: 'generic', token: 'generic' });
   assert.deepEqual(pictureIds({ img: A, token: A }), [A]);
   assert.deepEqual(pictureIds({ img: 'generic', token: 'generic' }), []);
 });
