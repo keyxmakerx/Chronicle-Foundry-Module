@@ -13,6 +13,12 @@
  * copied loop as its token, and keeps the still when the loop could not be
  * copied. Going back to Still restores the still under the same hand-set rule.
  * The framed picture (`framed_image`) is copied for hover art.
+ *
+ * While a state the player has a look for is on, Chronicle names that look
+ * (`tokenLook` on the hero's layers answer, kept on the actor) and the token
+ * wears it as a still; when the state ends the token goes back. Chronicle
+ * works the look out only from states the player can see, so a hidden one
+ * never reaches the map.
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
@@ -23,6 +29,22 @@ import {
 /** Actor flag: what sync last applied, `{ img, token, imgPath, tokenPath }`. */
 export const HERO_PICTURES_FLAG = 'heroPictures';
 
+/** Actor flag: the look the token follows now, `{ state, name, tokenImage }`, or absent. */
+export const TOKEN_LOOK_FLAG = 'tokenLook';
+
+/** The look Chronicle named, kept to the fields the flag holds, or null. */
+export function tokenLookOf(answer) {
+  const l = answer?.tokenLook;
+  const id = mediaId(l?.tokenImage);
+  if (!id) return null;
+  return { state: String(l.state ?? ''), name: String(l.name ?? ''), tokenImage: id };
+}
+
+/** Whether the kept look differs from the one Chronicle named. */
+export function tokenLookChanged(kept, next) {
+  return (kept?.tokenImage || '') !== (next?.tokenImage || '');
+}
+
 const ROLES = [
   ['img', 'img', 'imgPath'],
   ['token', 'prototypeToken.texture.src', 'tokenPath'],
@@ -30,12 +52,15 @@ const ROLES = [
 
 /**
  * Which media each role wants: an id, or '' when the page has no picture.
- * `loop` and `framed` are present only when the page has them.
+ * `loop` and `framed` are present only when the page has them. `look` is the
+ * kept look, whose picture the token wears instead while it is set.
  */
-export function heroChoice(entity) {
+export function heroChoice(entity, look = null) {
   const art = mediaId(entity?.image_path);
-  const token = mediaId(entity?.fields_data?.[TOKEN_FIELD]);
-  const loop = loopChoice(entity);
+  const lookId = mediaId(look?.tokenImage);
+  const token = lookId || mediaId(entity?.fields_data?.[TOKEN_FIELD]);
+  // A look is a still: the everyday moving token waits until it ends.
+  const loop = lookId ? null : loopChoice(entity);
   const framed = mediaId(entity?.fields_data?.[FRAMED_FIELD]);
   return { img: art || token, token: token || art, ...(loop ? { loop } : {}), ...(framed ? { framed } : {}) };
 }
