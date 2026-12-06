@@ -7,9 +7,9 @@
  * So the Director's drop of a monster (from a compendium or the world) on any
  * Draw Steel NPC sheet copies its numbers, abilities and features onto the
  * NPC, which stays itself: name, pictures, notes, negotiation and Chronicle
- * link are untouched. An NPC that already fights with something is replaced
- * only on a yes, and a creature page's actor is refused, since Chronicle owns
- * its numbers. Director only. What is copied is decided in
+ * link are untouched. An NPC fights with one stat block: one that already has
+ * numbers, abilities or features loses them, and only on a yes. A creature
+ * page's actor is refused, since Chronicle owns its numbers. Director only. What is copied is decided in
  * `_npc-stat-block.mjs`.
  */
 
@@ -35,11 +35,16 @@ function npcType() {
   return npcActorTypeFor(game?.system?.id, game?.documentTypes?.Actor);
 }
 
+/** An actor's items of one type. */
+function count(actor, type) {
+  return actor?.itemTypes?.[type]?.length ?? 0;
+}
+
 /** Whether an actor has numbers or abilities to fight with. */
 function fights(actor) {
   return hasStatBlock({
     staminaMax: actor?.system?._source?.stamina?.max ?? actor?.system?.stamina?.max,
-    abilityCount: actor?.itemTypes?.ability?.length ?? 0,
+    abilityCount: count(actor, 'ability'),
   });
 }
 
@@ -55,8 +60,9 @@ function quiet(extra = {}) {
 }
 
 /**
- * Copy `source`'s stat block onto `target`. Items an earlier drop brought go
- * first, then the numbers are written whole, then the monster's items come.
+ * Copy `source`'s stat block onto `target`. The numbers are written first
+ * and whole, so a write Foundry refuses leaves the NPC as it was; then the
+ * abilities and features it had go and the monster's come.
  * @param {Actor} target
  * @param {Actor} source
  */
@@ -66,11 +72,10 @@ export async function applyStatBlock(target, source) {
   const items = target.items?.contents ?? Array.from(target.items ?? []);
   const plan = statBlockItems({
     sourceItems: plain.items,
-    targetItems: items.map((i) => ({ id: i.id, fromStatBlock: !!i.getFlag?.(FLAG_SCOPE, STAT_BLOCK_ITEM_FLAG) })),
+    targetItems: items.map((i) => ({ id: i.id, type: i.type, fromStatBlock: !!i.getFlag?.(FLAG_SCOPE, STAT_BLOCK_ITEM_FLAG) })),
     scope: FLAG_SCOPE,
     newId: () => foundry.utils.randomID(),
   });
-  if (plan.removeIds.length) await target.deleteEmbeddedDocuments('Item', plan.removeIds, quiet());
   const update = {
     ...systemUpdate(statBlockSystem(plain.system, own)),
     [`flags.${FLAG_SCOPE}.${STAT_BLOCK_FROM_FLAG}`]: { uuid: source.uuid, name: source.name },
@@ -82,6 +87,7 @@ export async function applyStatBlock(target, source) {
     update['prototypeToken.height'] = size.height;
   }
   await target.update(update, quiet({ diff: false }));
+  if (plan.removeIds.length) await target.deleteEmbeddedDocuments('Item', plan.removeIds, quiet());
   if (plan.add.length) await target.createEmbeddedDocuments('Item', plan.add, quiet({ keepId: true }));
 }
 
@@ -102,7 +108,7 @@ export async function takeStatBlock(target, data) {
       target: {
         uuid: target.uuid,
         creaturePage: !!target.getFlag?.(FLAG_SCOPE, CREATURE_FLAG),
-        hasStatBlock: fights(target),
+        hasStatBlock: fights(target) || count(target, 'feature') > 0,
       },
     });
     const names = { npc: noticeText(target.name), monster: noticeText(source?.name ?? '') };
@@ -125,6 +131,19 @@ export async function takeStatBlock(target, data) {
   }
 }
 
+/**
+ * The type of a dragged actor, read without waiting: a world actor, or a
+ * compendium's index entry. Null when it cannot be read that way.
+ */
+function draggedType(data) {
+  if (typeof data?.uuid !== 'string') return null;
+  try {
+    return globalThis.fromUuidSync?.(data.uuid)?.type ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether the Director's drop on this actor's sheet is a monster for an NPC. */
 export function isStatBlockDrop(actor, data) {
   return claimsDrop({
@@ -132,12 +151,14 @@ export function isStatBlockDrop(actor, data) {
     npcType: npcType(),
     targetType: actor?.type,
     dataType: data?.type,
+    sourceType: data?.type === 'Actor' ? draggedType(data) : null,
   });
 }
 
 /**
- * Take the drop on every NPC sheet that announces it, Draw Steel's own
- * included. Returning false stops the sheet's handling of that drop only.
+ * Take the drop on every NPC sheet, Draw Steel's own included: its sheets
+ * announce a drop before handling it and do nothing with an actor. Returning
+ * false stops the sheet's handling of that drop only.
  */
 export function registerNpcStatBlockDrop() {
   globalThis.Hooks?.on?.('dropActorSheetData', (actor, _sheet, data) => {

@@ -40,13 +40,15 @@ const gannet = {
 };
 
 test('claimsDrop', () => {
-  const yes = { isGM: true, npcType: 'npc', targetType: 'npc', dataType: 'Actor' };
+  const yes = { isGM: true, npcType: 'npc', targetType: 'npc', dataType: 'Actor', sourceType: 'npc' };
   const cases = [
-    ['the Director drops an actor on an NPC', yes, true],
+    ['the Director drops a monster on an NPC', yes, true],
     ['a player', { ...yes, isGM: false }, false],
     ['a system with no NPC type', { ...yes, npcType: null }, false],
     ['a hero sheet', { ...yes, targetType: 'hero' }, false],
-    ['an item', { ...yes, dataType: 'Item' }, false],
+    ['an item', { ...yes, dataType: 'Item', sourceType: null }, false],
+    ['a hero dropped: left to the sheet and other modules', { ...yes, sourceType: 'hero' }, false],
+    ['an actor whose type cannot be read at once', { ...yes, sourceType: null }, false],
     ['nothing', undefined, false],
   ];
   for (const [name, input, want] of cases) assert.equal(claimsDrop(input), want, name);
@@ -98,30 +100,24 @@ test('statBlockItems', () => {
   const newId = () => `new${++n}`;
   const sourceItems = [
     { _id: 'a1', name: 'Haymaker', type: 'ability', folder: 'f1', flags: { 'draw-steel': { x: 1 } } },
-    { _id: 'a2', name: 'Shoot the Hostage', type: 'ability' },
+    { _id: 'a2', name: 'Shoot the Hostage', type: 'feature' },
+    { _id: 'a3', name: 'Grab', type: 'ability' },
     { name: 'No id', type: 'feature' },
     null,
   ];
   const targetItems = [
-    { id: 'a2', fromStatBlock: false },
-    { id: 'old', fromStatBlock: true },
+    { id: 'a1', type: 'ability', fromStatBlock: false },
+    { id: 'tr', type: 'feature', fromStatBlock: false },
+    { id: 'a3', type: 'treasure', fromStatBlock: false },
+    { id: 'old', type: 'treasure', fromStatBlock: true },
   ];
   const plan = statBlockItems({ sourceItems, targetItems, scope: SCOPE, newId });
-  assert.deepEqual(plan.removeIds, ['old'], 'only what an earlier drop brought is removed');
-  assert.deepEqual(plan.add.map((i) => i._id), ['a1', 'new1', 'new2'], 'an id is kept unless a staying item has it');
+  assert.deepEqual(plan.removeIds, ['a1', 'tr', 'old'], 'every ability and feature goes, and what an earlier drop brought');
+  assert.deepEqual(plan.add.map((i) => i._id), ['a1', 'a2', 'new1', 'new2'], 'an id is kept unless a staying item has it');
   assert.equal(plan.add.every((i) => i.flags[SCOPE][STAT_BLOCK_ITEM_FLAG] === true), true);
   assert.deepEqual(plan.add[0].flags['draw-steel'], { x: 1 }, 'other flags stay');
   assert.equal('folder' in plan.add[0], false);
   assert.equal(sourceItems[0].flags[SCOPE], undefined, 'the monster\'s items are not changed');
-
-  const again = statBlockItems({
-    sourceItems: [{ _id: 'a1', name: 'Haymaker', type: 'ability' }],
-    targetItems: [{ id: 'a1', fromStatBlock: true }],
-    scope: SCOPE,
-    newId,
-  });
-  assert.deepEqual(again.removeIds, ['a1']);
-  assert.deepEqual(again.add.map((i) => i._id), ['a1'], 'the same monster dropped again keeps its ids');
   assert.deepEqual(statBlockItems({ scope: SCOPE, newId }), { removeIds: [], add: [] });
 });
 
@@ -145,7 +141,10 @@ class Actor {
     this.items = { contents: items.map((d) => new Item(d)) };
     this.calls = [];
   }
-  get itemTypes() { return { ability: this.items.contents.filter((i) => i.type === 'ability') }; }
+  get itemTypes() {
+    const of = (type) => this.items.contents.filter((i) => i.type === type);
+    return { ability: of('ability'), feature: of('feature') };
+  }
   getFlag(scope, key) { return this.flags?.[scope]?.[key]; }
   toObject() {
     return {
@@ -178,6 +177,7 @@ function world({ isGM = true, actors = {}, confirm = true } = {}) {
     info: (m) => notices.push(['info', m]), warn: (m) => notices.push(['warn', m]), error: (m) => notices.push(['error', m]),
   } };
   globalThis.fromUuid = async (uuid) => actors[uuid] ?? null;
+  globalThis.fromUuidSync = (uuid) => (actors[uuid] ? { type: actors[uuid].type } : null);
   let n = 0;
   globalThis.foundry = {
     utils: { randomID: () => `rnd${++n}` },
@@ -197,15 +197,23 @@ const gannetActor = (over = {}) => new Actor({
   uuid: 'Actor.gannet', name: 'Gannet Holl', system: gannet, flags: { [SCOPE]: { entityId: 'page-1' } }, ...over,
 });
 
-test('isStatBlockDrop reads this world', () => {
-  world();
-  assert.equal(isStatBlockDrop({ type: 'npc' }, { type: 'Actor' }), true);
-  assert.equal(isStatBlockDrop({ type: 'hero' }, { type: 'Actor' }), false);
-  world({ isGM: false });
+test('isStatBlockDrop reads this world and the dragged actor', () => {
+  const actors = { 'Compendium.m.Actor.b': { type: 'npc' }, 'Actor.hero': { type: 'hero' } };
+  const monster = { type: 'Actor', uuid: 'Compendium.m.Actor.b' };
+  world({ actors });
+  assert.equal(isStatBlockDrop({ type: 'npc' }, monster), true);
+  assert.equal(isStatBlockDrop({ type: 'hero' }, monster), false);
+  assert.equal(isStatBlockDrop({ type: 'npc' }, { type: 'Actor', uuid: 'Actor.hero' }), false, 'a hero is not claimed');
+  assert.equal(isStatBlockDrop({ type: 'npc' }, { type: 'Actor', uuid: 'Actor.gone' }), false, 'nor an actor that is not found');
   assert.equal(isStatBlockDrop({ type: 'npc' }, { type: 'Actor' }), false);
-  world();
+  assert.equal(isStatBlockDrop({ type: 'npc' }, { type: 'Item', uuid: 'Compendium.m.Actor.b' }), false);
+  globalThis.fromUuidSync = () => { throw new Error('not indexed'); };
+  assert.equal(isStatBlockDrop({ type: 'npc' }, monster), false, 'a lookup that throws claims nothing');
+  world({ isGM: false, actors });
+  assert.equal(isStatBlockDrop({ type: 'npc' }, monster), false);
+  world({ actors });
   globalThis.game.system.id = 'dnd5e';
-  assert.equal(isStatBlockDrop({ type: 'npc' }, { type: 'Actor' }), false, 'only where NPCs are their own type');
+  assert.equal(isStatBlockDrop({ type: 'npc' }, monster), false, 'only where NPCs are their own type');
 });
 
 test('a monster dropped on an NPC with no stat block is copied without a question', async () => {
@@ -231,13 +239,15 @@ test('a monster dropped on an NPC with no stat block is copied without a questio
   assert.deepEqual(notices.map((x) => x[0]), ['info']);
 });
 
-test('an NPC that already fights is replaced only on a yes', async () => {
+test('an NPC that already fights is replaced whole, and only on a yes', async () => {
   const source = brawlerActor();
   const fighting = () => gannetActor({
     system: { ...gannet, stamina: { value: 10, max: 10, temporary: 0 } },
     items: [
       { _id: 'own', name: 'Yard Trick', type: 'ability' },
+      { _id: 'gob', name: 'Goblin Stab', type: 'ability', _stats: { compendiumSource: 'Compendium.m.Item.gob' } },
       { _id: 'old', name: 'Old Strike', type: 'ability', flags: { [SCOPE]: { [STAT_BLOCK_ITEM_FLAG]: true } } },
+      { _id: 'key', name: 'Yard Key', type: 'treasure' },
     ],
   });
 
@@ -250,9 +260,38 @@ test('an NPC that already fights is replaced only on a yes', async () => {
   target = fighting();
   notices = world({ actors: { [source.uuid]: source }, confirm: true });
   await takeStatBlock(target, { type: 'Actor', uuid: source.uuid });
-  assert.deepEqual(target.calls.map((c) => c[0]), ['delete', 'update', 'create']);
-  assert.deepEqual(target.calls[0][1], ['old'], 'the Director\'s own ability stays');
-  assert.deepEqual(target.items.contents.map((i) => i.name).sort(), ['Haymaker', 'Shoot the Hostage', 'Yard Trick']);
+  assert.deepEqual(target.calls.map((c) => c[0]), ['update', 'delete', 'create'], 'the numbers are written first');
+  assert.deepEqual(target.calls[1][1], ['own', 'gob', 'old']);
+  assert.deepEqual(target.items.contents.map((i) => i.name).sort(), ['Haymaker', 'Shoot the Hostage', 'Yard Key'],
+    'one stat block: no ability of the old one is left, and what is not a stat block stays');
+});
+
+test('an NPC with only a feature is asked about too', async () => {
+  const source = brawlerActor();
+  const target = gannetActor({ items: [{ _id: 'tr', name: 'Broken Nose', type: 'feature' }] });
+  world({ actors: { [source.uuid]: source }, confirm: false });
+  await takeStatBlock(target, { type: 'Actor', uuid: source.uuid });
+  assert.deepEqual(target.calls, []);
+});
+
+test('the same monster dropped again leaves one copy of each ability, ids kept', async () => {
+  const source = brawlerActor();
+  const target = gannetActor();
+  world({ actors: { [source.uuid]: source } });
+  await takeStatBlock(target, { type: 'Actor', uuid: source.uuid });
+  await takeStatBlock(target, { type: 'Actor', uuid: source.uuid });
+  assert.deepEqual(target.items.contents.map((i) => i.id).sort(), ['a1', 'f1']);
+});
+
+test('a token\'s own actor dropped on by its base actor is not doubled', async () => {
+  const base = brawlerActor();
+  const token = new Actor({
+    uuid: 'Scene.s.Token.t.Actor.brawler', name: 'Gannet Holl', system: brawler, isToken: true,
+    items: base.toObject().items,
+  });
+  world({ actors: { [base.uuid]: base } });
+  await takeStatBlock(token, { type: 'Actor', uuid: base.uuid });
+  assert.deepEqual(token.items.contents.map((i) => i.id).sort(), ['a1', 'f1']);
 });
 
 test('drops that are refused say why and change nothing', async () => {
@@ -261,7 +300,7 @@ test('drops that are refused say why and change nothing', async () => {
   const empty = new Actor({ uuid: 'Actor.empty', name: 'Nobody', system: gannet });
   const actors = { [source.uuid]: source, [hero.uuid]: hero, [empty.uuid]: empty };
   const cases = [
-    ['a hero', gannetActor(), hero.uuid, 'NotMonster'],
+    ['a hero that reached the copy', gannetActor(), hero.uuid, 'NotMonster'],
     ['a drop that does not resolve', gannetActor(), 'Actor.gone', 'NotMonster'],
     ['a monster with no numbers', gannetActor(), empty.uuid, 'Empty'],
     ['a creature page\'s actor', gannetActor({ flags: { [SCOPE]: { creatureEntityId: 'page-2' } } }), source.uuid, 'CreaturePage'],
@@ -280,9 +319,9 @@ test('drops that are refused say why and change nothing', async () => {
   assert.deepEqual([self.calls, notices], [[], []], 'dropped on itself: nothing, quietly');
 });
 
-test('a failed write is one notice, never a throw', async () => {
+test('a refused write of the numbers leaves the NPC\'s abilities alone', async () => {
   const source = brawlerActor();
-  const target = gannetActor();
+  const target = gannetActor({ items: [{ _id: 'own', name: 'Yard Trick', type: 'ability' }] });
   target.update = async () => { throw new Error('no'); };
   const notices = world({ actors: { [source.uuid]: source } });
   const error = console.error;
@@ -292,7 +331,9 @@ test('a failed write is one notice, never a throw', async () => {
   } finally {
     console.error = error;
   }
-  assert.deepEqual(notices.map((x) => x[0]), ['error']);
+  assert.deepEqual(notices.map((x) => x[0]), ['error'], 'one notice, never a throw');
+  assert.deepEqual(target.calls, [], 'nothing was removed or added');
+  assert.deepEqual(target.items.contents.map((i) => i.name), ['Yard Trick']);
 });
 
 test('a token\'s own actor takes the stat block but no prototype token size', async () => {

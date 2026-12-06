@@ -1,3 +1,5 @@
+- [ ] Drop a different monster on that NPC -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers, abilities and features for the new monster's, with none of the first monster's left
+- [ ] Drop a monster on a creature page's actor -> refused with a notice and nothing changes. Drop a hero on the NPC, or drop a monster on it as a player who owns it -> nothing happens
 # Foundry VTT Sync Module - E2E Testing Checklist
 
 Live checklist for the sync module. Needs a running Chronicle and Foundry VTT

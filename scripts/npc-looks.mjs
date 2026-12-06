@@ -27,7 +27,6 @@ import { chroniclePageUrl, conditionList, drawSteelSupported, staminaView } from
 import { LINK_FLAG, TALK_FLAG, castAction } from './npc-presence.mjs';
 import { isTalkLive } from './_npc-presence.mjs';
 import { SHOWN_FLAG } from './_negotiation-mirror.mjs';
-import { isStatBlockDrop, takeStatBlock } from './npc-stat-block.mjs';
 import * as hallNpc from './_npc-look-hall.mjs';
 import * as glassNpc from './_npc-look-glass.mjs';
 import * as gildedNpc from './_npc-look-gilded.mjs';
@@ -565,18 +564,6 @@ export function makeChronicleNpcSheet(Base) {
       const message = await item.system.use({ event });
       if (message) await this.#setVillainUsed(combat, item.id, true);
       return message;
-    }
-
-    /**
-     * A monster the Director drops here gives this NPC its stat block. The
-     * drop hook answers first where the sheet announces drops; this is for a
-     * Draw Steel that does not.
-     * @override
-     */
-    async _onDropActor(event, actor) {
-      if (!isStatBlockDrop(this.document, { type: 'Actor' })) return (await super._onDropActor?.(event, actor)) ?? null;
-      await takeStatBlock(this.document, { uuid: actor?.uuid });
-      return null;
     }
 
     /** Pick the shape by hand, in Edit mode. Owners only. */

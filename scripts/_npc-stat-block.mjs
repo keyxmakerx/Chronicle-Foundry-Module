@@ -18,14 +18,19 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const hasAny = (v) => (Array.isArray(v) ? v.length > 0 : v instanceof Set ? v.size > 0 : false);
 
+/** The item types a stat block is made of; a replaced stat block loses these. */
+export const STAT_BLOCK_ITEM_TYPES = Object.freeze(['ability', 'feature']);
+
 /**
- * Whether a drop on a sheet is this feature's to answer. Decided without
- * waiting, since only an immediate answer stops the sheet's own handling.
- * @param {{isGM?: boolean, npcType?: string|null, targetType?: string, dataType?: string}} p
+ * Whether a drop on a sheet is this feature's to answer: the Director drops
+ * a monster on an NPC. Decided without waiting, since only an immediate
+ * answer stops the sheet's own handling, and only for a monster, so any
+ * other drop still reaches the sheet and other modules.
+ * @param {{isGM?: boolean, npcType?: string|null, targetType?: string, dataType?: string, sourceType?: string}} p
  * @returns {boolean}
  */
-export function claimsDrop({ isGM, npcType, targetType, dataType } = {}) {
-  return !!isGM && !!npcType && targetType === npcType && dataType === 'Actor';
+export function claimsDrop({ isGM, npcType, targetType, dataType, sourceType } = {}) {
+  return !!isGM && !!npcType && targetType === npcType && dataType === 'Actor' && sourceType === npcType;
 }
 
 /**
@@ -34,7 +39,8 @@ export function claimsDrop({ isGM, npcType, targetType, dataType } = {}) {
  * - `notMonster`: only the system's NPC type carries a stat block.
  * - `creaturePage`: a creature page's actor takes its numbers from Chronicle.
  * - `empty`: the dropped monster has no numbers to give.
- * - `ask`: the NPC already fights with something, so the Director confirms.
+ * - `ask`: the NPC already has numbers, abilities or features, which a new
+ *   stat block replaces, so the Director confirms.
  * - `apply`: nothing to lose.
  * @param {{npcType: string, source: {type?: string, uuid?: string, hasStatBlock?: boolean}|null,
  *   target: {uuid?: string, creaturePage?: boolean, hasStatBlock?: boolean}}} p
@@ -72,18 +78,20 @@ export function statBlockSystem(source, target) {
 }
 
 /**
- * The items a stat block brings and the ones it replaces. Only items an
- * earlier drop brought are removed, so anything the Director added by hand
- * stays. A monster's item keeps its id, which its own text may link to,
- * unless an item that stays already has it.
- * @param {{sourceItems: object[], targetItems: Array<{id: string, fromStatBlock?: boolean}>,
+ * The items a stat block brings and the ones it replaces. An NPC fights with
+ * one stat block, so every ability and feature it had goes, however it came,
+ * along with anything else an earlier drop brought; its other items stay. A
+ * monster's item keeps its id, which its own text may link to, unless an
+ * item that stays already has it.
+ * @param {{sourceItems: object[], targetItems: Array<{id: string, type?: string, fromStatBlock?: boolean}>,
  *   scope: string, newId: () => string}} p
  * @returns {{removeIds: string[], add: object[]}}
  */
 export function statBlockItems({ sourceItems, targetItems, scope, newId }) {
   const have = Array.isArray(targetItems) ? targetItems : [];
-  const removeIds = have.filter((i) => i?.fromStatBlock).map((i) => i.id);
-  const taken = new Set(have.filter((i) => !i?.fromStatBlock).map((i) => i.id));
+  const goes = (i) => !!i?.fromStatBlock || STAT_BLOCK_ITEM_TYPES.includes(i?.type);
+  const removeIds = have.filter(goes).map((i) => i.id);
+  const taken = new Set(have.filter((i) => !goes(i)).map((i) => i.id));
   const add = [];
   for (const raw of Array.isArray(sourceItems) ? sourceItems : []) {
     if (!isObject(raw)) continue;
