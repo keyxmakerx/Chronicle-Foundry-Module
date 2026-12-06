@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heroChoice, heroPictureIds, heroPicturePlan, HERO_PICTURES_FLAG } from '../scripts/_hero-pictures.mjs';
+import { heroChoice, heroPictureIds, heroPicturePlan, heroUpToDate, HERO_PICTURES_FLAG } from '../scripts/_hero-pictures.mjs';
 
 const A = '0f8b6c1e-2d3a-4b5c-8d9e-0a1b2c3d4e5f';
 const T = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
@@ -70,4 +70,37 @@ test('an empty choice does nothing, and a failed copy is left for next time', ()
   const ch = heroPicturePlan({ choice: { img: A, token: T }, local: new Map([[A, PA]]), applied: null, current: null });
   assert.equal(ch['prototypeToken.texture.src'], undefined);
   assert.deepEqual(ch[FLAG], { img: A, imgPath: PA });
+});
+
+test('a linked NPC takes the picture chosen in Chronicle over a hand-set one', () => {
+  const ch = heroPicturePlan({
+    choice: { img: A, token: T }, local, applied: null,
+    current: { img: 'worlds/w/mine.png', token: 'worlds/w/mine-token.png' }, chronicleLeads: true,
+  });
+  assert.equal(ch.img, PA);
+  assert.equal(ch['prototypeToken.texture.src'], PT);
+  assert.deepEqual(ch[FLAG], { img: A, token: T, imgPath: PA, tokenPath: PT });
+});
+
+test('a linked NPC whose picture was kept as hand-set before gets it on the next pull', () => {
+  // What the hand-set rule recorded: the choice seen, no path written.
+  const stuck = { img: A, token: T, imgPath: '', tokenPath: '' };
+  const current = { img: 'worlds/w/mine.png', token: 'worlds/w/mine-token.png' };
+  assert.equal(heroUpToDate(stuck, { img: A, token: T }), true, 'a hero stays as it was');
+  assert.equal(heroUpToDate(stuck, { img: A, token: T }, { chronicleLeads: true }), false);
+  assert.deepEqual(heroPicturePlan({ choice: { img: A, token: T }, local, applied: stuck, current }), {});
+  const ch = heroPicturePlan({ choice: { img: A, token: T }, local, applied: stuck, current, chronicleLeads: true });
+  assert.equal(ch.img, PA);
+  assert.equal(ch['prototypeToken.texture.src'], PT);
+});
+
+test('a linked NPC keeps a picture changed in Foundry until Chronicle changes its own', () => {
+  const applied = { img: A, token: A, imgPath: PA, tokenPath: PA };
+  assert.equal(heroUpToDate(applied, { img: A, token: A }, { chronicleLeads: true }), true);
+  const ch = heroPicturePlan({
+    choice: { img: T, token: A }, local, applied,
+    current: { img: 'worlds/w/mine.png', token: PA }, chronicleLeads: true,
+  });
+  assert.equal(ch.img, PT, 'the newer Chronicle choice wins');
+  assert.equal(ch['prototypeToken.texture.src'], undefined);
 });

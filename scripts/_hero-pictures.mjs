@@ -50,8 +50,13 @@ export function heroLoopIds(choice) {
   return choice.loop ? [choice.loop] : [];
 }
 
-/** Whether the actor already carries everything this choice asks for. */
-export function heroUpToDate(applied, choice) {
+/**
+ * Whether the actor already carries everything this choice asks for. With
+ * `chronicleLeads`, a role kept as hand-set (seen, but no path written) is
+ * not done yet.
+ */
+export function heroUpToDate(applied, choice, { chronicleLeads = false } = {}) {
+  if (chronicleLeads && ROLES.some(([role, , pathKey]) => choice[role] && !applied?.[pathKey])) return false;
   return !!applied && applied.img === choice.img && applied.token === choice.token
     && (applied.loop || '') === (choice.loop || '') && (applied.framed || '') === (choice.framed || '');
 }
@@ -61,8 +66,14 @@ export function heroUpToDate(applied, choice) {
  * whose copy failed is left alone and retried on the next pull. `applied` is
  * the actor's flag; `current` is its pictures now, `{ img, token }`, absent
  * for a new actor.
+ *
+ * `chronicleLeads` is for a linked NPC, whose pictures are never sent to
+ * Chronicle: there the hand-set rule would keep the two apart for good, so a
+ * picture chosen in Chronicle replaces Foundry's, and a role once kept as
+ * hand-set is applied. A picture changed in Foundry afterwards still stays
+ * until Chronicle's choice changes again (`heroUpToDate`).
  */
-export function heroPicturePlan({ choice, local, applied, current }) {
+export function heroPicturePlan({ choice, local, applied, current, chronicleLeads = false }) {
   const changes = {};
   const done = { ...(applied || {}) };
   const loopPath = choice.loop ? local?.get(choice.loop) || '' : '';
@@ -71,14 +82,14 @@ export function heroPicturePlan({ choice, local, applied, current }) {
     const onLoop = role === 'token' && !!loopPath;
     const key = onLoop ? choice.loop : want;
     const appliedKey = role === 'token' ? applied?.loop || applied?.[role] : applied?.[role];
-    if (!want || appliedKey === key) continue;
+    if (!want || (appliedKey === key && !(chronicleLeads && !applied?.[pathKey]))) continue;
     // A loop that fails to copy again leaves the one already on the token.
     if (role === 'token' && choice.loop && !loopPath && applied?.loop === choice.loop) continue;
     const path = onLoop ? loopPath : local?.get(want) || '';
     if (!path) continue;
     const now = current?.[role];
     const ours = applied?.[pathKey] && now === applied[pathKey];
-    if (current && !isStockPicture(now) && !ours) {
+    if (!chronicleLeads && current && !isStockPicture(now) && !ours) {
       // A hand-set picture: note the choice as seen, keep the file.
       done[role] = want;
       done[pathKey] = '';
