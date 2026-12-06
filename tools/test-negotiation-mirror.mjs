@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
-  isNegotiationMessage, toFoundryNegotiation, pickNegotiationActors, negotiationChanges, SHOWN_PATH,
+  isNegotiationMessage, toFoundryNegotiation, pickNegotiationActors, negotiationChanges, SHOWN_PATH, DRAW_STEEL_START,
 } from '../scripts/_negotiation-mirror.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,14 +66,19 @@ test('toFoundryNegotiation: an unfound motivation or pitfall never reaches the a
 
 test('toFoundryNegotiation: meters only once shown, impression never', () => {
   const hidden = toFoundryNegotiation({ interest: 3, patience: 2, impression: 4, motivations: [] });
-  assert.equal('system.negotiation.interest' in hidden, false);
-  assert.equal('system.negotiation.patience' in hidden, false);
+  // Hidden: Draw Steel's starting values, so numbers shown earlier don't stay on the actor.
+  assert.equal(hidden['system.negotiation.interest'], DRAW_STEEL_START.interest);
+  assert.equal(hidden['system.negotiation.patience'], DRAW_STEEL_START.patience);
   assert.equal('system.negotiation.impression' in hidden, false);
   const shown = toFoundryNegotiation({ interest: 9, patience: -4, impression: 4, shown: true });
   assert.equal(shown['system.negotiation.interest'], 5);
   assert.equal(shown['system.negotiation.patience'], 0);
   assert.equal('system.negotiation.impression' in shown, false);
-  assert.equal('system.negotiation.interest' in toFoundryNegotiation({ interest: 3, shown: 'yes' }), false);
+  // Shown, then hidden again: the shown numbers are replaced on the actor.
+  const back = negotiationChanges(hidden, { interest: 3, patience: 2, motivations: new Set(), pitfalls: new Set() }, true);
+  assert.equal(back['system.negotiation.interest'], 5);
+  assert.equal(back['system.negotiation.patience'], 5);
+  assert.equal(toFoundryNegotiation({ interest: 3, shown: 'yes' })['system.negotiation.interest'], DRAW_STEEL_START.interest, 'only true shows');
 });
 
 test('toFoundryNegotiation: drops unknown slugs and duplicates, tolerates bad shapes', () => {

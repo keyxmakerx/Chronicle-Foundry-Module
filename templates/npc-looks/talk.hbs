@@ -5,6 +5,43 @@ what the actor holds, which is only what players may know. The state is
 always words as well as a look. --}}
 <section class="tab cs-talk {{tab.cssClass}}" data-group="primary" data-tab="talk">
   <div class="cs-pane">
+    {{#if npc.argue}}
+    <div class="cs-pane-h">
+      <h3>{{localize "CHRONICLE.NpcSheet.Argue.Title"}}</h3>
+      <small>{{localize "CHRONICLE.NpcSheet.Argue.SavedTo"}}</small>
+    </div>
+    <div class="cs-arg" role="group" aria-label="{{localize "CHRONICLE.NpcSheet.Argue.Title"}}">
+      <span class="cs-arg-lab" id="{{concat rootId "-cs-arg-to"}}">{{localize "CHRONICLE.NpcSheet.Argue.AppealsTo"}}</span>
+      <ul class="cs-arg-picks" aria-labelledby="{{concat rootId "-cs-arg-to"}}">
+        {{#each npc.argue.choices as |c|}}
+        <li><button type="button" class="cs-chip{{#if c.on}} on{{/if}}{{#if c.again}} again{{/if}}" data-action="csArgPick" data-choice="{{c.id}}" aria-pressed="{{#if c.on}}true{{else}}false{{/if}}"{{#if ../npc.argue.busy}} disabled{{/if}}><span class="cs-chip-name">{{c.words}}</span></button></li>
+        {{/each}}
+      </ul>
+      <span class="cs-arg-lab">{{localize "CHRONICLE.NpcSheet.Argue.Roll"}}</span>
+      <div class="cs-arg-row">
+        {{#if npc.argue.rolls}}
+        <span class="cs-arg-seg" role="group" aria-label="{{localize "CHRONICLE.NpcSheet.Argue.Roll"}}">
+          {{#each npc.argue.tiers as |tier|}}
+          <button type="button" class="{{#if tier.on}}on{{/if}}" data-action="csArgTier" data-tier="{{tier.n}}" aria-pressed="{{#if tier.on}}true{{else}}false{{/if}}"{{#if ../npc.argue.busy}} disabled{{/if}}>{{localize "CHRONICLE.NpcSheet.Argue.Tier" n=tier.n}}</button>
+          {{/each}}
+        </span>
+        {{else}}
+        <span class="cs-arg-noroll">{{localize "CHRONICLE.NpcSheet.Argue.NoRoll"}}</span>
+        {{/if}}
+        {{#if npc.argue.outcome}}<span class="cs-arg-out">{{npc.argue.outcome}}</span>{{/if}}
+        <button type="button" class="cs-btn cs-btn-main cs-arg-go" data-action="csArgRecord"{{#unless npc.argue.canRecord}} disabled{{/unless}}>{{localize (ifThen npc.argue.busy "CHRONICLE.NpcSheet.Argue.Saving" "CHRONICLE.NpcSheet.Argue.Record")}}</button>
+      </div>
+      {{#if npc.argue.canRepeat}}
+      <span class="cs-arg-lab"></span>
+      <div class="cs-arg-row cs-arg-rules">
+        <button type="button" class="cs-quiet" data-action="csArgToggle" data-rule="repeat" aria-pressed="{{#if npc.argue.repeat}}true{{else}}false{{/if}}">{{localize "CHRONICLE.NpcSheet.Argue.Repeat"}}</button>
+        {{#if npc.argue.canNatural}}
+        <button type="button" class="cs-quiet" data-action="csArgToggle" data-rule="natural" aria-pressed="{{#if npc.argue.natural}}true{{else}}false{{/if}}">{{localize "CHRONICLE.NpcSheet.Argue.Natural"}}</button>
+        {{/if}}
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
     <div class="cs-pane-h">
       <h3>{{localize "CHRONICLE.NpcSheet.Talk.Motives"}}</h3>
       {{#if npc.negotiation.log.length}}

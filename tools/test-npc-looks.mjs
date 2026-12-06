@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NPC_LOOK_DIR, SHAPES, allNpcLookTemplates, answerKey, hasStatBlock, meterPips, motiveKey, motiveRows,
+  NPC_LOOK_DIR, SHAPES, allNpcLookTemplates, answerKey, hasStatBlock, impressionShown, meterPips, motiveKey, motiveRows,
   negotiationView, npcChanges, npcLook, npcLookTemplate, npcPageId, npcParts, npcTabs, onlyYouView, openingTab, pageChips,
   pageText, peopleRows, sheetShape, villainKey, villainMarks, withVillainUse,
 } from '../scripts/_npc-looks.mjs';
@@ -96,6 +96,9 @@ test('motiveRows: found, appealed to, not found yet; Chronicle\'s slugs in Draw 
     ['pitfall', 'freedom', 'found'],
     ['pitfall', 'justice', 'hidden'],
   ]);
+  assert.deepEqual(rows.map((r) => r.found), [true, true, false, false, true, false]);
+  const unfound = motiveRows({ motivations: ['greed'], used: ['greed'], found: { motivations: [] } }, label);
+  assert.deepEqual(unfound.map((r) => [r.state, r.found]), [['used', false]], 'used but never found stays off the players\' list');
   assert.equal(rows[0].label, 'Greed');
   assert.equal(motiveKey('higher-authority'), 'authority');
   assert.deepEqual(motiveRows({ motivations: new Set(['greed']) }, label, { allFound: true }).map((r) => r.state), ['found']);
@@ -218,19 +221,29 @@ test('onlyYouView: the Director\'s live read only, split into what only they kno
   const negotiation = {
     has: true, shown: true, impressionText: '4',
     rows: [
-      { key: 'greed', kind: 'motivation', state: 'found' },
-      { key: 'legacy', kind: 'motivation', state: 'hidden' },
-      { key: 'protection', kind: 'motivation', state: 'used' },
-      { key: 'justice', kind: 'pitfall', state: 'hidden' },
+      { key: 'greed', kind: 'motivation', state: 'found', found: true },
+      { key: 'legacy', kind: 'motivation', state: 'hidden', found: false },
+      { key: 'protection', kind: 'motivation', state: 'used', found: true },
+      { key: 'justice', kind: 'pitfall', state: 'hidden', found: false },
+      // Used, then marked not found on the page: the players don't have it.
+      { key: 'power', kind: 'motivation', state: 'used', found: false },
     ],
   };
   assert.equal(onlyYouView({ isGM: false, live: true, secrets: ['x'], negotiation }), null);
   assert.equal(onlyYouView({ isGM: true, live: false, secrets: ['x'], negotiation }), null);
   const v = onlyYouView({ isGM: true, live: true, secrets: ['Holds his debts.', '', 3], negotiation });
   assert.deepEqual(v.secrets, ['Holds his debts.']);
-  assert.deepEqual(v.hidden.map((r) => r.key), ['legacy', 'justice']);
+  assert.deepEqual(v.hidden.map((r) => r.key), ['legacy', 'justice', 'power']);
   assert.deepEqual(v.given.map((r) => r.key), ['greed', 'protection']);
   assert.equal(v.shown, true);
   assert.equal(v.impressionText, '4');
   assert.equal(onlyYouView({ isGM: true, live: true, secrets: [], negotiation: { has: false, rows: [] } }).impressionText, null);
+});
+
+test('impressionShown: the set value, else the level once there is a stat block, else not set', () => {
+  assert.deepEqual(impressionShown({ impression: 4, level: 2, hasStats: true }), { value: 4, fromLevel: false });
+  assert.deepEqual(impressionShown({ impression: null, level: 3, hasStats: true }), { value: 3, fromLevel: true });
+  // Without a stat block the level is Draw Steel's empty default, not the NPC's.
+  assert.deepEqual(impressionShown({ impression: null, level: 1, hasStats: false }), { value: null, fromLevel: false });
+  assert.deepEqual(impressionShown({ impression: undefined, level: undefined, hasStats: true }), { value: null, fromLevel: false });
 });

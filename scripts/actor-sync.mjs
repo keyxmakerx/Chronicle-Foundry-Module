@@ -1350,11 +1350,12 @@ export class ActorSync {
       const loops = heroLoopIds(choice);
       if (ids.length === 0 && loops.length === 0) return {};
       const applied = actor?.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG) || null;
-      if (heroUpToDate(applied, choice)) return {};
+      const chronicleLeads = !!actor && this._isLinkedNpc(actor);
+      if (heroUpToDate(applied, choice, { chronicleLeads })) return {};
       const current = actor ? { img: actor.img, token: actor.prototypeToken?.texture?.src } : null;
       this._pictures ??= new PictureStore({ api: this._api });
       const local = await this._pictures.ensure(ids, { loops });
-      return heroPicturePlan({ choice, local, applied, current });
+      return heroPicturePlan({ choice, local, applied, current, chronicleLeads });
     } catch (err) {
       console.warn(`Chronicle: could not bring in the pictures for "${entity?.name ?? entity?.id}"`, err);
       return {};
