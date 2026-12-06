@@ -108,6 +108,11 @@ test('fight body: ticked rows with a page only; null when none', () => {
   assert.deepEqual(fightBody('Bog road (Foundry)', rows, new Set(['page:t1', 'name:x'])), {
     name: 'Bog road (Foundry)', creatures: [{ pageId: 't1', name: 'Troll', down: 2, copies: 2 }],
   });
+  // The one planned encounter rides along, so Chronicle drops a fight once
+  // even when its Fight tab ended it too; an id that can't be one is left out.
+  assert.deepEqual(fightBody('f', rows, new Set(['page:t1']), 'enc-1').encounterId, 'enc-1');
+  assert.equal('encounterId' in fightBody('f', rows, new Set(['page:t1']), ''), false);
+  assert.equal('encounterId' in fightBody('f', rows, new Set(['page:t1']), 'x'.repeat(37)), false);
   assert.equal(fightBody('f', rows, new Set(['name:x'])), null);
   assert.equal(fightBody('f', rows, new Set()), null);
   assert.deepEqual(fightResult({ lines: ['a', 3, ''], spoils: 2 }), { lines: ['a'], spoils: 2 });
@@ -342,6 +347,8 @@ test('stages still to come: the defeated are held, then asked about after the la
   assert.equal(dialogs[0].title, 'CHRONICLE.Spoils.Title');
   assert.deepEqual(posts.map((p) => p.body), [{
     name: 'CHRONICLE.Spoils.FightName name=Bridge ambush',
+    // The one planned encounter rides along, so the Fight tab and this end drop once.
+    encounterId: 'e1',
     creatures: [{ pageId: 't1', name: 'Troll', down: 1, copies: 1 }, { pageId: 'r1', name: 'Bog rat', down: 1, copies: 2 }],
   }]);
   assert.equal(scene.flags[FLAG].craftingHeld.e1, undefined, 'the held creatures are cleared once asked about');
