@@ -45,21 +45,28 @@ test('uncopyPictures points only the named copies back at Chronicle', () => {
 test('sweepPlan blanks a copy only hidden pages show', () => {
   const files = [COPY(A), COPY(B), COPY(C), 'worlds/w1/chronicle-media/notes.txt'];
   const sources = [
-    { text: img(COPY(A)), hidden: true, ref: 'hiddenPage' },
-    { text: img(COPY(B)), hidden: true, ref: 'hiddenPage2' },
-    { text: img(COPY(B)), hidden: false },
+    { text: img(COPY(A)), state: 'hidden', ref: 'hiddenPage' },
+    { text: img(COPY(B)), state: 'hidden', ref: 'hiddenPage2' },
+    { text: img(COPY(B)), state: 'open' },
   ];
-  const plan = sweepPlan(files, sources);
-  assert.deepEqual(plan, [{ id: A, path: COPY(A), refs: ['hiddenPage'] }]);
+  assert.deepEqual(sweepPlan(files, sources), { sweep: [{ id: A, path: COPY(A), refs: ['hiddenPage'] }], unsure: false });
 });
 
 test('sweepPlan keeps a copy nothing names, and blanks every file of one id', () => {
-  assert.deepEqual(sweepPlan([COPY(A)], []), [], 'unnamed: may be used where the scan cannot see');
-  const plan = sweepPlan([COPY(A), COPY(A, 'webp')], [{ text: `/media/${A}`, hidden: true }]);
-  assert.deepEqual(plan.map((p) => p.path), [COPY(A), COPY(A, 'webp')]);
-  assert.deepEqual(sweepPlan([COPY(A)], [{ text: A.toUpperCase(), hidden: true }]).length, 1, 'case-insensitive');
-  assert.deepEqual(sweepPlan([COPY(A)], [{ text: A, hidden: 'yes' }]), [], 'only a real true counts as hidden');
-  assert.deepEqual(sweepPlan([COPY(A)], [{ text: A, hidden: true }], [A.toUpperCase()]), [], 'an id already blank is skipped');
+  assert.deepEqual(sweepPlan([COPY(A)], []).sweep, [], 'unnamed: may be used where the scan cannot see');
+  const plan = sweepPlan([COPY(A), COPY(A, 'webp')], [{ text: `/media/${A}`, state: 'hidden' }]);
+  assert.deepEqual(plan.sweep.map((p) => p.path), [COPY(A), COPY(A, 'webp')]);
+  assert.equal(sweepPlan([COPY(A)], [{ text: A.toUpperCase(), state: 'hidden' }]).sweep.length, 1, 'case-insensitive');
+  assert.deepEqual(sweepPlan([COPY(A)], [{ text: A, state: 'yes' }]).sweep, [], 'anything not hidden or unknown keeps it');
+  assert.deepEqual(sweepPlan([COPY(A)], [{ text: A, state: 'hidden' }], [A.toUpperCase()]).sweep, [], 'an id already blank is skipped');
+});
+
+test('sweepPlan keeps a copy a page of unknown visibility names, and asks to find out', () => {
+  const unsure = sweepPlan([COPY(A)], [{ text: A, state: 'hidden' }, { text: A, state: 'unknown' }]);
+  assert.deepEqual(unsure, { sweep: [], unsure: true });
+  const settled = sweepPlan([COPY(A)], [{ text: A, state: 'open' }, { text: A, state: 'unknown' }]);
+  assert.deepEqual(settled, { sweep: [], unsure: false }, 'an open page already keeps it; no need to look');
+  assert.equal(sweepPlan([COPY(A)], [{ text: A, state: 'unknown' }], [A]).unsure, false, 'a blanked id needs nothing');
 });
 
 function picker(files) {
@@ -90,8 +97,10 @@ test('a blank left by retire is copied again in a later session', async () => {
     retired,
     fetchFn: async () => ({ ok: true, blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }) }),
   });
+  const realGet = globalThis.game.settings.get;
   globalThis.game.settings.get = (_m, k) => (k === 'apiUrl' ? 'https://chronicle.test' : undefined);
-  const out = await later.ensure([A]);
+  let out;
+  try { out = await later.ensure([A]); } finally { globalThis.game.settings.get = realGet; }
   assert.deepEqual(fetched, [`/media/${A}`], 'the blank was not reused');
   assert.equal(out.get(A), COPY(A));
   assert.deepEqual(ids, [], 'a fresh copy clears the mark');
@@ -107,10 +116,14 @@ test('listCopies reads the folder fresh and treats a missing folder as empty', a
   await assert.rejects(() => broken.listCopies(), /permission/);
 });
 
-function textPage(id, html, flags = {}) {
+const PLAYER = { id: 'p1', isGM: false };
+const GM = { id: 'gm', isGM: true };
+
+function textPage(id, html, flags = {}, seenBy = []) {
   const p = {
     id, type: 'text', name: id, src: null, text: { content: html }, flags,
     getFlag: (_s, k) => p.flags[k],
+    testUserPermission: (user) => user.isGM || seenBy.includes(user.id),
     toObject: () => ({ name: p.name, src: p.src, text: { ...p.text }, flags: p.flags }),
     updates: [],
     update: async (d, o) => {
@@ -130,9 +143,12 @@ function imagePage(id, src) {
   return p;
 }
 
-function harness({ files, journals, access = {}, walk = null, actors = [] }) {
+function harness({ files, journals, access = {}, walk = null, actors = [], scenes = [], messages = [] }) {
   installJournals(journals);
   globalThis.game.actors = { contents: actors };
+  globalThis.game.scenes = { contents: scenes };
+  globalThis.game.messages = { contents: messages };
+  globalThis.game.users = { get: () => null, contents: [GM, PLAYER] };
   globalThis.game.user = { id: 'gm', isGM: true };
   const js = new JournalSync();
   const retired = [];
@@ -165,7 +181,7 @@ test('sweep: a copy only a hidden page shows is pointed back and blanked', async
   assert.equal(pic.src, `/media/${A}`);
   assert.ok(hidden.updates[0].o, 'written with sync options, so it is not pushed');
 
-  // Safe to run again: the page no longer names a copy, so nothing more happens.
+  // Safe to run again: the page still names the id, but its copy is recorded as blank.
   notes.info.length = 0;
   await js.sweepHiddenPictures();
   assert.deepEqual(retired, [COPY(A)], 'a second run blanks nothing');
@@ -226,6 +242,37 @@ test('sweep: a copy that cannot be blanked is listed for the GM to delete', asyn
   assert.ok(notes.warn.some((m) => m.includes(COPY(A, 'webm'))), notes.warn.join('\n'));
 });
 
+test('sweep: a page shared with one player in Foundry keeps its copy', async () => {
+  // Custom visibility with a grant, dmOnlyHidden off, or ownership the GM set by
+  // hand: Chronicle says closed, but a player can open the journal here.
+  const page = textPage('h1', img(COPY(A)), {}, ['p1']);
+  const j = makeJournal({ id: 'j1', flags: { entityId: 'e1' }, pages: [page], ownership: { default: 0, p1: 2 } });
+  for (const access of ['hidden', 'custom']) {
+    const { js, retired } = harness({ files: [COPY(A)], journals: [j], access: { e1: access } });
+    await js.sweepHiddenPictures();
+    assert.deepEqual(retired, [], access);
+  }
+});
+
+test('sweep: a scene, a chat card or a journal sync does not own keeps the copy', async () => {
+  const hidden = textPage('h1', `${img(COPY(A))}${img(COPY(B))}${img(COPY(C))}`);
+  const closed = makeJournal({ id: 'j1', flags: { entityId: 'e1' }, pages: [hidden], ownership: { default: 0 } });
+  const loose = makeJournal({ id: 'j2', flags: {}, pages: [textPage('l1', img(COPY(C)))], ownership: { default: 0 } });
+  const scene = { toObject: () => ({ tokens: [{ texture: { src: COPY(A) } }] }) };
+  const message = { toObject: () => ({ content: img(COPY(B)) }) };
+  const { js, retired } = harness({ files: [COPY(A), COPY(B), COPY(C)], journals: [closed, loose], access: { e1: 'hidden' }, scenes: [scene], messages: [message] });
+  await js.sweepHiddenPictures();
+  assert.deepEqual(retired, []);
+});
+
+test('sweep: no walk when every copy is settled without one', async () => {
+  const page = textPage('o1', img(COPY(A)), {}, ['p1']);
+  const j = makeJournal({ id: 'j1', flags: { entityId: 'e9' }, pages: [page], ownership: { default: 2 } });
+  const { js, walked } = harness({ files: [COPY(A)], journals: [j] });
+  await js.sweepHiddenPictures();
+  assert.deepEqual(walked, [], 'a page players can open in Foundry needs no Chronicle answer');
+});
+
 test('sweep: players and a world with no copies are left alone', async () => {
   const page = textPage('h1', img(COPY(A)));
   const j = makeJournal({ id: 'j1', flags: { entityId: 'e1' }, pages: [page], ownership: { default: 0 } });
@@ -234,6 +281,11 @@ test('sweep: players and a world with no copies are left alone', async () => {
   await js.sweepHiddenPictures();
   assert.deepEqual(retired, []);
   globalThis.game.user = { id: 'gm', isGM: true };
+
+  const empty = harness({ files: [], journals: [j], access: { e1: 'hidden' } });
+  await empty.js.sweepHiddenPictures();
+  assert.deepEqual(empty.retired, []);
+  assert.deepEqual(empty.walked, []);
 });
 
 test('the sweep runs after every connect', () => {

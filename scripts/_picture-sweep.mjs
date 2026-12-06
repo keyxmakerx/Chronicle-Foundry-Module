@@ -4,19 +4,23 @@
  * address or the file browser can load, so a copy made before sync stopped
  * copying those pages' pictures still gives them away.
  *
- * A copy is blanked only when at least one hidden page shows it and nothing
- * else in the world names it: an open page, an actor, a scene, a chat card
- * or anything sync can't classify keeps it. A copy nothing names is left
- * alone; it may be used somewhere this scan can't see, such as a compendium.
+ * A copy is blanked only when at least one hidden page names its id and
+ * nothing else in the world does: an open page, an actor, a scene, a chat
+ * card or anything sync can't classify keeps it. A page whose visibility
+ * isn't known yet keeps it too, and says the caller should find out. A copy
+ * nothing names is left alone; it may be used somewhere this scan can't
+ * see, such as a compendium.
  *
  * Pure: `tools/test-picture-sweep.mjs`.
  */
 import { copyIdOf } from './_inline-pictures.mjs';
 
+const UUID_G = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
 /**
  * @typedef {object} PictureSource
  * @property {string} text everything the document holds, as one string
- * @property {boolean} hidden true only for a page sync knows players can't open
+ * @property {'hidden'|'open'|'unknown'} state 'hidden' only for a page known closed to every player
  * @property {*} [ref] what to rewrite once the copy is blanked (hidden pages)
  */
 
@@ -24,20 +28,42 @@ import { copyIdOf } from './_inline-pictures.mjs';
  * @param {string[]} files paths of the copies in the picture folder
  * @param {PictureSource[]} sources every document in the world that could name a copy
  * @param {Iterable<string>} [blanked] ids already blank, skipped so a rerun is quiet
- * @returns {{id: string, path: string, refs: any[]}[]} copies to blank, with the hidden pages that show each
+ * @returns {{sweep: {id: string, path: string, refs: any[]}[], unsure: boolean}} copies to
+ *   blank with the hidden pages that name each; `unsure` when a copy was kept only
+ *   because a page naming it has unknown visibility
  */
 export function sweepPlan(files, sources, blanked = []) {
-  const out = [];
-  const seen = new Set();
   const done = new Set([...blanked].map((id) => String(id).toLowerCase()));
-  const texts = (sources || []).map((s) => ({ ...s, lower: String(s?.text || '').toLowerCase() }));
+  /** @type {Map<string, {open: boolean, unknown: boolean, refs: any[]}>} */
+  const named = new Map();
+  for (const s of sources || []) {
+    const ids = new Set((String(s?.text || '').match(UUID_G) || []).map((x) => x.toLowerCase()));
+    for (const id of ids) {
+      const n = named.get(id) ?? { open: false, unknown: false, refs: [] };
+      if (s.state === 'hidden') {
+        if (s.ref !== undefined) n.refs.push(s.ref);
+      } else if (s.state === 'unknown') {
+        n.unknown = true;
+      } else {
+        n.open = true;
+      }
+      named.set(id, n);
+    }
+  }
+  const sweep = [];
+  const seen = new Set();
+  let unsure = false;
   for (const path of files || []) {
     const id = copyIdOf(path);
     if (!id || done.has(id) || seen.has(path)) continue;
     seen.add(path);
-    const naming = texts.filter((s) => s.lower.includes(id));
-    if (naming.length === 0 || naming.some((s) => s.hidden !== true)) continue;
-    out.push({ id, path, refs: naming.map((s) => s.ref).filter((r) => r !== undefined) });
+    const n = named.get(id);
+    if (!n || n.open) continue;
+    if (n.unknown) {
+      unsure = true;
+      continue;
+    }
+    sweep.push({ id, path, refs: n.refs });
   }
-  return out;
+  return { sweep, unsure };
 }

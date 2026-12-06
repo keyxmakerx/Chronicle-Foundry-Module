@@ -567,8 +567,8 @@ export class JournalSync {
    * Chronicle path, which the GM's screen shows through a signed link, and
    * then the copy is overwritten with a blank picture (Foundry gives modules
    * no way to delete a file). Runs on every connect and does nothing once
-   * nothing is left; a page whose visibility sync can't confirm keeps its
-   * copies.
+   * nothing is left; a page any player can open in Foundry, or whose
+   * visibility sync can't confirm, keeps its copies.
    * @returns {Promise<{blanked: string[], failed: string[]}>}
    */
   async sweepHiddenPictures() {
@@ -577,11 +577,18 @@ export class JournalSync {
     try {
       const files = await this._pictures.listCopies();
       if (files.length === 0) return result;
-      await this._learnAccessOfPicturePages();
-      const sources = this._pictureSources();
-      if (!sources) return result;
       const blanked = this._pictures.retiredIds?.() ?? [];
-      for (const { id, path, refs } of sweepPlan(files, sources, blanked)) {
+      let sources = this._pictureSources();
+      if (!sources) return result;
+      let plan = sweepPlan(files, sources, blanked);
+      // A catch-up connect lists only changed pages; read the rest only
+      // when a copy's fate depends on one of them.
+      if (plan.unsure && await this._learnAllPageAccess()) {
+        sources = this._pictureSources();
+        if (!sources) return result;
+        plan = sweepPlan(files, sources, blanked);
+      }
+      for (const { id, path, refs } of plan.sweep) {
         for (const page of refs) await this._unpointPage(page, id);
         const done = await this._pictures.retire(path);
         (done ? result.blanked : result.failed).push(path);
@@ -595,36 +602,51 @@ export class JournalSync {
   }
 
   /**
-   * Make sure sync knows whether players can open every page whose journal
-   * shows a world copy. A catch-up connect lists only the pages that
-   * changed, so the rest are read in one walk; a page the walk misses stays
-   * unknown and keeps its copies.
+   * Read every page's visibility in one walk. A page the walk misses, or a
+   * walk that fails, leaves that page unknown, and unknown keeps copies.
+   * @returns {Promise<boolean>} whether anything was read
    * @private
    */
-  async _learnAccessOfPicturePages() {
-    const unknown = (game.journal?.contents ?? []).some((j) => {
-      const eid = j.getFlag(FLAG_SCOPE, 'entityId');
-      if (!eid || this._tree.access.has(String(eid))) return false;
-      return (j.pages ?? []).some((p) => copyIdOf(p.src) || String(p.text?.content || '').includes(`${PICTURE_DIR_NAME}/`));
-    });
-    if (!unknown) return;
+  async _learnAllPageAccess() {
     try {
       const walked = await walkEntityPages(
         (page, perPage) => this._api.get(`/entities?per_page=${perPage}&page=${page}`),
         unwrapEntityList,
       );
       for (const e of walked.entities) this._rememberEntity(e);
+      if (walked.truncated) {
+        console.warn(`Chronicle: the page list stopped at ${walked.entities.length}; stored pictures of pages past that are left as they are.`);
+      }
+      return walked.entities.length > 0;
     } catch (err) {
       console.warn('Chronicle: could not list pages to check their stored pictures', err);
+      return false;
     }
   }
 
   /**
+   * Whether any player can open a document in Foundry, whatever Chronicle
+   * says: a page shared with one player, or opened by the GM's own
+   * ownership settings, keeps its pictures. A document that can't answer
+   * counts as open.
+   * @private
+   */
+  _anyPlayerCanOpen(doc) {
+    if (typeof doc?.testUserPermission !== 'function') return true;
+    for (const user of game.users?.contents ?? []) {
+      if (!user.isGM && doc.testUserPermission(user, 'LIMITED')) return true;
+    }
+    return false;
+  }
+
+  /**
    * Every document in the world that could name a picture copy, for
-   * `sweepPlan`. Only the text and picture of a sync page whose visibility
-   * is known and closed to players count as hidden; flags, a player notes
-   * page, a map, an actor, a scene or anything else keeps a copy. Null when any document can't be read,
-   * so a partial scan never blanks a copy that is still shown.
+   * `sweepPlan`. Only the text and picture of a sync page that no player can
+   * open in Foundry and that Chronicle says players can't open count as
+   * hidden; one whose Chronicle visibility sync hasn't read is unknown.
+   * Flags, a player notes page, a map, an actor, a scene or anything else
+   * keeps a copy. Null when any document can't be read, so a partial scan
+   * never blanks a copy that is still shown.
    * @returns {import('./_picture-sweep.mjs').PictureSource[]|null}
    * @private
    */
@@ -634,22 +656,26 @@ export class JournalSync {
     try {
       for (const j of game.journal?.contents ?? []) {
         const eid = j.getFlag(FLAG_SCOPE, 'entityId');
-        const closed = !!eid && !this._ownedElsewhere(j) && this._tree.access.has(String(eid)) && !this.playersCanOpenPage(eid);
+        const syncPage = !!eid && !this._ownedElsewhere(j);
         // Flags feed other windows (shop room, maps), so a copy named there stays.
-        out.push({ text: JSON.stringify(j.flags ?? {}), hidden: false });
+        out.push({ text: JSON.stringify(j.flags ?? {}), state: 'open' });
         for (const p of j.pages ?? []) {
-          const hidden = closed && !p.getFlag(FLAG_SCOPE, 'isPlayerNotes');
-          if (!hidden) {
-            out.push({ text: all(p), hidden: false });
+          let state = 'open';
+          if (syncPage && !p.getFlag(FLAG_SCOPE, 'isPlayerNotes') && !this._anyPlayerCanOpen(p)) {
+            if (!this._tree.access.has(String(eid))) state = 'unknown';
+            else if (!this.playersCanOpenPage(eid)) state = 'hidden';
+          }
+          if (state === 'open') {
+            out.push({ text: all(p), state });
             continue;
           }
-          out.push({ text: JSON.stringify({ src: p.src ?? '', html: p.text?.content ?? '' }), hidden: true, ref: p });
-          out.push({ text: JSON.stringify(p.flags ?? {}), hidden: false });
+          out.push({ text: JSON.stringify({ src: p.src ?? '', html: p.text?.content ?? '' }), state, ref: state === 'hidden' ? p : undefined });
+          out.push({ text: JSON.stringify(p.flags ?? {}), state: 'open' });
         }
       }
-      const others = ['actors', 'items', 'scenes', 'macros', 'tables', 'cards', 'playlists', 'messages', 'users'];
+      const others = ['actors', 'items', 'scenes', 'macros', 'tables', 'cards', 'playlists', 'messages', 'users', 'combats'];
       for (const key of others) {
-        for (const doc of game[key]?.contents ?? []) out.push({ text: all(doc), hidden: false });
+        for (const doc of game[key]?.contents ?? []) out.push({ text: all(doc), state: 'open' });
       }
     } catch (err) {
       console.warn('Chronicle: could not read every document; stored pictures left as they are', err);
