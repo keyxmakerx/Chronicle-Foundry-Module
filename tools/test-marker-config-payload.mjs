@@ -249,3 +249,10 @@ test('spread does not set expected_updated_at (updated_at is a different wire ke
   assert.equal(payload.expected_updated_at, undefined,
     'apiUpdateMarkerRequest reads expected_updated_at; spreading updated_at must not engage concurrency');
 });
+
+test('a new kind brings its icon where the pin wore the old kind\'s; a hand-picked icon stays', () => {
+  const city = { ...storedMarker(), pin_category: 'city', icon: 'fa-chess-rook' };
+  assert.equal(runSave(city, { ...EDIT_FIELDS, pin_category: 'town' }).icon, 'fa-house');
+  const port = { ...storedMarker(), pin_category: 'city', icon: 'fa-anchor' };
+  assert.equal(runSave(port, { ...EDIT_FIELDS, pin_category: 'town' }).icon, 'fa-anchor');
+});

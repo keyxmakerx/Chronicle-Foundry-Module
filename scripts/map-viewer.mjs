@@ -1291,7 +1291,7 @@ export class ChronicleMarkerConfigDialog extends HandlebarsApplicationMixin(Appl
       // brings its own colour, as Chronicle's pickers do.
       color: safeCategory === this._marker?.pin_category && this._marker?.color
         ? this._marker.color : PIN_ICONS[safeCategory].color,
-      icon: this._iconForSave(form, safeCategory),
+      icon: this._iconForSave(form, safeCategory, this._marker?.pin_category),
       visibility: safeVisibility,
     };
 
@@ -1302,15 +1302,20 @@ export class ChronicleMarkerConfigDialog extends HandlebarsApplicationMixin(Appl
   /**
    * The icon to send: the picked one when it is in Chronicle's catalog;
    * without a catalog (older Chronicle) the marker keeps its own icon, and
-   * a new one takes its kind's.
+   * a new one takes its kind's. Changing the kind changes an icon that was
+   * the old kind's own.
    */
-  _iconForSave(form, kind) {
+  _iconForSave(form, kind, fromKind) {
     const picked = this._iconCatalog.length ? form.querySelector('[name="icon"]')?.value : null;
-    if (picked) {
+    const own = this._marker?.icon ? markerIconClass(this._marker.icon) : null;
+    // A new kind brings its icon where the pin still wears the old kind's
+    // (or the plain pin), as Chronicle's pickers do; an icon picked by hand stays.
+    const follows = kind !== fromKind && (!own || own === 'fa-map-pin' || own === PIN_ICONS[fromKind]?.faIcon);
+    if (picked && !(follows && picked === own)) {
       const ids = new Set(this._iconCatalog.map((i) => i.id));
       if (ids.has(picked)) return picked;
     }
-    return this._marker?.icon ? markerIconClass(this._marker.icon) : PIN_ICONS[kind].faIcon;
+    return own && !follows ? own : PIN_ICONS[kind].faIcon;
   }
 
   static async #onDelete(_event, _target) {
