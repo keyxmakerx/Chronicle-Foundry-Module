@@ -226,3 +226,19 @@ test('a class flag is read as a name and a whole-number level only', () => {
   assert.deepEqual(readClassChangeFlag({ name: 'Wizard', level: 4, fromName: { x: 1 }, fromLevel: '<i>' }),
     { name: 'Wizard', level: 4, fromName: '', fromLevel: null }, 'a bad from part is dropped, not carried');
 });
+
+test('the sheet line offers "Finish in Foundry" to every owner, the GM included', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../scripts/finish-hero.mjs', import.meta.url), 'utf8');
+  const line = src.slice(src.indexOf('function onRenderSheet'), src.indexOf('function subclassLine'));
+  assert.ok(line.includes("t('Finish')"), 'the line has the button');
+  assert.ok(!/isGM/.test(line), 'the button is not held back from the GM');
+});
+
+test('drawing the line takes away only its own old line, never the level-up hold bar beside it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../scripts/finish-hero.mjs', import.meta.url), 'utf8');
+  assert.match(src, /querySelector\(`\.\$\{LINE_CLASS\}:not\(\.chronicle-hold-bar\)`\)\?\.remove\(\)/);
+  const hold = readFileSync(new URL('../scripts/level-up-hold.mjs', import.meta.url), 'utf8');
+  assert.match(hold, /className = `\$\{LINE\} chronicle-finish-hero`/, 'the hold bar still borrows the class this guards against');
+});

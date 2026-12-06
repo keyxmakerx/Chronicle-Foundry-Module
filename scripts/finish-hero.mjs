@@ -10,7 +10,8 @@
  *   chosen (dnd5e's advancement window, or the class handed to the sheet as
  *   a drop on other systems, which then runs whatever a dragged class runs);
  * - the sheet carries a line naming the pick until a class item is on it, so
- *   a player who said "Later", or a GM, still sees what is left to do.
+ *   a player who said "Later", or a GM, still sees what is left to do and
+ *   can run the steps from there.
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
@@ -343,7 +344,8 @@ function onRenderSheet(app, html) {
   const actor = app?.actor ?? app?.document;
   const root = html instanceof HTMLElement ? html : html?.[0];
   if (!actor || !root) return;
-  root.querySelector(`.${LINE_CLASS}`)?.remove();
+  // The level-up hold bar borrows this class for its look; only our own line goes.
+  root.querySelector(`.${LINE_CLASS}:not(.chronicle-hold-bar)`)?.remove();
   const pick = pendingPick(actor);
   if (!pick) {
     if (!changeLine(actor, root)) subclassLine(actor, root);
@@ -359,16 +361,16 @@ function onRenderSheet(app, html) {
   const text = document.createElement('span');
   text.textContent = t('SheetLine', { cls: pick.name, level: pick.level });
   line.append(icon, text);
-  if (!game.user?.isGM) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = t('Finish');
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      finishHero(actor);
-    });
-    line.append(button);
-  }
+  // The GM gets the button too: the card is the player's, but a GM building
+  // a hero for a player who is not on yet must not be left at level 0.
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = t('Finish');
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    finishHero(actor);
+  });
+  line.append(button);
   const host = root.querySelector('.window-content') ?? root;
   host.prepend(line);
 }
