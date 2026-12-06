@@ -16,7 +16,7 @@ const STATE = new WeakMap();
 function stateOf(app) {
   let s = STATE.get(app);
   if (!s) {
-    s = { run: null, timer: null, want: {}, chain: Promise.resolve(), note: null, noteTimer: null, wired: false };
+    s = { run: null, timer: null, want: {}, chain: Promise.resolve(), note: null, noteTimer: null, root: null, closed: false };
     STATE.set(app, s);
   }
   return s;
@@ -63,10 +63,13 @@ export function wireVitalSteps(app) {
   const root = app.element;
   if (!root) return;
   const s = stateOf(app);
-  if (!s.wired) {
-    s.wired = true;
+  // Closing and reopening a sheet draws a new window element, so the
+  // listener goes on whichever element is the window now.
+  if (s.root !== root) {
+    s.root = root;
     root.addEventListener('click', (event) => onClick(app, event));
   }
+  s.closed = false;
   if (s.note && !root.contains(s.note)) root.append(s.note);
   if (!stepsWanted(app)) return;
   for (const path of STEP_FIELDS) {
@@ -183,7 +186,8 @@ function note(app, text, undo) {
   s.note?.remove();
   s.note = null;
   s.undo = null;
-  if (!root) return;
+  // A save that lands after the sheet closed shows nothing.
+  if (!root || s.closed) return;
   const line = document.createElement('div');
   line.className = 'cs-step-note';
   line.setAttribute('role', 'status');
@@ -198,6 +202,11 @@ function note(app, text, undo) {
     line.append(b);
     s.undo = () => {
       s.undo = null;
+      // Presses still waiting for their pause are dropped: Undo asks for the
+      // number from before, and they would land after it.
+      clearTimeout(s.timer);
+      s.timer = null;
+      s.run = null;
       clearTimeout(s.noteTimer);
       s.note?.remove();
       s.note = null;
@@ -216,6 +225,7 @@ export function closeVitalSteps(app) {
   flushRun(app);
   const s = STATE.get(app);
   if (!s) return;
+  s.closed = true;
   clearTimeout(s.noteTimer);
   s.note?.remove();
   s.note = null;

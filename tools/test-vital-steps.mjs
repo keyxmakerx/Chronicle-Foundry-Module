@@ -91,6 +91,8 @@ test('heroes only, in play, for an editor; an ordinary update so sync sends it; 
   assert.match(src, /actor\.update\(\{ \[path\]: to \}\)/);
   assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, ''), /syncOptions|APPLY_OPTION/, 'a quick change is the player\'s edit, so it syncs');
   assert.match(src, /tabIndex = -1/);
+  // Reopening a sheet draws a new window, so the listener follows the element, not a once-only flag.
+  assert.match(src, /if \(s\.root !== root\) \{\s*s\.root = root;\s*root\.addEventListener\('click'/);
   assert.match(src, /input\.disabled \|\| input\.readOnly/, 'a field an active effect locks gets no buttons');
   // A label labels its first button when it has no `for`, which would make its words press the minus.
   assert.match(src, /own\.htmlFor = input\.id/);
