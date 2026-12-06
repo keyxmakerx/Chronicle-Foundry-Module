@@ -268,7 +268,7 @@ export class ActorSync {
       // A DM picked or cleared the monster an NPC page fights as. Not awaited:
       // following can ask the GM first, and that must not hold other sync.
       if (msg.payload?.key === FIGHTS_AS_KEY && msg.resourceId) {
-        const actor = game.actors?.find((a) => a.getFlag(FLAG_SCOPE, 'entityId') === msg.resourceId);
+        const actor = this._findLinkedActor(msg.resourceId);
         if (actor) followNpcPage(actor, { id: msg.resourceId }, this._api);
       }
       return;

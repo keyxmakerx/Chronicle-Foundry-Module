@@ -212,8 +212,10 @@ function chronicle(pages, { failPut = false } = {}) {
     async get(path) {
       const state = /^\/entities\/([^/]+)\/system-state\/drawsteel\/fights_as$/.exec(path);
       if (state) {
-        if (!(`choice:${state[1]}` in pages)) throw notFound();
-        return { gm: JSON.parse(JSON.stringify(pages[`choice:${state[1]}`])), public: {} };
+        // Chronicle answers a key never saved with empty halves; NOT_FOUND stands for a 404.
+        const saved = pages[`choice:${state[1]}`] ?? {};
+        if (saved === NOT_FOUND) throw notFound();
+        return { gm: JSON.parse(JSON.stringify(saved)), public: {} };
       }
       const m = /^\/entities\/([^/]+)(\/foundry-match)?$/.exec(path);
       if (m?.[2]) return { match: pages[`match:${m[1]}`] ?? null };
@@ -228,6 +230,8 @@ function chronicle(pages, { failPut = false } = {}) {
     },
   };
 }
+
+const NOT_FOUND = Symbol('404');
 
 /** Gannet's page with this choice saved. */
 const withChoice = (choice, more = {}) => ({ 'choice:npc-1': choice, ...more });
@@ -280,11 +284,18 @@ test('a page that stops naming one takes away what it gave, and leaves a drop it
   assert.equal(`flags.${SCOPE}.-=${STAT_BLOCK_FROM_FLAG}` in change, true, 'the borrowed name goes');
   assert.deepEqual(given.items.contents.map((i) => i.name), ['Shield Bash', 'Yard Key'], 'an ability the Director added stays');
 
-  // The page never had a choice saved at all (its state reads 404).
+  // The page never had a choice saved at all.
   const dropped = gannet({ [STAT_BLOCK_FROM_FLAG]: { uuid: 'Actor.brawler', name: 'Human Brawler' } });
   world({ actors: [dropped] });
   await followNpcPage(dropped, page({}), chronicle({}), deps);
   assert.deepEqual(dropped.calls, []);
+});
+
+test('a choice that cannot be read (a 404) leaves a page-given stat block alone', async () => {
+  const given = gannet({ [STAT_BLOCK_FROM_FLAG]: { uuid: 'Actor.brawler', name: 'Human Brawler', ref: 'foundry::Human Brawler' } });
+  world({ actors: [given] });
+  await followNpcPage(given, page({}), chronicle(withChoice(NOT_FOUND)), deps);
+  assert.deepEqual(given.calls, []);
 });
 
 test('a choice this version cannot read leaves the sheet as it is', async () => {
@@ -398,10 +409,18 @@ test('a page relinked meanwhile is not followed', async () => {
 test('a stat block made in Foundry is replaced only on a yes, and a no is remembered for that choice', async () => {
   const handMade = () => gannet({}, [{ _id: 'f1', name: 'Old Soldier', type: 'feature' }]);
   let asked = 0;
-  let answer = false;
+  let answer = 'no';
+  // DialogV2.wait resolves to the pressed button's callback result, null when closed.
+  const ask = () => {
+    globalThis.foundry.applications.api.DialogV2.wait = async ({ buttons }) => {
+      asked++;
+      const b = buttons.find((x) => x.action === answer);
+      return b ? b.callback(null, null, null) : null;
+    };
+  };
   let target = handMade();
   world({ actors: [brawler(), target] });
-  globalThis.foundry.applications.api.DialogV2.confirm = async () => { asked++; return answer; };
+  ask();
   const api = chronicle(withChoice(BRAWLER));
   await followNpcPage(target, page({}), api, deps);
   await followNpcPage(target, page({}), api, deps);
@@ -415,12 +434,19 @@ test('a stat block made in Foundry is replaced only on a yes, and a no is rememb
   await followNpcPage(target, page({}), chronicle(withChoice({ from: 'foundry', name: 'Ogre' })), deps);
   assert.equal(asked, 2);
 
-  answer = true;
+  // Closed without an answer: nothing changes, and the next change asks again.
+  answer = 'closed';
   target = handMade();
   world({ actors: [brawler(), target] });
-  globalThis.foundry.applications.api.DialogV2.confirm = async () => { asked++; return answer; };
+  ask();
   await followNpcPage(target, page({}), api, deps);
-  assert.equal(asked, 3);
+  await followNpcPage(target, page({}), api, deps);
+  assert.equal(asked, 4);
+  assert.deepEqual(target.items.contents.map((i) => i.name), ['Old Soldier']);
+
+  answer = 'yes';
+  await followNpcPage(target, page({}), api, deps);
+  assert.equal(asked, 5);
   assert.deepEqual(target.items.contents.map((i) => i.name), ['Haymaker'], 'replaced whole, on a yes');
 });
 

@@ -18,7 +18,7 @@
  */
 
 import { APPLY_OPTION, FLAG_SCOPE, syncOptions } from './constants.mjs';
-import { confirmDialog } from './_dialogs.mjs';
+import { choiceDialog, confirmDialog } from './_dialogs.mjs';
 import { escapeHtml, noticeText } from './_escape-html.mjs';
 import { npcActorTypeFor } from './_npc-character.mjs';
 import { hasStatBlock } from './_npc-looks.mjs';
@@ -255,13 +255,19 @@ function choicePath(entityId, systemId) {
   return `/entities/${entityId}/system-state/${systemId}/${FIGHTS_AS_KEY}`;
 }
 
-/** The page's choice, the state's `gm` half: `{}` when it has none. Throws when it can't be read. */
+/**
+ * The page's choice, the state's `gm` half: `{}` when it has none (Chronicle
+ * answers an unsaved key with empty halves). Null when it can't be known: a
+ * 404 is a page this key can't read or a Chronicle without the route, and
+ * reading that as "no choice" would take a page-given stat block away.
+ * Throws on any other failure.
+ */
 async function readChoice(api, entityId, systemId) {
   try {
     const state = await api.get(choicePath(entityId, systemId));
-    return state?.gm ?? {};
+    return state && typeof state.gm === 'object' ? (state.gm ?? {}) : null;
   } catch (err) {
-    if (err?.status === 404) return {};
+    if (err?.status === 404) return null;
     throw err;
   }
 }
@@ -338,6 +344,7 @@ async function followNow(actor, entity, api, { loadDefs: defsFor = loadDefs } = 
     const defs = await defsFor(api);
     if (!defs?.fields || !defs.system_id) return;
     const choice = await readChoice(api, page.id, defs.system_id);
+    if (choice === null && !hasOwnStatBlock(page.fields_data)) return;
     const applied = actor.getFlag(FLAG_SCOPE, STAT_BLOCK_FROM_FLAG) ?? null;
     const plan = npcStatBlockPlan({ fields: page.fields_data, choice, applied });
     if (plan.kind === 'none') return;
@@ -351,12 +358,20 @@ async function followNow(actor, entity, api, { loadDefs: defsFor = loadDefs } = 
     const byPage = pageMade(applied);
     if (!byPage && handMade(actor)) {
       if (actor.getFlag(FLAG_SCOPE, DECLINED_FLAG) === got.ref) return;
-      const yes = await confirmDialog({
+      const answer = await choiceDialog({
         title: t('AskTitle'),
         content: `<p>${escapeHtml(f('AskPage', { npc: actor.name, monster: got.name }))}</p>`,
+        buttons: [
+          { action: 'yes', label: t('AskYes'), default: true },
+          { action: 'no', label: t('AskNo') },
+        ],
       });
-      if (!yes) { await actor.update(flagSet(DECLINED_FLAG, got.ref), quiet()); return; }
+      // Only a No is remembered; a window closed unanswered asks again on the next change.
+      if (answer?.action === 'no') { await actor.update(flagSet(DECLINED_FLAG, got.ref), quiet()); return; }
+      if (answer?.action !== 'yes') return;
     }
+    // Relinked while that was read or asked: not this page's NPC any more.
+    if (actor.getFlag(FLAG_SCOPE, 'entityId') !== page.id) return;
     await got.write({ onlyFlagged: byPage });
   } catch (err) {
     log.warn(`NPC stat block: could not follow the Chronicle page of "${actor?.name}"`, err);
