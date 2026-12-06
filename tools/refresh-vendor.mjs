@@ -38,6 +38,8 @@ export const SOURCES = [
   ...['dice_tray_art.js', 'dice_tray_core.js'].map((f) => ['dice', ROLLS + f]),
   // three.js, for the hourglass calendar; it is the dice's copy, so it reports under dice.
   ['dice', 'static/vendor/three-dice.min.js'],
+  // The map pin finishes the viewer draws Chronicle's pins with.
+  ['maps', 'internal/plugins/maps/static/js/map_pin_looks.js'],
 ];
 
 /** First 12 hex characters of the bytes' sha256; Chronicle reports the same. */

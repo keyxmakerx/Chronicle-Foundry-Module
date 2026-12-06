@@ -170,9 +170,15 @@ test('edited fields override the stored values', () => {
   assert.equal(payload.description, 'Durnan pours');
   assert.equal(payload.pin_category, 'quest');
   assert.equal(payload.visibility, 'dm_only');
-  // Colour follows the chosen category; the marker keeps its own icon.
-  assert.equal(payload.color, '#8B5CF6');
+  // A new kind brings its colour; the marker keeps its own icon.
+  assert.equal(payload.color, '#5B21B6');
   assert.equal(payload.icon, 'fa-note-sticky');
+});
+
+test('a colour picked in Chronicle stays while the kind does', () => {
+  const stored = { ...storedMarker(), pin_category: 'city', color: '#123456' };
+  assert.equal(runSave(stored, { ...EDIT_FIELDS, pin_category: 'city' }).color, '#123456');
+  assert.equal(runSave(stored, { ...EDIT_FIELDS, pin_category: 'town' }).color, '#166534');
 });
 
 /* ------------------------------------------------------------------
@@ -198,13 +204,13 @@ test('a picked icon outside the catalog is ignored; the marker keeps its own', (
 
 test('a new marker with no pick takes its kind\'s icon', () => {
   const payload = runSave({ x: 5, y: 6 }, { ...EDIT_FIELDS, icon: '' }, CATALOG);
-  assert.equal(payload.icon, 'fa-scroll');
+  assert.equal(payload.icon, 'fa-book-open');
 });
 
 test('without a catalog the icon field is never read', () => {
   // EDIT_FIELDS has no icon: the stub form throws if the dialog asks for it.
   const payload = runSave({ x: 5, y: 6 }, EDIT_FIELDS);
-  assert.equal(payload.icon, 'fa-scroll');
+  assert.equal(payload.icon, 'fa-book-open');
 });
 
 test('coordinates come from the stored marker (the dialog has no x/y fields)', () => {

@@ -38,4 +38,5 @@ export const VENDOR_MANIFEST = Object.freeze({
   "dice_tray_art.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_art.js", digest: "3f176a43fca6" },
   "dice_tray_core.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_core.js", digest: "8af5c910d827" },
   "three-dice.min.js": { engine: "dice", source: "static/vendor/three-dice.min.js", digest: "1158301b5105" },
+  "map_pin_looks.js": { engine: "maps", source: "internal/plugins/maps/static/js/map_pin_looks.js", digest: "a73804c65f09" },
 });

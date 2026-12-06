@@ -33,6 +33,7 @@ import {
   sanitizeLook, markerIconClass, pinMetrics, pinShapeSvg, frameInitial, frameRest, groupIconCatalog,
 } from './_map-look.mjs';
 import { startMotionRest } from './_map-motion-rest.mjs';
+import { loadPinLooks, finishedPin } from './_pin-finish.mjs';
 
 /* ============================================================
    Constants
@@ -54,8 +55,8 @@ const VIEWER_PIN_TYPES = {
   text: { icon: 'icons/svg/scroll.svg', color: '#e2e8f0', faIcon: 'fa-font' },
 };
 
-/** Chronicle marker pin categories (the five shared with PIN_ICONS). */
-const CHRONICLE_MARKER_CATEGORIES = ['location', 'danger', 'treasure', 'quest', 'note'];
+/** Chronicle marker pin categories: every kind in PIN_ICONS. */
+const CHRONICLE_MARKER_CATEGORIES = Object.keys(PIN_ICONS);
 
 /** Chronicle marker visibility values. */
 const VISIBILITY_VALUES = ['everyone', 'dm_only'];
@@ -243,7 +244,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     // the page meta so players never need the campaign settings.
     const look = sanitizeLook(meta?.look);
     const labelMode = this._labelMode ?? look.pinLabels;
-    const pin = pinMetrics(look.pinStyle, look.pinSize);
+    const pinLooks = await loadPinLooks();
 
     const chronicleMarkers = filteredMarkers.map((m) => {
       const category = CHRONICLE_MARKER_CATEGORIES.includes(m.pin_category)
@@ -253,6 +254,8 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
       const audience = m.visibility === 'dm_only'
         ? game.i18n.localize('CHRONICLE.MapViewer.MarkerAudienceDm')
         : game.i18n.localize('CHRONICLE.MapViewer.MarkerAudienceEveryone');
+      const faIcon = markerIconClass(m.icon);
+      const drawn = finishedPin(pinLooks, look, faIcon, color, m.visibility === 'dm_only');
       return {
         id: m.id,
         x: Number(m.x) || 0,
@@ -260,11 +263,11 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
         label: m.name || '',
         description: m.description || '',
         category,
-        faIcon: markerIconClass(m.icon),
+        faIcon,
         color,
         // Markup built only from closed sets and a validated colour.
-        shapeSvg: new Handlebars.SafeString(pinShapeSvg(look.pinStyle, color, m.visibility === 'dm_only')),
-        pin,
+        shapeSvg: new Handlebars.SafeString(drawn.svg),
+        pin: drawn.pin,
         visibility: m.visibility || 'everyone',
         isDmOnly: m.visibility === 'dm_only',
         audienceLabel: audience,
@@ -1284,7 +1287,10 @@ export class ChronicleMarkerConfigDialog extends HandlebarsApplicationMixin(Appl
       x: this._marker.x,
       y: this._marker.y,
       pin_category: safeCategory,
-      color: PIN_ICONS[safeCategory].color,
+      // A colour picked in Chronicle stays while the kind does; a new kind
+      // brings its own colour, as Chronicle's pickers do.
+      color: safeCategory === this._marker?.pin_category && this._marker?.color
+        ? this._marker.color : PIN_ICONS[safeCategory].color,
       icon: this._iconForSave(form, safeCategory),
       visibility: safeVisibility,
     };
