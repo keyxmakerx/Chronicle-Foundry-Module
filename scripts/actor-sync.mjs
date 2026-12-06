@@ -57,7 +57,8 @@ import { usersWithHero, planPlayerHeroes, memberClaims, assignsCharacter } from 
 import { memberKey } from './_member-mapping.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { PictureStore, MAX_PICTURE_BYTES } from './picture-store.mjs';
-import { repaintPlacedTokens } from './placed-tokens.mjs';
+import { repaintPlacedTokens, restancePlacedTokens } from './placed-tokens.mjs';
+import { stanceField, dispositionFor, stanceFor, startingDisposition, startingNameplate, nameplateChange } from './_npc-stance.mjs';
 import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG, TOKEN_LOOK_FLAG, tokenLookOf, tokenLookChanged } from './_hero-pictures.mjs';
 import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
@@ -187,6 +188,9 @@ export class ActorSync {
       this._handleItemChange(item, 'changed', options, userId);
     };
     this._onDeleteItem = (item, options, userId) => this._handleItemChange(item, 'deleted', options, userId);
+    this._onUpdateToken = this._handleUpdateToken.bind(this);
+    /** The character category's stance field, when it has one. */
+    this._stance = null;
   }
 
   /**
@@ -235,6 +239,7 @@ export class ActorSync {
     // Register Foundry hooks for Actor changes (character type only).
     Hooks.on('createActor', this._onCreateActor);
     Hooks.on('updateActor', this._onUpdateActor);
+    Hooks.on('updateToken', this._onUpdateToken);
     Hooks.on('deleteActor', this._onDeleteActor);
     Hooks.on('createItem', this._onCreateItem);
     Hooks.on('updateItem', this._onUpdateItem);
@@ -394,6 +399,7 @@ export class ActorSync {
     }
     if (!entityId || entityId !== change.data.entityId) return;
     if (typeof change.data.hidden === 'boolean') await this._pushHidden(actor, entityId, change.data.hidden);
+    if (typeof change.data.stance === 'number') await this._pushStance(actor, entityId, change.data.stance);
     if (!change.data.change) return;
     this._pendingChanges.set(actor.id, change.data.change);
     if (change.data.players?.length) this._pendingPlayers.set(actor.id, new Set(change.data.players));
@@ -1237,6 +1243,7 @@ export class ActorSync {
   destroy() {
     Hooks.off('createActor', this._onCreateActor);
     Hooks.off('updateActor', this._onUpdateActor);
+    Hooks.off('updateToken', this._onUpdateToken);
     Hooks.off('deleteActor', this._onDeleteActor);
     Hooks.off('createItem', this._onCreateItem);
     Hooks.off('updateItem', this._onUpdateItem);
@@ -1305,6 +1312,11 @@ export class ActorSync {
       // and the next copy from Chronicle brings them if nobody else can.
       const fieldUpdate = asNpc ? null : this._adapter.fromChronicleFields(entity, { skipOwnerOnly: true });
       if (asNpc) _setNestedValue(actorData, 'prototypeToken.hidden', entity.is_private === true);
+      if (asNpc) {
+        const disposition = startingDisposition(entity.fields_data, this._stance?.key);
+        _setNestedValue(actorData, 'prototypeToken.disposition', disposition);
+        _setNestedValue(actorData, 'prototypeToken.displayName', startingNameplate(disposition));
+      }
       if (fieldUpdate) {
         // Merge dot-notation fields into nested structure for creation.
         for (const [key, value] of Object.entries(fieldUpdate)) {
@@ -1969,6 +1981,12 @@ export class ActorSync {
         actor,
       });
       if (!npc) Object.assign(changes, this._setFieldChanges(entity, actor));
+      const stance = npc ? dispositionFor(entity.fields_data, this._stance?.key) : null;
+      if (stance !== null && actor.prototypeToken?.disposition !== stance) {
+        changes['prototypeToken.disposition'] = stance;
+        const nameplate = nameplateChange(actor.prototypeToken?.disposition, stance);
+        if (nameplate !== null) changes['prototypeToken.displayName'] = nameplate;
+      }
       // A field with a local edit still waiting in the push debounce, or
       // being pushed, keeps that edit: the incoming value predates it.
       for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id)]) {
@@ -1991,6 +2009,7 @@ export class ActorSync {
         const wore = actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.tokenPath;
         await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
         await repaintPlacedTokens(actor, wore, changes);
+        if (changes['prototypeToken.disposition'] !== undefined && holds()) await restancePlacedTokens(actor, changes['prototypeToken.disposition']);
       }
 
       if (!npc) {
@@ -2301,11 +2320,13 @@ export class ActorSync {
       change.prototypeToken?.hidden !== undefined ||
       change.token?.hidden !== undefined);
     const isHidden = hiddenChanged ? (change.prototypeToken?.hidden ?? change.token?.hidden ?? false) : undefined;
+    const stance = npc && byGM ? change.prototypeToken?.disposition : undefined;
+    const stanceChanged = typeof stance === 'number';
 
     const gate = this._pushGate();
     if (gate === 'drop') return;
     if (gate === 'hold') {
-      if (!hiddenChanged && !sent.system && !sent.name && !items && !pictures) return;
+      if (!hiddenChanged && !stanceChanged && !sent.system && !sent.name && !items && !pictures) return;
       const byPlayer = userId !== game.user.id;
       const diff = sent.system || sent.name !== undefined || items || pictures
         ? {
@@ -2315,19 +2336,16 @@ export class ActorSync {
           ...(pictures ? { [PICTURES_CHANGED]: true } : {}),
         }
         : null;
-      this._syncManager.holdChange({
-        key: `actor:${actor.id}`, part: 'characters', kind: 'actor.update', label: actor.name,
-        data: { entityId, change: diff, players: byPlayer ? [userId] : [], ...(hiddenChanged ? { hidden: isHidden } : {}) },
-      }, (before, next) => (before.kind !== 'actor.update' ? before.data : {
-        ...before.data,
-        ...next.data,
-        change: next.data.change ? mergeChanges(before.data.change ?? undefined, next.data.change) : (before.data.change ?? null),
-        players: [...new Set([...(before.data.players ?? []), ...next.data.players])],
-      }));
+      this._holdActorUpdate(actor, {
+        entityId, change: diff, players: byPlayer ? [userId] : [],
+        ...(hiddenChanged ? { hidden: isHidden } : {}),
+        ...(stanceChanged ? { stance } : {}),
+      });
       return;
     }
 
     if (hiddenChanged) await this._pushHidden(actor, entityId, isHidden);
+    if (stanceChanged) await this._pushStance(actor, entityId, stance);
 
     // Only push field/name changes if system data or name changed. The diff
     // is kept (merged with the burst's earlier ones) so the push can send
@@ -2428,6 +2446,71 @@ export class ActorSync {
     if (!next) return;
     await this._setActorFlag(actor, LIST_APPLIED_FLAG, next.applied);
     await this._setActorFlag(actor, LIST_SEEDED_FLAG, next.seeded);
+  }
+
+  /**
+   * A GM's friend-or-foe change on a placed token linked to an NPC's actor,
+   * from Foundry. Only this GM's own change is sent, as for visibility. An
+   * unlinked token is one copy set for one scene, so it stays a local choice.
+   * Sync's own token writes carry syncOptions() and are skipped.
+   * @private
+   */
+  async _handleUpdateToken(token, change, options, userId) {
+    if (options?.chronicleSync || change?.disposition === undefined) return;
+    if (userId !== game.user?.id || !game.user?.isGM) return;
+    if (!token?.actorLink) return;
+    const actor = token.actor;
+    if (!this._isLinkedNpc(actor)) return;
+    const entityId = actor.getFlag(FLAG_SCOPE, 'entityId');
+    if (!entityId) return;
+    const gate = this._pushGate();
+    if (gate === 'drop') return;
+    if (gate === 'hold') {
+      this._holdActorUpdate(actor, { entityId, change: null, players: [], stance: change.disposition });
+      return;
+    }
+    await this._pushStance(actor, entityId, change.disposition);
+  }
+
+  /**
+   * Write an NPC's token disposition to its page's stance field. A category
+   * with no stance field is left alone: sync adds no field the GM never made.
+   * Callers check the push gate; a held change comes back through sendHeld.
+   * @param {Actor} actor
+   * @param {string} entityId
+   * @param {number} disposition
+   * @private
+   */
+  async _pushStance(actor, entityId, disposition) {
+    if (!this._stance) return;
+    const value = stanceFor(disposition, this._stance.options);
+    if (value === null) return;
+    try {
+      if (!this._aimsAt(actor, entityId)) return;
+      const key = this._stance.key;
+      const changed = (current) => (current?.[key] === value ? {} : { [key]: value });
+      await this._putFieldsMerged(entityId, changed, null, actor);
+    } catch (err) {
+      console.error('Chronicle: Failed to sync friend or foe to Chronicle', err);
+    }
+  }
+
+  /**
+   * Hold an actor change while pushes are paused or offline, merged with any
+   * change already held for the actor.
+   * @param {Actor} actor
+   * @param {object} data
+   * @private
+   */
+  _holdActorUpdate(actor, data) {
+    this._syncManager.holdChange({
+      key: `actor:${actor.id}`, part: 'characters', kind: 'actor.update', label: actor.name, data,
+    }, (before, next) => (before.kind !== 'actor.update' ? before.data : {
+      ...before.data,
+      ...next.data,
+      change: next.data.change ? mergeChanges(before.data.change ?? undefined, next.data.change) : (before.data.change ?? null),
+      players: [...new Set([...(before.data.players ?? []), ...next.data.players])],
+    }));
   }
 
   /**
@@ -2961,6 +3044,7 @@ export class ActorSync {
     // would keep routing pushes and events to it.
     this._characterTypeId = null;
     this._pcSubtypeId = null;
+    this._stance = null;
 
     try {
       const result = await this._api.get('/entity-types');
@@ -2968,6 +3052,7 @@ export class ActorSync {
       const match = _pickCharacterType(types, this._adapter.characterTypeSlug);
       if (match) {
         this._characterTypeId = match.id;
+        this._stance = stanceField(match.fields);
         console.debug(`Chronicle: Character type resolved — "${match.name}" (ID: ${match.id})`);
 
         // When the PC-claiming addon is on, also find the "Player Characters"

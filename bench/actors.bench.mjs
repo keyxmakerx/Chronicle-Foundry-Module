@@ -982,6 +982,37 @@ test('under Draw Steel an NPC page becomes an NPC actor sharing only its name an
   assert.deepEqual(writes(made).filter((r) => r.url.startsWith('/entities')).map((r) => `${r.method} ${r.url}`), [], 'a GM\'s own NPC makes no page');
 }, DRAW_STEEL));
 
+test('an NPC page\'s Stance sets its token\'s friend or foe both ways; a page with none starts Neutral, never Hostile', () => scenario('chr-npc-stance', async ({ seed, world }) => {
+  actorTypes(world);
+  const types = await seed.chronicle.entityTypes();
+  const type = types.find((t) => t.slug === 'character' || /character/i.test(t.name));
+  await seed.declareFields(type.id, [{ key: 'stance', type: 'select', options: ['Ally', 'Neutral', 'Foe', 'Hidden'] }]);
+  await openWorld(world, MODULES);
+  const ally = await characterWith(seed, 'Hessa Ord', { stance: 'Ally' });
+  const plain = await characterWith(seed, 'Gannet Holl', {});
+  await waitFor(() => actorFor(world, ally.id) && actorFor(world, plain.id), 10000, 'actors created');
+  await settle();
+  const hessa = actorFor(world, ally.id);
+  assert.equal(hessa.prototypeToken.disposition, 1, 'Ally: Friendly');
+  assert.equal(actorFor(world, plain.id).prototypeToken.disposition, 0, 'no stance: Neutral');
+  assert.equal(actorFor(world, plain.id).prototypeToken.displayName, 30, 'name shown on hover');
+
+  await seed.chronicle.put(`/entities/${ally.id}/fields`, { fields_data: { stance: 'Foe' } });
+  await waitFor(() => hessa.prototypeToken.disposition === -1, 10000, 'Chronicle stance applied');
+  assert.equal(hessa.prototypeToken.displayName, 0, 'an enemy shows players no name');
+  await settle();
+
+  const sent = await recordRequests(async () => {
+    await hessa.update({ 'prototypeToken.disposition': 0 });
+    await settle();
+  });
+  const page = await seed.chronicle.get(`/entities/${ally.id}`);
+  assert.equal(page.fields_data?.stance, 'Neutral', 'a GM\'s token change reaches the page, in its own wording');
+  assert.equal(writes(sent).filter((r) => r.url === `/entities/${ally.id}/fields`).length, 1, 'sent once');
+  await settle();
+  assert.equal(hessa.prototypeToken.disposition, 0, 'the echo from Chronicle changes nothing back');
+}, DRAW_STEEL));
+
 test('an NPC page\'s actor made as a hero is offered as an NPC once on open; yes switches it, keeping its link, notes and items an NPC can hold', () => scenario('fvtt-npc-legacy-switch', async ({ seed, world }) => {
   const { npc, hero, orsen } = await legacyNpcHero(seed, world);
   globalThis.CONFIG = { Item: { dataModels: { ancestry: { metadata: { invalidActorTypes: ['npc'] } } } } };
