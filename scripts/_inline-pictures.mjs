@@ -105,6 +105,19 @@ export function sharedPictureIds(html) {
   return ids;
 }
 
+/**
+ * The pictures of one page's text to copy into the world. A copy is a world
+ * file anyone with its address or the file browser can load, so a page
+ * players can't open copies none; its pictures keep their Chronicle path,
+ * which the GM's client shows through a signed link.
+ * @param {string} html
+ * @param {boolean} openToPlayers whether players can open the page
+ * @returns {string[]}
+ */
+export function copyablePictureIds(html, openToPlayers) {
+  return openToPlayers ? sharedPictureIds(html) : [];
+}
+
 // Stable across pulls (no churn on every sync), unique within a page.
 function secretIdFor(figure, n) {
   const m = new RegExp(`/media/(${UUID})`, 'i').exec(figure);

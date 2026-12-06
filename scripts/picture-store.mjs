@@ -21,7 +21,7 @@ import { getSetting } from './settings.mjs';
 import { _isAllowedImageHost, _describeRejection, isChronicleLoopUrl } from './_url-validation.mjs';
 import { LOOP_MIME, loopMetaOk, loopHeadersOk, loopBytesOk } from './_loop-check.mjs';
 import {
-  MEDIA_ID_RE, PICTURE_DIR_NAME, extensionForMime, chronicleSrcFor,
+  MEDIA_ID_RE, PICTURE_DIR_NAME, extensionForMime, chronicleSrcFor, mediaIdFromChronicleSrc,
 } from './_inline-pictures.mjs';
 import { blankPicture } from './_blank-picture.mjs';
 
@@ -298,10 +298,27 @@ export class PictureStore {
 }
 
 /**
- * Show GM-only pictures on the GM's screen. They are stored with the plain
- * Chronicle path, which Foundry can't load; this swaps a fresh signed link
- * into each such <img> as it appears. Editors are left alone, so the
- * swapped link is never typed into a saved page.
+ * The Chronicle path the GM's screen swaps a signed link in for, or null. In
+ * a secret block any copy of a Chronicle picture counts; elsewhere only the
+ * plain `/media/<uuid>` path does, which is what a picture on a page players
+ * can't open keeps. A world copy outside a secret already loads.
+ * @param {string|null} src
+ * @param {boolean} inSecret
+ * @param {string} apiUrl
+ * @returns {string|null}
+ */
+export function gmPictureSrc(src, inSecret, apiUrl) {
+  if (inSecret) return chronicleSrcFor(src, apiUrl) || null;
+  const id = mediaIdFromChronicleSrc(String(src || ''));
+  return id ? `/media/${id}` : null;
+}
+
+/**
+ * Show GM-only pictures, and the pictures of pages players can't open, on
+ * the GM's screen. They are stored with the plain Chronicle path, which
+ * Foundry can't load; this swaps a fresh signed link into each such <img> as
+ * it appears. Editors are left alone, so the swapped link is never typed
+ * into a saved page.
  * @param {PictureStore} store
  * @returns {() => void} stop watching
  */
@@ -313,8 +330,7 @@ export function watchGMPictures(store) {
 
   const fix = (img) => {
     if (img.closest?.('[contenteditable="true"], .ProseMirror')) return;
-    if (!img.closest?.('section.secret')) return;
-    const plain = chronicleSrcFor(img.getAttribute('src'), apiUrl());
+    const plain = gmPictureSrc(img.getAttribute('src'), !!img.closest?.('section.secret'), apiUrl());
     if (!plain) return;
     const id = plain.slice('/media/'.length);
     store.signedLink(id).then((url) => {
@@ -324,7 +340,7 @@ export function watchGMPictures(store) {
   const scan = (node) => {
     if (node?.nodeType !== 1) return;
     if (node.tagName === 'IMG') fix(node);
-    else node.querySelectorAll?.('section.secret img').forEach(fix);
+    else node.querySelectorAll?.('img').forEach(fix);
   };
 
   const obs = new MO((records) => {

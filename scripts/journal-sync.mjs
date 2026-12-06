@@ -42,7 +42,7 @@ import { setAside, LINK_FLAGS, LINK_ID_FLAGS, touchesLinkFlags } from './_set-as
 import { isOldNotesJournal } from './_notes-folder.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { collapseChanges } from './_change-feed.mjs';
-import { sharedPictureIds, toFoundryPictures, toChroniclePictures, PICTURE_DIR_NAME } from './_inline-pictures.mjs';
+import { copyablePictureIds, toFoundryPictures, toChroniclePictures, PICTURE_DIR_NAME } from './_inline-pictures.mjs';
 import { PictureStore, watchGMPictures } from './picture-store.mjs';
 import { mediaId } from './_creature-pictures.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, mayEditPage } from './_change-author.mjs';
@@ -2487,7 +2487,7 @@ export class JournalSync {
     // Pictures before hiding: shared ones point at their local copy, and
     // GM-only ones go in a secret block, so they are hidden like GM text.
     const { html: hidden, pieces } = await hideSecrets(
-      await this._withPictures(toFoundrySecrets(html)), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
+      await this._withPictures(toFoundrySecrets(html), entityId), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
     );
     this._keepPieces(entityId, pieces);
     // Mentions of pages players can't open, after the secrets so one inside
@@ -2854,15 +2854,17 @@ export class JournalSync {
   /**
    * Chronicle HTML with its pictures made showable in Foundry: shared ones
    * copied into the world's files, GM-only ones inside a secret block
-   * (scripts/_inline-pictures.mjs). A picture that can't be copied keeps
-   * its Chronicle path and is retried on the next pull.
+   * (scripts/_inline-pictures.mjs). A picture that can't be copied, or is on
+   * a page players can't open, keeps its Chronicle path; a failed copy is
+   * retried on the next pull.
    * @param {string} html
+   * @param {string} entityId the page the text belongs to
    * @returns {Promise<string>}
    * @private
    */
-  async _withPictures(html) {
+  async _withPictures(html, entityId) {
     if (!html) return html;
-    const ids = sharedPictureIds(html);
+    const ids = copyablePictureIds(html, this.playersCanOpenPage(entityId));
     const local = ids.length && this._pictures ? await this._pictures.ensure(ids) : new Map();
     return toFoundryPictures(html, (id) => local.get(id));
   }
