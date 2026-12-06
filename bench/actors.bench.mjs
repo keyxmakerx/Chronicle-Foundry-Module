@@ -994,6 +994,7 @@ test('an NPC page\'s Stance sets its token\'s friend or foe both ways; a page wi
   const hessa = actorFor(world, ally.id);
   assert.equal(hessa.prototypeToken.disposition, 1, 'Ally: Friendly');
   assert.equal(actorFor(world, plain.id).prototypeToken.disposition, 0, 'no stance: Neutral');
+  assert.equal(actorFor(world, plain.id).prototypeToken.displayName, 30, 'name shown on hover');
 
   await seed.chronicle.put(`/entities/${ally.id}/fields`, { fields_data: { stance: 'Foe' } });
   await waitFor(() => hessa.prototypeToken.disposition === -1, 10000, 'Chronicle stance applied');

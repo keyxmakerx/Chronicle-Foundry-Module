@@ -58,7 +58,7 @@ import { memberKey } from './_member-mapping.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { PictureStore, MAX_PICTURE_BYTES } from './picture-store.mjs';
 import { repaintPlacedTokens, restancePlacedTokens } from './placed-tokens.mjs';
-import { stanceField, dispositionFor, stanceFor, startingDisposition } from './_npc-stance.mjs';
+import { stanceField, dispositionFor, stanceFor, startingDisposition, startingNameplate, nameplateChange } from './_npc-stance.mjs';
 import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
 import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
@@ -1285,7 +1285,11 @@ export class ActorSync {
       // and the next copy from Chronicle brings them if nobody else can.
       const fieldUpdate = asNpc ? null : this._adapter.fromChronicleFields(entity, { skipOwnerOnly: true });
       if (asNpc) _setNestedValue(actorData, 'prototypeToken.hidden', entity.is_private === true);
-      if (asNpc) _setNestedValue(actorData, 'prototypeToken.disposition', startingDisposition(entity.fields_data, this._stance?.key));
+      if (asNpc) {
+        const disposition = startingDisposition(entity.fields_data, this._stance?.key);
+        _setNestedValue(actorData, 'prototypeToken.disposition', disposition);
+        _setNestedValue(actorData, 'prototypeToken.displayName', startingNameplate(disposition));
+      }
       if (fieldUpdate) {
         // Merge dot-notation fields into nested structure for creation.
         for (const [key, value] of Object.entries(fieldUpdate)) {
@@ -1951,7 +1955,11 @@ export class ActorSync {
       });
       if (!npc) Object.assign(changes, this._setFieldChanges(entity, actor));
       const stance = npc ? dispositionFor(entity.fields_data, this._stance?.key) : null;
-      if (stance !== null && actor.prototypeToken?.disposition !== stance) changes['prototypeToken.disposition'] = stance;
+      if (stance !== null && actor.prototypeToken?.disposition !== stance) {
+        changes['prototypeToken.disposition'] = stance;
+        const nameplate = nameplateChange(actor.prototypeToken?.disposition, stance);
+        if (nameplate !== null) changes['prototypeToken.displayName'] = nameplate;
+      }
       // A field with a local edit still waiting in the push debounce, or
       // being pushed, keeps that edit: the incoming value predates it.
       for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id)]) {

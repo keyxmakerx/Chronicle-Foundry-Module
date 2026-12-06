@@ -47,3 +47,14 @@ test('a new NPC with no stance starts Neutral, never Hostile', () => {
   assert.equal(startingDisposition({}), DISPOSITION.NEUTRAL);
   assert.equal(startingDisposition({ stance: 'Enemy' }), DISPOSITION.HOSTILE);
 });
+
+test('nameplates: shown on hover, hidden for a Hidden NPC, and otherwise left to the GM', async () => {
+  const { startingNameplate, nameplateChange, NAMEPLATE } = await import('../scripts/_npc-stance.mjs');
+  assert.equal(startingNameplate(DISPOSITION.NEUTRAL), NAMEPLATE.HOVER);
+  assert.equal(startingNameplate(DISPOSITION.HOSTILE), NAMEPLATE.HOVER);
+  assert.equal(startingNameplate(DISPOSITION.SECRET), NAMEPLATE.NONE);
+  assert.equal(nameplateChange(DISPOSITION.FRIENDLY, DISPOSITION.SECRET), NAMEPLATE.NONE);
+  assert.equal(nameplateChange(DISPOSITION.SECRET, DISPOSITION.HOSTILE), NAMEPLATE.HOVER);
+  assert.equal(nameplateChange(DISPOSITION.FRIENDLY, DISPOSITION.HOSTILE), null);
+  assert.equal(nameplateChange(DISPOSITION.SECRET, DISPOSITION.SECRET), null);
+});
