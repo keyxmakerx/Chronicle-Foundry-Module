@@ -1,8 +1,11 @@
 /**
  * Chronicle Sync - an NPC's stance toward the party (pure)
  *
- * A character page's Stance select says whether its NPC is a friend, neutral,
- * an enemy or hidden; Foundry shows the same thing as a token's disposition.
+ * A character page's Stance select says whether its players believe an NPC is
+ * a friend, neutral, an enemy or hidden; Foundry shows the same thing as a
+ * token's disposition. The page's GM-only True stance (`stance_truth`) is never
+ * read: tokens reach players, so they show only what players believe, and
+ * Chronicle's Reveal changes Stance when the truth comes out.
  * The words are the GM's own select options, so common synonyms are read.
  * A page with no stance gives no disposition: the token keeps whatever it has,
  * and a new NPC starts Neutral (Foundry's own default, Hostile, marked every

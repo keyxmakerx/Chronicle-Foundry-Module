@@ -61,3 +61,10 @@ test('nameplates: friends and neutrals show their name on hover, enemies and Hid
   assert.equal(nameplateChange(DISPOSITION.FRIENDLY, DISPOSITION.NEUTRAL), null, 'both named: left alone');
   assert.equal(nameplateChange(undefined, DISPOSITION.HOSTILE), NAMEPLATE.NONE);
 });
+
+test('the GM-only true stance is never read: tokens show only what players believe', () => {
+  assert.equal(stanceField([{ key: 'stance_truth', options: ['Hostile'] }]), null);
+  assert.equal(stanceField([{ key: 'stance_truth' }, { key: 'stance' }]).key, 'stance');
+  assert.equal(dispositionFor({ stance: 'Friendly', stance_truth: 'Hostile' }), DISPOSITION.FRIENDLY);
+  assert.equal(dispositionFor({ stance_truth: 'Hostile' }), null);
+});
