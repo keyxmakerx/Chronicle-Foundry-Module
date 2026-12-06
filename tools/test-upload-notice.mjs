@@ -66,6 +66,20 @@ test('a barred player\'s upload never reaches Foundry and gets one notice with t
   assert.match(calls.waits[0].content, /CHRONICLE\.UploadBlocked\.Hero/);
 });
 
+test('without a hero link, a drop of several files gives one toast; a quiet upload gives none', async () => {
+  const { FilePicker, calls } = world();
+  globalThis.game.user.character = null;
+  const { registerUploadGuard } = await import(`../scripts/upload-guard.mjs?t=${Date.now()}c`);
+  registerUploadGuard();
+  await FilePicker.upload('data', 'd', {}, {}, { notify: false });
+  assert.equal(calls.info.length, 0);
+  await FilePicker.upload('data', 'd', {});
+  await FilePicker.upload('data', 'd', {});
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(calls.info, ['CHRONICLE.UploadBlocked.NoHero']);
+  assert.equal(calls.uploads, 0);
+});
+
 test('the right given back lets uploads through without a reload; the GM is never wrapped', async () => {
   const { FilePicker, calls } = world();
   const { registerUploadGuard } = await import(`../scripts/upload-guard.mjs?t=${Date.now()}b`);

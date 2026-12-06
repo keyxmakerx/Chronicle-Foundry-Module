@@ -59,6 +59,8 @@ async function showNotice(notice) {
     const text = i18n.localize(notice.message);
     if (!notice.link) {
       globalThis.ui?.notifications?.info(text);
+      // The other files of the same drop arrive just after; one toast is enough.
+      await new Promise((r) => setTimeout(r, 3000));
       return;
     }
     const pick = await choiceDialog({
@@ -86,7 +88,8 @@ function wrap(cls) {
       console.warn('Chronicle Sync | upload check failed; leaving it to Foundry', err);
     }
     if (!notice) return original.apply(this, args);
-    showNotice(notice).catch((err) => console.warn('Chronicle Sync | upload notice failed', err));
+    // A caller that asked for a quiet upload handles the failure itself.
+    if (args[4]?.notify !== false) showNotice(notice).catch((err) => console.warn('Chronicle Sync | upload notice failed', err));
     // Foundry's own failed upload resolves false too.
     return Promise.resolve(false);
   };
