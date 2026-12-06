@@ -117,3 +117,141 @@ export function statBlockTokenSize(sourceToken) {
   const height = Number(sourceToken?.height);
   return width > 0 && height > 0 ? { width, height } : null;
 }
+
+// ---- Following the NPC's Chronicle page ---------------------------------
+
+/**
+ * The page field naming the monster an NPC fights as, a JSON object:
+ * `{from: 'book', id, name, stats}` (a monster from the Draw Steel book, with
+ * its numbers as the page shows them), `{from: 'page', id, name}` (a creature
+ * page in the campaign) or `{from: 'foundry', name, pack}` (a monster in
+ * Foundry: a world actor when `pack` is empty, else that compendium's).
+ */
+export const FIGHTS_AS_KEY = 'fights_as';
+
+const FIGHTS_AS_FROM = Object.freeze(['book', 'page', 'foundry']);
+const NAME_MAX = 200;
+
+/** Where a stat block's ref says it came from; any other ref is a drop the page never knew of. */
+const PAGE_REF = /^(own|book|page|foundry):/;
+
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+/**
+ * The page's `fights_as`, checked, or null when it is absent or not one this
+ * module can follow. Accepts the stored JSON string or an object.
+ * @param {unknown} raw
+ * @returns {{from: 'book'|'page'|'foundry', name: string, id?: string, pack?: string, stats?: object}|null}
+ */
+export function readFightsAs(raw) {
+  let v = raw;
+  if (typeof v === 'string') {
+    try { v = JSON.parse(v); } catch { return null; }
+  }
+  if (!isObject(v) || !FIGHTS_AS_FROM.includes(v.from)) return null;
+  const name = text(v.name).slice(0, NAME_MAX);
+  if (!name) return null;
+  const id = text(v.id);
+  if (v.from !== 'foundry' && !id) return null;
+  const out = { from: v.from, name };
+  if (id) out.id = id;
+  if (v.from === 'foundry') out.pack = text(v.pack);
+  if (v.from === 'book' && isObject(v.stats)) out.stats = clone(v.stats);
+  return out;
+}
+
+/**
+ * Whether the page has a stat block of its own, which wins over any monster
+ * it fights as: a level and an organization, as the stat block panel on the
+ * page decides.
+ * @param {object|null|undefined} fields - the page's fields.
+ */
+export function hasOwnStatBlock(fields) {
+  const level = fields?.level;
+  const n = level === '' || level === null || level === undefined ? NaN : Number(level);
+  return Number.isFinite(n) && text(String(fields?.organization ?? '')) !== '';
+}
+
+/**
+ * What the NPC's page asks of its Foundry actor.
+ * - `own`: build the stat block from the page's own numbers.
+ * - `book`, `page`, `foundry`: borrow the named monster's (`fightsAs`).
+ * - `clear`: the page stopped naming one; the stat block the page gave goes.
+ * - `none`: nothing to do. A stat block dropped on the sheet without the
+ *   page knowing stays: only what the page gave, the page takes away.
+ * @param {{fields: object|null|undefined, applied: {ref?: string}|null|undefined}} p
+ * @returns {{kind: 'own'|'book'|'page'|'foundry'|'clear'|'none', fightsAs?: object}}
+ */
+export function npcStatBlockPlan({ fields, applied }) {
+  if (hasOwnStatBlock(fields)) return { kind: 'own' };
+  const fightsAs = readFightsAs(fields?.[FIGHTS_AS_KEY]);
+  if (fightsAs) return { kind: fightsAs.from, fightsAs };
+  return pageMade(applied) ? { kind: 'clear' } : { kind: 'none' };
+}
+
+/** Whether the stat block an actor carries was given by its Chronicle page. */
+export function pageMade(applied) {
+  return typeof applied?.ref === 'string' && PAGE_REF.test(applied.ref);
+}
+
+/**
+ * The ref a page-given stat block is recorded under: the same page state
+ * gives the same ref, so a pull that changes nothing writes nothing, and the
+ * Director's own edits to the sheet stand until the page changes.
+ * @param {{kind: string, fightsAs?: object, version?: string}} p - `version`
+ *   is a fingerprint of the numbers (own, book) or the borrowed page's
+ *   `updated_at` (page).
+ * @returns {string|null}
+ */
+export function statBlockRef({ kind, fightsAs, version = '' }) {
+  if (kind === 'own') return `own:${version}`;
+  if (kind === 'book' && fightsAs?.id) return `book:${fightsAs.id}:${version}`;
+  if (kind === 'page' && fightsAs?.id) return `page:${fightsAs.id}@${version}`;
+  if (kind === 'foundry' && fightsAs?.name) return `foundry:${fightsAs.pack ?? ''}:${fightsAs.name}`;
+  return null;
+}
+
+/**
+ * What a monster dropped on a linked NPC's sheet saves on the page: a
+ * creature page's actor names the page, anything else the Foundry monster,
+ * with its compendium's label when it came from one. Level, organization,
+ * role and EV go along so the page can say what it is.
+ * @param {{name: string, creaturePageId?: string|null, packLabel?: string|null,
+ *   level?: unknown, organization?: unknown, role?: unknown, ev?: unknown}} p
+ * @returns {object}
+ */
+export function fightsAsFromDrop({ name, creaturePageId, packLabel, level, organization, role, ev }) {
+  const out = creaturePageId
+    ? { from: 'page', id: String(creaturePageId), name: text(name).slice(0, NAME_MAX) }
+    : { from: 'foundry', name: text(name).slice(0, NAME_MAX), pack: text(packLabel ?? '') };
+  const n = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  if (n(level) !== undefined) out.level = n(level);
+  if (text(organization)) out.organization = text(organization);
+  if (text(role)) out.role = text(role);
+  if (n(ev) !== undefined) out.ev = n(ev);
+  return out;
+}
+
+/**
+ * The system data path updates a page's numbers give, kept to `system.*`
+ * and laid over a blank NPC's system data, so a field the page leaves empty
+ * reads as Draw Steel's default rather than an earlier stat block's value.
+ * @param {object} blank - a new NPC's system data, plain.
+ * @param {Object<string, *>} update - dot paths from the creature field mapping.
+ * @returns {object}
+ */
+export function systemFromPaths(blank, update) {
+  const out = isObject(blank) ? clone(blank) : {};
+  for (const [path, value] of Object.entries(update || {})) {
+    if (!path.startsWith('system.')) continue;
+    const parts = path.slice('system.'.length).split('.');
+    if (parts.some((p) => !p || p === '__proto__' || p === 'constructor' || p === 'prototype')) continue;
+    let at = out;
+    for (const p of parts.slice(0, -1)) {
+      if (!isObject(at[p])) at[p] = {};
+      at = at[p];
+    }
+    at[parts[parts.length - 1]] = clone(value instanceof Set ? [...value] : value);
+  }
+  return out;
+}

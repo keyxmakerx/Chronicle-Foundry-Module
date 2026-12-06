@@ -47,7 +47,7 @@ import { watchMentionLinks } from './mention-links.mjs';
 import { applyChronicleSheetSetting, registerChronicleSheet } from './chronicle-sheet.mjs';
 import { registerHeroLooks } from './hero-looks.mjs';
 import { registerNpcLooks } from './npc-looks.mjs';
-import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
+import { refollowBorrowers, registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerTableView } from './table-view.mjs';
 import { notebookAvailable, openCalendarWindow, registerPlayerNotebook } from './player-notebook.mjs';
 import { openSatchel } from './satchel.mjs';
@@ -178,7 +178,7 @@ Hooks.once('init', () => {
 
   // A monster the Director drops on an NPC's sheet gives it that stat block.
   try {
-    registerNpcStatBlockDrop();
+    registerNpcStatBlockDrop(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | stat block drop unavailable', err);
   }
@@ -233,6 +233,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(calendarSync);
   syncManager.registerModule(new ActorSync());
   const creatureSync = new CreatureSync();
+  // An NPC fighting as a creature page follows that page's edits.
+  creatureSync.onPageChanged = (id) => refollowBorrowers(id, syncManager?.api ?? null);
   syncManager.registerModule(creatureSync);
   itemSync = new ItemSync();
   syncManager.registerModule(itemSync);

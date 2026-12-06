@@ -383,3 +383,14 @@ export function planAbilityItems(desired, items) {
   for (const [key, item] of ours) if (!wanted.has(key)) remove.push(item.id);
   return { create, remove };
 }
+
+/**
+ * The keywords, damage types and conditions Draw Steel knows here, which an
+ * ability converted from a Chronicle page may use; null where unknown.
+ */
+export function knownAbilityTerms() {
+  const dsConfig = globalThis.ds?.CONFIG ?? globalThis.CONFIG?.DRAW_STEEL ?? {};
+  const keys = (obj) => (obj && typeof obj === 'object' ? Object.keys(obj) : null);
+  const conditions = Array.isArray(globalThis.CONFIG?.statusEffects) ? globalThis.CONFIG.statusEffects.map((e) => e.id) : null;
+  return { keywords: keys(dsConfig.abilities?.keywords), damageTypes: keys(dsConfig.damageTypes), conditions };
+}

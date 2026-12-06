@@ -218,7 +218,8 @@ test('isStatBlockDrop reads this world and the dragged actor', () => {
 
 test('a monster dropped on an NPC with no stat block is copied without a question', async () => {
   const source = brawlerActor();
-  const target = gannetActor();
+  // The Director's own NPC, made in Foundry: no Chronicle page to tell.
+  const target = gannetActor({ flags: {} });
   const notices = world({ actors: { [source.uuid]: source }, confirm: false });
   await takeStatBlock(target, { type: 'Actor', uuid: source.uuid });
 

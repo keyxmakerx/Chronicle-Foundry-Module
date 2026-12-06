@@ -22,6 +22,7 @@
  */
 
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
+import { STAT_BLOCK_FROM_FLAG } from './_npc-stat-block.mjs';
 import { makeChronicleHeroSheet } from './hero-looks.mjs';
 import { chroniclePageUrl, conditionList, drawSteelSupported, staminaView } from './_hero-looks.mjs';
 import { LINK_FLAG, TALK_FLAG, castAction } from './npc-presence.mjs';
@@ -495,6 +496,8 @@ export function makeChronicleNpcSheet(Base) {
         live: !!live,
         liveFailed: linked && isGM && this.#liveFailed,
         statBlock: hasStatBlock({ staminaMax: stamina.max, abilityCount: actor.itemTypes?.ability?.length ?? 0 }),
+        // A borrowed stat block is named as borrowed, for the Director only.
+        fightsAs: isGM ? (actor.getFlag?.(FLAG_SCOPE, STAT_BLOCK_FROM_FLAG)?.name || null) : null,
         chronicle: {
           stamina: staminaView({ value: stamina.value, max: stamina.max, temporary: stamina.temporary, winded: stamina.winded, min: stamina.min }),
           conditions: conditionList(actor.statuses ?? [], effects, staminaStates),

@@ -64,6 +64,7 @@ import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pic
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
 import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, pendingSubclassesToKeep, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
+import { followNpcPage } from './npc-stat-block.mjs';
 import { ActorTypeSwitch, switchActorType } from './actor-type-switch.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
 import { othersCanObserve, withoutKeys, playerOwnerIds } from './_owner-only-guard.mjs';
@@ -1973,7 +1974,10 @@ export class ActorSync {
         await repaintPlacedTokens(actor, wore, changes);
       }
 
-      if (!npc) {
+      if (npc) {
+        if (!holds()) return true;
+        await followNpcPage(actor, entity, this._api);
+      } else {
         if (!holds()) return true;
         await this._applyIdentityItems(actor, entity);
         if (!holds()) return true;

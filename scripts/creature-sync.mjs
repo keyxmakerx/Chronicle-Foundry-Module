@@ -39,7 +39,7 @@ import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
 import { GENERIC_TOKEN, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
 import {
-  ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, planAbilityItems,
+  ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, knownAbilityTerms, planAbilityItems,
 } from './_creature-abilities.mjs';
 import {
   FORM_FLAG, FORMS_KEY, appliedVersion, cleanForm, formEntity, formIndex, formKey, isFormId, isFormsKey,
@@ -85,6 +85,8 @@ export class CreatureSync {
     this._formsCache = new Map();
     /** @type {Map<string, object>} Chronicle's match per page, from the last read. */
     this._matches = new Map();
+    /** @type {((entityId: string) => Promise<void>)|null} Told when a creature page changes. */
+    this.onPageChanged = null;
   }
 
   get _active() {
@@ -305,6 +307,8 @@ export class CreatureSync {
     }
     if (entity.entity_type_id && entity.entity_type_id !== this._typeId) return;
     if (!entity.entity_type_id && entity.type_slug !== this._defs.preset_slug) return;
+    // NPCs fighting as this creature follow it, whether or not it has an actor here.
+    if (msg.type === 'entity.updated') await this.onPageChanged?.(entity.id);
     // Only a page already in Foundry follows the edit; a new page waits until it is used.
     if (!this._findActor(entity.id)) return;
     await this._refreshMatch(entity.id);
@@ -437,15 +441,7 @@ export class CreatureSync {
    */
   async _applyAbilities(actor, entity, fingerprint) {
     try {
-      const dsConfig = globalThis.ds?.CONFIG ?? globalThis.CONFIG?.DRAW_STEEL ?? {};
-      const keys = (obj) => (obj && typeof obj === 'object' ? Object.keys(obj) : null);
-      const conditions = Array.isArray(globalThis.CONFIG?.statusEffects) ? CONFIG.statusEffects.map((e) => e.id) : null;
-      const known = {
-        keywords: keys(dsConfig.abilities?.keywords),
-        damageTypes: keys(dsConfig.damageTypes),
-        conditions,
-      };
-      const desired = desiredAbilities(entity.fields_data, { known, flagScope: FLAG_SCOPE });
+      const desired = desiredAbilities(entity.fields_data, { known: knownAbilityTerms(), flagScope: FLAG_SCOPE });
       const items = (actor.items?.contents ?? [...(actor.items ?? [])]).map((i) => ({
         id: i.id,
         name: i.name ?? '',

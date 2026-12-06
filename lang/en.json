@@ -79,9 +79,10 @@
         "actorShown": "From this actor",
         "actorHidden": "From this actor"
       },
+      "FightsAs": "Fights as {monster}",
       "NoStats": {
         "Title": "No stat block yet",
-        "Body": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults. Drop a monster here to fight with its stat block, or set the numbers in Edit mode.",
+        "Body": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults. Choose what this NPC fights as on the Chronicle page, drop a monster here, or set the numbers in Edit mode.",
         "Edit": "Edit mode",
         "BodyView": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults."
       },
@@ -92,7 +93,12 @@
         "NotMonster": "Only a monster can give an NPC its stat block.",
         "CreaturePage": "{npc}'s stat block comes from its Chronicle page. Change it there.",
         "Empty": "{monster} has no stat block to give.",
-        "Failed": "The stat block could not be copied in full. Check the sheet's numbers and abilities before the fight."
+        "Failed": "The stat block could not be copied in full. Check the sheet's numbers and abilities before the fight.",
+        "DoneOnPage": "{npc} now fights as {monster}. Saved on the Chronicle page too.",
+        "DoneHereOnly": "{npc} now fights with {monster}'s stat block in Foundry, but Chronicle could not be told. Choose it on the Chronicle page as well, or the next change there won't know.",
+        "OwnOnPage": "{npc}'s Chronicle page has a stat block of its own, so it stays. To fight as {monster}, change it on the Chronicle page.",
+        "Missing": "{npc}'s Chronicle page names {monster} to fight as, but Foundry has no monster by that name. The sheet is unchanged.",
+        "FollowFailed": "{npc}'s stat block could not be brought in from Chronicle. It will try again on the next change."
       },
       "Villain": {
         "Title": "Villain actions",
