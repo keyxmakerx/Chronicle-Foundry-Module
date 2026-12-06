@@ -2348,7 +2348,7 @@ allowlist includes the `hero_layers.` prefix; `scripts/actor-sync.mjs`
 reads, for the hero actor linked to that page,
 
 `GET /entities/:entityId/layers` →
-`{ "layers": [ { "id", "entityId", "name", "source", "note", "changes": [ { "field", "op", "value", "label"? } ], "createdAt" } ], "canEdit" }`
+`{ "layers": [ { "id", "entityId", "name", "source", "note", "changes": [ { "field", "op", "value", "label"? } ], "createdAt" } ], "canEdit", "tokenLook": { "state", "name", "tokenImage" } | null }`
 
 (oldest first; `op` is `set`, `add`, `append` or `remove`; `"@level"` in a
 value is the hero's level) and keeps exactly one Active Effect per layer on
@@ -2363,7 +2363,16 @@ feed. A 403 `addon_disabled` (the campaign's Transformations add-on is off)
 or a 404 (an older Chronicle) stops the reads until the next message.
 `tools/test-layer-effects.mjs`, bench `chr-layer-effect`, `chr-layer-offline`.
 
-Re-verify by: 2026-12-15 (Chronicle `internal/plugins/transformations`, `internal/plugins/syncapi/layers_api.go`; keyxmakerx/Chronicle#2025)
+`tokenLook` names the player's look for a state that is on now: the media id
+of a still token the hero wears while it lasts. Chronicle works it out only
+from the layers the page's owner is shown as a player, so a hidden state is
+never named; `null` (or absent, on an older Chronicle) means the everyday
+token. The module keeps it on the actor (flag `tokenLook`) and redraws the
+token from the page's pictures when it changes; the look is sync's own write
+and is never sent back as `token_image`. `tools/test-hero-pictures.mjs`,
+bench `chr-token-state-look`.
+
+Re-verify by: 2026-12-15 (Chronicle `internal/plugins/transformations`, `internal/plugins/syncapi/layers_api.go`, `internal/app/transformations_adapters.go`; keyxmakerx/Chronicle#2025, #3126)
 
 ### What the module does with `creature_add.requested`
 
