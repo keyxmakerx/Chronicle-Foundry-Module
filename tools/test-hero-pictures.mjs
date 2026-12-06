@@ -26,6 +26,9 @@ test('the choice per entity', () => {
     [{ image_path: 'https://evil.example/x.png' }, { img: '', token: '' }],
     [{ image_path: '' }, { img: '', token: '' }],
     [null, { img: '', token: '' }],
+    [{ standin: { image_path: A } }, { img: A, token: A }],
+    [{ image_path: T, standin: { image_path: A } }, { img: T, token: T }],
+    [{ fields_data: { token_image: T }, standin: { image_path: A } }, { img: T, token: T }],
   ];
   for (const [entity, want] of rows) assert.deepEqual(heroChoice(entity), want);
   assert.deepEqual(heroPictureIds({ img: A, token: A }), [A]);

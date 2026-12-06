@@ -4,7 +4,8 @@
  * A hero page's portrait is its page picture (`image_path`) and its token the
  * `token_image` field when the page has one; both are Chronicle media ids,
  * copied into the world by the picture store. Each role falls back to the
- * other, and a page with neither changes nothing: sync never clears a Foundry
+ * other, then to the page's stand-in (its tag's picture, `standin.image_path`),
+ * and a page with none of these changes nothing: sync never clears a Foundry
  * picture and never invents one. A picture is replaced only while it is still
  * a stock default or still the very file sync last wrote, so a portrait or
  * token a GM chose by hand stays.
@@ -23,7 +24,7 @@
 
 import { FLAG_SCOPE } from './constants.mjs';
 import {
-  mediaId, isStockPicture, TOKEN_FIELD, FRAMED_FIELD, loopChoice, noteFramed, flagChanged,
+  mediaId, isStockPicture, TOKEN_FIELD, FRAMED_FIELD, loopChoice, noteFramed, flagChanged, standInChoice,
 } from './_creature-pictures.mjs';
 
 /** Actor flag: what sync last applied, `{ img, token, imgPath, tokenPath }`. */
@@ -62,7 +63,13 @@ export function heroChoice(entity, look = null) {
   // A look is a still: the everyday moving token waits until it ends.
   const loop = lookId ? null : loopChoice(entity);
   const framed = mediaId(entity?.fields_data?.[FRAMED_FIELD]);
-  return { img: art || token, token: token || art, ...(loop ? { loop } : {}), ...(framed ? { framed } : {}) };
+  const standIn = standInChoice(entity);
+  return {
+    img: art || token || standIn,
+    token: token || art || standIn,
+    ...(loop ? { loop } : {}),
+    ...(framed ? { framed } : {}),
+  };
 }
 
 /** The ids the store must copy as pictures for this choice. */
