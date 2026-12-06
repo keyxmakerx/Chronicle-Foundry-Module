@@ -24,6 +24,9 @@ import { normalizeName } from './_npc-presence.mjs';
 export const SHOWN_FLAG = 'negotiationShown';
 export const SHOWN_PATH = `flags.${FLAG_SCOPE}.${SHOWN_FLAG}`;
 
+/** Draw Steel's own starting Interest and Patience on an NPC (its data model's initial values). */
+export const DRAW_STEEL_START = Object.freeze({ interest: 5, patience: 5 });
+
 /** Chronicle's slug for a motivation that Foundry's system spells differently. */
 const SLUG_TO_FOUNDRY = Object.freeze({ 'higher-authority': 'authority' });
 
@@ -71,8 +74,8 @@ function foundOnList(found, list) {
 /**
  * Turn the tracker's GM half into the actor update players may see: found
  * motivations and pitfalls always, so lists saved by an older mirror are
- * replaced, interest and patience only once the Director has shown them, and
- * whether they are shown. Impression and unfound entries never leave Chronicle.
+ * replaced, interest and patience once the Director has shown them (Draw
+ * Steel's starting values while hidden), and whether they are shown. Impression and unfound entries never leave Chronicle.
  * @param {object|null} gm
  * @returns {object|null} Update object, or null when there is nothing to mirror.
  */
@@ -87,6 +90,11 @@ export function toFoundryNegotiation(gm) {
   if (gm.shown === true) {
     update['system.negotiation.interest'] = clampPoints(gm.interest) ?? 0;
     update['system.negotiation.patience'] = clampPoints(gm.patience) ?? 0;
+  } else {
+    // Hidden again, or started over: the last shown numbers must not stay on
+    // a document players' browsers receive, so Draw Steel's starting values go back.
+    update['system.negotiation.interest'] = DRAW_STEEL_START.interest;
+    update['system.negotiation.patience'] = DRAW_STEEL_START.patience;
   }
   return update;
 }

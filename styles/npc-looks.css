@@ -159,7 +159,8 @@
 }
 
 /* The Talk and People panes. */
-.chronicle-npc-sheet .cs-pane { padding: 4px 0 8px; }
+/* The settings window's panes share the class name and hide until active; the sheet's panes always show. */
+.chronicle-npc-sheet .cs-pane { display: block; padding: 4px 0 8px; }
 .chronicle-npc-sheet .cs-pane-h {
   display: flex;
   align-items: baseline;
@@ -319,3 +320,36 @@ html[data-cs-motion="calm"] .chronicle-npc-sheet .cs-only-you { animation-name: 
 @container (max-width: 560px) {
   .chronicle-npc-sheet .cs-oy-cols { grid-template-columns: 1fr; }
 }
+
+/* New argument, on the Talk tab (Director only): what it appeals to, the roll, the outcome. */
+.chronicle-npc-sheet .cs-arg { display: grid; grid-template-columns: 92px 1fr; gap: 10px 12px; align-items: center; padding: 12px 8px 14px; }
+.chronicle-npc-sheet .cs-arg-lab { color: var(--cs-hero-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
+.chronicle-npc-sheet .cs-arg-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chronicle-npc-sheet .cs-arg-picks .cs-chip { width: auto; height: auto; min-height: 0; margin: 0; cursor: pointer; font-family: inherit; line-height: 1.4; }
+.chronicle-npc-sheet .cs-arg-picks .cs-chip.again .cs-chip-name { color: var(--cs-hero-muted); }
+.chronicle-npc-sheet .cs-arg-picks .cs-chip.on { border-color: var(--cs-hero-accent); background: var(--cs-hero-accent-soft); color: var(--cs-hero-accent-strong); }
+.chronicle-npc-sheet .cs-arg-picks .cs-chip:focus-visible,
+.chronicle-npc-sheet .cs-arg-seg button:focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 2px; }
+.chronicle-npc-sheet .cs-arg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.chronicle-npc-sheet .cs-arg-seg { display: inline-flex; overflow: hidden; border: 1px solid var(--cs-hero-line); border-radius: min(8px, var(--cs-hero-radius)); }
+.chronicle-npc-sheet .cs-arg-seg button { width: auto; height: auto; min-height: 0; margin: 0; padding: 5px 13px; border: 0; border-left: 1px solid var(--cs-hero-line); border-radius: 0; background: none; box-shadow: none; color: var(--cs-hero-body); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chronicle-npc-sheet .cs-arg-seg button:first-child { border-left: 0; }
+.chronicle-npc-sheet .cs-arg-seg button.on { background: var(--cs-hero-accent-soft); color: var(--cs-hero-accent-strong); }
+.chronicle-npc-sheet .cs-arg-noroll { color: var(--cs-hero-muted); font-size: 13px; }
+.chronicle-npc-sheet .cs-arg-out { color: var(--cs-hero-body); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chronicle-npc-sheet .cs-arg-go { margin-left: auto; }
+.chronicle-npc-sheet .cs-arg-rules .cs-quiet { flex: none; width: auto; margin: 0; color: var(--cs-hero-muted); }
+.chronicle-npc-sheet .cs-arg-rules .cs-quiet[aria-pressed="true"] { color: var(--cs-hero-accent-strong); font-weight: 600; }
+.chronicle-npc-sheet .cs-arg-rules .cs-quiet[aria-pressed="true"]::before { content: "✓ "; }
+@media (max-width: 560px) {
+  .chronicle-npc-sheet .cs-arg { grid-template-columns: 1fr; }
+}
+
+/* The offer under a test roll in chat, drawn on the Director's screen only. */
+.chat-message .cs-arg-offer { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--cs-line); }
+.chat-message .cs-arg-lab { margin-bottom: 6px; color: var(--cs-text-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
+.chat-message .cs-arg-words { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.chat-message .cs-arg-word { flex: none; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--cs-accent); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.chat-message .cs-arg-word:hover { text-decoration: underline; }
+.chat-message .cs-arg-word:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
+.chat-message .cs-arg-word:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
