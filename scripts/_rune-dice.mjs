@@ -250,6 +250,23 @@ export function appearanceFor(pick, registered) {
   return look;
 }
 
+/**
+ * The Dice So Nice look a relayed Chronicle roll is thrown in. Chronicle
+ * throws each roll in its roller's dice (`rollerDice`: their own pick while
+ * the campaign lets players pick, else the campaign's), so Foundry must too;
+ * the campaign-wide "Sync with Chronicle" look would show every roll in the
+ * campaign's dice instead. A roll with no set named, or one that didn't
+ * register here, falls back to the sync look.
+ * @param {*} rollerDice - the roll payload's `rollerDice`
+ * @param {object} registered - as for appearanceFor
+ * @param {object|null} fallback - the sync look, or null when it isn't registered
+ * @returns {{colorset: string, system?: string}|null}
+ */
+export function rollAppearance(rollerDice, registered, fallback) {
+  const own = rollerDice && typeof rollerDice === 'object' ? appearanceFor(rollerDice, registered) : null;
+  return own ?? fallback ?? null;
+}
+
 /** The Dice So Nice trigger a Chronicle crit die carries; players bind effects to its results. */
 export const CRIT_TRIGGER = 'chronicle-crit';
 
