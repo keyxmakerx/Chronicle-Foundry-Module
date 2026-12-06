@@ -116,7 +116,7 @@ async function onCombatEnded(combat) {
   // Chronicle may have dropped already and every call drops again.
   await clearHeld(scene, encIds);
   if (!ticked?.size) return;
-  const body = fightBody(fightName(encounters, scene), rows, ticked);
+  const body = fightBody(fightName(encounters, scene), rows, ticked, encounters.length === 1 ? encounters[0].id : '');
   if (!body) return;
   try {
     report(body.name, fightResult(await api.post('/crafting/fights', body)));

@@ -22,6 +22,7 @@ import { registerStashSocket } from './stash-client.mjs';
 import { CraftingSync, registerCraftingSocket } from './crafting-relay.mjs';
 import { LevelUpHoldSync, registerHoldGuard, registerLevelUpHoldSocket } from './level-up-hold.mjs';
 import { registerCraftingButton } from './crafting-button.mjs';
+import { registerRuleCards } from './rule-cards.mjs';
 import { registerSpoilsPrompt } from './spoils-prompt.mjs';
 import { registerStashChat } from './stash-chat.mjs';
 import { PlayerAsks } from './player-asks.mjs';
@@ -289,6 +290,11 @@ Hooks.once('ready', async () => {
     registerStashButton();
   } catch (err) {
     console.warn('Chronicle Sync | Stashes unavailable', err);
+  }
+  try {
+    registerRuleCards();
+  } catch (err) {
+    console.warn('Chronicle Sync | Rules at hand unavailable', err);
   }
   try {
     registerCraftingSocket();

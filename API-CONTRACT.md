@@ -231,6 +231,18 @@ older Chronicle has no route (404). Both leave creature sync off.
 
 Re-verify by: 2026-11-11 (Chronicle `internal/systems/manifest.go` `CreatureFieldsForAPI`, `internal/plugins/syncapi/api_handler.go` `GetCreatureFields`; keyxmakerx/Chronicle#1311)
 
+#### GET /systems/:systemId/rules-glossary
+
+The system's `data/rules-glossary.json` as the package ships it: an array of
+`{slug, name, summary, description, properties: {category}}`. `summary` is
+the rule's one line, `description` the whole rule. An empty array when the
+system ships none; 404 for an unknown system or a Chronicle older than the
+route. The module keeps only rule categories, clamps every text and stores
+it in world setting `rulesGlossary` for Rules at hand (`_rule-cards.mjs`
+`trimGlossary`).
+
+Re-verify by: 2027-01-06 (Chronicle `internal/plugins/syncapi/rules_glossary_api.go` `GetRulesGlossary`)
+
 #### GET /systems/:systemId/item-fields
 Returns item preset field definitions. Same shape as character-fields, plus
 `foundry_item_type` (Draw Steel: `"treasure"`), the Foundry item type a
@@ -1457,6 +1469,18 @@ is the token maker's own reopening state and is not read by the module. Ids that
 are not 36-character UUIDs are ignored. Re-verify by: 2027-01-05 (Chronicle
 `internal/plugins/entities/token_fields.go`)
 
+#### Stand-in picture (`standin`)
+An entity in `GET /entities` and `GET /entities/:id` may carry
+`"standin": {"image_path": "<media id>", "tag": "<tag name>", "others": ["<tag name>"]}`
+when the page has no `image_path` of its own
+and one of its tags has a picture: the first such tag in the page's tag order.
+`others` names later tags that also have one. Only public tags count, whatever
+the key's role, because the module saves the stand-in where players see it. The module uses `standin.image_path` for both portrait and token
+only after the page's own art and token (`_creature-pictures.mjs` `standInChoice`);
+the hero picture push never sends it back because it is a file sync wrote. Absent
+means no stand-in. Re-verify by: 2027-01-06 (Chronicle
+`internal/plugins/syncapi/stand_in.go`, `internal/plugins/entities/stand_in.go`)
+
 #### DELETE /media/:mediaId
 Deletes a media file.
 
@@ -1910,7 +1934,7 @@ reads the tray or ends a fight (403). Bodies are at most 32 KiB.
 | GET | `/crafting/spoils` | The Director's tray. The module reads it only as the probe. |
 | POST | `/crafting/spoil-lines/:lineId/take` | `{characterId}` → `{hero, item, got, qty, dice?, total?, tier, …}`; `dice` is present when the take was a harvest test. 409 when someone took it first; 422 while the find is unidentified. |
 | POST | `/crafting/spoil-lines/:lineId/study` | `{characterId}` → `{hero, dice, total, tier, known, lost?, item?, …}`. 409 when the hero studied it since the last respite. |
-| POST | `/crafting/fights` | `{name, creatures:[{pageId, name, down, copies}]}` → `{lines, spoils}`. Each call drops again, so the module sends one per confirmed prompt and never retries a failed one (`scripts/spoils-prompt.mjs`). The drop lists the prompt shows come from `GET /crafting/spoils` (`drops[{pageId, page, alsoName, lines[{itemId, mode, qty, study}]}]`, `items[{id, name}]`). |
+| POST | `/crafting/fights` | `{name, encounterId?, creatures:[{pageId, name, down, copies}]}` → `{lines, spoils}`. The module sends one per confirmed prompt and never retries a failed one (`scripts/spoils-prompt.mjs`). `encounterId` is the one planned encounter the combat ran (left out for none or several): within 12 hours of that encounter's spoils dropping, on Chronicle's Fight tab or an earlier call, Chronicle drops only the copies past those already in. Without it, each call drops again. The drop lists the prompt shows come from `GET /crafting/spoils` (`drops[{pageId, page, alsoName, lines[{itemId, mode, qty, study}]}]`, `items[{id, name}]`). |
 
 Errors carry `{message}`; the tab shows it as the block does. A take, start or
 finished project re-reads the hero's actor (`refreshCharacters`); the GMs get a
@@ -2348,7 +2372,7 @@ allowlist includes the `hero_layers.` prefix; `scripts/actor-sync.mjs`
 reads, for the hero actor linked to that page,
 
 `GET /entities/:entityId/layers` →
-`{ "layers": [ { "id", "entityId", "name", "source", "note", "changes": [ { "field", "op", "value", "label"? } ], "createdAt" } ], "canEdit" }`
+`{ "layers": [ { "id", "entityId", "name", "source", "note", "changes": [ { "field", "op", "value", "label"? } ], "createdAt" } ], "canEdit", "tokenLook": { "state", "name", "tokenImage" } | null }`
 
 (oldest first; `op` is `set`, `add`, `append` or `remove`; `"@level"` in a
 value is the hero's level) and keeps exactly one Active Effect per layer on
@@ -2363,7 +2387,16 @@ feed. A 403 `addon_disabled` (the campaign's Transformations add-on is off)
 or a 404 (an older Chronicle) stops the reads until the next message.
 `tools/test-layer-effects.mjs`, bench `chr-layer-effect`, `chr-layer-offline`.
 
-Re-verify by: 2026-12-15 (Chronicle `internal/plugins/transformations`, `internal/plugins/syncapi/layers_api.go`; keyxmakerx/Chronicle#2025)
+`tokenLook` names the player's look for a state that is on now: the media id
+of a still token the hero wears while it lasts. Chronicle works it out only
+from the layers the page's owner is shown as a player, so a hidden state is
+never named; `null` (or absent, on an older Chronicle) means the everyday
+token. The module keeps it on the actor (flag `tokenLook`) and redraws the
+token from the page's pictures when it changes; the look is sync's own write
+and is never sent back as `token_image`. `tools/test-hero-pictures.mjs`,
+bench `chr-token-state-look`.
+
+Re-verify by: 2026-12-15 (Chronicle `internal/plugins/transformations`, `internal/plugins/syncapi/layers_api.go`, `internal/app/transformations_adapters.go`; keyxmakerx/Chronicle#2025, #3126)
 
 ### What the module does with `creature_add.requested`
 

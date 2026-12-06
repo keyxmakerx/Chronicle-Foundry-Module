@@ -7,7 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heroChoice, heroPictureIds, heroPicturePlan, heroUpToDate, HERO_PICTURES_FLAG } from '../scripts/_hero-pictures.mjs';
+import { heroChoice, heroPictureIds, heroPicturePlan, heroUpToDate, HERO_PICTURES_FLAG, tokenLookOf, tokenLookChanged } from '../scripts/_hero-pictures.mjs';
+import { picturesToPush } from '../scripts/_hero-picture-push.mjs';
 
 const A = '0f8b6c1e-2d3a-4b5c-8d9e-0a1b2c3d4e5f';
 const T = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
@@ -25,6 +26,9 @@ test('the choice per entity', () => {
     [{ image_path: 'https://evil.example/x.png' }, { img: '', token: '' }],
     [{ image_path: '' }, { img: '', token: '' }],
     [null, { img: '', token: '' }],
+    [{ standin: { image_path: A } }, { img: A, token: A }],
+    [{ image_path: T, standin: { image_path: A } }, { img: T, token: T }],
+    [{ fields_data: { token_image: T }, standin: { image_path: A } }, { img: T, token: T }],
   ];
   for (const [entity, want] of rows) assert.deepEqual(heroChoice(entity), want);
   assert.deepEqual(heroPictureIds({ img: A, token: A }), [A]);
@@ -103,4 +107,35 @@ test('a linked NPC keeps a picture changed in Foundry until Chronicle changes it
   });
   assert.equal(ch.img, PT, 'the newer Chronicle choice wins');
   assert.equal(ch['prototypeToken.texture.src'], undefined);
+});
+
+const W = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
+const PW = `worlds/w/chronicle-media/${W}.png`;
+
+test('a look for a state: the token wears it while it is named, and goes back after', () => {
+  const entity = { image_path: A, fields_data: { token_image: T, token_motion: 'moving', token_loop: W } };
+  const look = tokenLookOf({ layers: [], tokenLook: { state: 'name:wolf', name: 'Wolf', tokenImage: W } });
+  assert.deepEqual(look, { state: 'name:wolf', name: 'Wolf', tokenImage: W });
+  const on = heroChoice(entity, look);
+  assert.equal(on.token, W);
+  assert.equal(on.loop, undefined, 'a look is a still: the moving token waits');
+  const lit = new Map([[A, PA], [T, PT], [W, PW]]);
+  const applied = { img: A, token: T, imgPath: PA, tokenPath: PT };
+  const ch = heroPicturePlan({ choice: on, local: lit, applied, current: { img: PA, token: PT } });
+  assert.equal(ch['prototypeToken.texture.src'], PW);
+  // The look on the token is sync's own write, so it is never sent back as the hero's token.
+  assert.deepEqual(picturesToPush({ img: PA, token: PW, applied: ch[FLAG] }), []);
+  const off = heroPicturePlan({ choice: heroChoice({ image_path: A, fields_data: { token_image: T } }, null), local: lit, applied: ch[FLAG], current: { img: PA, token: PW } });
+  assert.equal(off['prototypeToken.texture.src'], PT);
+});
+
+test('a look Chronicle did not name, or named badly, changes nothing', () => {
+  assert.equal(tokenLookOf({ layers: [] }), null);
+  assert.equal(tokenLookOf({ tokenLook: null }), null);
+  assert.equal(tokenLookOf({ tokenLook: { tokenImage: 'https://evil.example/x.png' } }), null);
+  assert.equal(tokenLookOf(null), null);
+  assert.equal(tokenLookChanged(null, null), false);
+  assert.equal(tokenLookChanged({ tokenImage: W }, { tokenImage: W, name: 'renamed' }), false);
+  assert.equal(tokenLookChanged({ tokenImage: W }, null), true);
+  assert.deepEqual(heroChoice({ image_path: A, fields_data: { token_image: T } }, { tokenImage: 'not-an-id' }), { img: A, token: T });
 });
