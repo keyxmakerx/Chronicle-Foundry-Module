@@ -677,8 +677,8 @@ export function makeChronicleNpcSheet(Base) {
       } else {
         globalThis.ui?.notifications?.warn(failureText(res.reason));
       }
-      // A recorded argument redraws through chronicleSyncNegotiation; a refusal redraws here.
-      if (!res.ok) this.render({ parts: ['talk'] });
+      // Drawn again after the reset, so the form never shows the old pick, whichever redraw lands first.
+      this.render({ parts: ['talk'] });
     }
 
     /** Show or hide the argument log, without a redraw. */
