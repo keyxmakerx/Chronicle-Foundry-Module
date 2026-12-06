@@ -9,6 +9,8 @@
 import { noticeText } from './_escape-html.mjs';
 import { ChronicleAPI } from './api-client.mjs';
 import { buildMonsterBody } from './monster-report.mjs';
+import { changesMonsterList } from './_monster-report.mjs';
+import { STAT_BLOCK_FROM_FLAG } from './_npc-stat-block.mjs';
 import { PlayerActivity, PlayerReporter, buildPlayerReport, reasonFromError, WORLD_APPLY_FAILED, REPORT_INTERVAL_MS, EVENT_DEBOUNCE_MS } from './_player-report.mjs';
 import { buildSceneReport, folderPath, sidebarOrder, SCENE_HOOKS } from './_scene-report.mjs';
 import { AvatarSync } from './avatar-sync.mjs';
@@ -717,10 +719,10 @@ export class SyncManager {
       ['chronicleUserMappingsChanged', () => this._rematchSoon()],
       // A player's request relayed through this GM client, done or failed.
       ['chronicleRelayOutcome', (userId, err) => this.recordUserOutcome(userId, err)],
-      // The monster list changes when actors come, go or are renamed.
+      // The monster list changes when actors come, go, are renamed or are given a stat block.
       ['createActor', () => this._scheduleMonsterReport()],
       ['deleteActor', () => this._scheduleMonsterReport()],
-      ['updateActor', (_doc, change) => { if (change && ('name' in change || 'type' in change)) this._scheduleMonsterReport(); }],
+      ['updateActor', (_doc, change) => { if (changesMonsterList(change, FLAG_SCOPE, STAT_BLOCK_FROM_FLAG)) this._scheduleMonsterReport(); }],
     ]) {
       Hooks.on(name, fn);
       this._playerHooks.push([name, fn]);

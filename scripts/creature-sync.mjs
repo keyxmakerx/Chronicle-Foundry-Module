@@ -23,7 +23,7 @@
  */
 
 import { flagRemoval } from './_flag-removal.mjs';
-import { getSetting, setSetting } from './settings.mjs';
+import { getSetting, setSetting, getUserMappings } from './settings.mjs';
 import { ADD_TYPE, addRequests, isNewAdd, recordAdd } from './_creature-add.mjs';
 import { FLAG_SCOPE, syncOptions, APPLY_OPTION } from './constants.mjs';
 import { LINK_FLAG } from './npc-presence.mjs';
@@ -34,6 +34,8 @@ import {
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { playsFoundry, unwrapMatches } from './_creature-matches.mjs';
 import { sameValue } from './_actor-apply-plan.mjs';
+import { grantClaim } from './_claim-grant.mjs';
+import { noticeText } from './_escape-html.mjs';
 import { log } from './logger.mjs';
 import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
@@ -52,6 +54,8 @@ const VERSION_FLAG = 'creatureUpdatedAt';
 /** Folder flag marking the "Chronicle: Creatures" folder. */
 export const FOLDER_FLAG = 'creatureFolder';
 const ABILITIES_FLAG = 'creatureAbilities';
+/** The Chronicle owner this client last applied to the actor, to tell a hand-over. */
+const OWNER_FLAG = 'creatureOwnerUserId';
 const STATE_KEY = 'foundry';
 const PULL_DELAY_MS = 750;
 
@@ -63,6 +67,18 @@ function changedPaths(change, prefix = '', out = []) {
     else out.push(path);
   }
   return out;
+}
+
+/**
+ * Whether every player may read the page: not private and not shown only to
+ * chosen people. Owner is granted only then, so a page hidden from players
+ * never reaches one through its actor. The connect pass only replays owners
+ * from pages that passed this when they were read.
+ * @param {object} page
+ * @returns {boolean}
+ */
+export function playersMayRead(page) {
+  return page?.is_private !== true && page?.visibility !== 'custom';
 }
 
 export class CreatureSync {
@@ -85,6 +101,10 @@ export class CreatureSync {
     this._formsCache = new Map();
     /** @type {Map<string, object>} Chronicle's match per page, from the last read. */
     this._matches = new Map();
+    /** Claimants already reported as having no Foundry user, so the GM hears once a session. */
+    this._unmappedNoticed = new Set();
+    /** @type {Map<string, string>} Chronicle's owner per page, as last read from Chronicle itself. */
+    this._owners = new Map();
   }
 
   get _active() {
@@ -201,7 +221,9 @@ export class CreatureSync {
   /**
    * The actor a fight places for a creature page: the one creature sync
    * made, made now if it is missing. Null when creature sync is off here,
-   * the page plays Foundry's own monster, or making it failed.
+   * the page plays Foundry's own monster, the page is not a creature page
+   * (a fight row can name a character page, whose actor is character
+   * sync's), or making it failed.
    * @param {string} entityId
    * @returns {Promise<Actor|null>}
    */
@@ -209,7 +231,16 @@ export class CreatureSync {
     if (!this._active || !entityId) return null;
     await this._refreshMatch(entityId);
     if (playsFoundry(this._matches.get(entityId))) return null;
-    if (!this._findActor(entityId)) await this._upsert({ id: entityId });
+    if (!this._findActor(entityId)) {
+      let entity = null;
+      try {
+        entity = await this._api.get(`/entities/${entityId}`);
+      } catch (err) {
+        log.warn(`Creature sync: could not read the page for ${entityId}`, err);
+      }
+      if (!entity || entity.entity_type_id !== this._typeId) return null;
+      await this._upsert(entity);
+    }
     return this._findActor(entityId);
   }
 
@@ -355,6 +386,8 @@ export class CreatureSync {
       // An actor in another form shows the page as that form.
       const form = actor ? await this._formFor(entity.id, actor) : null;
       const page = entity;
+      // Before the version check: a hand-over may not move the page's version.
+      if (actor) await this._applyOwner(actor, page);
       entity = formEntity(page, form);
       const version = appliedVersion(page.updated_at, form);
       const abilities = this._abilitiesFor(entity);
@@ -384,10 +417,12 @@ export class CreatureSync {
             [VERSION_FLAG]: entity.updated_at ?? null,
           },
         };
+        if (page.owner_user_id) data.flags[FLAG_SCOPE][OWNER_FLAG] = String(page.owner_user_id);
         for (const [path, value] of Object.entries(await this._picturePlan(entity, null))) {
           foundry.utils.setProperty(data, path, value);
         }
         const created = await Actor.create(data, syncOptions({ [APPLY_OPTION]: true }));
+        if (created) await this._applyOwner(created, page, { previous: null });
         if (abilities && created) await this._applyAbilities(created, entity, abilities);
         return true;
       }
@@ -411,6 +446,72 @@ export class CreatureSync {
     } catch (err) {
       log.warn(`Creature sync: could not bring in "${entity?.name ?? entity?.id}"`, err);
       return false;
+    }
+  }
+
+  /**
+   * Give the Foundry user mapped to the page's Chronicle owner (a player's
+   * companion) OWNER on the creature's actor. Active GM only; only ever adds
+   * access, so a cleared or handed-over owner keeps theirs and the GM is told
+   * of the hand-over. A page that names no owner says nothing here: Chronicle
+   * leaves the key out when none is set. Never throws.
+   * @param {Actor} actor
+   * @param {object} page - the creature page as Chronicle sent it.
+   * @param {{previous?: string|null}} [opts] - the owner already applied, when known.
+   * @private
+   */
+  async _applyOwner(actor, page, opts = {}) {
+    const owner = page?.owner_user_id ? String(page.owner_user_id) : null;
+    // Chronicle leaves the key out when no one owns the page, so an untied
+    // companion must leave the connect pass too, or it would be handed back.
+    if (!owner && page?.id) this._owners.delete(page.id);
+    if (!owner || !this._active) return;
+    if (!playersMayRead(page)) {
+      if (page.id) this._owners.delete(page.id);
+      return;
+    }
+    if (page.id) this._owners.set(page.id, owner);
+    try {
+      const previous = 'previous' in opts ? opts.previous : (actor.getFlag(FLAG_SCOPE, OWNER_FLAG) ?? null);
+      const write = syncOptions({ [APPLY_OPTION]: true });
+      const plan = await grantClaim(actor, owner, previous, {
+        mappings: getUserMappings(),
+        users: game.users?.contents ?? Array.from(game.users ?? []),
+        ownerLevel: CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3,
+        options: write,
+      });
+      for (const staleId of plan.staleOwnerUserIds) {
+        ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.PreviousOwnerKept', {
+          actor: noticeText(actor.name),
+          player: noticeText(game.users?.get?.(staleId)?.name ?? staleId),
+        }));
+      }
+      if (plan.unmapped) {
+        this._syncManager?.refreshMembersForClaim?.()?.catch?.((err) => log.warn('Creature sync: could not read members again', err));
+        if (!this._unmappedNoticed.has(owner)) {
+          this._unmappedNoticed.add(owner);
+          ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.ClaimantUnmapped', { actor: noticeText(actor.name) }));
+        }
+      }
+      if (actor.getFlag(FLAG_SCOPE, OWNER_FLAG) !== owner) {
+        await actor.update({ [`flags.${FLAG_SCOPE}.${OWNER_FLAG}`]: owner }, write);
+      }
+    } catch (err) {
+      log.warn(`Creature sync: could not apply the owner of "${actor?.name}"`, err);
+    }
+  }
+
+  /**
+   * A member was linked to a Foundry user: apply the owners Chronicle named
+   * this session, so a player's companion is theirs at once. The actor flag
+   * is not read for this: a player who owns the actor could write it.
+   */
+  async reconcileOwnership() {
+    if (!this._active) return;
+    for (const actor of game.actors.filter((a) => a.getFlag(FLAG_SCOPE, CREATURE_FLAG))) {
+      const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
+      const owner = this._owners.get(entityId);
+      if (owner) await this._applyOwner(actor, { id: entityId, owner_user_id: owner }, { previous: owner });
     }
   }
 

@@ -207,14 +207,32 @@ export function onlyYouView({ isGM, live, secrets = [], negotiation = null }) {
   const rows = negotiation?.rows ?? [];
   return {
     secrets: secrets.filter((t) => typeof t === 'string' && t),
-    hidden: rows.filter((r) => r.state === 'hidden'),
-    given: rows.filter((r) => r.state !== 'hidden'),
+    // By what players have, not by state: a used motivation they never found is still only yours.
+    hidden: rows.filter((r) => !r.found),
+    given: rows.filter((r) => r.found),
     shown: negotiation?.shown === true,
     impressionText: negotiation?.has ? (negotiation.impressionText ?? null) : null,
   };
 }
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/**
+ * The Impression the Director sees. The Heroes book: a creature with a level
+ * has an Impression equal to its level unless the Director says otherwise.
+ * So an unset Impression reads as the level, marked as such, when the NPC
+ * has a stat block (without one, the level is Draw Steel's empty default);
+ * otherwise it is not set, never a dash where a number goes.
+ * @param {{impression: unknown, level: unknown, hasStats: boolean}} p
+ * @returns {{value: number|null, fromLevel: boolean}}
+ */
+export function impressionShown({ impression, level, hasStats }) {
+  const set = num(impression);
+  if (set !== null) return { value: set, fromLevel: false };
+  const lv = num(level);
+  if (hasStats && lv !== null && lv >= 1) return { value: lv, fromLevel: true };
+  return { value: null, fromLevel: false };
+}
 
 /** Interest and Patience run from 0 to 5 in Draw Steel. */
 export const METER_MAX = 5;
@@ -264,7 +282,9 @@ const isGmHalf = (gm) => !!gm && typeof gm === 'object' && !Array.isArray(gm) &&
  * @param {{motivations?: string[], pitfalls?: string[], found?: {motivations?: string[], pitfalls?: string[]}, used?: string[]}} half
  * @param {(key: string) => string} labelOf
  * @param {{allFound?: boolean}} [opts]  rows from an actor, where every listed entry is known
- * @returns {{key: string, label: string, kind: 'motivation'|'pitfall', state: 'found'|'used'|'hidden'}[]}
+ * `found` says whether players have it: a motivation used but marked not
+ * found on the page is `used` and not `found`.
+ * @returns {{key: string, label: string, kind: 'motivation'|'pitfall', state: 'found'|'used'|'hidden', found: boolean}[]}
  */
 export function motiveRows(half, labelOf, { allFound = false } = {}) {
   const found = half?.found && typeof half.found === 'object' ? half.found : {};
@@ -277,10 +297,11 @@ export function motiveRows(half, labelOf, { allFound = false } = {}) {
     const key = motiveKey(slug);
     if (seen.has(`${kind}:${key}`)) return;
     seen.add(`${kind}:${key}`);
+    const found = allFound || (kind === 'motivation' ? foundM : foundP).has(slug);
     let state = 'hidden';
     if (kind === 'motivation' && used.has(slug)) state = 'used';
-    else if (allFound || (kind === 'motivation' ? foundM : foundP).has(slug)) state = 'found';
-    rows.push({ key, label: labelOf(key) || key, kind, state });
+    else if (found) state = 'found';
+    rows.push({ key, label: labelOf(key) || key, kind, state, found });
   };
   for (const slug of list(half?.motivations)) add(slug, 'motivation');
   for (const slug of list(half?.pitfalls)) add(slug, 'pitfall');

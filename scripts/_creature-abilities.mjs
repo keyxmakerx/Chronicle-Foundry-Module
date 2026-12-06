@@ -21,6 +21,12 @@ import { escapeHtml } from './_escape-html.mjs';
 /** Bump when the conversion changes, so existing actors are rebuilt once. */
 export const CONVERTER_VERSION = 1;
 
+/**
+ * Bump when only a creature's conversion changes, so creature actors are
+ * rebuilt once and the hero abilities sharing `fingerprint` are left alone.
+ */
+export const CREATURE_CONVERSION = 2;
+
 /** Item flag naming the Chronicle ability an item was made from. */
 export const ABILITY_FLAG = 'creatureAbility';
 
@@ -240,11 +246,21 @@ function potencyText(potency) {
   return `${letter} < ${potency.value} `;
 }
 
-/** "2d10 + 2" → "2"; no roll → no power roll (the tiers stay as text). */
+/**
+ * The flat bonus of a power roll, read as Chronicle's stat block reads it:
+ * "2d10 + 2", "+2" and "2" are all 2, with either minus sign. Text naming
+ * characteristics ("Might vs. Agility") has no number, so there is no power
+ * roll and the tiers stay as text.
+ */
 export function rollBonus(text) {
-  const m = plainText(text).replace(/\s+/g, '').match(/^2d10([+-]\d+)?$/i);
+  const plain = plainText(text).replace(/\s+/g, '');
+  if (!plain) return null;
+  const rest = plain.replace(/2d10/i, '');
+  if (!rest) return '0';
+  const m = rest.match(/^([+\-\u2212]?)(\d+)$/);
   if (!m) return null;
-  return m[1] ? String(Number(m[1])) : '0';
+  const n = Number(m[2]);
+  return String(m[1] === '-' || m[1] === '\u2212' ? -n : n);
 }
 
 /** A short, stable fingerprint; not for security, only to notice a change. */
@@ -277,7 +293,8 @@ export function abilityItem(ability, { villain = false, known = {}, key, hash, f
       description: before.map((b) => `<p>${escapeHtml(b)}</p>`).join(''),
     };
   }
-  const effectText = plainText(ability.effect);
+  // Chronicle's stat block shows `description` where an ability has no `effect`.
+  const effectText = plainText(ability.effect || ability.description);
   if (effectText) {
     special.after00000000000 = { _id: 'after00000000000', type: 'base', before: false, name: '', img: null, sort: 1, description: `<p>${escapeHtml(effectText)}</p>` };
   }
@@ -319,7 +336,7 @@ export function hasAbilityFields(fieldsData) {
 
 /** Fingerprint of a page's abilities, to skip actors already built from them. */
 export function abilitiesFingerprint(fieldsData) {
-  return fingerprint(SOURCE_FIELDS.map((f) => fieldsData?.[f] ?? null));
+  return fingerprint([CREATURE_CONVERSION, SOURCE_FIELDS.map((f) => fieldsData?.[f] ?? null)]);
 }
 
 /** Every ability item the page should give its actor, keyed by list and name. */
@@ -333,7 +350,7 @@ export function desiredAbilities(fieldsData, { known = {}, flagScope }) {
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
       const key = n > 1 ? `${base}#${n}` : base;
-      const hash = fingerprint(ability);
+      const hash = fingerprint([CREATURE_CONVERSION, ability]);
       out.push({ key, hash, data: abilityItem(ability, { villain: field === 'villain_actions_json', known, key, hash, flagScope }) });
     }
   }

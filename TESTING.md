@@ -1,3 +1,5 @@
+- [ ] Drop a different monster on that NPC -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers, abilities and features for the new monster's, with none of the first monster's left
+- [ ] Drop a monster on a creature page's actor -> refused with a notice and nothing changes. Drop a hero on the NPC, or drop a monster on it as a player who owns it -> nothing happens
 # Foundry VTT Sync Module - E2E Testing Checklist
 
 Live checklist for the sync module. Needs a running Chronicle and Foundry VTT
@@ -371,6 +373,10 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] In a world where NPC pages came in as heroes before this change (Orsen Vey), reload -> one question "Make these Draw Steel NPCs?" lists them, and no real hero is on the list. Yes -> each opens on the NPC sheet, keeps its name, picture, token, notes, folder and gear, drops its ancestry, career and kit and the hero basic actions, and stays linked to its page
 - [ ] Answer No instead -> they stay heroes, and reloading or editing their pages does not ask again
 - [ ] Give an NPC page a kit in Chronicle, or have a player claim it -> one question "Make these Draw Steel heroes?"; Yes -> it opens as a hero with the basic actions and the page's hero details
+- [ ] Open an NPC from a character page ("No stat block yet"), open the Monsters compendium beside it and drag Human Brawler onto the sheet -> a notice says the NPC now fights with Human Brawler's stat block; the sheet shows Stamina, characteristics and the Brawler's abilities; the name, portrait, token picture, notes and Talk tab are unchanged; no new actor appears in the Actors list. Broken: nothing happens, or a second actor is made
+- [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays
+- [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers and the first monster's abilities and keeps your own
+- [ ] Drop a hero on the NPC, and drop a monster on a creature page's actor -> each is refused with a notice and nothing changes. As a player who owns an NPC, drop a monster on it -> nothing happens
 
 ### Identity items (Draw Steel: ancestry, culture, career, kit)
 - [ ] In Chronicle, set an actor's linked character to an ancestry that exists in the system compendium (e.g. Dwarf) -> within a few seconds the Foundry sheet shows the Dwarf ancestry item in place of the old one (data from the compendium); the Chronicle value does not change
@@ -584,6 +590,20 @@ Needs Draw Steel 1.1.0 or later and a Chronicle connection. Pick it on an NPC: o
 - [ ] Open the browser console on the player's screen (F12) -> no request to the Chronicle server from the sheet
 - [ ] Open the NPC's data on the player's screen (Foundry's console: `game.actors.getName("Orsen Vey").toObject()`) -> no page text, no unfound motivation, no Impression in it
 
+#### Recording arguments from Foundry (NPC shape, as the GM)
+Set Orsen up on his Chronicle page first: a starting attitude, two motivations (Greed, Legacy), a pitfall (Freedom). Keep his Chronicle page open in a second tab to watch it.
+- [ ] Talk tab -> "New argument" at the top, with "Saved to the page in Chronicle". "Appeals to" lists Greed, Legacy, No motivation, Touches Freedom, Caught in a lie. Record is greyed until you pick one
+- [ ] Pick Greed, then Tier 2 -> the line beside the tiers reads "Interest 3 → 4 · Patience 2 → 1" (with his numbers). Press Record -> the button reads "Saving…", then the form clears, the Negotiation box shows the new numbers, and Greed is struck through. Reload the Chronicle tab -> the same numbers, Greed found, and "Appealed to Greed (12 to 16)" at the top of the log
+- [ ] Pick Legacy, Tier 1, Record -> Patience drops by 1, Interest stays, and Legacy is struck through too (a tier 1 appeal uses it up). "Legacy again" is now at the end of the list
+- [ ] Pick No motivation -> two quiet words appear: "Same argument again (automatic tier 1)" and "Natural 19 or 20 (patience stays)". Press the natural one -> it shows a tick and the preview keeps Patience the same. Press "Same argument again" -> the tiers give way to "No roll for this one" and the natural word goes
+- [ ] Pick Touches Freedom -> "No roll for this one"; Record -> Interest and Patience each drop by 1, and Freedom is found on the Chronicle page
+- [ ] Turn his token's Talking on. As a player, roll a Presence test from their hero sheet -> on the GM's screen, under the roll in chat, "Use as an argument to Orsen Vey" with Greed or Legacy (whichever is still unused), No motivation, Touches Freedom and Caught in a lie. The player's screen shows none of it
+- [ ] Press No motivation under that roll -> a notice "Argument recorded: No motivation, tier N. Interest … · Patience …", the words disappear from under the roll, and the Chronicle tab (reloaded) shows the record with the roll's tier. Reload Foundry -> the words stay gone under that roll
+- [ ] Roll a Might test with Talking on -> no words under it. Turn Talking off and roll Presence -> no words
+- [ ] Bring Interest to 5 or Patience to 0 -> the form is gone from the Talk tab and new rolls get no words
+- [ ] On his Chronicle page: hide the meters after showing them -> as a player, Foundry's console `game.actors.getName("Orsen Vey").system.negotiation` shows interest 5 and patience 5 (Draw Steel's starting values), not the numbers that were shown
+- [ ] Clear Impression on his page -> the sheet's Impression reads his level with "(level)" if he has a stat block, or "Not set" if he doesn't; never a dash
+
 #### Both
 - [ ] Sheet look -> the hero looks are listed, then "Draw Steel's own sheet". Pick "Draw Steel's own sheet" -> the NPC opens in Draw Steel's sheet
 - [ ] Pick each dramatic look in turn, on Orsen and on the War Chief -> the sheet draws in that look, with the same figures as the Chronicle look: The portrait hall (the picture down the left, a gold ring for Interest or Stamina, hexagon motivations or stone plaques), Steel and banner (a banner down the left, blade bars and shield plates), Arcane glass (a glowing ring, tiles and hexagons), The gilded card (a gold-framed card, a dial on the left, coins and medallions), Night sky (a moon ring, the motivations or characteristics as a constellation). Malice, Impression and the "Only you" button keep the amber edge, the ⊘ mark and "only you" in every look
@@ -792,7 +812,8 @@ GM only. Needs a Chronicle that serves encounters, a key for the campaign owner 
 
 - [ ] GM Screen, **Encounters** tab: the panel widens; fights marked Ready are listed first with their page name and creature count; typing in **Search planned encounters** finds others after a short pause
 - [ ] A player-role key or a Chronicle without encounters shows a plain message and **Try again**, not an empty list
-- [ ] Open the fight: one row per creature copy ("Hobgoblin Soldier 1", "2", "3"), each with its group and planned start; every row reads **Not placed**; a creature with no actor says "Not in Foundry yet" and its Place is greyed out
+- [ ] Open the fight: one row per creature copy ("Hobgoblin Soldier 1", "2", "3"), each with its group and planned start; every row reads **Not placed**; a creature with no actor, no page and no compendium namesake (or one with a page while creature sync is off) says "Not in Foundry yet" and its Place is greyed out
+- [ ] A fight row naming a Chronicle creature page that no Foundry monster shares a name with, and that has no actor yet (never used, no "Add to Foundry"): its Place is available; placing it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down. Broken: Place greyed out with "Not in Foundry yet"
 - [ ] **Set up the start**, then click the scene: seen and hidden creatures appear on free squares around the click, hidden ones with the hidden look for the GM; the arrives-later ones stay off. Log in as a player in another browser: no hidden token is visible
 - [ ] Each placed token is its own copy: damage one and the others keep their Stamina; the token name is the row name
 - [ ] **Place** on a row, then click the scene: that one creature lands there, hidden. Clicking **Click the scene** again or pressing Escape cancels

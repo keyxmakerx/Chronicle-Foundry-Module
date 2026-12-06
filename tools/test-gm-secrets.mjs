@@ -157,7 +157,7 @@ test('journal-sync wires the helpers on every pull and push path', () => {
   assert.doesNotMatch(src, /_collectTextPages|_collectPlayerNotes/, 'no push path skips the restore');
   // Pictures go in before hiding (GM-only ones become secret blocks) and
   // come back after the restore, so restored GM pictures leave GM-only.
-  assert.match(src, /hideSecrets\(\s*await this\._withPictures\(toFoundrySecrets\(html\)\)/);
+  assert.match(src, /hideSecrets\(\s*await this\._withPictures\(toFoundrySecrets\(html\), entityId\)/);
   assert.match(src, /return toChronicleSecrets\(toChroniclePictures\(r\.html, getSetting\('apiUrl'\)\)\);/);
   assert.match(src, /secretBlockRanges\(html\)/, 'page breaks skip headings inside secret blocks');
   assert.doesNotMatch(src, /fields:\s*entity\.fields_data/, 'field values (GM-only ones included) are never stored in journal flags');

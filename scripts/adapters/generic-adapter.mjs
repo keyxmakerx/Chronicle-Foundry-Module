@@ -427,6 +427,11 @@ export function buildChronicleFields(actor, mappedFields) {
           && (field.type === 'string' || field.type === 'json')) {
         value = JSON.stringify(value);
       }
+      // A yes/no figure on a number field goes as 1 or 0: Chronicle refuses
+      // the whole fields write for a non-number in a number field, and a
+      // campaign keeps the field type its category was made with even after
+      // the package changes it (Draw Steel's hover is a boolean in Foundry).
+      if (typeof value === 'boolean' && field.type === 'number') value = value ? 1 : 0;
       result[field.key] = value ?? null;
     }
   }

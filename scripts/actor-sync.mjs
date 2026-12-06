@@ -24,7 +24,7 @@ import { createGenericAdapter, buildChronicleFields } from './adapters/generic-a
 import { FLAG_SCOPE, syncOptions, APPLY_OPTION } from './constants.mjs';
 import { flagRemoval, keyRemoval } from './_flag-removal.mjs';
 import { touchesLinkFlags } from './_set-aside.mjs';
-import { planClaimOwnership } from './_claim-ownership-plan.mjs';
+import { grantClaim } from './_claim-grant.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { walkEntityPages, unwrapEntityList } from './_entity-page-walk.mjs';
 import { JournalPushDebouncer } from './_journal-push-debounce.mjs';
@@ -584,21 +584,13 @@ export class ActorSync {
     if (!game.user?.isGM || !ownerId) return;
     try {
       const users = game.users?.contents ?? Array.from(game.users ?? []);
-      const plan = planClaimOwnership({
-        ownership: actor.ownership ?? {},
-        chronicleOwnerId: ownerId,
-        previousOwnerId,
+      const ownerLevel = CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+      const plan = await grantClaim(actor, ownerId, previousOwnerId, {
         mappings: getUserMappings(),
-        foundryUserIds: users.map((u) => u.id),
-        gmUserIds: users.filter((u) => u.isGM).map((u) => u.id),
-        ownerLevel: CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3,
+        users,
+        ownerLevel,
+        options: syncOptions({ [APPLY_OPTION]: true }),
       });
-      if (plan.grantUserId) {
-        await actor.update(
-          { ownership: { [plan.grantUserId]: CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3 } },
-          syncOptions({ [APPLY_OPTION]: true })
-        );
-      }
       if (!plan.unmapped) await this._assignCharacter(actor, getUserMappings()[ownerId]);
       for (const staleId of plan.staleOwnerUserIds) {
         ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.PreviousOwnerKept', {
@@ -1347,11 +1339,12 @@ export class ActorSync {
       const loops = heroLoopIds(choice);
       if (ids.length === 0 && loops.length === 0) return {};
       const applied = actor?.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG) || null;
-      if (heroUpToDate(applied, choice)) return {};
+      const chronicleLeads = !!actor && this._isLinkedNpc(actor);
+      if (heroUpToDate(applied, choice, { chronicleLeads })) return {};
       const current = actor ? { img: actor.img, token: actor.prototypeToken?.texture?.src } : null;
       this._pictures ??= new PictureStore({ api: this._api });
       const local = await this._pictures.ensure(ids, { loops });
-      return heroPicturePlan({ choice, local, applied, current });
+      return heroPicturePlan({ choice, local, applied, current, chronicleLeads });
     } catch (err) {
       console.warn(`Chronicle: could not bring in the pictures for "${entity?.name ?? entity?.id}"`, err);
       return {};

@@ -80,7 +80,9 @@ export function monsterEntry(src, { paths, labelOf, pack = '', page = '' }) {
  * The whole report body. World actors come first, since Foundry places
  * those first; entries of the wrong type and nameless ones are left out.
  * @param {object} p
- * @param {Array<{doc: object, page: string}>} p.actors - `page` is the Chronicle page creature sync made it from, else empty.
+ * @param {Array<{doc: object, page: string, person?: boolean}>} p.actors - `page` is the Chronicle page creature
+ *   sync made it from, else empty; `person` marks a character page's NPC with nothing to fight with, which is
+ *   left out, since naming it in a fight would place a token with no numbers.
  * @param {Array<{label: string, entries: Array<object>}>} p.packs
  * @param {string} p.actorType - The system's creature actor type ("npc").
  * @param {Object<string, {path: string, choices: string|null}>} p.paths
@@ -97,7 +99,7 @@ export function buildMonsterReport({ actors, packs, actorType, paths, labelOf, m
     monsters.push(entry);
   };
   for (const a of actors) {
-    if (a.doc?.type !== actorType) continue;
+    if (a.doc?.type !== actorType || a.person) continue;
     add(monsterEntry(a.doc, { paths, labelOf, page: a.page }));
   }
   for (const pk of packs) {
@@ -123,4 +125,19 @@ export function compendiumChoices(packs, actorType) {
     }
   }
   return out;
+}
+
+/**
+ * Whether an actor change can change the monster list: a new name or type,
+ * or a stat block given to an NPC that had none.
+ * @param {object|undefined} change - the update diff a hook sees.
+ * @param {string} scope - the module's flag scope.
+ * @param {string} statBlockFlag - the actor flag a given stat block sets.
+ * @returns {boolean}
+ */
+export function changesMonsterList(change, scope, statBlockFlag) {
+  if (!change || typeof change !== 'object') return false;
+  if ('name' in change || 'type' in change) return true;
+  const flags = change.flags?.[scope];
+  return !!flags && typeof flags === 'object' && statBlockFlag in flags;
 }

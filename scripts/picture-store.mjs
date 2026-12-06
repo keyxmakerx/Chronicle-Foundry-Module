@@ -17,11 +17,11 @@
  * and the signed links need the GM's API key.
  */
 
-import { getSetting } from './settings.mjs';
+import { getSetting, setSetting } from './settings.mjs';
 import { _isAllowedImageHost, _describeRejection, isChronicleLoopUrl } from './_url-validation.mjs';
 import { LOOP_MIME, loopMetaOk, loopHeadersOk, loopBytesOk } from './_loop-check.mjs';
 import {
-  MEDIA_ID_RE, PICTURE_DIR_NAME, extensionForMime, chronicleSrcFor,
+  MEDIA_ID_RE, PICTURE_DIR_NAME, extensionForMime, chronicleSrcFor, mediaIdFromChronicleSrc,
 } from './_inline-pictures.mjs';
 import { blankPicture } from './_blank-picture.mjs';
 
@@ -47,12 +47,18 @@ export class PictureStore {
    * @param {() => string} [deps.worldId]
    * @param {typeof fetch} [deps.fetchFn]
    * @param {() => any} [deps.picker] FilePicker class.
+   * @param {{get: () => string[], set: (ids: string[]) => Promise<void>}} [deps.retired]
+   *   ids whose file is a blank left by `retire`, kept across sessions
    */
-  constructor({ api, worldId, fetchFn, picker } = {}) {
+  constructor({ api, worldId, fetchFn, picker, retired } = {}) {
     this._api = api;
     this._worldId = worldId ?? (() => globalThis.game?.world?.id ?? '');
     this._fetch = fetchFn ?? ((...a) => globalThis.fetch(...a));
     this._picker = picker ?? filePicker;
+    this._retired = retired ?? {
+      get: () => getSetting('blankedPictures') || [],
+      set: (ids) => setSetting('blankedPictures', ids),
+    };
     /** @type {Map<string, string>|null} media id → local path, null until listed */
     this._known = null;
     /** @type {Map<string, Promise<string>>} */
@@ -101,11 +107,13 @@ export class PictureStore {
   async _listExisting() {
     if (this._known) return;
     const known = new Map();
+    // A blank left by `retire` is not a copy: the next ensure copies again.
+    const blanked = new Set(this.retiredIds());
     try {
       const res = await this._picker()?.browse?.('data', this.dir);
       for (const file of res?.files || []) {
         const m = /([0-9a-f-]{36})\.[a-z0-9]+$/i.exec(decodeURIComponent(String(file)));
-        if (m && MEDIA_ID_RE.test(m[1])) known.set(m[1].toLowerCase(), file);
+        if (m && MEDIA_ID_RE.test(m[1]) && !blanked.has(m[1].toLowerCase())) known.set(m[1].toLowerCase(), file);
       }
       this._dirReady = Promise.resolve(true);
     } catch {
@@ -169,7 +177,10 @@ export class PictureStore {
     const file = new File([blob], `${id}.${ext}`, { type: blob.type });
     const up = await this._picker()?.upload?.('data', this.dir, file, {}, { notify: false });
     const path = up?.path || '';
-    if (path) this._known?.set(id, path);
+    if (path) {
+      this._known?.set(id, path);
+      await this._setRetired(id, false);
+    }
     return path;
   }
 
@@ -209,14 +220,18 @@ export class PictureStore {
     const file = new File([bytes], `${id}.webm`, { type: LOOP_MIME });
     const up = await this._picker()?.upload?.('data', this.dir, file, {}, { notify: false });
     const path = up?.path || '';
-    if (path) this._known?.set(id, path);
+    if (path) {
+      this._known?.set(id, path);
+      await this._setRetired(id, false);
+    }
     return path;
   }
 
   /**
    * Make a copy unreachable: overwrite it with a blank picture of the same
    * name (Foundry can't delete files, but an upload replaces one) and forget
-   * it, so the next `ensure` for that id copies it again.
+   * it, so the next `ensure` for that id copies it again, in this session or
+   * a later one (the id is recorded in the `blankedPictures` setting).
    * @param {string} path a copy's path, as `ensure` returned it
    * @returns {Promise<string|null>} the media id blanked, or null when the
    *   path is not a copy in this store's folder or the upload failed
@@ -239,7 +254,55 @@ export class PictureStore {
       return null;
     }
     this._known?.delete(id);
+    await this._setRetired(id, true);
     return id;
+  }
+
+  /**
+   * Every file in the picture folder, read fresh. Empty when there is no
+   * folder yet; throws when the folder can't be read, so a caller never
+   * mistakes an unreadable folder for an empty one.
+   * @returns {Promise<string[]>}
+   */
+  async listCopies() {
+    let res;
+    try {
+      res = await this._picker()?.browse?.('data', this.dir);
+    } catch (err) {
+      if (/ENOENT|does not exist|not found/i.test(String(err?.message || err))) return [];
+      throw err;
+    }
+    return (res?.files || []).map(String);
+  }
+
+  /**
+   * Media ids whose file is a blank left by `retire`.
+   * @returns {string[]}
+   */
+  retiredIds() {
+    try {
+      const ids = this._retired.get();
+      return Array.isArray(ids) ? ids.map((x) => String(x).toLowerCase()) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Record or clear one id's blank. A failure only means a later session
+   * reuses the blank instead of copying again; it never exposes a picture.
+   * @private
+   */
+  async _setRetired(id, on) {
+    const ids = new Set(this.retiredIds());
+    if (ids.has(id) === on) return;
+    if (on) ids.add(id);
+    else ids.delete(id);
+    try {
+      await this._retired.set([...ids]);
+    } catch (err) {
+      console.warn('Chronicle: could not record a blanked picture', err);
+    }
   }
 
   /**
@@ -298,10 +361,27 @@ export class PictureStore {
 }
 
 /**
- * Show GM-only pictures on the GM's screen. They are stored with the plain
- * Chronicle path, which Foundry can't load; this swaps a fresh signed link
- * into each such <img> as it appears. Editors are left alone, so the
- * swapped link is never typed into a saved page.
+ * The Chronicle path the GM's screen swaps a signed link in for, or null. In
+ * a secret block any copy of a Chronicle picture counts; elsewhere only the
+ * plain `/media/<uuid>` path does, which is what a picture on a page players
+ * can't open keeps. A world copy outside a secret already loads.
+ * @param {string|null} src
+ * @param {boolean} inSecret
+ * @param {string} apiUrl
+ * @returns {string|null}
+ */
+export function gmPictureSrc(src, inSecret, apiUrl) {
+  if (inSecret) return chronicleSrcFor(src, apiUrl) || null;
+  const id = mediaIdFromChronicleSrc(String(src || ''));
+  return id ? `/media/${id}` : null;
+}
+
+/**
+ * Show GM-only pictures, and the pictures of pages players can't open, on
+ * the GM's screen. They are stored with the plain Chronicle path, which
+ * Foundry can't load; this swaps a fresh signed link into each such <img> as
+ * it appears. Editors are left alone, so the swapped link is never typed
+ * into a saved page.
  * @param {PictureStore} store
  * @returns {() => void} stop watching
  */
@@ -313,8 +393,7 @@ export function watchGMPictures(store) {
 
   const fix = (img) => {
     if (img.closest?.('[contenteditable="true"], .ProseMirror')) return;
-    if (!img.closest?.('section.secret')) return;
-    const plain = chronicleSrcFor(img.getAttribute('src'), apiUrl());
+    const plain = gmPictureSrc(img.getAttribute('src'), !!img.closest?.('section.secret'), apiUrl());
     if (!plain) return;
     const id = plain.slice('/media/'.length);
     store.signedLink(id).then((url) => {
@@ -324,7 +403,7 @@ export function watchGMPictures(store) {
   const scan = (node) => {
     if (node?.nodeType !== 1) return;
     if (node.tagName === 'IMG') fix(node);
-    else node.querySelectorAll?.('section.secret img').forEach(fix);
+    else node.querySelectorAll?.('img').forEach(fix);
   };
 
   const obs = new MO((records) => {

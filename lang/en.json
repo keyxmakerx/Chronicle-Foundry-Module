@@ -50,6 +50,8 @@
       "InFight": "In this fight",
       "Impression": "Impression",
       "ImpressionTip": "Only you see Impression.",
+      "ImpressionFromLevel": "{n} (level)",
+      "ImpressionUnset": "Not set",
       "Talking": "Talking",
       "TalkingTip": "Turns this token's talking glow on and off, as its token HUD does",
       "FreeStrikeTip": "Make a free strike",
@@ -81,9 +83,18 @@
       },
       "NoStats": {
         "Title": "No stat block yet",
-        "Body": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults. Set them in Edit mode, or drop a monster's abilities here.",
+        "Body": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults. Drop a monster here to fight with its stat block, or set the numbers in Edit mode.",
         "Edit": "Edit mode",
         "BodyView": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults."
+      },
+      "StatBlock": {
+        "Done": "{npc} now fights with {monster}'s stat block. The name, pictures and notes are unchanged.",
+        "AskTitle": "Replace the stat block?",
+        "Ask": "{npc} already has fight numbers, abilities or features. Replace them all with {monster}'s? The name, pictures and notes stay.",
+        "NotMonster": "Only a monster can give an NPC its stat block.",
+        "CreaturePage": "{npc}'s stat block comes from its Chronicle page. Change it there.",
+        "Empty": "{monster} has no stat block to give.",
+        "Failed": "The stat block could not be copied in full. Check the sheet's numbers and abilities before the fight."
       },
       "Villain": {
         "Title": "Villain actions",
@@ -108,6 +119,32 @@
         "found": "found",
         "used": "appealed to",
         "hidden": "not found yet"
+      },
+      "Argue": {
+        "Title": "New argument",
+        "SavedTo": "Saved to the page in Chronicle",
+        "AppealsTo": "Appeals to",
+        "Roll": "The roll",
+        "Tier": "Tier {n}",
+        "NoRoll": "No roll for this one",
+        "None": "No motivation",
+        "Touches": "Touches {name}",
+        "Lie": "Caught in a lie",
+        "Again": "{name} again",
+        "Repeat": "Same argument again (automatic tier 1)",
+        "Natural": "Natural 19 or 20 (patience stays)",
+        "Outcome": "Interest {i0} → {i1} · Patience {p0} → {p1}",
+        "Record": "Record",
+        "Saving": "Saving…",
+        "UseAs": "Use as an argument to {name}",
+        "Recorded": "Argument recorded: {words}, tier {tier}. {outcome}",
+        "Failed": {
+          "offline": "Chronicle: the argument wasn't saved. Check the connection and try again.",
+          "noTracker": "Chronicle: this page has no negotiation yet. Set one up on the page first.",
+          "over": "Chronicle: this negotiation is over. Start it over on the page to record more.",
+          "changed": "Chronicle: the negotiation changed on the page. Pick the argument again.",
+          "forbidden": "Chronicle: this world's API key can't change the negotiation. It needs the campaign owner's key."
+        }
       },
       "Talk": {
         "Motives": "Motivations and pitfalls",
