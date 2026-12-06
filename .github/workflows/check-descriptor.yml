@@ -53,3 +53,21 @@ jobs:
         run: ./tools/test-comment-clutter.sh
       - name: Comment clutter guard
         run: ./tools/check-comment-clutter.sh
+
+  negotiation-parity:
+    # Foundry records negotiation arguments with a copy of the Draw Steel
+    # package's tracker rules; this runs both on the same inputs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: keyxmakerx/Chronicle-Draw-Steel
+          path: draw-steel
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Negotiation rules match the Draw Steel package
+        env:
+          DRAW_STEEL_DIR: draw-steel
+        run: node --test tools/test-negotiation-argument.mjs

@@ -50,6 +50,8 @@
       "InFight": "In this fight",
       "Impression": "Impression",
       "ImpressionTip": "Only you see Impression.",
+      "ImpressionFromLevel": "{n} (level)",
+      "ImpressionUnset": "Not set",
       "Talking": "Talking",
       "TalkingTip": "Turns this token's talking glow on and off, as its token HUD does",
       "FreeStrikeTip": "Make a free strike",
@@ -117,6 +119,32 @@
         "found": "found",
         "used": "appealed to",
         "hidden": "not found yet"
+      },
+      "Argue": {
+        "Title": "New argument",
+        "SavedTo": "Saved to the page in Chronicle",
+        "AppealsTo": "Appeals to",
+        "Roll": "The roll",
+        "Tier": "Tier {n}",
+        "NoRoll": "No roll for this one",
+        "None": "No motivation",
+        "Touches": "Touches {name}",
+        "Lie": "Caught in a lie",
+        "Again": "{name} again",
+        "Repeat": "Same argument again (automatic tier 1)",
+        "Natural": "Natural 19 or 20 (patience stays)",
+        "Outcome": "Interest {i0} → {i1} · Patience {p0} → {p1}",
+        "Record": "Record",
+        "Saving": "Saving…",
+        "UseAs": "Use as an argument to {name}",
+        "Recorded": "Argument recorded: {words}, tier {tier}. {outcome}",
+        "Failed": {
+          "offline": "Chronicle: the argument wasn't saved. Check the connection and try again.",
+          "noTracker": "Chronicle: this page has no negotiation yet. Set one up on the page first.",
+          "over": "Chronicle: this negotiation is over. Start it over on the page to record more.",
+          "changed": "Chronicle: the negotiation changed on the page. Pick the argument again.",
+          "forbidden": "Chronicle: this world's API key can't change the negotiation. It needs the campaign owner's key."
+        }
       },
       "Talk": {
         "Motives": "Motivations and pitfalls",
