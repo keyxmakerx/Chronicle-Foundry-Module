@@ -63,6 +63,7 @@ export const DEFAULT_STRINGS = {
   VendorEngine_sky: 'Sky Clock',
   VendorEngine_crafting: 'crafting',
   VendorEngine_dice: 'dice mat',
+  VendorEngine_maps: 'map pin finishes',
 };
 
 const defaultT = (key, data = {}) => {

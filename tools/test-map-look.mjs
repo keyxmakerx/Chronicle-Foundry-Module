@@ -20,7 +20,7 @@ const { startMotionRest } = await import('../scripts/_map-motion-rest.mjs');
 
 test('resolveMapLook: defaults follow Chronicle (campaign frame, drop, medium, hover, tint on)', () => {
   assert.deepEqual(resolveMapLook(null), {
-    frame: DEFAULT_FRAME, tint: true, pinStyle: 'drop', pinSize: 'm', pinLabels: 'hover',
+    frame: DEFAULT_FRAME, tint: true, pinFinish: 'piece', pinStyle: 'drop', pinSize: 'm', pinLabels: 'hover',
   });
   assert.equal(resolveMapLook(null, 'arcane').frame, 'arcane');
   assert.equal(resolveMapLook(null, 'neon').frame, DEFAULT_FRAME, 'unknown campaign frame');
@@ -28,7 +28,7 @@ test('resolveMapLook: defaults follow Chronicle (campaign frame, drop, medium, h
 
 test('resolveMapLook: a map\'s own choices win; JSON string accepted', () => {
   const ds = { frame: { style: 'old', tint: false }, pins: { style: 'seal', size: 'l', labels: 'always' } };
-  const want = { frame: 'old', tint: false, pinStyle: 'seal', pinSize: 'l', pinLabels: 'always' };
+  const want = { frame: 'old', tint: false, pinFinish: 'piece', pinStyle: 'seal', pinSize: 'l', pinLabels: 'always' };
   assert.deepEqual(resolveMapLook(ds, 'arcane'), want);
   assert.deepEqual(resolveMapLook(JSON.stringify(ds), 'arcane'), want);
 });
@@ -74,15 +74,15 @@ test('every frame has its stylesheet rule and every ornament block can show', ()
 test('resolveMapLook: unknown or hostile values fall back', () => {
   const ds = { frame: { style: '"><script>' }, pins: { style: 'star', size: 'xl', labels: 1 } };
   assert.deepEqual(resolveMapLook(ds, 'gilded'), {
-    frame: 'gilded', tint: true, pinStyle: 'drop', pinSize: 'm', pinLabels: 'hover',
+    frame: 'gilded', tint: true, pinFinish: 'piece', pinStyle: 'drop', pinSize: 'm', pinLabels: 'hover',
   });
   assert.deepEqual(resolveMapLook('not json'), resolveMapLook(null));
   assert.deepEqual(resolveMapLook([1, 2]), resolveMapLook(null));
 });
 
 test('sanitizeLook: re-checks a stored look', () => {
-  assert.deepEqual(sanitizeLook({ frame: 'futuristic', tint: false, pinStyle: 'dot', pinSize: 's', pinLabels: 'never' }),
-    { frame: 'futuristic', tint: false, pinStyle: 'dot', pinSize: 's', pinLabels: 'never' });
+  assert.deepEqual(sanitizeLook({ frame: 'futuristic', tint: false, pinFinish: 'stamp', pinStyle: 'dot', pinSize: 's', pinLabels: 'never' }),
+    { frame: 'futuristic', tint: false, pinFinish: 'stamp', pinStyle: 'dot', pinSize: 's', pinLabels: 'never' });
   assert.deepEqual(sanitizeLook({ frame: 'x', pinStyle: '<b>' }), sanitizeLook(null));
 });
 

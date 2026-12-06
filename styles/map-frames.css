@@ -270,7 +270,8 @@
   transform: scale(var(--cs-inv-zoom, 1)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: block;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
 }
-.chronicle-map-viewer .chronicle-marker.cs-pin > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chronicle-map-viewer .chronicle-marker.cs-pin > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.chronicle-map-viewer .chronicle-marker.cs-pin-dim > svg { opacity: 0.7; }
 .chronicle-map-viewer .chronicle-marker.cs-pin .pin-icon { position: absolute; transform: translate(-50%, -50%); color: #fff; filter: none; line-height: 1; }
 .chronicle-map-viewer .chronicle-marker.cs-pin:hover { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55)) brightness(1.15); }
 .chronicle-map-viewer .chronicle-marker.cs-pin:hover .pin-icon { transform: translate(-50%, -50%); }

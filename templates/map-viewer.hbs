@@ -122,12 +122,12 @@
       {{#if chronicleMarkers.length}}
       <div class="chronicle-marker-layer cs-labels-{{labelMode}}" data-labels="{{look.pinLabels}}">
         {{#each chronicleMarkers}}
-          <div class="chronicle-marker cs-pin {{category}} {{#if isDmOnly}}dm-only{{/if}}"
+          <div class="chronicle-marker cs-pin {{category}} {{#if isDmOnly}}dm-only{{/if}} {{#if pin.dim}}cs-pin-dim{{/if}}"
                data-marker-id="{{id}}"
                style="left: {{x}}%; top: {{y}}%; width: {{pin.w}}px; height: {{pin.h}}px; margin-left: -{{pin.ax}}px; margin-top: -{{pin.ay}}px; transform-origin: {{pin.ax}}px {{pin.ay}}px;"
                title="{{label}} — {{audienceLabel}}">
             {{{shapeSvg}}}
-            <i class="pin-icon fa-solid {{faIcon}}" style="left: {{pin.icoX}}px; top: {{pin.icoY}}px; font-size: {{pin.icoSize}}px;"></i>
+            {{#unless pin.noIcon}}<i class="pin-icon fa-solid {{faIcon}}" style="left: {{pin.icoX}}px; top: {{pin.icoY}}px; font-size: {{pin.icoSize}}px;{{#if pin.icoColor}} color: {{pin.icoColor}};{{/if}}"></i>{{/unless}}
             {{#if isDmOnly}}<span class="cs-pin-badge"><i class="fa-solid fa-eye-slash"></i></span>{{/if}}
             {{!-- Shown, on hover, or hidden by the layer's cs-labels-* class. --}}
             <span class="pin-label" style="top: {{pin.h}}px;">{{label}}</span>

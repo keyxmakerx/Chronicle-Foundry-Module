@@ -760,6 +760,7 @@
         "VendorEngine_sky": "Sky Clock",
         "VendorEngine_crafting": "crafting",
         "VendorEngine_dice": "dice mat",
+        "VendorEngine_maps": "map pin finishes",
         "SendThemNow": "Send them now",
         "CopyReport": "Copy a report for help",
         "CopyReportHint": "Versions, connection, recent errors. No keys.",
@@ -1063,6 +1064,9 @@
       "ToggleLabels": "Toggle Labels",
       "PinTypes": {
         "location": "Location",
+        "city": "City",
+        "town": "Town",
+        "party": "The party",
         "danger": "Danger",
         "treasure": "Treasure",
         "quest": "Quest",

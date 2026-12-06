@@ -72,6 +72,8 @@ function freshnessPairs() {
   for (const f of MAT_FILES) pairs.set(f, `internal/plugins/rolls/static/js/${f}`);
   assert.match(dice, /'static', 'vendor', THREE_FILE/);
   pairs.set(THREE_FILE, `static/vendor/${THREE_FILE}`);
+  assert.match(read('tools/test-pin-finish.mjs'), /'internal', 'plugins', 'maps', 'static', 'js', 'map_pin_looks\.js'/);
+  pairs.set('map_pin_looks.js', 'internal/plugins/maps/static/js/map_pin_looks.js');
   return pairs;
 }
 
@@ -81,9 +83,9 @@ test('the freshness tests compare exactly the manifest\'s files, from the same s
   for (const [file, source] of pairs) assert.equal(VENDOR_MANIFEST[file].source, source, file);
 });
 
-test('engines are the six the version check names', () => {
+test('engines are the seven the version check names', () => {
   const engines = new Set(Object.values(VENDOR_MANIFEST).map((e) => e.engine));
-  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'dice', 'effects', 'shop', 'sky']);
+  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'dice', 'effects', 'maps', 'shop', 'sky']);
 });
 
 const FRESHNESS_TESTS = {
@@ -93,6 +95,7 @@ const FRESHNESS_TESTS = {
   sky: 'tools/test-sky-clock.mjs',
   crafting: 'tools/test-craft-relay.mjs',
   dice: 'tools/test-dice-mat.mjs',
+  maps: 'tools/test-pin-finish.mjs',
 };
 
 // True when the Chronicle comparison itself was skipped. Node 20 also
