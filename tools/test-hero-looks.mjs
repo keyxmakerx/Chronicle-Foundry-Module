@@ -390,6 +390,9 @@ test('the portrait menu offers what each viewer may do', () => {
   assert.deepEqual(actions({ isPlay: false }), ['editImage', 'showPortraitArtwork', 'showTokenArtwork', 'csOpenChronicle']);
   // An Observer: the picture only, as Draw Steel offers the token to owners.
   assert.deepEqual(actions({ isPlay: false, editable: false, isOwner: false }), ['showPortraitArtwork']);
+  // A player barred from browsing files gets Chronicle, not a picker that refuses them.
+  assert.deepEqual(actions({ isPlay: false, canBrowse: false }), ['showPortraitArtwork', 'showTokenArtwork', 'csOpenChronicle']);
+  assert.deepEqual(actions({ isPlay: false, canBrowse: false, isGM: true }), ['editImage', 'showPortraitArtwork', 'showTokenArtwork', 'csOpenChronicle']);
   // A Limited viewer sees the picture, as on Draw Steel's sheet, and nothing else.
   assert.deepEqual(actions({ limited: true, isOwner: false, editable: false }), ['showPortraitArtwork']);
   assert.deepEqual(actions({ hasTokenArt: false }), ['showPortraitArtwork', 'csOpenChronicle']);
