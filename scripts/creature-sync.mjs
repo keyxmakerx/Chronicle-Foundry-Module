@@ -462,6 +462,9 @@ export class CreatureSync {
    */
   async _applyOwner(actor, page, opts = {}) {
     const owner = page?.owner_user_id ? String(page.owner_user_id) : null;
+    // Chronicle leaves the key out when no one owns the page, so an untied
+    // companion must leave the connect pass too, or it would be handed back.
+    if (!owner && page?.id) this._owners.delete(page.id);
     if (!owner || !this._active) return;
     if (!playersMayRead(page)) {
       if (page.id) this._owners.delete(page.id);

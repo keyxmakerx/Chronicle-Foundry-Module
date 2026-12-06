@@ -131,3 +131,16 @@ test('a page hidden from players gives no one OWNER, and a page hidden later is 
   await s.reconcileOwnership();
   assert.deepEqual(grants(a), [], 'connect does not replay an owner whose page is now hidden');
 });
+
+test('an untied page is dropped from connect, so its old player is not handed it back', async () => {
+  const s = setup();
+  const a = fakeActor({ default: 0 }, { [CREATURE_FLAG]: 'e1' });
+  await s._applyOwner(a, { id: 'e1', owner_user_id: 'cA' }, { previous: null });
+  assert.equal(s._owners.get('e1'), 'cA');
+  a.ownership.uA = 0; // the GM takes the actor back by hand after the untie
+  await s._applyOwner(a, { id: 'e1' });
+  assert.equal(s._owners.has('e1'), false);
+  globalThis.game.actors = Object.assign([a], { contents: [a] });
+  await s.reconcileOwnership();
+  assert.deepEqual(grants(a), [{ uA: 3 }], 'only the grant from when it was tied');
+});
