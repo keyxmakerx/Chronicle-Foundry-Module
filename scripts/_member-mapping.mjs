@@ -48,7 +48,8 @@ const ROLE_LABELS = {
  */
 export function roleLabelKey(role) {
   if (role === null || role === undefined) return '';
-  return ROLE_LABELS[String(role).trim().toLowerCase()] || '';
+  const k = String(role).trim().toLowerCase();
+  return Object.hasOwn(ROLE_LABELS, k) ? ROLE_LABELS[k] : '';
 }
 
 /**

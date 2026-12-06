@@ -221,6 +221,7 @@ test('rows: the role is a word, never the number Chronicle sends', () => {
       { user_id: 'cu-n', display_name: 'Old', role: 'owner' },
       { user_id: 'cu-x', display_name: 'Odd', role: 0 },
       { user_id: 'cu-z', display_name: 'None' },
+      { user_id: 'cu-c', display_name: 'Proto', role: 'constructor' },
     ],
     mappings: {},
     foundryUsers: fUsers,
@@ -232,6 +233,7 @@ test('rows: the role is a word, never the number Chronicle sends', () => {
     'CHRONICLE.SettingsWindow.Role.Scribe',
     'CHRONICLE.SettingsWindow.Role.Player',
     'CHRONICLE.SettingsWindow.Role.Owner',
+    '',
     '',
     '',
   ]);
