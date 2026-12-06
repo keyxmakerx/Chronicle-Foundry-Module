@@ -371,6 +371,10 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] In a world where NPC pages came in as heroes before this change (Orsen Vey), reload -> one question "Make these Draw Steel NPCs?" lists them, and no real hero is on the list. Yes -> each opens on the NPC sheet, keeps its name, picture, token, notes, folder and gear, drops its ancestry, career and kit and the hero basic actions, and stays linked to its page
 - [ ] Answer No instead -> they stay heroes, and reloading or editing their pages does not ask again
 - [ ] Give an NPC page a kit in Chronicle, or have a player claim it -> one question "Make these Draw Steel heroes?"; Yes -> it opens as a hero with the basic actions and the page's hero details
+- [ ] Open an NPC from a character page ("No stat block yet"), open the Monsters compendium beside it and drag Human Brawler onto the sheet -> a notice says the NPC now fights with Human Brawler's stat block; the sheet shows Stamina, characteristics and the Brawler's abilities; the name, portrait, token picture, notes and Talk tab are unchanged; no new actor appears in the Actors list. Broken: nothing happens, or a second actor is made
+- [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays
+- [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers and the first monster's abilities and keeps your own
+- [ ] Drop a hero on the NPC, and drop a monster on a creature page's actor -> each is refused with a notice and nothing changes. As a player who owns an NPC, drop a monster on it -> nothing happens
 
 ### Identity items (Draw Steel: ancestry, culture, career, kit)
 - [ ] In Chronicle, set an actor's linked character to an ancestry that exists in the system compendium (e.g. Dwarf) -> within a few seconds the Foundry sheet shows the Dwarf ancestry item in place of the old one (data from the compendium); the Chronicle value does not change

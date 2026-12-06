@@ -27,6 +27,7 @@ import { chroniclePageUrl, conditionList, drawSteelSupported, staminaView } from
 import { LINK_FLAG, TALK_FLAG, castAction } from './npc-presence.mjs';
 import { isTalkLive } from './_npc-presence.mjs';
 import { SHOWN_FLAG } from './_negotiation-mirror.mjs';
+import { isStatBlockDrop, takeStatBlock } from './npc-stat-block.mjs';
 import * as hallNpc from './_npc-look-hall.mjs';
 import * as glassNpc from './_npc-look-glass.mjs';
 import * as gildedNpc from './_npc-look-gilded.mjs';
@@ -566,6 +567,18 @@ export function makeChronicleNpcSheet(Base) {
       return message;
     }
 
+    /**
+     * A monster the Director drops here gives this NPC its stat block. The
+     * drop hook answers first where the sheet announces drops; this is for a
+     * Draw Steel that does not.
+     * @override
+     */
+    async _onDropActor(event, actor) {
+      if (!isStatBlockDrop(this.document, { type: 'Actor' })) return (await super._onDropActor?.(event, actor)) ?? null;
+      await takeStatBlock(this.document, { uuid: actor?.uuid });
+      return null;
+    }
+
     /** Pick the shape by hand, in Edit mode. Owners only. */
     static async #onShape(event, target) {
       const shape = target?.dataset?.shape;
@@ -583,13 +596,13 @@ export function makeChronicleNpcSheet(Base) {
       if (url) globalThis.window?.open(url, 'chronicle-page', 'popup,noopener,width=1100,height=850');
     }
 
-    /** Show or hide the argument log, without a redraw. */
     /** Open or close the Director's "Only you" drawer. */
     static #onOnlyYou() {
       this.#onlyYouOpen = !this.#onlyYouOpen;
       this.#applyOnlyYou({ focus: true });
     }
 
+    /** Show or hide the argument log, without a redraw. */
     static #onToggleLog(event, target) {
       const log = this.element?.querySelector('.cs-log');
       if (!log) return;

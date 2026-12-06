@@ -81,9 +81,18 @@
       },
       "NoStats": {
         "Title": "No stat block yet",
-        "Body": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults. Set them in Edit mode, or drop a monster's abilities here.",
+        "Body": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults. Drop a monster here to fight with its stat block, or set the numbers in Edit mode.",
         "Edit": "Edit mode",
         "BodyView": "This sheet shows no fight numbers until it has a stat block, rather than Draw Steel's empty defaults."
+      },
+      "StatBlock": {
+        "Done": "{npc} now fights with {monster}'s stat block. The name, pictures and notes are unchanged.",
+        "AskTitle": "Replace the stat block?",
+        "Ask": "{npc} already has fight numbers or abilities. Replace them with {monster}'s? Abilities you added by hand stay.",
+        "NotMonster": "Only a monster can give an NPC its stat block.",
+        "CreaturePage": "{npc}'s stat block comes from its Chronicle page. Change it there.",
+        "Empty": "{monster} has no stat block to give.",
+        "Failed": "The stat block could not be copied in full. Check the sheet's numbers and abilities before the fight."
       },
       "Villain": {
         "Title": "Villain actions",

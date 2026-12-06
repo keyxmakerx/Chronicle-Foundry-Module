@@ -47,6 +47,7 @@ import { watchMentionLinks } from './mention-links.mjs';
 import { applyChronicleSheetSetting, registerChronicleSheet } from './chronicle-sheet.mjs';
 import { registerHeroLooks } from './hero-looks.mjs';
 import { registerNpcLooks } from './npc-looks.mjs';
+import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerTableView } from './table-view.mjs';
 import { notebookAvailable, openCalendarWindow, registerPlayerNotebook } from './player-notebook.mjs';
 import { openSatchel } from './satchel.mjs';
@@ -173,6 +174,13 @@ Hooks.once('init', () => {
     registerNpcLooks(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | Chronicle NPC sheet unavailable', err);
+  }
+
+  // A monster the Director drops on an NPC's sheet gives it that stat block.
+  try {
+    registerNpcStatBlockDrop();
+  } catch (err) {
+    console.warn('Chronicle Sync | stat block drop unavailable', err);
   }
 
   // Register Handlebars helpers used by dashboard/shop templates.
