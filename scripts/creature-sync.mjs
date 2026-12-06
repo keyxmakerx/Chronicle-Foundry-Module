@@ -35,6 +35,7 @@ import { isAnsweringGM } from './_stash-relay.mjs';
 import { playsFoundry, unwrapMatches } from './_creature-matches.mjs';
 import { sameValue } from './_actor-apply-plan.mjs';
 import { grantClaim } from './_claim-grant.mjs';
+import { companionTurnPlan } from './_companion-turns.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { log } from './logger.mjs';
 import { PictureStore } from './picture-store.mjs';
@@ -58,6 +59,8 @@ const ABILITIES_FLAG = 'creatureAbilities';
 const OWNER_FLAG = 'creatureOwnerUserId';
 const STATE_KEY = 'foundry';
 const PULL_DELAY_MS = 750;
+/** Combatants arrive one hook per token; group once the batch has landed. */
+const TURN_DELAY_MS = 300;
 
 /** Every dot path in Foundry's nested update diff. */
 function changedPaths(change, prefix = '', out = []) {
@@ -96,6 +99,13 @@ export class CreatureSync {
     this._onUpdateActor = this._handleUpdateActor.bind(this);
     this._onEffect = this._handleEffect.bind(this);
     this._onCreateActor = this._handleCreateActor.bind(this);
+    this._onCombatant = this._handleCombatant.bind(this);
+    this._turnTimers = new Map();
+    /** Combatants this client already put on their hero's turn, so one the GM takes out stays out. */
+    this._turnGrouped = new Set();
+    /** One grouping run per combat at a time, so two runs never make two groups. */
+    this._turnRuns = new Map();
+    this._onCombatEnd = (combat) => { for (const c of combat?.combatants ?? []) this._turnGrouped.delete(c.id); };
     this._hooked = false;
     this._pictures = null;
     this._formsCache = new Map();
@@ -158,6 +168,8 @@ export class CreatureSync {
       Hooks.on('createActor', this._onCreateActor);
       Hooks.on('createActiveEffect', this._onEffect);
       Hooks.on('deleteActiveEffect', this._onEffect);
+      Hooks.on('createCombatant', this._onCombatant);
+      Hooks.on('deleteCombat', this._onCombatEnd);
     }
   }
 
@@ -180,10 +192,16 @@ export class CreatureSync {
       Hooks.off('createActor', this._onCreateActor);
       Hooks.off('createActiveEffect', this._onEffect);
       Hooks.off('deleteActiveEffect', this._onEffect);
+      Hooks.off('createCombatant', this._onCombatant);
+      Hooks.off('deleteCombat', this._onCombatEnd);
       this._hooked = false;
     }
     for (const t of this._pullTimers.values()) clearTimeout(t);
     this._pullTimers.clear();
+    for (const t of this._turnTimers.values()) clearTimeout(t);
+    this._turnTimers.clear();
+    this._turnGrouped.clear();
+    this._turnRuns.clear();
     this._sendBack.clear();
     this._known.clear();
     this._inFlight.clear();
@@ -733,18 +751,20 @@ export class CreatureSync {
   }
 
   async _sendBackAllowed(entityId) {
-    if (this._sendBack.has(entityId)) return this._sendBack.get(entityId);
-    let state = null;
-    try {
-      state = await this._api.get(`/entities/${entityId}/system-state/${this._defs.system_id}/${STATE_KEY}`);
-    } catch (err) {
-      // No state (404) or the system not enabled here (400/422) means off;
-      // anything else is off this time and asked again next change.
-      if (![400, 404, 422].includes(err?.status)) throw err;
+    // The state is kept, not the answer: whether a player owns the page can
+    // change between reads of it.
+    if (!this._sendBack.has(entityId)) {
+      let state = null;
+      try {
+        state = await this._api.get(`/entities/${entityId}/system-state/${this._defs.system_id}/${STATE_KEY}`);
+      } catch (err) {
+        // No state (404) or the system not enabled here (400/422) means
+        // nothing was set; anything else is off this time and asked again.
+        if (![400, 404, 422].includes(err?.status)) throw err;
+      }
+      this._sendBack.set(entityId, state);
     }
-    const on = sendBackOn(state);
-    this._sendBack.set(entityId, on);
-    return on;
+    return sendBackOn(this._sendBack.get(entityId), { companion: this._owners.has(entityId) });
   }
 
   /**
@@ -776,6 +796,75 @@ export class CreatureSync {
     const actor = effect?.parent;
     if (actor?.documentName !== 'Actor' || !actor.getFlag(FLAG_SCOPE, CREATURE_FLAG)) return;
     this._schedulePull(actor);
+  }
+
+  /**
+   * A combatant joined a fight: once the batch settles, put each player's
+   * companion in its hero's initiative group, as Draw Steel's rule has a
+   * companion act on its hero's turn.
+   */
+  _handleCombatant(combatant) {
+    const combat = combatant?.parent;
+    if (!this._active || game.system?.id !== 'draw-steel' || !combat?.groups || !combat.id) return;
+    clearTimeout(this._turnTimers.get(combat.id));
+    this._turnTimers.set(combat.id, setTimeout(() => {
+      this._turnTimers.delete(combat.id);
+      const run = (this._turnRuns.get(combat.id) ?? Promise.resolve()).then(() => this._groupCompanions(combat));
+      this._turnRuns.set(combat.id, run);
+      run.finally(() => { if (this._turnRuns.get(combat.id) === run) this._turnRuns.delete(combat.id); });
+    }, TURN_DELAY_MS));
+  }
+
+  /**
+   * The hero is the companion's Chronicle owner's assigned character here:
+   * Chronicle keeps a companion's owner equal to its hero's, and claiming a
+   * hero assigns it. Never throws; a failure leaves the fight ungrouped.
+   */
+  async _groupCompanions(combat) {
+    try {
+      if (!this._active) return;
+      const mappings = getUserMappings();
+      const pets = [];
+      const userOf = new Map();
+      for (const c of combat.combatants) {
+        if (this._turnGrouped.has(c.id)) continue;
+        const entityId = c.actor?.getFlag?.(FLAG_SCOPE, CREATURE_FLAG);
+        const owner = entityId ? this._owners.get(entityId) : null;
+        const user = owner ? game.users?.get?.(mappings?.[owner]) : null;
+        const heroId = user?.character?.id;
+        if (!heroId) continue;
+        pets.push({ petActorId: c.actorId, heroActorId: heroId });
+        userOf.set(heroId, user.id);
+      }
+      if (!pets.length) return;
+      const plan = companionTurnPlan({
+        combatants: combat.combatants.map((c) => ({ id: c.id, actorId: c.actorId ?? null, groupId: c.group?.id ?? null })),
+        groups: [...combat.groups].map((g) => ({ id: g.id, type: g.type })),
+        pets,
+      });
+      const write = syncOptions({ [APPLY_OPTION]: true });
+      const ownerLevel = CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+      for (const step of plan) {
+        let groupId = step.groupId;
+        if (!groupId) {
+          const hero = game.actors.get(step.heroActorId);
+          const names = step.combatantIds.slice(1).map((id) => combat.combatants.get(id)?.name).filter(Boolean);
+          const [group] = await combat.createEmbeddedDocuments('CombatantGroup', [{
+            type: 'base',
+            name: game.i18n.format('CHRONICLE.Creatures.TurnGroup', { hero: hero?.name ?? '', pets: names.join(', ') }),
+            img: hero?.img,
+            // The player activates the shared turn, as they would their hero's.
+            ownership: { [userOf.get(step.heroActorId)]: ownerLevel },
+          }], write);
+          groupId = group?.id;
+        }
+        if (!groupId) continue;
+        await combat.updateEmbeddedDocuments('Combatant', step.combatantIds.map((id) => ({ _id: id, group: groupId })), write);
+        step.combatantIds.forEach((id) => this._turnGrouped.add(id));
+      }
+    } catch (err) {
+      log.warn('Creature sync: could not put a companion on its hero\'s turn', err);
+    }
   }
 
   /** The settings part whose live switch governs this module. */
