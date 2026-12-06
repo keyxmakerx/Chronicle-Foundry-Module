@@ -1336,7 +1336,27 @@
       "Title": "Rules at hand",
       "Hint": "Only the rules this sheet\u2019s abilities use, one line each. Press a line for the whole rule.",
       "Empty": "None of this sheet\u2019s abilities name a rule Chronicle knows.",
-      "Close": "Close Rules at hand"
+      "Close": "Close Rules at hand",
+      "Potency": "Lands only if the target\u2019s {char} is below {n}.",
+      "Malice": "Costs the Director {n} Malice.",
+      "Kind": {
+        "combat": "Rule",
+        "resource": "Resource",
+        "action": "Action",
+        "keyword": "Keyword",
+        "condition": "Condition",
+        "movement": "Movement",
+        "duration": "Duration",
+        "potency": "Potency",
+        "malice": "Director\u2019s resource"
+      },
+      "Char": {
+        "might": "Might",
+        "agility": "Agility",
+        "reason": "Reason",
+        "intuition": "Intuition",
+        "presence": "Presence"
+      }
     },
     "Crafting": {
       "Button": "Crafting",

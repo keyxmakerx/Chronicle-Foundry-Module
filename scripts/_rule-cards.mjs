@@ -19,8 +19,15 @@ const SKIP = new Set(['line', 'wall', 'cube', 'burst', 'aura', 'size', 'speed', 
   'objective', 'hover', 'stability', 'free-strike', 'melee', 'ranged', 'strike', 'weapon', 'winded', 'magic', 'psionic', 'area',
   'might', 'agility', 'reason', 'intuition', 'presence', 'recovery', 'respite', 'renown', 'wealth', 'hero-token', 'project-points',
   'domain', 'breakthrough', 'inciting-incident', 'leveled-treasure', 'heroic-resource', 'echelon', 'power-roll', 'edge', 'bane']);
-const CHAR_NAME = { M: 'Might', A: 'Agility', R: 'Reason', I: 'Intuition', P: 'Presence' };
-const KIND_WORD = { combat: 'Rule', resource: 'Resource', action: 'Action', keyword: 'Keyword', condition: 'Condition', movement: 'Movement', duration: 'Duration' };
+const CHAR_KEY = { M: 'might', A: 'agility', R: 'reason', I: 'intuition', P: 'presence' };
+// The words the list is written in, in English for tests; the sheet passes
+// the localized set (CHRONICLE.Rules in lang/en.json).
+export const ENGLISH = {
+  kind: { combat: 'Rule', resource: 'Resource', action: 'Action', keyword: 'Keyword', condition: 'Condition', movement: 'Movement', duration: 'Duration', potency: 'Potency', malice: 'Director’s resource' },
+  char: { might: 'Might', agility: 'Agility', reason: 'Reason', intuition: 'Intuition', presence: 'Presence' },
+  potency: (char, n) => `Lands only if the target’s ${char} is below ${n}.`,
+  malice: (n) => `Costs the Director ${n} Malice.`,
+};
 
 function str(v, max) {
   return typeof v === 'string' ? v.slice(0, max) : '';
@@ -74,12 +81,13 @@ function escapeRe(s) {
  * potency or a Malice cost once per value).
  * @param {string[]} texts plain text, in reading order
  * @param {ReturnType<typeof trimGlossary>} glossary
+ * @param {typeof ENGLISH} [words]
  * @returns {{id:string,name:string,kind:string,line:string,full:string}[]}
  */
-export function rulesFor(texts, glossary) {
+export function rulesFor(texts, glossary, words = ENGLISH) {
   const bySlug = new Map(glossary.map((e) => [e.slug, e]));
   // Longest names first, so "Escape Grab" claims its words before "Grab".
-  const words = glossary.filter((e) => !SKIP.has(e.slug) && e.name.length >= 4)
+  const names = glossary.filter((e) => !SKIP.has(e.slug) && e.name.length >= 4)
     .sort((a, b) => b.name.length - a.name.length)
     .map((e) => ({ e, re: new RegExp('\\b' + escapeRe(e.name) + '\\b', 'gi') }));
   const hits = [];
@@ -96,18 +104,18 @@ export function rulesFor(texts, glossary) {
     const potency = bySlug.get('potency');
     if (potency) {
       for (const m of text.matchAll(/\b([MARIP]) ?< ?(\d+)\b/g)) {
-        const say = `Lands only if the target’s ${CHAR_NAME[m[1]]} is below ${m[2]}.`;
-        add(pos + m.index, 'potency|' + say, { id: 'potency', name: `${m[1]} < ${m[2]}`, kind: 'Potency', line: say, full: potency.description });
+        const say = words.potency(words.char[CHAR_KEY[m[1]]], m[2]);
+        add(pos + m.index, 'potency|' + say, { id: 'potency', name: `${m[1]} < ${m[2]}`, kind: words.kind.potency, line: say, full: potency.description });
       }
     }
     const malice = bySlug.get('malice');
     if (malice) {
       for (const m of text.matchAll(/\b(\d+) Malice\b/g)) {
-        const say = `Costs the Director ${m[1]} Malice.`;
-        add(pos + m.index, 'malice|' + say, { id: 'malice', name: `${m[1]} Malice`, kind: 'Director’s resource', line: say, full: malice.description });
+        const say = words.malice(m[1]);
+        add(pos + m.index, 'malice|' + say, { id: 'malice', name: `${m[1]} Malice`, kind: words.kind.malice, line: say, full: malice.description });
       }
     }
-    for (const w of words) {
+    for (const w of names) {
       let m = null;
       for (const x of text.matchAll(w.re)) {
         const end = x.index + x[0].length;
@@ -116,7 +124,7 @@ export function rulesFor(texts, glossary) {
       // A potency or a cost already listed stands for its rule; the words
       // are still claimed above, so a shorter name can't match inside them.
       if (m && [...seen].some((k) => k.startsWith(w.e.slug + '|'))) continue;
-      if (m) add(pos + m.index, w.e.slug, { id: w.e.slug, name: w.e.name, kind: KIND_WORD[w.e.category] || w.e.category, line: shortOf(w.e), full: w.e.description || w.e.summary });
+      if (m) add(pos + m.index, w.e.slug, { id: w.e.slug, name: w.e.name, kind: words.kind[w.e.category] || w.e.category, line: shortOf(w.e), full: w.e.description || w.e.summary });
     }
     pos += text.length + 1;
   }

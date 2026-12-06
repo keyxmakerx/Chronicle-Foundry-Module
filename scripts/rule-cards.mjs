@@ -11,6 +11,19 @@
 import { getSetting, setSetting } from './settings.mjs';
 import { trimGlossary, rulesFor, actorTexts, drawerHtml } from './_rule-cards.mjs';
 
+const KINDS = ['combat', 'resource', 'action', 'keyword', 'condition', 'movement', 'duration', 'potency', 'malice'];
+const CHARS = ['might', 'agility', 'reason', 'intuition', 'presence'];
+
+/** The list's words in the user's language. */
+function listWords() {
+  return {
+    kind: Object.fromEntries(KINDS.map((k) => [k, t(`Kind.${k}`)])),
+    char: Object.fromEntries(CHARS.map((c) => [c, t(`Char.${c}`)])),
+    potency: (char, n) => game.i18n.format('CHRONICLE.Rules.Potency', { char, n }),
+    malice: (n) => game.i18n.format('CHRONICLE.Rules.Malice', { n }),
+  };
+}
+
 const t = (key) => game.i18n.localize(`CHRONICLE.Rules.${key}`);
 // Which sheets have their drawer open, and which rules are unfolded, kept for
 // the session so a redraw of the sheet keeps them.
@@ -80,7 +93,7 @@ function onRender(app, html) {
     const key = actor.uuid;
     const draw = () => {
       const unfolded = unfoldedFor.get(key) ?? new Set();
-      const items = rulesFor(actorTexts(actor), g);
+      const items = rulesFor(actorTexts(actor), g, listWords());
       drawer.innerHTML = drawerHtml(items, { who: actor.name, title: t('Title'), hint: t('Hint'), empty: t('Empty'), close: t('Close') }, unfolded);
     };
     const show = (open) => {
