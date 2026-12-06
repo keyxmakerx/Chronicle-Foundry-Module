@@ -2552,7 +2552,12 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
   font-size: 13px;
   line-height: 1.35;
 }
-.chronicle-hover-art.cs-hover-card img { width: 120px; max-width: 120px; height: auto; max-height: 160px; flex: none; }
+.chronicle-hover-art.cs-hover-card img { width: 160px; max-width: 160px; height: auto; max-height: 220px; flex: none; }
+/* With nothing to say past the name, the picture is the card: full size on
+   top, the name beneath it, rather than a thumbnail beside empty space. */
+.chronicle-hover-art.cs-hover-card:not(:has(.cs-hc-body > :nth-child(2))) { flex-direction: column; align-items: center; gap: 6px; }
+.chronicle-hover-art.cs-hover-card:not(:has(.cs-hc-body > :nth-child(2))) img { width: auto; max-width: min(280px, 40vw); max-height: min(320px, 50vh); }
+.chronicle-hover-art.cs-hover-card:not(:has(.cs-hc-body > :nth-child(2))) .cs-hc-body { min-width: 0; padding: 0 2px; text-align: center; }
 .cs-hover-card .cs-hc-body { display: grid; gap: 6px; min-width: 180px; padding: 2px 4px 2px 0; }
 /* Room for five characteristic names in full. */
 .cs-hover-card .cs-hc-body:has(.cs-hc-chars) { min-width: 270px; }
