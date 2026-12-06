@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import './_journal-test-env.mjs';
 import {
   sharedPictureIds, toFoundryPictures, toChroniclePictures, chronicleSrcFor,
-  mediaIdFromChronicleSrc, extensionForMime,
+  mediaIdFromChronicleSrc, extensionForMime, copyablePictureIds,
 } from '../scripts/_inline-pictures.mjs';
 
 const A = '0b6a3f0e-8c1d-4f6a-9a51-2f3c4d5e6f70';
@@ -269,4 +269,20 @@ test('with placeholders: a GM-only picture leaves the stored page and comes back
   const r = restoreSecrets(stored, pieces, 'label');
   assert.deepEqual(r.missing, []);
   assert.equal(toChronicleSecrets(toChroniclePictures(r.html, API)), html);
+});
+
+test('a page players cannot open copies none of its pictures into the world', () => {
+  const html = `<p>a</p>${shared(A)}${gm(B)}`;
+  assert.deepEqual(copyablePictureIds(html, true), [A], 'an open page copies its shared pictures');
+  assert.deepEqual(copyablePictureIds(html, false), [], 'a hidden page copies none');
+  const out = toFoundryPictures(html, () => '');
+  assert.ok(out.includes(`src="/media/${A}"`), 'with no copy the picture keeps its Chronicle path');
+});
+
+test("the GM's screen swaps a signed link in for a hidden page's plain picture path, not for world copies", async () => {
+  const { gmPictureSrc } = await import('../scripts/picture-store.mjs');
+  assert.equal(gmPictureSrc(`/media/${A}`, false, API), `/media/${A}`, 'a plain path outside a secret');
+  assert.equal(gmPictureSrc(LOCAL(A), false, API), null, 'a world copy outside a secret already loads');
+  assert.equal(gmPictureSrc(LOCAL(A), true, API), `/media/${A}`, 'inside a secret any copy counts');
+  assert.equal(gmPictureSrc('https://evil.example/x.png', false, API), null, 'never another host');
 });

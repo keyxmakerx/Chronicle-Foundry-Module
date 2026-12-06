@@ -105,6 +105,19 @@ export function sharedPictureIds(html) {
   return ids;
 }
 
+/**
+ * The pictures of one page's text to copy into the world. A copy is a world
+ * file anyone with its address or the file browser can load, so a page
+ * players can't open copies none; its pictures keep their Chronicle path,
+ * which the GM's client shows through a signed link.
+ * @param {string} html
+ * @param {boolean} openToPlayers whether players can open the page
+ * @returns {string[]}
+ */
+export function copyablePictureIds(html, openToPlayers) {
+  return openToPlayers ? sharedPictureIds(html) : [];
+}
+
 // Stable across pulls (no churn on every sync), unique within a page.
 function secretIdFor(figure, n) {
   const m = new RegExp(`/media/(${UUID})`, 'i').exec(figure);
@@ -160,6 +173,35 @@ export function toFoundryPictures(html, localPathFor) {
     last = m.index + m[0].length;
   }
   return out + outsideSecrets(input.slice(last));
+}
+
+/**
+ * The media id of a world copy, from its path, or null. Only a file directly
+ * in the picture folder named `<uuid>.<ext>` counts.
+ * @param {string} path
+ * @returns {string|null}
+ */
+export function copyIdOf(path) {
+  let plain = String(path || '').split(/[?#]/)[0];
+  try { plain = decodeURIComponent(plain); } catch { return null; }
+  const m = new RegExp(`(?:^|/)${PICTURE_DIR_NAME}/(${UUID})\\.[a-z0-9]+$`, 'i').exec(plain);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/**
+ * Point every picture in Foundry HTML that shows the world copy of one of
+ * `ids` back at its plain Chronicle path, which only the GM's screen loads.
+ * Other pictures are left exactly as they are.
+ * @param {string} html
+ * @param {string[]} ids
+ * @returns {string}
+ */
+export function uncopyPictures(html, ids) {
+  const wanted = new Set((ids || []).map((id) => String(id).toLowerCase()));
+  return String(html || '').replace(IMG_SRC_RE, (all, pre, q, src) => {
+    const id = copyIdOf(src);
+    return id && wanted.has(id) ? `${pre}${q}/media/${id}${q}` : all;
+  });
 }
 
 /**
