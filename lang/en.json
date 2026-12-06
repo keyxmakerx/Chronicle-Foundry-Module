@@ -1331,6 +1331,13 @@
       "Unreachable": "Chronicle did not answer, so the level-up was not started. Try again once the connection is back.",
       "Lost": "The level-up on {actor} was stopped: someone else took over or the hold ran out. Nothing was changed."
     },
+    "Rules": {
+      "Button": "Rules at hand",
+      "Title": "Rules at hand",
+      "Hint": "Only the rules this sheet\u2019s abilities use, one line each. Press a line for the whole rule.",
+      "Empty": "None of this sheet\u2019s abilities name a rule Chronicle knows.",
+      "Close": "Close Rules at hand"
+    },
     "Crafting": {
       "Button": "Crafting",
       "ButtonTitle": "Open this hero's crafting",
