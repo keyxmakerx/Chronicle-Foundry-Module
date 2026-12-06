@@ -35,8 +35,8 @@ export async function repaintPlacedTokens(actor, appliedPath, changes) {
  * A page's friend-or-foe reaches the actor's tokens already on scenes, since
  * a prototype change does not. Called when the page's stance differs from the
  * prototype token, so a token the GM set by hand keeps its setting until the
- * page's stance and the prototype part again. Going into or out of Hidden
- * also hides or shows the name, as on the prototype.
+ * page's stance and the prototype part again. Turning an enemy or Hidden,
+ * or back, also hides or shows the name, as on the prototype.
  * @param {Actor} actor
  * @param {number} disposition
  */

@@ -6,7 +6,7 @@
  * The words are the GM's own select options, so common synonyms are read.
  * A page with no stance gives no disposition: the token keeps whatever it has,
  * and a new NPC starts Neutral (Foundry's own default, Hostile, marked every
- * townsperson an enemy). Its name shows on hover, and a Hidden NPC's never.
+ * townsperson an enemy). Its name shows on hover unless it is an enemy or Hidden.
  */
 
 /** Foundry's CONST.TOKEN_DISPOSITIONS. */
@@ -89,25 +89,30 @@ export function startingDisposition(fieldsData, key) {
 /** Foundry's CONST.TOKEN_DISPLAY_MODES used here. */
 export const NAMEPLATE = Object.freeze({ NONE: 0, HOVER: 30 });
 
+/** Whether a token with this disposition shows its name: never for an enemy or a Hidden NPC. */
+const namesShown = (d) => d !== DISPOSITION.HOSTILE && d !== DISPOSITION.SECRET;
+
 /**
  * The nameplate an NPC's token starts with: its name on hover for everyone,
- * since Foundry's default shows players no name at all; none for a Hidden one.
+ * since Foundry's default shows players no name at all; none for an enemy or
+ * a Hidden one, which players should not know by name.
  * @param {number} disposition
  * @returns {number}
  */
 export function startingNameplate(disposition) {
-  return disposition === DISPOSITION.SECRET ? NAMEPLATE.NONE : NAMEPLATE.HOVER;
+  return namesShown(disposition) ? NAMEPLATE.HOVER : NAMEPLATE.NONE;
 }
 
 /**
- * The nameplate change a stance change brings: only going into or out of
- * Hidden touches it, so a GM's own nameplate choice otherwise stays.
+ * The nameplate change a stance change brings: only crossing between named
+ * (friend, neutral) and unnamed (enemy, Hidden) touches it, so a GM's own
+ * nameplate choice otherwise stays.
  * @param {number|undefined} from
  * @param {number} to
  * @returns {number|null} null when the nameplate stays as it is
  */
 export function nameplateChange(from, to) {
-  if (to === DISPOSITION.SECRET && from !== DISPOSITION.SECRET) return NAMEPLATE.NONE;
-  if (from === DISPOSITION.SECRET && to !== DISPOSITION.SECRET) return NAMEPLATE.HOVER;
-  return null;
+  const was = from === undefined ? null : namesShown(from);
+  const now = namesShown(to);
+  return was === now ? null : startingNameplate(to);
 }

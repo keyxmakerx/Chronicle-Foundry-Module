@@ -998,6 +998,7 @@ test('an NPC page\'s Stance sets its token\'s friend or foe both ways; a page wi
 
   await seed.chronicle.put(`/entities/${ally.id}/fields`, { fields_data: { stance: 'Foe' } });
   await waitFor(() => hessa.prototypeToken.disposition === -1, 10000, 'Chronicle stance applied');
+  assert.equal(hessa.prototypeToken.displayName, 0, 'an enemy shows players no name');
   await settle();
 
   const sent = await recordRequests(async () => {

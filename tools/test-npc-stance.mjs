@@ -48,13 +48,16 @@ test('a new NPC with no stance starts Neutral, never Hostile', () => {
   assert.equal(startingDisposition({ stance: 'Enemy' }), DISPOSITION.HOSTILE);
 });
 
-test('nameplates: shown on hover, hidden for a Hidden NPC, and otherwise left to the GM', async () => {
+test('nameplates: friends and neutrals show their name on hover, enemies and Hidden NPCs never, and otherwise the GM choice stays', async () => {
   const { startingNameplate, nameplateChange, NAMEPLATE } = await import('../scripts/_npc-stance.mjs');
   assert.equal(startingNameplate(DISPOSITION.NEUTRAL), NAMEPLATE.HOVER);
-  assert.equal(startingNameplate(DISPOSITION.HOSTILE), NAMEPLATE.HOVER);
+  assert.equal(startingNameplate(DISPOSITION.FRIENDLY), NAMEPLATE.HOVER);
+  assert.equal(startingNameplate(DISPOSITION.HOSTILE), NAMEPLATE.NONE);
   assert.equal(startingNameplate(DISPOSITION.SECRET), NAMEPLATE.NONE);
   assert.equal(nameplateChange(DISPOSITION.FRIENDLY, DISPOSITION.SECRET), NAMEPLATE.NONE);
-  assert.equal(nameplateChange(DISPOSITION.SECRET, DISPOSITION.HOSTILE), NAMEPLATE.HOVER);
-  assert.equal(nameplateChange(DISPOSITION.FRIENDLY, DISPOSITION.HOSTILE), null);
-  assert.equal(nameplateChange(DISPOSITION.SECRET, DISPOSITION.SECRET), null);
+  assert.equal(nameplateChange(DISPOSITION.NEUTRAL, DISPOSITION.HOSTILE), NAMEPLATE.NONE);
+  assert.equal(nameplateChange(DISPOSITION.HOSTILE, DISPOSITION.FRIENDLY), NAMEPLATE.HOVER);
+  assert.equal(nameplateChange(DISPOSITION.HOSTILE, DISPOSITION.SECRET), null, 'both unnamed: left alone');
+  assert.equal(nameplateChange(DISPOSITION.FRIENDLY, DISPOSITION.NEUTRAL), null, 'both named: left alone');
+  assert.equal(nameplateChange(undefined, DISPOSITION.HOSTILE), NAMEPLATE.NONE);
 });
