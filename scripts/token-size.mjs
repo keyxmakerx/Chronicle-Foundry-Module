@@ -25,8 +25,24 @@ function writes() {
  * resized by hand. Never throws.
  * @param {Actor} actor
  */
-export async function fitTokenSize(actor) {
+export function fitTokenSize(actor) {
+  // One run per actor at a time: a second size change waits for the first,
+  // so it reads the flag the first wrote.
+  const id = actor?.id ?? '';
+  const run = (queue.get(id) ?? Promise.resolve()).then(() => fitNow(actor));
+  queue.set(id, run);
+  run.finally(() => { if (queue.get(id) === run) queue.delete(id); });
+  return run;
+}
+
+/** @type {Map<string, Promise<void>>} */
+const queue = new Map();
+
+async function fitNow(actor) {
   try {
+    // A token's own actor has no prototype token, and shares its base
+    // actor's id, so sizing it would resize the base actor's tokens.
+    if (actor?.isToken) return;
     const size = actor?.system?.combat?.size;
     if (!size) return;
     const proto = actor.prototypeToken ?? {};

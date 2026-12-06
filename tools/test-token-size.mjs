@@ -91,3 +91,9 @@ test('the hook module: Draw Steel only, the active GM writes, the write is marke
   const mod = readFileSync(new URL('../scripts/module.mjs', import.meta.url), 'utf8');
   assert.match(mod, /registerTokenSizes\(\)/);
 });
+
+test('the hook module skips a token\'s own actor and runs one fit per actor at a time', () => {
+  const src = readFileSync(new URL('../scripts/token-size.mjs', import.meta.url), 'utf8');
+  assert.match(src, /if \(actor\?\.isToken\) return;/);
+  assert.match(src, /queue\.get\(id\) \?\? Promise\.resolve\(\)\)\.then/);
+});
