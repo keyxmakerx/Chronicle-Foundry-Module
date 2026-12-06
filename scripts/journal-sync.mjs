@@ -42,7 +42,8 @@ import { setAside, LINK_FLAGS, LINK_ID_FLAGS, touchesLinkFlags } from './_set-as
 import { isOldNotesJournal } from './_notes-folder.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { collapseChanges } from './_change-feed.mjs';
-import { sharedPictureIds, toFoundryPictures, toChroniclePictures, PICTURE_DIR_NAME } from './_inline-pictures.mjs';
+import { copyablePictureIds, toFoundryPictures, toChroniclePictures, uncopyPictures, copyIdOf, PICTURE_DIR_NAME } from './_inline-pictures.mjs';
+import { sweepPlan } from './_picture-sweep.mjs';
 import { PictureStore, watchGMPictures } from './picture-store.mjs';
 import { mediaId } from './_creature-pictures.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, mayEditPage } from './_change-author.mjs';
@@ -555,6 +556,177 @@ export class JournalSync {
    */
   async onPostInitialSync() {
     await this.cleanupActorJournalDuplicates();
+    await this.sweepHiddenPictures();
+  }
+
+  /**
+   * Blank the world copies that only pages players can't open show. Sync no
+   * longer copies those pages' pictures, but copies made earlier, or before
+   * a page was hidden, are still world files anyone with the address or the
+   * file browser can load. Each hidden page is pointed back at the
+   * Chronicle path, which the GM's screen shows through a signed link, and
+   * then the copy is overwritten with a blank picture (Foundry gives modules
+   * no way to delete a file). Runs on every connect and does nothing once
+   * nothing is left; a page any player can open in Foundry, or whose
+   * visibility sync can't confirm, keeps its copies.
+   * @returns {Promise<{blanked: string[], failed: string[]}>}
+   */
+  async sweepHiddenPictures() {
+    const result = { blanked: [], failed: [] };
+    if (!game.user?.isGM || !this._pictures) return result;
+    try {
+      const files = await this._pictures.listCopies();
+      if (files.length === 0) return result;
+      const blanked = this._pictures.retiredIds?.() ?? [];
+      let sources = this._pictureSources();
+      if (!sources) return result;
+      let plan = sweepPlan(files, sources, blanked);
+      // A catch-up connect lists only changed pages; read the rest only
+      // when a copy's fate depends on one of them.
+      if (plan.unsure && await this._learnAllPageAccess()) {
+        sources = this._pictureSources();
+        if (!sources) return result;
+        plan = sweepPlan(files, sources, blanked);
+      }
+      for (const { id, path, refs } of plan.sweep) {
+        for (const page of refs) await this._unpointPage(page, id);
+        const done = await this._pictures.retire(path);
+        (done ? result.blanked : result.failed).push(path);
+      }
+    } catch (err) {
+      console.warn('Chronicle: could not check the stored pictures of hidden pages', err);
+      return result;
+    }
+    this._reportPictureSweep(result);
+    return result;
+  }
+
+  /**
+   * Read every page's visibility in one walk. A page the walk misses, or a
+   * walk that fails, leaves that page unknown, and unknown keeps copies.
+   * @returns {Promise<boolean>} whether anything was read
+   * @private
+   */
+  async _learnAllPageAccess() {
+    try {
+      const walked = await walkEntityPages(
+        (page, perPage) => this._api.get(`/entities?per_page=${perPage}&page=${page}`),
+        unwrapEntityList,
+      );
+      for (const e of walked.entities) this._rememberEntity(e);
+      if (walked.truncated) {
+        console.warn(`Chronicle: the page list stopped at ${walked.entities.length}; stored pictures of pages past that are left as they are.`);
+      }
+      return walked.entities.length > 0;
+    } catch (err) {
+      console.warn('Chronicle: could not list pages to check their stored pictures', err);
+      return false;
+    }
+  }
+
+  /**
+   * Whether any player can open a document in Foundry, whatever Chronicle
+   * says: a page shared with one player, or opened by the GM's own
+   * ownership settings, keeps its pictures. A document that can't answer
+   * counts as open.
+   * @private
+   */
+  _anyPlayerCanOpen(doc) {
+    if (typeof doc?.testUserPermission !== 'function') return true;
+    for (const user of game.users?.contents ?? []) {
+      if (!user.isGM && doc.testUserPermission(user, 'LIMITED')) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Every document in the world that could name a picture copy, for
+   * `sweepPlan`. Only the text and picture of a sync page that no player can
+   * open in Foundry and that Chronicle says players can't open count as
+   * hidden; one whose Chronicle visibility sync hasn't read is unknown.
+   * Flags, a player notes page, a map, an actor, a scene or anything else
+   * keeps a copy. Null when any document can't be read, so a partial scan
+   * never blanks a copy that is still shown.
+   * @returns {import('./_picture-sweep.mjs').PictureSource[]|null}
+   * @private
+   */
+  _pictureSources() {
+    const out = [];
+    const all = (doc) => JSON.stringify(doc?.toObject?.() ?? doc ?? null);
+    try {
+      for (const j of game.journal?.contents ?? []) {
+        const eid = j.getFlag(FLAG_SCOPE, 'entityId');
+        const syncPage = !!eid && !this._ownedElsewhere(j);
+        // Flags feed other windows (shop room, maps), so a copy named there stays.
+        out.push({ text: JSON.stringify(j.flags ?? {}), state: 'open' });
+        for (const p of j.pages ?? []) {
+          let state = 'open';
+          if (syncPage && !p.getFlag(FLAG_SCOPE, 'isPlayerNotes') && !this._anyPlayerCanOpen(p)) {
+            if (!this._tree.access.has(String(eid))) state = 'unknown';
+            else if (!this.playersCanOpenPage(eid)) state = 'hidden';
+          }
+          if (state === 'open') {
+            out.push({ text: all(p), state });
+            continue;
+          }
+          out.push({ text: JSON.stringify({ src: p.src ?? '', html: p.text?.content ?? '' }), state, ref: state === 'hidden' ? p : undefined });
+          out.push({ text: JSON.stringify(p.flags ?? {}), state: 'open' });
+        }
+      }
+      const others = ['actors', 'items', 'scenes', 'macros', 'tables', 'cards', 'playlists', 'messages', 'users', 'combats'];
+      for (const key of others) {
+        for (const doc of game[key]?.contents ?? []) out.push({ text: all(doc), state: 'open' });
+      }
+    } catch (err) {
+      console.warn('Chronicle: could not read every document; stored pictures left as they are', err);
+      return null;
+    }
+    return out;
+  }
+
+  /**
+   * Point a hidden page's pictures that show one copy back at Chronicle.
+   * A failure leaves the page showing a blank picture on the GM's screen,
+   * never the picture to players.
+   * @private
+   */
+  async _unpointPage(page, id) {
+    try {
+      const updates = {};
+      if (copyIdOf(page.src) === id) updates.src = `/media/${id}`;
+      const html = page.text?.content;
+      if (html) {
+        const next = uncopyPictures(html, [id]);
+        if (next !== html) updates['text.content'] = next;
+      }
+      if (Object.keys(updates).length) await page.update(updates, syncOptions());
+    } catch (err) {
+      console.warn(`Chronicle: could not point "${page?.name}" back at Chronicle's picture`, err);
+    }
+  }
+
+  /**
+   * Tell the GM what the sweep did. The blanked files stay in the folder
+   * and show nothing; a file that could not be blanked still shows the
+   * picture, so its path is given for deleting by hand.
+   * @private
+   */
+  _reportPictureSweep({ blanked, failed }) {
+    if (blanked.length) {
+      console.info('Chronicle: blanked these copies of pictures from hidden pages:', blanked);
+      this._syncManager?.logActivity?.('update', `Blanked ${blanked.length} stored picture(s) from pages players can't open`);
+      ui.notifications.info(
+        `Chronicle: ${blanked.length} picture(s) from pages players can't open were blanked in this world's files. The empty files stay; the list is in the browser console (F12).`
+      );
+    }
+    if (failed.length) {
+      console.warn('Chronicle: could not blank these copies of pictures from hidden pages; delete them from the server:', failed);
+      this._syncManager?.logActivity?.('error', `Could not blank ${failed.length} stored picture(s) from hidden pages: ${failed.join(', ')}`);
+      ui.notifications.warn(
+        `Chronicle: ${failed.length} picture(s) from pages players can't open are still in this world's files. Delete them from the server's Data folder: ${noticeText(failed.slice(0, 5).join(', ') + (failed.length > 5 ? ' (full list in the browser console, F12)' : ''))}.`,
+        { permanent: true }
+      );
+    }
   }
 
   /**
@@ -2487,7 +2659,7 @@ export class JournalSync {
     // Pictures before hiding: shared ones point at their local copy, and
     // GM-only ones go in a secret block, so they are hidden like GM text.
     const { html: hidden, pieces } = await hideSecrets(
-      await this._withPictures(toFoundrySecrets(html)), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
+      await this._withPictures(toFoundrySecrets(html), entityId), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
     );
     this._keepPieces(entityId, pieces);
     // Mentions of pages players can't open, after the secrets so one inside
@@ -2854,15 +3026,17 @@ export class JournalSync {
   /**
    * Chronicle HTML with its pictures made showable in Foundry: shared ones
    * copied into the world's files, GM-only ones inside a secret block
-   * (scripts/_inline-pictures.mjs). A picture that can't be copied keeps
-   * its Chronicle path and is retried on the next pull.
+   * (scripts/_inline-pictures.mjs). A picture that can't be copied, or is on
+   * a page players can't open, keeps its Chronicle path; a failed copy is
+   * retried on the next pull.
    * @param {string} html
+   * @param {string} entityId the page the text belongs to
    * @returns {Promise<string>}
    * @private
    */
-  async _withPictures(html) {
+  async _withPictures(html, entityId) {
     if (!html) return html;
-    const ids = sharedPictureIds(html);
+    const ids = copyablePictureIds(html, this.playersCanOpenPage(entityId));
     const local = ids.length && this._pictures ? await this._pictures.ensure(ids) : new Map();
     return toFoundryPictures(html, (id) => local.get(id));
   }

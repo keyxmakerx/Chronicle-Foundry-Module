@@ -405,6 +405,16 @@ export function registerSettings() {
     default: '',
   });
 
+  // Internal: media ids whose world copy is a blank picture left by
+  // PictureStore.retire. Foundry can't delete files, so the blank stays; a
+  // later copy of the same id must replace it instead of reusing it.
+  game.settings.register(MODULE_ID, 'blankedPictures', {
+    scope: 'world',
+    config: false,
+    type: Array,
+    default: [],
+  });
+
   // Internal: change-feed position `{campaignId, seq, areas}` (not shown in
   // UI). Saved only after a connect's changes applied; see _change-feed.mjs.
   game.settings.register(MODULE_ID, 'changeFeedCursor', {

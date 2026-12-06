@@ -15,7 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
-  ASSET_ROOT, CRITS, CRIT_TRIGGER, GROUP, MANIFEST_PATH, RUNE_SET_IDS, appearanceFor, critRegistrations, critSfx, buildRegistrations, colorsetId, readManifest, safeAssetPath, syncAppearance, syncRegistrations, systemId, SYNC_ID,
+  ASSET_ROOT, CRITS, CRIT_TRIGGER, GROUP, MANIFEST_PATH, RUNE_SET_IDS, appearanceFor, critRegistrations, critSfx, buildRegistrations, colorsetId, readManifest, rollAppearance, safeAssetPath, syncAppearance, syncRegistrations, systemId, SYNC_ID,
 } from '../scripts/_rune-dice.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -153,6 +153,39 @@ test("a die wears its roller's set and colour only when they registered here", (
   assert.equal(appearanceFor({ set: 'gone' }, registered), null);
   assert.equal(appearanceFor({}, registered), null);
   assert.equal(appearanceFor({ set: 'cage' }, null), null);
+});
+
+test("a relayed Chronicle roll is thrown in its roller's dice, else the campaign's", () => {
+  const registered = {
+    colorsets: new Set([colorsetId('cage', 'bronze'), colorsetId('cage', 'iron')]),
+    systems: new Set([systemId('cage')]),
+    defaults: new Map([['cage', colorsetId('cage', 'bronze')]]),
+  };
+  const sync = syncAppearance(true);
+  // A player's own pick wins over the campaign's dice, as it does in Chronicle.
+  assert.deepEqual(rollAppearance({ set: 'cage', colour: 'iron', own: true }, registered, sync), { colorset: colorsetId('cage', 'iron'), system: systemId('cage') });
+  // The campaign's own set, carried on the roll, still resolves before the sync look is read.
+  assert.deepEqual(rollAppearance({ set: 'cage', colour: 'iron' }, registered, null), { colorset: colorsetId('cage', 'iron'), system: systemId('cage') });
+  // No set named (the campaign's default), an unknown set, or an old Chronicle with no rollerDice: the sync look.
+  for (const rd of [{ set: '', colour: '' }, { set: 'gone' }, undefined, null, 'cage']) {
+    assert.deepEqual(rollAppearance(rd, registered, sync), sync);
+  }
+  assert.equal(rollAppearance(undefined, registered, null), null);
+});
+
+test("the shipped sets give every Chronicle set a roller's look in Foundry", () => {
+  const raw = JSON.parse(readFileSync(resolve(ROOT, MANIFEST_PATH), 'utf8'));
+  const plan = buildRegistrations(readManifest(raw).sets, 'modules/chronicle-sync/');
+  const registered = { colorsets: new Set(), systems: new Set(plan.systems.map((x) => x.id)), defaults: new Map() };
+  for (const cs of plan.colorsets) {
+    registered.colorsets.add(cs.name);
+    const set = plan.setOf.get(cs.name);
+    if (!registered.defaults.has(set)) registered.defaults.set(set, cs.name);
+  }
+  for (const set of RUNE_SET_IDS) {
+    const look = rollAppearance({ set, colour: '' }, registered, syncAppearance(true));
+    assert.equal(plan.setOf.get(look.colorset), set, `${set} falls back to the sync look`);
+  }
 });
 
 test('the shipped list reads cleanly and every file it names exists', () => {
