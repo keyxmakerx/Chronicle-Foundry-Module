@@ -69,6 +69,18 @@ function changedPaths(change, prefix = '', out = []) {
   return out;
 }
 
+/**
+ * Whether every player may read the page: not private and not shown only to
+ * chosen people. Owner is granted only then, so a page hidden from players
+ * never reaches one through its actor. The connect pass only replays owners
+ * from pages that passed this when they were read.
+ * @param {object} page
+ * @returns {boolean}
+ */
+export function playersMayRead(page) {
+  return page?.is_private !== true && page?.visibility !== 'custom';
+}
+
 export class CreatureSync {
   constructor() {
     this._api = null;
@@ -440,6 +452,10 @@ export class CreatureSync {
   async _applyOwner(actor, page, opts = {}) {
     const owner = page?.owner_user_id ? String(page.owner_user_id) : null;
     if (!owner || !this._active) return;
+    if (!playersMayRead(page)) {
+      if (page.id) this._owners.delete(page.id);
+      return;
+    }
     if (page.id) this._owners.set(page.id, owner);
     try {
       const previous = 'previous' in opts ? opts.previous : (actor.getFlag(FLAG_SCOPE, OWNER_FLAG) ?? null);

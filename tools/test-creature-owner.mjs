@@ -109,3 +109,25 @@ test('connect: linked creature actors get the owners Chronicle named, once', asy
   await s.reconcileOwnership();
   assert.deepEqual(grants(fresh), [{ uA: 3 }], 'idempotent: a user who already owns it is not granted again');
 });
+
+test('a page hidden from players gives no one OWNER, and a page hidden later is dropped from connect', async (t) => {
+  for (const [name, page] of [
+    ['private', { id: 'e1', owner_user_id: 'cA', is_private: true }],
+    ['shown to chosen people', { id: 'e1', owner_user_id: 'cA', visibility: 'custom' }],
+  ]) {
+    await t.test(name, async () => {
+      const s = setup();
+      const a = fakeActor({ default: 0 }, { [CREATURE_FLAG]: 'e1' });
+      await s._applyOwner(a, page, { previous: null });
+      assert.deepEqual(grants(a), []);
+      assert.equal(a.calls.length, 0);
+    });
+  }
+  const s = setup();
+  s._owners.set('e1', 'cA');
+  const a = fakeActor({ default: 0 }, { [CREATURE_FLAG]: 'e1' });
+  await s._applyOwner(a, { id: 'e1', owner_user_id: 'cA', is_private: true });
+  globalThis.game.actors = Object.assign([a], { contents: [a] });
+  await s.reconcileOwnership();
+  assert.deepEqual(grants(a), [], 'connect does not replay an owner whose page is now hidden');
+});
