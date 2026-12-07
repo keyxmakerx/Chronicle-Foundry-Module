@@ -15,7 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
-  ASSET_ROOT, CRITS, CRIT_TRIGGER, GROUP, MANIFEST_PATH, RUNE_SET_IDS, appearanceFor, critRegistrations, critSfx, buildRegistrations, colorsetId, readManifest, rollAppearance, safeAssetPath, syncAppearance, syncRegistrations, systemId, SYNC_ID,
+  ASSET_ROOT, CRITS, CRIT_TRIGGER, GROUP, MANIFEST_PATH, RUNE_SET_IDS, appearanceFor, critRegistrations, critSfx, buildRegistrations, colorsetId, readManifest, rollAppearance, safeAssetPath, TEXTURES, syncAppearance, syncRegistrations, systemId, SYNC_ID,
 } from '../scripts/_rune-dice.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -186,6 +186,39 @@ test("the shipped sets give every Chronicle set a roller's look in Foundry", () 
     const look = rollAppearance({ set, colour: '' }, registered, syncAppearance(true));
     assert.equal(plan.setOf.get(look.colorset), set, `${set} falls back to the sync look`);
   }
+});
+
+test("a set's pattern reaches Dice So Nice as one of its own textures, and colours may be several", () => {
+  const r = readManifest({ version: 1, sets: [
+    { id: 'nebula', texture: 'astral', colours: [{ id: 'veil', background: ['#2fe27c', '#8a40ff'], foreground: '#e8ffee' }] },
+    { id: 'oak', texture: 'modules/x/evil.webp', colours: [{ id: 'oak', background: ['#123456', 'red'] }] },
+    { id: 'bone', colours: [{ id: 'bleached', background: Array(7).fill('#ffffff') }] },
+  ] });
+  const [nebula, oak, bone] = r.sets;
+  assert.equal(nebula.texture, 'astral');
+  assert.deepEqual(nebula.colours[0].values.background, ['#2fe27c', '#8a40ff']);
+  // An unknown texture or a bad colour list is a problem and is left out, never passed on.
+  assert.equal(oak.texture, null);
+  assert.equal(oak.colours[0].values.background, undefined);
+  assert.equal(bone.colours[0].values.background, undefined);
+  assert.deepEqual(r.problems.map((p) => p.code).sort(), ['SetColour', 'SetColour', 'SetTexture']);
+  const plan = buildRegistrations(r.sets, 'modules/chronicle-sync/');
+  const theme = plan.colorsets.find((cs) => cs.name === colorsetId('nebula', 'veil'));
+  assert.equal(theme.texture, 'astral');
+  assert.deepEqual(theme.background, ['#2fe27c', '#8a40ff']);
+  assert.equal(plan.colorsets.find((cs) => cs.name === colorsetId('oak', 'oak')).texture, undefined);
+  // "Sync with Chronicle" carries the picked set's texture and colours.
+  const sync = syncRegistrations(plan, { set: 'nebula', colour: 'veil' }, 'Sync');
+  assert.equal(sync.colorset.texture, 'astral');
+  assert.deepEqual(sync.colorset.background, ['#2fe27c', '#8a40ff']);
+});
+
+test('the shipped Nebula dice carry their clouds into Dice So Nice', () => {
+  const r = readManifest(JSON.parse(readFileSync(resolve(ROOT, MANIFEST_PATH), 'utf8')));
+  const nebula = r.sets.find((x) => x.id === 'nebula');
+  assert.equal(nebula.texture, 'astral');
+  for (const c of nebula.colours) assert.ok(Array.isArray(c.values.background) && c.values.background.length === 2, `${c.id} has its two cloud colours`);
+  for (const x of r.sets) if (x.texture) assert.ok(TEXTURES.includes(x.texture));
 });
 
 test('the shipped list reads cleanly and every file it names exists', () => {
