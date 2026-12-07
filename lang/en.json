@@ -2105,6 +2105,7 @@
           "ColourId": "the set {set} has a colour with an id that can't be used or is listed twice ({detail}).",
           "SetColour": "the set {set} has a colour value that isn't a colour ({detail}).",
           "SetMaterial": "the set {set} names a material Dice So Nice doesn't have ({detail}).",
+          "SetTexture": "the set {set} names a texture Dice So Nice doesn't have ({detail}).",
           "FaceType": "the set {set} has faces for an unknown die ({detail}).",
           "FaceList": "the set {set} has the wrong number of faces, or a face outside the dice folder, for its {detail}.",
           "ModelPath": "the set {set} has a 3D model outside the dice folder for its {detail}.",

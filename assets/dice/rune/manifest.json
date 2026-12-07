@@ -485,6 +485,7 @@
       "id": "oak",
       "name": "Druid's oak",
       "material": "wood",
+      "texture": "wood",
       "colours": [
         {
           "id": "oak",
@@ -532,12 +533,16 @@
       "id": "nebula",
       "name": "Nebula resin",
       "material": "resin",
+      "texture": "astral",
       "colours": [
         {
           "id": "orion",
           "name": "Orion",
           "foreground": "#ffe6f6",
-          "background": "#1b1034",
+          "background": [
+            "#e8209a",
+            "#2f5cff"
+          ],
           "outline": "#000000",
           "edge": "#c04ad0"
         },
@@ -545,7 +550,10 @@
           "id": "carina",
           "name": "Carina",
           "foreground": "#fff0dc",
-          "background": "#102226",
+          "background": [
+            "#ff7a18",
+            "#0fb5b0"
+          ],
           "outline": "#000000",
           "edge": "#ff9a40"
         },
@@ -553,7 +561,10 @@
           "id": "veil",
           "name": "Veil",
           "foreground": "#e8ffee",
-          "background": "#0f2218",
+          "background": [
+            "#2fe27c",
+            "#8a40ff"
+          ],
           "outline": "#000000",
           "edge": "#5ae09a"
         },
@@ -561,7 +572,10 @@
           "id": "void",
           "name": "Void",
           "foreground": "#f5f7ff",
-          "background": "#0e0f16",
+          "background": [
+            "#0e0f16",
+            "#26293a"
+          ],
           "outline": "#000000",
           "edge": "#8e98c0"
         },
@@ -569,7 +583,10 @@
           "id": "aurora",
           "name": "Aurora",
           "foreground": "#e4fff6",
-          "background": "#0a1d20",
+          "background": [
+            "#35ffb0",
+            "#b050ff"
+          ],
           "outline": "#000000",
           "edge": "#5af0c0"
         }
@@ -626,6 +643,7 @@
       "id": "scale",
       "name": "Dragonscale",
       "material": "iridescent",
+      "texture": "dragon",
       "colours": [
         {
           "id": "red",
@@ -893,6 +911,7 @@
       "id": "runestone",
       "name": "Runestone",
       "material": "stone",
+      "texture": "stone",
       "colours": [
         {
           "id": "granite",

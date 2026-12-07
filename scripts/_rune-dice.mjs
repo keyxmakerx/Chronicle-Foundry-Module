@@ -43,6 +43,20 @@ export const MATERIALS = Object.freeze([
 const LABEL_EXT = /\.(png|webp|jpe?g)$/i;
 const MODEL_EXT = /\.(glb|gltf)$/i;
 
+/**
+ * Dice So Nice's own textures a set may name. A texture is laid over the
+ * theme's colours, which is how a set's pattern (nebula clouds, wood grain)
+ * shows in Foundry; only these ship with Dice So Nice, so nothing else is passed.
+ */
+export const TEXTURES = Object.freeze([
+  'cloudy', 'cloudy_2', 'fire', 'marble', 'water', 'water_2', 'ice', 'ice_2', 'paper', 'speckles', 'glitter',
+  'glitter_2', 'stars', 'stainedglass', 'skulls', 'dragon', 'lizard', 'astral', 'wood', 'metal', 'stone',
+  'bronze01', 'bronze02', 'bronze03', 'fiber', 'watercolor', 'alienrock', 'lava', 'portal',
+]);
+
+/** A background may be several colours: Dice So Nice gives each die one of them. */
+const MAX_BACKGROUNDS = 6;
+
 const SET_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const COLOUR_KEYS = ['foreground', 'background', 'outline', 'edge'];
@@ -145,6 +159,7 @@ export function readManifest(raw) {
         const v = c[key];
         if (v == null) continue;
         if (typeof v === 'string' && HEX.test(v)) values[key] = v;
+        else if (key === 'background' && Array.isArray(v) && v.length && v.length <= MAX_BACKGROUNDS && v.every((x) => typeof x === 'string' && HEX.test(x))) values[key] = [...v];
         else problems.push({ code: 'SetColour', set: id, detail: `${cid}.${key}` });
       }
       const cname = typeof c.name === 'string' && c.name.trim() ? c.name.trim().slice(0, 60) : cid;
@@ -159,6 +174,12 @@ export function readManifest(raw) {
       else problems.push({ code: 'SetMaterial', set: id, detail: String(entry.material) });
     }
 
+    let texture = null;
+    if (entry.texture != null) {
+      if (TEXTURES.includes(entry.texture)) texture = entry.texture;
+      else problems.push({ code: 'SetTexture', set: id, detail: String(entry.texture) });
+    }
+
     // A set's own faces win type by type over the faces every set shares.
     const faces = { ...sharedFaces, ...readFaces(entry.faces, problems, id) };
 
@@ -169,7 +190,7 @@ export function readManifest(raw) {
       else problems.push({ code: 'ModelPath', set: id, detail: type });
     }
 
-    sets.push({ id, name, colours, material, faces, models });
+    sets.push({ id, name, colours, material, texture, faces, models });
   }
   return { version, sets, problems };
 }
@@ -203,6 +224,7 @@ export function buildRegistrations(sets, moduleRoot) {
     for (const c of s.colours) {
       const cs = { name: colorsetId(s.id, c.id), description: c.id === DEFAULT_COLOUR ? s.name : `${s.name}: ${c.name}`, category: GROUP, ...c.values };
       if (s.material) cs.material = s.material;
+      if (s.texture) cs.texture = s.texture;
       // Face pictures are white numerals on a clear tile: multiplying tints
       // them to each colour's ink, so one picture set serves every colour.
       if (Object.keys(s.faces).length) cs.labelComposite = 'multiply';
