@@ -1,9 +1,10 @@
 /**
  * Pure builder for the Chronicle group in Foundry's scene controls.
  *
- * GMs get Chronicle Sync and the DM Screen; the Satchel, the Calendar and the Dice mat
- * are for every user once the world is connected to Chronicle. The GM tools must
- * never reach a player: tools/test-scene-controls.mjs pins that.
+ * GMs get Chronicle Sync, the DM Screen and Table tools; players get the
+ * players' screen, and the Satchel, the Calendar and the Dice mat are for every
+ * user once the world is connected to Chronicle. The GM tools must never reach
+ * a player: tools/test-scene-controls.mjs pins that.
  */
 
 /**
@@ -15,8 +16,8 @@
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
- * @param {{dashboard: Function, dmScreen: Function, satchel: Function, calendar?: Function, diceMat?: Function, widgets?: Function, link?: Function}} opts.run
- * @param {{dashboard: string, dmScreen: string, satchel: string, calendar?: string, diceMat?: string, widgets?: string, link?: string}} opts.titles - localized
+ * @param {{dashboard: Function, dmScreen: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, widgets?: Function, link?: Function}} opts.run
+ * @param {{dashboard: string, dmScreen: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, widgets?: string, link?: string}} opts.titles - localized
  */
 export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
   const tools = [];
@@ -28,15 +29,35 @@ export function addChronicleControls(controls, { isGM, notebook, link = false, r
       button: true,
       run: run.dashboard,
     }, {
-      // The DM Screen's opening rolls its die out of this button.
+      // Chronicle's own DM Screen page (chronicle-screen.mjs).
       name: 'dm-screen',
       title: titles.dmScreen,
       icon: 'fa-solid fa-dice-d20',
       button: true,
       run: run.dmScreen,
     });
+    if (run.tableTools) {
+      // The Foundry-only tools Chronicle's screen can't hold, because they act
+      // on this world's scenes and tokens; their window's die rolls out of here.
+      tools.push({
+        name: 'table-tools',
+        title: titles.tableTools,
+        icon: 'fa-solid fa-chess-rook',
+        button: true,
+        run: run.tableTools,
+      });
+    }
   }
   if (notebook) {
+    if (!isGM && run.screen) {
+      tools.push({
+        name: 'screen',
+        title: titles.screen,
+        icon: 'fa-solid fa-dice-d20',
+        button: true,
+        run: run.screen,
+      });
+    }
     tools.push({
       name: 'satchel',
       title: titles.satchel,

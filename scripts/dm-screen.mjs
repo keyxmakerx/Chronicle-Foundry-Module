@@ -1,7 +1,10 @@
 /**
- * Chronicle Sync - DM Screen
+ * Chronicle Sync - Table tools (the module's own GM screen)
  *
- * The GM's control panel from Chronicle, in a Foundry window: the world
+ * Chronicle's DM Screen itself is shown by chronicle-screen.mjs. This window
+ * stays for the tabs that act on this Foundry world's scenes and tokens,
+ * which Chronicle's page can't: it opens from the Table tools button. It
+ * also draws the GM's control panel from Chronicle: the world
  * (downtime switch, date, weather), the party folded to one line per hero,
  * and the system's conditions plus hidden characters to reveal. It reads
  * Chronicle's GET /dm-screen, the same view Chronicle's own panel draws, and
@@ -56,7 +59,7 @@ const reduceMotion = () => currentMotion() !== 'full';
 
 /** The toolbar button the die rolls out of, or null when it isn't drawn. */
 function toolButton() {
-  return document.querySelector('[data-tool="dm-screen"]');
+  return document.querySelector('[data-tool="table-tools"]');
 }
 
 function centerOf(el) {
