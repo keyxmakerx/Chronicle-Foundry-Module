@@ -41,7 +41,7 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 
 - [ ] Configure Settings → Chronicle Sync shows Motion (Full, Calm, Off) beside the calendar, calendar look and temperature unit; on a computer set to reduce motion, a new client starts on Calm
 - [ ] Full: the dashboard grows out of the scene-control button that opened it; switching dashboard sections and settings tabs settles the new panel in; Test connection's checks appear one after another
-- [ ] Calm: each of those is a short fade in place, and the GM Screen fades in instead of rolling its die. Off: windows, panels and checks appear at once, the GM Screen opens and closes without its die or fold, and nothing in a Chronicle window animates
+- [ ] Calm: each of those is a short fade in place, and Table tools fades in instead of rolling its die. Off: windows, panels and checks appear at once, Table tools opens and closes without its die or fold, and nothing in a Chronicle window animates
 - [ ] With reduce motion on and Motion left on Calm, Foundry's own windows and other modules animate as they did before Chronicle
 
 ## Keyboard shortcuts
