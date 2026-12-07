@@ -266,7 +266,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Snow or rain in Chronicle -> it falls in front of the stone number; fog drifts over it; a storm flashes now and then
 - [ ] Rain in Chronicle -> a few faint drops land round the glass rim, slide and fade, never over the number; blood rain reddish, acid rain greenish; clear or fog none
 - [ ] Weather on the stone: clear -> plain dry stone with no pale spots; rain -> darker, shiny stone with drops running down; snow -> snow on the tops; fog -> glinting dew; a sandstorm -> sand on the tops; autumn leaves -> a few leaves resting on it; a magic weather (Luminous sky) -> its colour glowing in the cracks. Change the weather in Chronicle -> the old marks fade out as the new ones arrive
-- [ ] Drag the globe and let go anywhere -> it swirls and slides into the nearest corner, never under the sidebar, scene controls, player list, hotbar or scene tabs. It is in the same corner after a reload; each player's corner is their own
+- [ ] Drag the globe and let go anywhere -> it swirls and stays where it was let go (pulled back on screen if dropped past an edge), and is still there after a reload; the arrow keys still send it to a corner. Before it is first moved it sits in a corner, never under the sidebar, scene controls, player list, hotbar or scene tabs. It is in the same corner after a reload; each player's corner is their own
 - [ ] Hover the globe -> a lock and a shrink button appear. Lock -> it can no longer be dragged. Shrink -> it becomes a small still globe; click that -> the full globe comes back
 - [ ] Tab to the globe -> arrow keys move it to another corner; Space swirls it
 - [ ] Leave the mouse still for 20 seconds -> the globe stops moving; move the mouse -> it starts again
@@ -288,6 +288,9 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] A browser with WebGL turned off (or hardware acceleration off) -> the Sky Clock shows instead, with a note in the console; nothing is left empty
 - [ ] Watch the browser's task manager with the glass idle for a minute -> it uses little GPU; with the tab hidden it draws nothing
 
+- [ ] Click the hourglass -> a panel opens beside it: the date, the time with weather, season and temperature, the moons, today's moments with their colours, what's coming up, and Month and Open in Chronicle at the foot. GM: −1 h, +1 h and +1 day change Chronicle's time and the panel follows. Escape, the panel's x or a click elsewhere closes it
+- [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it, and Configure Settings -> Calendar look shows the same choice. Arrow keys move through the menu, Escape closes it
+- [ ] A fresh client that never picked a look gets the hourglass
 ### Dashboard
 - [ ] Calendar tab shows Chronicle's calendar name, date (day, month, year) and time
 - [ ] Advance the date in Chronicle -> the tab shows the new date after the next refresh

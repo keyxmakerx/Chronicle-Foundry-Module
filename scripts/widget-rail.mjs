@@ -25,14 +25,17 @@ const t = (key) => game.i18n.localize(`CHRONICLE.Rail.${key}`);
  * @param {string} [o.shrink] class for shrink; left out when the widget has none
  * @param {string} o.away class for ×
  * @param {string} [o.shrinkLabel] what shrink does on this widget
+ * @param {string} [o.look] class for the "change look" button; left out when the widget has one look
+ * @param {string} [o.lookLabel] what that button says
  */
-export function railHtml({ label, locked, lock, shrink, away, shrinkLabel }) {
+export function railHtml({ label, locked, lock, shrink, away, shrinkLabel, look, lookLabel }) {
   const btn = (cls, icon, text, extra = '') => `<button type="button" class="cs-rail-btn ${cls}"${extra}`
     + ` title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}"><i class="fa-solid ${icon}" aria-hidden="true"></i></button>`;
   const name = game.i18n.format('CHRONICLE.Rail.Label', { name: label });
   return `<div class="cs-rail" role="toolbar" aria-label="${escapeHtml(name)}">`
     + btn(lock, locked ? 'fa-lock' : 'fa-lock-open', t(locked ? 'Unlock' : 'Lock'), ` aria-pressed="${locked ? 'true' : 'false'}"`)
     + (shrink ? btn(shrink, 'fa-minus', shrinkLabel || t('Shrink')) : '')
+    + (look ? btn(look, 'fa-shapes', lookLabel || t('Look'), ' aria-haspopup="menu"') : '')
     + btn(away, 'fa-xmark', t('PutAway'))
     + '</div>';
 }

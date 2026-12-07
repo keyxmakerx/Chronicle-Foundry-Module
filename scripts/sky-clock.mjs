@@ -1,11 +1,12 @@
 /**
  * Chronicle Sync - Sky Clock
  *
- * The calendar as a small glass globe in a corner of the screen. Inside it is
+ * The calendar as a small glass globe on the screen, in a corner until moved. Inside it is
  * Chronicle's own sky (its sky code, vendored under vendor/chronicle/), and
  * the day of the month stands on the hill as a carved stone figure lit by
  * the globe's sun or moon. Snow, rain and fog fall in front of it. Dragging
- * the globe swirls its snow and drops it into the nearest corner. The GM
+ * the globe swirls its snow and leaves it where it is dropped; the arrow
+ * keys send it to a corner. The GM
  * clicks it to slide out a cradle that steps Chronicle's time. A shrunk
  * globe is a still picture.
  *
@@ -18,7 +19,7 @@ import { loadVendored } from './vendor-chronicle.mjs';
 import { formatDate, formatTime, skyGradient } from './_calendar-view-model.mjs';
 import {
   GLOBE, MINI, clearOf, cornerByKey, cornerOf, cornerSpots, cradleLayout, figureLight,
-  framesPerSecond, frontOf, frontWeather, glassDrops, mixWeather, nearestCorner, plainRecipe, skyCalendar, skyEvents, skyWeather, stoneWeather,
+  framesPerSecond, freeSpot, frontOf, frontWeather, glassDrops, mixWeather, nearestCorner, plainRecipe, skyCalendar, skyEvents, skyWeather, stoneWeather,
 } from './_sky-clock.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
@@ -328,7 +329,7 @@ export class SkyClock {
     el.addEventListener('keydown', (e) => this.onKey(e));
   }
 
-  /** The lock, shrink and × on the shared rail; the small globe keeps the lock and × (a click grows it). */
+  /** The lock, shrink, look and × on the shared rail; the small globe keeps all but shrink (a click grows it). */
   drawRail() {
     const t = this.o.t;
     const old = this.el.querySelector('.cs-rail, .csc-rail-slot');
@@ -337,6 +338,7 @@ export class SkyClock {
     old.insertAdjacentHTML('afterend', railHtml({
       label: t('RailLabel'), locked: this.locked, lock: 'csc-lock',
       shrink: this.mini ? '' : 'csc-shrink', shrinkLabel: t('Shrink'), away: 'csc-away',
+      look: this.o.pickLook ? 'csc-look' : '', lookLabel: t('Look'),
     }));
     old.remove();
     armRail(this.el);
@@ -373,8 +375,10 @@ export class SkyClock {
     this.gm = !!view.gm;
     this.readOnly = !!view.readOnly;
     const corner = cornerOf(place.corner);
-    const moved = corner !== this.corner;
+    const spot = Number.isFinite(place.gx) && Number.isFinite(place.gy) ? { x: place.gx, y: place.gy } : null;
+    const moved = corner !== this.corner || JSON.stringify(spot) !== JSON.stringify(this.dropped);
     this.corner = corner;
+    this.dropped = spot;
     this.el.classList.toggle('csc-mini', this.mini);
     this.el.classList.toggle('csc-gm', this.gm);
     this.el.classList.toggle('csc-locked', this.locked);
@@ -449,7 +453,7 @@ export class SkyClock {
     if (this.gm && !this.mini) { this.el.setAttribute('aria-haspopup', 'dialog'); this.el.setAttribute('aria-expanded', String(!!this.cradle)); } else { this.el.removeAttribute('aria-haspopup'); this.el.removeAttribute('aria-expanded'); }
   }
 
-/* ── Placement: a corner of the free screen, kept per person. ── */
+/* ── Placement: where the person dropped it, or a corner of the free screen; kept per person. ── */
 
   /** The screen left clear by Foundry's sidebar and tool bar, and the panels a corner must not cover. */
   freeArea() {
@@ -473,6 +477,8 @@ export class SkyClock {
   spot(corner = this.corner) {
     const s = this.mini ? MINI : GLOBE;
     const { free, panels } = this.freeArea();
+    const dropped = freeSpot(this.dropped, free, s);
+    if (dropped) return { at: dropped, free };
     return { at: clearOf(cornerSpots(free, s)[corner], s, panels, corner), free };
   }
 
@@ -518,10 +524,14 @@ export class SkyClock {
     this.drag = null;
     this.el.classList.remove('csc-dragging');
     if (d.moved) {
+      // It stays where it was let go (kept on screen); the nearest corner still
+      // says which way the cradle and the fan open.
       const s = this.mini ? MINI : GLOBE;
-      this.corner = nearestCorner(this.pos, this.freeArea().free, s);
+      const { free } = this.freeArea();
+      this.dropped = freeSpot(this.pos, free, s);
+      this.corner = nearestCorner(this.pos, free, s);
       this.place(true);
-      this.o.savePlace({ corner: this.corner });
+      this.o.savePlace({ corner: this.corner, gx: this.dropped.x, gy: this.dropped.y });
     }
     // The click that ends a drag or a shake must not also open anything.
     if (d.shook) this.el.addEventListener('click', (e) => e.stopPropagation(), { once: true, capture: true });
@@ -530,6 +540,8 @@ export class SkyClock {
   onClick(ev) {
     if (ev.target.closest('.csc-away')) { this.closeCradle(true); this.o.putAway?.(); return; }
     if (ev.target.closest('.csc-lock')) { this.o.savePlace({ locked: !this.locked }); return; }
+    const lookBtn = ev.target.closest('.csc-look');
+    if (lookBtn) { this.closeCradle(true); this.o.pickLook?.(lookBtn); return; }
     if (ev.target.closest('.csc-shrink')) { this.closeCradle(true); this.o.savePlace({ mini: true }); return; }
     if (ev.target.closest('.csc-cradle')) return;
     if (this.mini) { this.o.grow(); return; }
@@ -550,8 +562,9 @@ export class SkyClock {
     ev.preventDefault();
     this.closeCradle(true);
     this.corner = next;
+    this.dropped = null;
     this.place(true);
-    this.o.savePlace({ corner: next });
+    this.o.savePlace({ corner: next, gx: null, gy: null });
   }
 
   /* ── The GM's cradle: a rounded band that slides out from behind the globe

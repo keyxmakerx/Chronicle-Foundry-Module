@@ -2449,7 +2449,7 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 #chronicle-calendar-bar.ccal-hourglass .ccal-glass:focus-visible { outline: 2px solid var(--cs-accent, #c9a14a); outline-offset: -8px; }
 #chronicle-calendar-bar.ccal-hourglass canvas { display: block; width: 150px; height: 150px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.5)); }
 #chronicle-calendar-bar.ccal-hourglass .ccal-hg-tools {
-  display: flex; flex: none; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font-size: 11px;
+  display: flex; flex: none; align-items: center; gap: 3px; margin-top: -10px; padding: 2px 6px; border-radius: 10px; font-size: 11px;
   background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow);
   opacity: 0; transition: opacity 0.15s ease;
 }
@@ -2468,7 +2468,7 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 @keyframes ccal-fall { to { transform: translate(-6px, 30px); } }
 @keyframes ccal-open { from { transform: scale(0.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  #chronicle-calendar-bar *, #chronicle-calendar-month { animation: none !important; transition: none !important; }
+  #chronicle-calendar-bar *, #chronicle-calendar-month, #chronicle-calendar-info { animation: none !important; transition: none !important; }
 }
 
 /* The journal header's "Open shop" button, tinted like the shop's coin. */
@@ -2509,6 +2509,53 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 .chronicle-calendar-window.cs-borderless { border: 0; }
 .chronicle-calendar-window.cs-borderless .window-header { min-height: 0; padding-block: 2px; border-bottom: 0; font-size: 12px; }
 .chronicle-calendar-window.cs-borderless .window-content { padding: 0; border: 0; background: transparent; }
+/* The calendar page is the window's whole content: the frame takes exactly the
+   window's inner box, so only the calendar page itself ever scrolls. */
+.application.chronicle-calendar-window .window-content { display: flex; overflow: hidden; }
+.application.chronicle-calendar-window .chronicle-notes-host { flex: 1 1 auto; min-height: 0; height: auto; }
+
+/* The hourglass's day panel, beside the glass: the day at a glance, the GM's
+   time steps, today's moments and what comes next. */
+#chronicle-calendar-info {
+  position: fixed; z-index: 61; width: 280px; max-height: calc(100vh - 8px); overflow-y: auto; padding: 12px 14px;
+  background: var(--cs-surface); color: var(--cs-text); border: 1px solid var(--cs-line); border-radius: 10px;
+  box-shadow: var(--cs-page-shadow-raised); font-size: 12.5px; animation: ccal-open 0.18s ease-out;
+}
+#chronicle-calendar-info h3 { margin: 0 24px 2px 0; font-size: 16px; font-weight: 600; border: 0; color: inherit; }
+#chronicle-calendar-info h4 { margin: 12px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--cs-text-2); border: 0; }
+#chronicle-calendar-info .ccal-info-line, #chronicle-calendar-info .ccal-info-moons { color: var(--cs-text-2); }
+#chronicle-calendar-info .ccal-info-moons { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; }
+#chronicle-calendar-info button {
+  width: auto; height: auto; margin: 0; padding: 3px 8px; line-height: 1.3; font-size: 12px; color: inherit; box-shadow: none;
+  background: none; border: 1px solid var(--cs-line); border-radius: 6px; cursor: pointer;
+}
+#chronicle-calendar-info button:hover:not(:disabled), #chronicle-calendar-info button:focus-visible { background: var(--cs-surface-2); border-color: var(--cs-accent); outline: none; }
+#chronicle-calendar-info button:disabled { opacity: 0.45; cursor: default; }
+#chronicle-calendar-info .ccal-info-close { position: absolute; top: 8px; right: 8px; padding: 2px 6px; border-color: transparent; }
+#chronicle-calendar-info .ccal-info-steps { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
+#chronicle-calendar-info .ccal-info-steps span { margin-right: 4px; color: var(--cs-text-2); }
+#chronicle-calendar-info .ccal-info-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+#chronicle-calendar-info .ccal-info-list li { display: flex; align-items: center; gap: 7px; }
+#chronicle-calendar-info .ccal-info-none { color: var(--cs-text-muted); }
+#chronicle-calendar-info .ccal-info-when { color: var(--cs-text-2); white-space: nowrap; }
+#chronicle-calendar-info .ccal-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ccal-dot); box-shadow: 0 0 6px var(--ccal-dot); }
+#chronicle-calendar-info footer { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+#chronicle-calendar-info footer button { border-color: transparent; }
+
+/* The calendar's look menu, opened from its fan: one row per look. */
+#chronicle-calendar-looks {
+  position: fixed; z-index: 70; display: grid; gap: 2px; padding: 4px; min-width: 150px;
+  background: var(--cs-surface); color: var(--cs-text); border: 1px solid var(--cs-line); border-radius: 8px;
+  box-shadow: var(--cs-page-shadow-raised); font-size: 12.5px;
+}
+#chronicle-calendar-looks button {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: auto; margin: 0; padding: 5px 8px;
+  background: none; border: 1px solid transparent; border-radius: 6px; color: inherit; text-align: left; line-height: 1.2; box-shadow: none; cursor: pointer;
+}
+#chronicle-calendar-looks button i { width: 16px; text-align: center; color: var(--cs-text-2); }
+#chronicle-calendar-looks button:hover, #chronicle-calendar-looks button:focus-visible { border-color: var(--cs-line); background: var(--cs-surface-2); outline: none; }
+#chronicle-calendar-looks button[aria-checked="true"] { font-weight: 600; }
+#chronicle-calendar-looks button[aria-checked="true"] i { color: var(--cs-accent); }
 
 /* Token art on hover: the actor's full picture beside the cursor, in a frame.
    It never takes the pointer, so it can't steal the hover from the token

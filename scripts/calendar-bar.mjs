@@ -22,7 +22,7 @@ import { openCalendarWindow } from './player-notebook.mjs';
 import { currentMotion } from './motion.mjs';
 import { SkyClock } from './sky-clock.mjs';
 import { Hourglass } from './hourglass.mjs';
-import { momentsOf } from './_hourglass.mjs';
+import { absoluteHour, momentsOf } from './_hourglass.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
@@ -56,6 +56,8 @@ let globe = null;
 let glass = null;
 /** Set when the glass could not draw here (no WebGL, or three.js or the sky failed to load); the globe stands in. */
 let hourglassFailed = false;
+/** What the open popover shows: the month, or the hourglass's day panel. */
+let popKind = 'month';
 /** Month the open month view shows. */
 let shown = null;
 /** GM: events and day weather fetched for months outside the nearby window, keyed "y-m". */
@@ -133,7 +135,7 @@ function stripHtml(v) {
     </button>
     ${weather}${more ? `<span class="ccal-more">${more}</span>` : ''}
     ${arrow(1)}
-    ${railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink') })}`;
+    ${railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink'), look: 'ccal-look', lookLabel: t('Look') })}`;
 }
 
 /** The person's saved spot and size; per client so each player keeps their own. */
@@ -183,6 +185,7 @@ function renderGlobe(v, place) {
       source,
       savePlace,
       putAway,
+      pickLook: openLookMenu,
       motion: currentMotion,
       // A shrunk calendar grows back to the person's look; the strip comes back with its month open.
       grow: async () => {
@@ -231,7 +234,7 @@ export function renderCalendarBar() {
   applyPlace();
   armRail(wid);
   restoreRailFocus(wid, focused);
-  if (popover) { renderMonth(); placeMonth(); }
+  if (popover) { renderPopover(); placeMonth(); }
 }
 
 /** The glass's size on screen, in CSS pixels. */
@@ -288,17 +291,17 @@ function renderHourglass(v) {
   const focused = railFocus(wid);
   wid.querySelector('.ccal-hg-tools').innerHTML = hourglassTools(v);
   wid.querySelector(':scope > .cs-rail')?.remove();
-  wid.insertAdjacentHTML('beforeend', railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink') }));
+  wid.insertAdjacentHTML('beforeend', railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink'), look: 'ccal-look', lookLabel: t('Look') }));
   const open = wid.querySelector('.ccal-glass');
   const label = hourglassLabel(v);
-  open.setAttribute('aria-label', `${label} ${t('OpenCalendar')}`);
+  open.setAttribute('aria-label', `${label} ${t('InfoOpen')}`);
   open.title = label;
   open.setAttribute('aria-expanded', popover ? 'true' : 'false');
   glass?.show(v);
   applyPlace();
   armRail(wid);
   restoreRailFocus(wid, focused);
-  if (popover) { renderMonth(); placeMonth(); }
+  if (popover) { renderPopover(); placeMonth(); }
 }
 
 /** Over a stone, a small label names its moment. */
@@ -317,6 +320,68 @@ function showTip(at) {
   tip.style.left = `${at.x - box.left + 12}px`;
   tip.style.top = `${at.y - box.top - 10}px`;
   tip.classList.add('ccal-on');
+}
+
+/** The three looks, in the order the menu lists them. */
+const LOOKS = [['strip', 'fa-grip-lines'], ['globe', 'fa-globe'], ['hourglass', 'fa-hourglass-half']];
+const LOOK_NAMES = { strip: 'Strip', globe: 'Globe', hourglass: 'Hourglass' };
+/** @type {HTMLElement|null} the open look menu */
+let lookMenu = null;
+
+function closeLookMenu() {
+  if (!lookMenu) return;
+  document.removeEventListener('pointerdown', onLookOutside, true);
+  lookMenu.remove();
+  lookMenu = null;
+}
+
+function onLookOutside(ev) {
+  if (!lookMenu?.contains(ev.target) && !ev.target.closest?.('.ccal-look, .csc-look')) closeLookMenu();
+}
+
+/**
+ * The look menu, from the fan's look button: strip, Sky Clock or hourglass.
+ * It is the same per-person setting as Configure Settings, so either place
+ * shows the other's choice. Picking from the small globe also grows it, so
+ * the new look shows at once.
+ */
+function openLookMenu(anchor) {
+  if (lookMenu) { closeLookMenu(); return; }
+  const current = getSetting('calendarLook');
+  lookMenu = document.createElement('div');
+  lookMenu.id = 'chronicle-calendar-looks';
+  lookMenu.setAttribute('role', 'menu');
+  lookMenu.setAttribute('aria-label', t('LookMenu'));
+  lookMenu.innerHTML = LOOKS.map(([id, icon]) => {
+    const name = game.i18n.localize(`CHRONICLE.Settings.CalendarLook.${LOOK_NAMES[id]}`);
+    return `<button type="button" role="menuitemradio" data-look="${id}" aria-checked="${id === current}"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${esc(name)}</span></button>`;
+  }).join('');
+  document.body.appendChild(lookMenu);
+  // Under the button (over it near the bottom), its right edge on the button's, kept on screen.
+  const at = anchor.getBoundingClientRect();
+  const w = lookMenu.offsetWidth; const h = lookMenu.offsetHeight;
+  const top = at.bottom + 6 + h <= window.innerHeight ? at.bottom + 6 : at.top - 6 - h;
+  lookMenu.style.left = `${Math.max(4, Math.min(at.right - w, window.innerWidth - w - 4))}px`;
+  lookMenu.style.top = `${Math.max(4, top)}px`;
+  const items = [...lookMenu.querySelectorAll('button')];
+  lookMenu.addEventListener('click', async (ev) => {
+    const pick = ev.target.closest('[data-look]')?.dataset.look;
+    if (!pick) return;
+    closeLookMenu();
+    if (savedPlace().mini) await setSetting('calendarBarPlace', { ...savedPlace(), mini: false }).catch(() => {});
+    if (pick === 'hourglass') hourglassFailed = false;
+    await setSetting('calendarLook', pick).catch((err) => console.debug('Chronicle: saving the calendar look failed', err?.message));
+    renderCalendarBar();
+  });
+  lookMenu.addEventListener('keydown', (ev) => {
+    const i = items.indexOf(document.activeElement);
+    if (ev.key === 'Escape') { ev.stopPropagation(); closeLookMenu(); anchor.focus?.(); } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      items[(i + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    }
+  });
+  document.addEventListener('pointerdown', onLookOutside, true);
+  (items.find((b) => b.dataset.look === current) || items[0]).focus();
 }
 
 let drag = null;
@@ -369,6 +434,8 @@ async function onClick(ev) {
     return;
   }
   if (ev.target.closest('.ccal-away')) { putAway(); return; }
+  const lookBtn = ev.target.closest('.ccal-look');
+  if (lookBtn) { openLookMenu(lookBtn); return; }
   if (ev.target.closest('.ccal-shrink')) {
     closeMonth();
     savePlace({ mini: true });
@@ -376,6 +443,8 @@ async function onClick(ev) {
   }
   if (ev.target.closest('.ccal-open')) {
     if (popover) return closeMonth();
+    // The hourglass opens its day panel; the full calendar is one click on from there.
+    if (wid?.classList.contains('ccal-hourglass')) { openInfo(); return; }
     // The date opens Chronicle's full calendar; the small month view is the
     // fallback for a player who isn't connected (or says "Not now").
     if (!(await openCalendarWindow())) openMonth();
@@ -387,14 +456,95 @@ function placeMonth() {
   const box = wid.getBoundingClientRect();
   const w = popover.offsetWidth || 300;
   const h = popover.offsetHeight || 260;
+  if (wid.classList.contains('ccal-hourglass')) {
+    // Beside the glass, on the side with more room, its top level with the glass's.
+    const right = window.innerWidth - box.right >= box.left;
+    popover.style.left = `${right ? Math.min(box.right + 8, window.innerWidth - w - 4) : Math.max(4, box.left - w - 8)}px`;
+    popover.style.top = `${Math.max(4, Math.min(box.top, window.innerHeight - h - 4))}px`;
+    return;
+  }
   const below = box.bottom + 6 + h <= window.innerHeight;
   popover.style.left = `${Math.max(4, Math.min(box.left, window.innerWidth - w - 4))}px`;
   popover.style.top = `${below ? box.bottom + 6 : Math.max(4, box.top - h - 6)}px`;
 }
 
+function renderPopover() {
+  if (popKind === 'info') renderInfo(); else renderMonth();
+}
+
+/** The hourglass's day panel: the day at a glance, the GM's time steps, today's moments and what comes next. */
+function openInfo() {
+  const v = currentView();
+  if (!v || popover) return;
+  popKind = 'info';
+  popover = document.createElement('div');
+  popover.id = 'chronicle-calendar-info';
+  popover.setAttribute('role', 'dialog');
+  popover.setAttribute('aria-label', t('InfoLabel'));
+  document.body.appendChild(popover);
+  popover.addEventListener('click', onInfoClick);
+  renderInfo();
+  placeMonth();
+  document.addEventListener('pointerdown', onOutside, true);
+  document.addEventListener('keydown', onKey, true);
+  wid?.querySelector('.ccal-open')?.setAttribute('aria-expanded', 'true');
+  popover.querySelector('button')?.focus({ preventScroll: true });
+}
+
+/** Events after today, soonest first, at most `n`. */
+function comingUp(v, n) {
+  const cal = v.calendar;
+  const today = absoluteHour(cal, { ...v.date, hour: 0, minute: 0 });
+  const at = (e) => absoluteHour(cal, { year: e.year, month: e.month, day: e.day, hour: e.all_day ? 0 : e.start_hour ?? 0, minute: e.start_minute ?? 0 });
+  return (v.events || [])
+    .filter((e) => Number.isFinite(e.year) && at(e) >= today + (Number(cal.hours_per_day) || 24))
+    .sort((a, b) => at(a) - at(b))
+    .slice(0, n);
+}
+
+function renderInfo() {
+  const v = currentView();
+  if (!popover || !v) { closeMonth(); return; }
+  const unit = getSetting('calendarTemperatureUnit') || 'C';
+  const line = [formatTime(v.calendar, v.date), v.weather?.label, v.season?.name, formatTemperature(v.weather?.temperature_celsius, unit)]
+    .filter(Boolean).map((x) => esc(x)).join(' · ');
+  const moons = (v.moons || []).slice(0, 3)
+    .map((m) => `<span><i class="${moonIconClass(m.phase_icon)}" aria-hidden="true"></i> ${esc(m.name || '')} ${esc(m.phase_name || '')}</span>`).join('');
+  const step = (u, n, label) => `<button type="button" data-step="${u}" data-n="${n}" ${v.readOnly ? 'disabled' : ''}>${esc(label)}</button>`;
+  const gm = v.gm ? `<div class="ccal-info-steps" role="group" aria-label="${esc(t('InfoTime'))}"><span>${esc(t('InfoTime'))}</span>${step('hour', -1, t('InfoBackHour'))}${step('hour', 1, t('InfoForwardHour'))}${step('day', 1, t('InfoForwardDay'))}</div>` : '';
+  const moments = momentsOf(v);
+  const momentRows = moments.length
+    ? moments.map((m) => `<li><span class="ccal-dot" style="--ccal-dot:${esc(m.color)}"></span>${esc(formatTime(v.calendar, m.time))} · ${esc(m.name)}</li>`).join('')
+    : `<li class="ccal-info-none">${esc(t('InfoNoMoments'))}</li>`;
+  const next = comingUp(v, 4).map((e) => `<li><span class="ccal-info-when">${esc(formatDate(v.calendar, { year: e.year, month: e.month, day: e.day }))}</span> ${esc(e.name || '')}</li>`).join('');
+  popover.innerHTML = `<button type="button" class="ccal-info-close" aria-label="${esc(t('InfoClose'))}" title="${esc(t('InfoClose'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    <h3>${esc(formatDate(v.calendar, v.date))}</h3>
+    <div class="ccal-info-line">${line}</div>
+    ${moons ? `<div class="ccal-info-moons">${moons}</div>` : ''}
+    ${gm}
+    <h4>${esc(t('InfoMoments'))}</h4><ul class="ccal-info-list">${momentRows}</ul>
+    ${next ? `<h4>${esc(t('InfoNext'))}</h4><ul class="ccal-info-list">${next}</ul>` : ''}
+    <footer><button type="button" class="ccal-info-month">${esc(t('InfoMonth'))}</button><button type="button" class="ccal-info-full">${esc(t('InfoOpenFull'))}</button></footer>`;
+}
+
+async function onInfoClick(ev) {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.classList.contains('ccal-info-close')) { closeMonth(); wid?.querySelector('.ccal-open')?.focus(); return; }
+  if (b.classList.contains('ccal-info-month')) { closeMonth(); openMonth(); return; }
+  if (b.classList.contains('ccal-info-full')) { closeMonth(); if (!(await openCalendarWindow())) openMonth(); return; }
+  if (b.dataset.step && source && !b.disabled) {
+    b.disabled = true;
+    const ok = await source.step(b.dataset.step, Number(b.dataset.n));
+    if (!ok) ui.notifications.warn(t('StepRefused'));
+    renderCalendarBar();
+  }
+}
+
 function openMonth() {
   const v = currentView();
   if (!v || popover) return;
+  popKind = 'month';
   shown = { y: v.date.year, m: v.date.month };
   popover = document.createElement('div');
   popover.id = 'chronicle-calendar-month';

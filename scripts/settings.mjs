@@ -320,7 +320,7 @@ export function registerSettings() {
       globe: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Globe'),
       hourglass: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Hourglass'),
     },
-    default: 'strip',
+    default: 'hourglass',
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
   });
 
