@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  unwrapList, daysText, homeOptions, parseHomeKey, boardModel, imageURL,
+  unwrapList, daysText, homeOptions, parseHomeKey, boardModel, boardEditUrl, imageURL,
   sheetModel, shareHundredths, fmtShare, handOutPlan, payReason, stepsWith, setQuestWords,
 } from '../scripts/_quest-view.mjs';
 
@@ -146,4 +146,15 @@ test('shown words come from the lookup Foundry supplies', () => {
     setQuestWords(null);
   }
   assert.equal(daysText(3), '3 days left');
+});
+
+test('Edit in Chronicle opens the board on its page, not just the page', () => {
+  assert.equal(boardEditUrl('https://c.example/', 'camp 1', { kind: 'page', id: 'e1' }, 'b/2'),
+    'https://c.example/campaigns/camp%201/entities/e1?board=b%2F2#notice-boards');
+  assert.equal(boardEditUrl('https://c.example', 'c', { kind: 'page', id: 'e1' }, undefined),
+    'https://c.example/campaigns/c/entities/e1#notice-boards');
+  assert.equal(boardEditUrl('https://c.example', 'c', { kind: 'category', id: '3' }, 'b'), '');
+  assert.equal(boardEditUrl('', 'c', { kind: 'page', id: 'e1' }, 'b'), '');
+  assert.equal(boardEditUrl('https://c.example', '', { kind: 'page', id: 'e1' }, 'b'), '');
+  assert.equal(boardEditUrl('https://c.example', 'c', null, 'b'), '');
 });

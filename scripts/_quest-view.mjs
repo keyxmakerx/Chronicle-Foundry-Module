@@ -71,6 +71,18 @@ export function parseHomeKey(key) {
   return { kind: m[1], id: m[2] };
 }
 
+/**
+ * Where a page's board is edited in Chronicle: the page, scrolled to its
+ * Notice boards block with that board open. A category's boards live on its
+ * dashboard, which has no address of its own to link, so they get none.
+ */
+export function boardEditUrl(apiUrl, campaignId, home, boardId) {
+  const base = String(apiUrl || '').replace(/\/+$/, '');
+  if (!base || !campaignId || home?.kind !== 'page' || !home.id) return '';
+  const board = typeof boardId === 'string' && boardId ? `?board=${encodeURIComponent(boardId)}` : '';
+  return `${base}/campaigns/${encodeURIComponent(campaignId)}/entities/${encodeURIComponent(home.id)}${board}#notice-boards`;
+}
+
 const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 
 /** Position as a style string, in percentages of the cork like Chronicle's board. */

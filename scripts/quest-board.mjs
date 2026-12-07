@@ -20,7 +20,7 @@ import { noticeText } from './_escape-html.mjs';
 import { getSetting } from './settings.mjs';
 import { MODULE_ID, FLAG_SCOPE } from './constants.mjs';
 import {
-  homeOptions, parseHomeKey, boardModel, sheetModel, handOutPlan, payReason,
+  homeOptions, parseHomeKey, boardModel, boardEditUrl, sheetModel, handOutPlan, payReason,
   shareHundredths, fmtShare, stepsWith, unwrapList, STATUSES, statusLabel, setQuestWords,
 } from './_quest-view.mjs';
 import {
@@ -192,8 +192,7 @@ export class QuestBoardWindow extends HandlebarsApplicationMixin(ApplicationV2) 
       many: boards.length > 1,
       dots: boards.map((_, i) => i === this._boardIx),
       look: ['lit', 'plain', 'parchment', 'midnight'].includes(look) ? look : 'lit',
-      editUrl: game.user.isGM && home?.kind === 'page' && apiUrl
-        ? `${apiUrl}/campaigns/${encodeURIComponent(getSetting('campaignId'))}/entities/${encodeURIComponent(home.id)}` : '',
+      editUrl: game.user.isGM ? boardEditUrl(apiUrl, getSetting('campaignId'), home, boards[this._boardIx]?.id) : '',
     };
   }
 
