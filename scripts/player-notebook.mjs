@@ -37,7 +37,7 @@ import {
 } from './_jot-placement.mjs';
 import { armRail, railHtml } from './widget-rail.mjs';
 import { openSatchel } from './satchel.mjs';
-import { calendarWindowSize } from './_calendar-window.mjs';
+import { calendarWindowSize, windowPlace } from './_calendar-window.mjs';
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -52,7 +52,7 @@ let calendarWindow = null;
 let jotHost = null;
 
 /** The world's Chronicle details, or null when the GM hasn't set them. */
-function chronicle() {
+export function chronicle() {
   const apiUrl = getSetting('apiUrl');
   const campaignId = getSetting('campaignId');
   const apiOrigin = chronicleOrigin(apiUrl);
@@ -71,7 +71,7 @@ export function notebookAvailable() {
   return !!chronicle();
 }
 
-function storedGrant(ctx) {
+export function storedGrant(ctx) {
   return usableGrant(getSetting('notesGrants'), ctx);
 }
 
@@ -86,7 +86,7 @@ async function storeGrant(ctx, grant) {
  * only allow in response to one.
  * @returns {Promise<{token: string}|null>}
  */
-function connect(ctx) {
+export function connect(ctx) {
   const have = storedGrant(ctx);
   if (have) return Promise.resolve(have);
 
@@ -133,7 +133,7 @@ function connect(ctx) {
  */
 export class FrameHost {
   /**
-   * @param {'journal'|'jots'|'calendar'} mode
+   * @param {'journal'|'jots'|'calendar'|'screen'} mode
    * @param {HTMLElement} container
    */
   constructor(mode, container) {
@@ -153,8 +153,12 @@ export class FrameHost {
   start() {
     this.ctx = chronicle();
     if (!this.ctx) return this._showMessage(t('NotSetUp'), false);
-    if (!storedGrant(this.ctx)) return this._showMessage(t('NotConnected'), true);
+    if (!storedGrant(this.ctx)) return this._showMessage(this._notConnected(), true);
     this._showFrame();
+  }
+
+  _notConnected() {
+    return t(this.mode === 'screen' ? 'ScreenNotConnected' : 'NotConnected');
   }
 
   destroy() {
@@ -189,7 +193,7 @@ export class FrameHost {
     const frame = document.createElement('iframe');
     frame.className = 'chronicle-notes-frame';
     frame.src = embedUrl(this.ctx.apiUrl, this.ctx.campaignId, this.mode);
-    frame.title = t({ jots: 'JotsTitle', calendar: 'CalendarTitle' }[this.mode] || 'Title');
+    frame.title = t({ jots: 'JotsTitle', calendar: 'CalendarTitle', screen: 'ScreenTitle' }[this.mode] || 'Title');
     this.container.replaceChildren(frame);
     this.frame = frame;
   }
@@ -229,7 +233,7 @@ export class FrameHost {
     this.ctx = chronicle() || this.ctx;
     if (d.type === 'chronicle:embed-ready') {
       const grant = storedGrant(this.ctx);
-      if (!grant) return this._showMessage(t('NotConnected'), true);
+      if (!grant) return this._showMessage(this._notConnected(), true);
       this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId });
       if (this.noteId) this._post({ type: 'chronicle:open-note', noteId: this.noteId });
       if (this.jotTarget) this._post({ type: 'chronicle:jot-target', ...this.jotTarget });
@@ -296,15 +300,7 @@ class CalendarWindow extends ApplicationV2 {
 
 /** The player's last window size and place, kept only when it is sane. */
 function savedWindowPlace() {
-  const p = getSetting('calendarWindowPlace');
-  if (!p || typeof p !== 'object') return {};
-  const out = {};
-  for (const k of ['left', 'top', 'width', 'height']) {
-    if (Number.isFinite(p[k]) && p[k] >= 0) out[k] = Math.round(p[k]);
-  }
-  if (out.width < 320) delete out.width;
-  if (out.height < 280) delete out.height;
-  return out;
+  return windowPlace(getSetting('calendarWindowPlace'));
 }
 
 /**

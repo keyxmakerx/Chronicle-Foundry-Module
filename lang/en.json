@@ -1205,7 +1205,7 @@
       },
       "OpenDMScreen": {
         "Name": "Open the GM Screen",
-        "Hint": "GM only. Works once the world is connected to Chronicle."
+        "Hint": "GM only. Opens Chronicle's DM Screen in its own window. Works once the world is connected to Chronicle."
       },
       "OpenSatchel": {
         "Name": "Open my Satchel",
@@ -1231,6 +1231,8 @@
     "SceneControl": {
       "Dashboard": "Open Chronicle Sync",
       "DMScreen": "Open the GM Screen",
+      "Screen": "Open the players' screen",
+      "TableTools": "Table tools: encounters, cast, party, tables, trackers, waiting and cards",
       "Satchel": "Open my Satchel",
       "Calendar": "Open the Chronicle calendar",
       "DiceMat": "Open the dice mat",
@@ -1510,7 +1512,7 @@
       }
     },
     "DMScreen": {
-      "Title": "GM Screen",
+      "Title": "Table tools",
       "WorldEmptyTitle": "No world state yet",
       "WorldEmpty": "Add a calendar or turn on the Armory to see the world's date and game state here.",
       "Skip": "Click anywhere to skip",
@@ -1853,10 +1855,16 @@
         "AnswerFailed": "Chronicle couldn't record that answer. It may already have been answered; the card will update."
       }
     },
+    "Screen": {
+      "Title": "Chronicle screen",
+      "TabTooltip": "Chronicle"
+    },
     "Notebook": {
       "Title": "Notebook",
       "JotsTitle": "Jot notes",
       "CalendarTitle": "Calendar",
+      "ScreenTitle": "Chronicle screen",
+      "ScreenNotConnected": "Your Chronicle screen isn't connected to Foundry yet. Connect once and Chronicle will ask you to press Allow.",
       "TabHint": "Click to open or close. Drag to move.",
       "DragToMove": "Drag to move",
       "Close": "Close jot notes",

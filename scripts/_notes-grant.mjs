@@ -41,9 +41,19 @@ export function allowUrl(apiUrl, campaignId, origin) {
     + `?origin=${encodeURIComponent(origin)}`;
 }
 
-/** The frame page for the notebook ('journal') or the jot notes ('jots'). */
+/** The frame modes; anything else would make up an address Chronicle doesn't serve. */
+export const FRAME_MODES = Object.freeze(['journal', 'jots', 'calendar', 'screen']);
+
+/**
+ * The frame page for the notebook ('journal'), the jot notes ('jots'), the
+ * calendar or the screen. The screen sits outside /notes because Chronicle
+ * decides from the grant's user whether it is the DM Screen or the players'.
+ * @returns {string} '' for an unknown mode
+ */
 export function embedUrl(apiUrl, campaignId, mode) {
-  return `${base(apiUrl)}/embed/campaigns/${encodeURIComponent(campaignId)}/notes/${mode}`;
+  if (!FRAME_MODES.includes(mode)) return '';
+  const campaign = `${base(apiUrl)}/embed/campaigns/${encodeURIComponent(campaignId)}`;
+  return mode === 'screen' ? `${campaign}/screen` : `${campaign}/notes/${mode}`;
 }
 
 /**

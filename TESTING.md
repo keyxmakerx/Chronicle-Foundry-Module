@@ -736,11 +736,25 @@ Needs a GM and a player client on the same scene, and an NPC page synced as a jo
 - [ ] On the NPC's Chronicle page press "Show in Foundry": the page says "Sent to Foundry." and both clients play the same spotlight as the star
 - [ ] "Show in Foundry" for an NPC with no token on the GM's scene, or only a hidden one: only the GM gets a notice
 
-## GM Screen
+## Chronicle screen
 
-GM only. Needs a Chronicle that serves its DM Screen (Chronicle's own name for it).
+Every user. Needs a Chronicle that serves its framable screen page (`/embed/campaigns/:id/screen`), Foundry v13 or v14, and one player matched in Chronicle Sync > Members.
 
-- [ ] The scene controls' Chronicle group has a d20 button for the GM; a player's group has only the Satchel and Calendar buttons
+- [ ] The right-hand sidebar has a d20 tab, tooltip "Chronicle", for the GM and for players
+- [ ] A player who never pressed Allow opens the tab: "Your Chronicle screen isn't connected..." and **Connect to Chronicle**; pressing it opens Chronicle's Allow window, and Allow shows the players' screen filling the tab with no border or padding around it
+- [ ] The GM opens the tab: Chronicle's DM Screen, the same as on the website, filling the tab
+- [ ] A player who already connected the notebook goes straight to the screen, with no second Allow
+- [ ] The GM's Chronicle group: the d20 **Open the GM Screen** opens Chronicle's DM Screen in its own window, the page edge to edge under Foundry's slim title bar only. A player's group has **Open the players' screen** doing the same with their screen
+- [ ] Move and resize that window, close it, reload Foundry, open it again: same place and size. Another player's browser keeps its own
+- [ ] Right-click the sidebar's d20 tab (Foundry's pop out): the same edge-to-edge window opens, not a second framed box
+- [ ] Disconnect the app in Chronicle, then use the screen: it says Chronicle no longer accepts the connection and offers Connect again
+- [ ] Foundry v12: no sidebar tab, the buttons still open the window, and nothing errors in the console
+
+## Table tools
+
+GM only. The module's older GM screen, kept for the tabs that act on Foundry's scenes and tokens. Needs a Chronicle that serves its DM Screen (Chronicle's own name for it).
+
+- [ ] The scene controls' Chronicle group has a **Table tools** button (a rook) for the GM; a player's group has no Table tools button
 - [ ] Click it: a d20 rolls out of the button, lands on 20 and the screen unfolds into three leaves (The world, The party, Rules and reveals); a click or Escape skips the opening
 - [ ] The world leaf shows In session / Downtime; pressing the other one asks first, **Cancel** leaves it, confirming switches it and a notice says how many waiting requests went through
 - [ ] The party leaf lists each hero on one line; a row expands for detail, with a green dot after "Played by" when that player is on Chronicle now

@@ -343,6 +343,14 @@ export function registerSettings() {
     default: {},
   });
 
+  // The Chronicle screen window's size and place, per player.
+  game.settings.register(MODULE_ID, 'screenWindowPlace', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+  });
+
   // Each person's own, so a GM's choice never changes a player's screen.
   game.settings.register(MODULE_ID, 'motion', {
     name: 'CHRONICLE.Settings.Motion.Name',

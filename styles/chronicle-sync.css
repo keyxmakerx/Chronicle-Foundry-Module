@@ -2510,6 +2510,17 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 .chronicle-calendar-window.cs-borderless .window-header { min-height: 0; padding-block: 2px; border-bottom: 0; font-size: 12px; }
 .chronicle-calendar-window.cs-borderless .window-content { padding: 0; border: 0; background: transparent; }
 
+/* Chronicle screen window: the same edge-to-edge page as the calendar. */
+.chronicle-screen-window.cs-borderless { border: 0; }
+.chronicle-screen-window.cs-borderless .window-header { min-height: 0; padding-block: 2px; border-bottom: 0; font-size: 12px; }
+.chronicle-screen-window.cs-borderless .window-content { padding: 0; border: 0; background: transparent; }
+
+/* Chronicle sidebar tab: the screen page fills the tab. Display is set only
+   while active, so Foundry's own rule still hides the tab when it isn't. */
+.chronicle-screen-tab { padding: 0; overflow: hidden; background: var(--cs-surface); color: var(--cs-text); }
+.chronicle-screen-tab.active { display: flex; flex-direction: column; height: 100%; }
+.chronicle-screen-tab > .chronicle-notes-host { flex: 1 1 auto; min-height: 0; }
+
 /* Token art on hover: the actor's full picture beside the cursor, in a frame.
    It never takes the pointer, so it can't steal the hover from the token
    under it. The frame reads from --cs-hover-frame-* so a token frame chosen

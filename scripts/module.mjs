@@ -32,6 +32,7 @@ import { bindDebugHub, registerDebugHub } from './debug-hub.mjs';
 import { SyncDashboard } from './sync-dashboard.mjs';
 import { MapViewerSheet } from './map-viewer.mjs';
 import { openDMScreen } from './dm-screen.mjs';
+import { openScreenWindow, registerScreenTab } from './chronicle-screen.mjs';
 import { initEncounterHooks } from './encounters.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
 import { registerFinishHero } from './finish-hero.mjs';
@@ -136,10 +137,11 @@ Hooks.once('init', () => {
   } catch (err) {
     console.warn('Chronicle Sync | Dice So Nice bridge unavailable', err);
   }
+  registerScreenTab();
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {
       openDashboard,
-      openDMScreen: () => { openDMScreen(() => syncManager?.api ?? null); },
+      openDMScreen: () => { openScreenWindow(); },
       openSatchel: () => { openSatchel(); },
       openCalendar: () => { openCalendarWindow(); },
       toggleHoverArt: () => { toggleHoverArt(); },
@@ -532,8 +534,9 @@ async function _runtimeValidateDescriptor() {
 
 /**
  * Add the Chronicle group to Foundry's scene controls toolbar: the Sync
- * Dashboard and DM Screen for GMs, the Satchel, Calendar and Dice mat for everyone
- * once the world is connected to Chronicle.
+ * Dashboard, the DM Screen and Table tools for GMs, the Satchel, Calendar and
+ * Dice mat for everyone once the world is connected to Chronicle, and the
+ * players' screen for players.
  */
 Hooks.on('getSceneControlButtons', (controls) => {
   // openDashboard() recreates the dashboard when a prior close left the
@@ -544,7 +547,9 @@ Hooks.on('getSceneControlButtons', (controls) => {
     link: linkToolWanted(),
     run: {
       dashboard: openDashboard,
-      dmScreen: () => { openDMScreen(() => syncManager?.api ?? null); },
+      dmScreen: () => { openScreenWindow(); },
+      screen: () => { openScreenWindow(); },
+      tableTools: () => { openDMScreen(() => syncManager?.api ?? null); },
       satchel: () => { openSatchel(); },
       calendar: () => { openCalendarWindow(); },
       diceMat: () => { openDiceMat(); },
@@ -554,6 +559,8 @@ Hooks.on('getSceneControlButtons', (controls) => {
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
       dmScreen: game.i18n.localize('CHRONICLE.SceneControl.DMScreen'),
+      screen: game.i18n.localize('CHRONICLE.SceneControl.Screen'),
+      tableTools: game.i18n.localize('CHRONICLE.SceneControl.TableTools'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
