@@ -573,8 +573,8 @@
           "name": "Void",
           "foreground": "#f5f7ff",
           "background": [
-            "#4a5890",
-            "#7d86a8"
+            "#0e0f16",
+            "#26293a"
           ],
           "outline": "#000000",
           "edge": "#8e98c0"
