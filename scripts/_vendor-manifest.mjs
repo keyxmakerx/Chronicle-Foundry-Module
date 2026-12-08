@@ -22,7 +22,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "shop_room_parts_places.js": { engine: "shop", source: "static/js/widgets/shop_room_parts_places.js", digest: "b6f7f2e14c95" },
   "shop_room_parts_strange.js": { engine: "shop", source: "static/js/widgets/shop_room_parts_strange.js", digest: "56c06195d21a" },
   "shop_room_parts_trades.js": { engine: "shop", source: "static/js/widgets/shop_room_parts_trades.js", digest: "118bc019657c" },
-  "sky_2d.js": { engine: "sky", source: "static/js/widgets/sky_2d.js", digest: "558f714daeba" },
+  "sky_2d.js": { engine: "sky", source: "static/js/widgets/sky_2d.js", digest: "2be40b063d64" },
   "sky_events.js": { engine: "sky", source: "static/js/widgets/sky_events.js", digest: "c5abd6cb9b37" },
   "sky_gl.js": { engine: "sky", source: "static/js/widgets/sky_gl.js", digest: "94e81a9caf1c" },
   "sky_looks.js": { engine: "sky", source: "static/js/widgets/sky_looks.js", digest: "34a4f4e2979e" },
