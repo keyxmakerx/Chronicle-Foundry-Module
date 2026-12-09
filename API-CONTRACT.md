@@ -1477,9 +1477,16 @@ and one of its tags has a picture: the first such tag in the page's tag order.
 `others` names later tags that also have one. Only public tags count, whatever
 the key's role, because the module saves the stand-in where players see it. The module uses `standin.image_path` for both portrait and token
 only after the page's own art and token (`_creature-pictures.mjs` `standInChoice`);
-the hero picture push never sends it back because it is a file sync wrote. Absent
-means no stand-in. Re-verify by: 2027-01-06 (Chronicle
-`internal/plugins/syncapi/stand_in.go`, `internal/plugins/entities/stand_in.go`)
+the hero picture push never sends it back because it is a file sync wrote.
+When no tag has a picture, an NPC or creature page instead carries
+`"standin": {"image_path": "", "tag": "", "figure": "<name>"}`: one of the drawn
+silhouettes, picked from the page's public fields, tags and name. The module
+takes only a name in `STAND_IN_FIGURES` and uses its own copy,
+`assets/standins/<name>.svg` (copied unchanged from Chronicle's
+`static/img/standins/`); it is a stock picture, so it is replaced freely and
+never pushed. Absent means no stand-in. Re-verify by: 2027-01-09 (Chronicle
+`internal/plugins/syncapi/stand_in.go`, `internal/plugins/entities/stand_in.go`,
+`internal/plugins/entities/drawn_stand_in.go`)
 
 #### DELETE /media/:mediaId
 Deletes a media file.

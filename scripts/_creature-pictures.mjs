@@ -6,7 +6,9 @@
  * the picture store. The portrait prefers the art and the token prefers the
  * token, each falling back to the other, then to the page's stand-in (the
  * picture of its first tag that has one, which Chronicle sends as
- * `standin.image_path`), then to the module's generic monster token. A picture is set only when Chronicle's choice changes, so a token the
+ * `standin.image_path`, or else the drawn figure it names in `standin.figure`,
+ * which the module carries in `assets/standins/`), then to the module's
+ * generic monster token. A picture is set only when Chronicle's choice changes, so a token the
  * GM swapped in Foundry stays until the page's picture changes. An actor made
  * before pictures synced keeps any picture the GM gave it.
  *
@@ -38,9 +40,36 @@ export function mediaId(value) {
   return MEDIA_ID_RE.test(s) ? s.toLowerCase() : '';
 }
 
-/** The page's stand-in picture (its tag's), as a media id, or ''. */
+/**
+ * The drawn stand-ins this module carries, copies of Chronicle's own
+ * (`static/img/standins/`). Chronicle names one in `standin.figure` for a page
+ * with no picture and no tag picture; only these names are taken.
+ */
+export const STAND_IN_FIGURES = new Set(['animal', 'beast', 'clerk', 'construct', 'devil', 'driver', 'elemental', 'fey', 'goblin', 'guard', 'insect', 'keeper', 'merchant', 'monstrous', 'noble', 'priest', 'soldier', 'townsfolk', 'undead', 'veteran']);
+const FIGURE_PREFIX = 'figure:';
+
+/**
+ * The page's stand-in: its tag's picture as a media id, else its drawn figure
+ * as `figure:<name>`, or ''.
+ */
 export function standInChoice(entity) {
-  return mediaId(entity?.standin?.image_path);
+  const id = mediaId(entity?.standin?.image_path);
+  if (id) return id;
+  const f = String(entity?.standin?.figure ?? '');
+  return STAND_IN_FIGURES.has(f) ? FIGURE_PREFIX + f : '';
+}
+
+/** The module's file for a `figure:` choice, or '' for anything else. */
+export function figurePath(key) {
+  const k = String(key ?? '');
+  if (!k.startsWith(FIGURE_PREFIX)) return '';
+  const f = k.slice(FIGURE_PREFIX.length);
+  return STAND_IN_FIGURES.has(f) ? `modules/chronicle-sync/assets/standins/${f}.svg` : '';
+}
+
+/** Whether a choice is a media id the picture store must copy. */
+export function isMediaChoice(key) {
+  return !!key && key !== GENERIC && !figurePath(key);
 }
 
 /** The moving token's media id when the page is set to Moving, else ''. */
@@ -70,7 +99,7 @@ export function pictureChoice(entity) {
 
 /** The ids the store must copy as pictures for this choice. */
 export function pictureIds(choice) {
-  return [...new Set([choice.img, choice.token, choice.framed].filter((k) => k && k !== GENERIC))];
+  return [...new Set([choice.img, choice.token, choice.framed].filter(isMediaChoice))];
 }
 
 /** The ids the store must copy as moving tokens for this choice. */
@@ -132,10 +161,14 @@ export function flagChanged(done, applied) {
   return [...keys].some((k) => done[k] !== applied?.[k]);
 }
 
-/** A picture Foundry or the system put there, not one a GM chose. */
+/**
+ * A picture Foundry, the system or this module's drawn stand-ins put there,
+ * not one a GM chose, so it is replaced freely and never pushed to Chronicle.
+ */
 export function isStockPicture(path) {
   const p = String(path ?? '');
-  return p === '' || /mystery-man/i.test(p) || p.startsWith('systems/');
+  return p === '' || /mystery-man/i.test(p) || p.startsWith('systems/')
+    || p.startsWith('modules/chronicle-sync/assets/standins/');
 }
 
 /**
@@ -147,7 +180,7 @@ export function isStockPicture(path) {
 export function picturePlan({ choice, local, applied, current }) {
   const changes = {};
   const done = { ...(applied || {}) };
-  const path = (key) => (key === GENERIC ? GENERIC_TOKEN : local?.get(key) || '');
+  const path = (key) => (key === GENERIC ? GENERIC_TOKEN : figurePath(key) || local?.get(key) || '');
   // The token's media: the loop when it was copied, else the still.
   const loopPath = choice.loop ? local?.get(choice.loop) || '' : '';
   const keys = { img: choice.img, token: loopPath ? choice.loop : choice.token };
