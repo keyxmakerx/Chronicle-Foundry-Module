@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   mediaId, pictureChoice, pictureIds, picturePlan, isStockPicture, GENERIC_TOKEN, PICTURES_FLAG,
+  STAND_IN_FIGURES, standInChoice, figurePath,
 } from '../scripts/_creature-pictures.mjs';
 
 const A = '0f8b6c1e-2d3a-4b5c-8d9e-0a1b2c3d4e5f';
@@ -81,4 +82,28 @@ test('the generic token ships with the module', () => {
   assert.ok(existsSync(file));
   assert.match(readFileSync(file, 'utf8'), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
   assert.equal(JSON.parse(readFileSync(new URL('../module.json', import.meta.url), 'utf8')).id, 'chronicle-sync');
+});
+
+test('a drawn stand-in is used when there is no picture and no tag picture', () => {
+  const page = { standin: { image_path: '', figure: 'undead' } };
+  const choice = pictureChoice(page);
+  assert.deepEqual(choice, { img: 'figure:undead', token: 'figure:undead' });
+  assert.deepEqual(pictureIds(choice), [], 'a figure is never fetched from Chronicle');
+  const changes = picturePlan({ choice, local, applied: null, current: { img: '', token: '' } });
+  assert.equal(changes.img, 'modules/chronicle-sync/assets/standins/undead.svg');
+  assert.equal(changes['prototypeToken.texture.src'], 'modules/chronicle-sync/assets/standins/undead.svg');
+});
+
+test('a tag picture beats the figure, and an unknown figure name is ignored', () => {
+  assert.equal(standInChoice({ standin: { image_path: A, figure: 'guard' } }), A);
+  assert.equal(standInChoice({ standin: { figure: '../../evil' } }), '');
+  assert.equal(figurePath('figure:../../evil'), '');
+  assert.equal(pictureChoice({ standin: { figure: 'nope' } }).img, 'generic');
+});
+
+test('every figure name has its file, and a figure on an actor counts as stock', () => {
+  for (const f of STAND_IN_FIGURES) {
+    assert.ok(existsSync(new URL(`../assets/standins/${f}.svg`, import.meta.url)), f);
+  }
+  assert.equal(isStockPicture('modules/chronicle-sync/assets/standins/guard.svg'), true);
 });
