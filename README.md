@@ -49,7 +49,7 @@ flowchart LR
     </td>
     <td width="50%" valign="top">
       <b>GM Screen, notebook and NPCs</b><br>
-      The GM Screen in a Foundry window, each player's own journal and jot notes, spotlight, talking glow and open page for NPC tokens, a token's full art beside the cursor when you hover it, and Change form for creatures with more than one form.
+      Chronicle's own GM Screen and players' screen in a Chronicle sidebar tab or their own window, Table tools for encounters and the scene, each player's own journal and jot notes, spotlight, talking glow and open page for NPC tokens, a token's full art beside the cursor when you hover it, and Change form for creatures with more than one form.
     </td>
   </tr>
 </table>
