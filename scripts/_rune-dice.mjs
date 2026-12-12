@@ -29,6 +29,7 @@ export const RUNE_SET_IDS = Object.freeze([
   'obsidian', 'moonstone', 'oak', 'nebula', 'bone', 'scale',
   'damascus', 'cloisonne', 'kintsugi', 'leather', 'runestone', 'arcana',
   'relic', 'agate', 'neon', 'amber', 'botanical', 'clockwork',
+  'dichroic', 'machined', 'opal', 'liquidcore', 'rutile',
 ]);
 
 /** Die types Chronicle rolls; Dice So Nice knows each one. */

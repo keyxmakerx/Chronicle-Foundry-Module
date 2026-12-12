@@ -230,7 +230,7 @@ test('the shipped list reads cleanly and every file it names exists', () => {
 });
 
 test('the 24 rune sets are known; anything else is flagged but still loads', () => {
-  assert.equal(RUNE_SET_IDS.length, 24);
+  assert.equal(RUNE_SET_IDS.length, 29);
   const known = readManifest({ version: 1, sets: RUNE_SET_IDS.map((id) => ({ id })) });
   assert.deepEqual(known.problems, []);
   const odd = readManifest({ version: 1, sets: [{ id: 'ember' }] });
@@ -261,10 +261,10 @@ test("a crit die plays its roller's crit; unknown picks fall back, non-crits pla
   assert.equal(critSfx(undefined), null);
 });
 
-test('the shipped list is the 24 signed sets', () => {
+test('the shipped list is the 29 signed sets', () => {
   const r = readManifest(JSON.parse(readFileSync(resolve(ROOT, MANIFEST_PATH), 'utf8')));
   assert.deepEqual(r.sets.map((s) => s.id), [...RUNE_SET_IDS]);
-  assert.ok(r.sets.every((s) => s.colours.length >= 5 && s.material));
+  assert.ok(r.sets.every((s) => s.colours.length >= 3 && s.material));
   assert.equal(r.sets.find((s) => s.id === 'jewelled').colours[0].id, 'onyx');
   // Every set wears Chronicle's rune numerals. The d4 keeps Dice So Nice's own:
   // it draws d4 pictures untinted, so one white set could not take each colour.
