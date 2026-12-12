@@ -15,6 +15,8 @@ export const LONG_RATIO = 1.6;
 export const FAN_REACH = 22;
 /** Degrees the arc covers. */
 export const FAN_SWEEP = 90;
+/** Least distance between neighbouring buttons' centres, in pixels: the 26px buttons never overlap. */
+export const FAN_GAP = 27;
 /** Room past a long widget's right end that its fan needs; with less, it fans off the left end. */
 export const FAN_ROOM = 60;
 
@@ -45,6 +47,8 @@ export function fanSpot(box, view, count) {
     y = box.height / 2;
     r = Math.max(box.width, box.height) / 2 + FAN_REACH;
   }
+  // Never so tight that neighbouring buttons touch: their centres stay FAN_GAP apart.
+  if (count > 1) r = Math.max(r, FAN_GAP / 2 / Math.sin((FAN_SWEEP / (count - 1)) * Math.PI / 360));
   // Start pointing across, sweep toward the open vertical side.
   const start = across === 'right' ? 0 : 180;
   const turn = (across === 'right') === down ? FAN_SWEEP : -FAN_SWEEP;

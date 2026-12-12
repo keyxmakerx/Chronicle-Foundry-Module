@@ -81,3 +81,11 @@ test('the fan shows on hover, keyboard focus and a tap, and Calm or Off take its
   assert.match(css, /html\[data-cs-motion="off"\]/);
   assert.match(read('scripts/widget-rail.mjs'), /pointerType === 'mouse'/, 'a touch tap shows the fan');
 });
+
+test('a long widget with four buttons spreads them so none overlap', () => {
+  const f = fanSpot(box(470, 10, 190, 26), VP, 4);
+  for (let n = 1; n < f.points.length; n++) {
+    const a = f.points[n - 1]; const b = f.points[n];
+    assert.ok(Math.hypot(a.dx - b.dx, a.dy - b.dy) >= 26, `buttons ${n - 1} and ${n} overlap`);
+  }
+});

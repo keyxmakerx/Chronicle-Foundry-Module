@@ -136,3 +136,11 @@ test('three.js is loaded from the module\'s own copy, never from a server', () =
   assert.match(src, /import\(new URL\(`\.\.\/vendor\/chronicle\/\$\{THREE_FILE\}`, import\.meta\.url\)\.href\)/);
   assert.ok(existsSync(join(ROOT, 'vendor', 'chronicle', THREE_FILE)));
 });
+
+test('every form of the calendar offers the look menu, and the hourglass opens its day panel', () => {
+  const bar = read('scripts/calendar-bar.mjs');
+  assert.equal((bar.match(/look: 'ccal-look'/g) || []).length, 2, 'the strip and the hourglass');
+  assert.match(read('scripts/sky-clock.mjs'), /look: this\.o\.pickLook \? 'csc-look' : ''/);
+  assert.match(bar, /if \(wid\?\.classList\.contains\('ccal-hourglass'\)\) \{ openInfo\(\); return; \}/);
+  assert.match(read('scripts/settings.mjs'), /default: 'hourglass'/);
+});
