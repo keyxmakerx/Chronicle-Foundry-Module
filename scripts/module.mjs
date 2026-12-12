@@ -14,6 +14,8 @@ import { MapSync } from './map-sync.mjs';
 import { ShopWidget } from './shop-widget.mjs';
 import { CalendarSync } from './calendar-sync.mjs';
 import { registerCalendarBar } from './calendar-bar.mjs';
+import { SceneWeather, registerSceneWeather } from './scene-weather.mjs';
+import { registerEdgeWeather } from './edge-weather.mjs';
 import { ActorSync } from './actor-sync.mjs';
 import { CreatureSync } from './creature-sync.mjs';
 import { ItemSync } from './item-sync.mjs';
@@ -240,6 +242,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(shopWidget);
   const calendarSync = new CalendarSync();
   syncManager.registerModule(calendarSync);
+  const sceneWeather = new SceneWeather();
+  syncManager.registerModule(sceneWeather);
   syncManager.registerModule(new ActorSync());
   const creatureSync = new CreatureSync();
   syncManager.registerModule(creatureSync);
@@ -316,6 +320,14 @@ Hooks.once('ready', async () => {
     registerCalendarBar(calendarSync);
   } catch (err) {
     console.warn('Chronicle Sync | Calendar bar unavailable', err);
+  }
+  try {
+    // A linked scene's Chronicle weather round the edge of every view; the
+    // GM's client reads it, players draw what it shares.
+    registerSceneWeather(sceneWeather);
+    registerEdgeWeather(sceneWeather);
+  } catch (err) {
+    console.warn('Chronicle Sync | Edge weather unavailable', err);
   }
   try {
     registerPlayerNotebook();

@@ -1,0 +1,196 @@
+/**
+ * Edge weather's rules: quality, what each weather draws, what players are
+ * sent, the roof test, the lightning cap, and that a frame never draws in the
+ * clear middle of the view. Runs the vendored sky recipes in node:vm.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  CLEAR_INNER, QUALITY, coveredAt, edgeDistance, edgePlan, effectiveQuality, flashLimiter, nextStrike,
+  playersReading, qualityFromPerformance, windDrift,
+} from '../scripts/_edge-weather.mjs';
+import { drawEdge, preparePlan } from '../scripts/_edge-weather-draw.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const VENDOR = join(ROOT, 'vendor/chronicle');
+
+function loadLooks() {
+  const win = { console, performance, devicePixelRatio: 1, matchMedia: () => ({ matches: false }), sessionStorage: { getItem: () => null, setItem() {} } };
+  win.window = win;
+  win.Chronicle = { register() {} };
+  win.document = { documentElement: { classList: { contains: () => false } }, createElement: () => ({ getContext: () => null }), addEventListener() {}, hidden: false };
+  const ctx = vm.createContext(win);
+  for (const f of ['sky_world.js', 'sky_looks.js']) vm.runInContext(readFileSync(join(VENDOR, f), 'utf8'), ctx, { filename: f });
+  return win.SkyLooks;
+}
+const L = loadLooks();
+const recipe = (id) => L.resolve(L.spec({ preset_id: id }));
+
+test('the default quality follows Foundry\'s performance mode', () => {
+  assert.equal(qualityFromPerformance(0), 'low');
+  assert.equal(qualityFromPerformance(1), 'medium');
+  assert.equal(qualityFromPerformance(2), 'high');
+  assert.equal(qualityFromPerformance(3), 'high');
+  assert.equal(qualityFromPerformance(undefined), 'medium');
+});
+
+test('Calm motion forces Low, Off motion paints the tint alone, and Off is off', () => {
+  const cases = [
+    ['auto', 3, 'full', 'high'], ['auto', 0, 'full', 'low'], ['high', 0, 'full', 'high'],
+    ['high', 3, 'calm', 'low'], ['medium', 3, 'calm', 'low'], ['low', 3, 'calm', 'low'],
+    ['high', 3, 'off', 'still'], ['off', 3, 'full', 'off'], ['off', 3, 'off', 'off'], ['nonsense', 1, 'full', 'medium'],
+  ];
+  for (const [choice, perf, motion, want] of cases) assert.equal(effectiveQuality(choice, perf, motion), want, `${choice}/${perf}/${motion}`);
+});
+
+test('a clear day draws nothing at all', () => {
+  for (const q of ['high', 'low', 'still']) assert.equal(edgePlan(recipe('clear'), null, q).empty, true, q);
+  assert.equal(edgePlan(null, null, 'high').empty, true);
+});
+
+test('rain thins with quality, and Low drops fog banks, motes and lightning', () => {
+  const storm = recipe('thunderstorm');
+  const count = (p) => p.rain.reduce((n, l) => n + l.n, 0);
+  const hi = edgePlan(storm, null, 'high');
+  const med = edgePlan(storm, null, 'medium');
+  const lo = edgePlan(storm, null, 'low');
+  assert.equal(hi.rain.length, 3);
+  assert.equal(med.rain.length, 2);
+  assert.equal(lo.rain.length, 1);
+  assert.ok(Math.abs(count(med) / count(hi) - 0.5) < 0.02, 'medium keeps half the rain');
+  assert.ok(Math.abs(count(lo) / count(hi) - 0.25) < 0.02, 'low keeps a quarter');
+  assert.ok(hi.flash > 0, 'a thunderstorm flashes on High');
+  assert.equal(lo.flash, 0);
+  const fog = edgePlan(recipe('fog'), null, 'low');
+  assert.equal(fog.fog.length, 0);
+  assert.ok(fog.tint, 'fog on Low still tints the edge');
+  assert.ok(edgePlan(recipe('fog'), null, 'high').fog.length > 0);
+});
+
+test('Off motion keeps only the tint', () => {
+  const p = edgePlan(recipe('rain'), null, 'still');
+  assert.ok(p.tint);
+  assert.equal(p.rain.length + p.fog.length + p.motes.length, 0);
+  assert.equal(p.snow, null);
+  assert.equal(p.empty, false);
+});
+
+test('Chronicle\'s own kinds keep their look: snow falls, ink rain is dark, witchfire glows', () => {
+  assert.ok(edgePlan(recipe('blizzard'), null, 'high').snow?.n > 0);
+  assert.ok(edgePlan(recipe('hail'), null, 'medium').hail?.n > 0);
+  const witch = edgePlan(L.resolve({ id: 'x', like: 'clear', look: { effect: 'witchfire', strength: 0.8 } }), null, 'high');
+  assert.ok(witch.motes.some((m) => m.glow), 'witchfire motes glow');
+  const ink = edgePlan(L.resolve({ id: 'x', like: 'rain', look: { effect: 'rain-ink', strength: 0.8 } }), null, 'high');
+  if (ink.rain.length) assert.notDeepEqual(ink.rain[0].rgb, [214, 228, 242], 'ink rain keeps its own colour');
+});
+
+test('a sandstorm\'s banks are sand-coloured, and plain fog stays grey', () => {
+  const sand = edgePlan(recipe('sandstorm'), null, 'high');
+  assert.ok(sand.fog.length > 0);
+  const [r, g, b] = sand.fog[0].rgb;
+  assert.ok(r > b + 40 && g > b, `sand banks are warm: ${sand.fog[0].rgb}`);
+  assert.deepEqual(edgePlan(recipe('fog'), null, 'high').fog[0].rgb, [215, 220, 226]);
+});
+
+test('every built-in weather plans within range', () => {
+  for (const id of Object.keys(L.PHYS)) {
+    for (const q of ['high', 'medium', 'low', 'still']) {
+      const p = edgePlan(recipe(id), { wind: { direction_degrees: 90, speed_kph: 80 } }, q);
+      assert.ok(Math.abs(p.drift) <= 0.9, `${id} drift`);
+      const total = p.rain.reduce((n, l) => n + l.n, 0) + (p.snow?.n || 0) + (p.hail?.n || 0) + p.motes.reduce((n, m) => n + m.n, 0);
+      assert.ok(total <= 2500, `${id} ${q}: ${total} particles`);
+      if (p.tint) assert.ok(p.tint.a > 0 && p.tint.a <= 0.5, `${id} tint`);
+    }
+  }
+});
+
+test('wind blows away from where Chronicle says it comes from', () => {
+  assert.ok(windDrift({ wind: { direction_degrees: 270, speed_kph: 30 } }) > 0, 'a west wind drifts east');
+  assert.ok(windDrift({ wind: { direction_degrees: 90, speed_kph: 30 } }) < 0, 'an east wind drifts west');
+  assert.ok(Math.abs(windDrift({ wind: { direction_degrees: 270, speed_kph: 60 } })) > Math.abs(windDrift({ wind: { direction_degrees: 270, speed_kph: 5 } })));
+});
+
+test('lightning never flashes more than three times in a second', () => {
+  const ok = flashLimiter(3);
+  let n = 0;
+  for (let t = 0; t < 1000; t += 10) if (ok(t)) n++;
+  assert.equal(n, 3);
+  assert.equal(ok(1000), true, 'the next second may flash again');
+  for (let i = 0; i < 50; i++) {
+    const [a, b] = nextStrike(0, i / 49, i / 49);
+    assert.ok(a >= 4000, 'strikes at least four seconds apart');
+    assert.equal(b - a, 120);
+  }
+});
+
+test('players are sent only what the edge draws, never the zone, lock or notes', () => {
+  const r = playersReading({
+    preset_id: 'rain', preset_label: 'Rain', icon: 'cloud-rain', color: '#6b9bd2', zone_id: 'z', zone_name: 'Secret zone',
+    locked: true, description: 'The Director\'s note', place: 'Hidden Hollow', temperature_celsius: 4,
+    wind: { direction_degrees: 270, speed_kph: 25, direction: 'W' }, precipitation: { type: 'rain', intensity: 0.6 },
+  });
+  assert.deepEqual(Object.keys(r).sort(), ['color', 'icon', 'precipitation', 'preset_id', 'preset_label', 'wind']);
+  assert.deepEqual(r.wind, { direction_degrees: 270, speed_kph: 25 });
+  assert.equal(playersReading(null), null);
+});
+
+test('a roof hides the weather only on its own floor', () => {
+  const box = (x0, y0, x1, y1) => (p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  const roof = { levels: ['ground'], behaviors: [{ type: 'suppressWeather' }], contains: box(0, 0, 100, 100) };
+  const anyFloor = { levels: [], behaviors: [{ type: 'suppressWeather' }], contains: box(200, 200, 300, 300) };
+  const off = { levels: [], behaviors: [{ type: 'suppressWeather', disabled: true }], contains: () => true };
+  const teleport = { levels: [], behaviors: [{ type: 'teleportToken' }], contains: () => true };
+  const all = [roof, anyFloor, off, teleport];
+  assert.equal(coveredAt(all, { x: 50, y: 50 }, 'ground'), true);
+  assert.equal(coveredAt(all, { x: 50, y: 50 }, 'upper'), false, 'the roof region is the ground floor\'s');
+  assert.equal(coveredAt(all, { x: 250, y: 250 }, 'upper'), true, 'no levels counts on every floor');
+  assert.equal(coveredAt(all, { x: 500, y: 500 }, 'ground'), false);
+  assert.equal(coveredAt(all, null, 'ground'), false);
+  assert.equal(coveredAt(all, { x: 50, y: 50 }, null), false, 'an unknown floor never hides weather under a floor\'s roof');
+  assert.equal(coveredAt([{ levels: [], behaviors: [{ type: 'suppressWeather' }], contains: () => { throw new Error('x'); } }], { x: 1, y: 1 }, null), false);
+});
+
+/** A 2D context stand-in that records where shapes start. */
+function recorder(w, h) {
+  const points = [];
+  const g = {
+    canvas: { width: w, height: h }, setTransform() {}, clearRect() {}, beginPath() {}, stroke() {}, fill() {}, fillRect() {},
+    moveTo(x, y) { points.push([x, y]); }, lineTo() {}, arc() {}, drawImage() {},
+    set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set lineCap(_v) {}, set globalAlpha(_v) {}, set globalCompositeOperation(_v) {},
+  };
+  return { g, points };
+}
+
+test('a frame never starts a drop in the clear middle of the view', () => {
+  globalThis.OffscreenCanvas ??= class { constructor() {} getContext() { return { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }; } };
+  const W = 1600;
+  const H = 900;
+  for (const id of ['monsoon', 'blizzard', 'hail', 'thunderstorm']) {
+    const { g, points } = recorder(W, H);
+    const P = preparePlan(edgePlan(recipe(id), null, 'high'), W, H);
+    for (const t of [0, 0.7, 3.1, 11]) drawEdge(g, P, t, W, H, 1, 0);
+    assert.ok(points.length > 50, `${id} draws`);
+    const inside = points.filter(([x, y]) => edgeDistance(x, y, W, H) < CLEAR_INNER - 0.05);
+    assert.equal(inside.length, 0, `${id}: ${inside.length} drops in the middle`);
+  }
+});
+
+test('drops are never started over a token near the edge', () => {
+  const W = 1600;
+  const H = 900;
+  const holes = [[60, 60, 50], [1540, 840, 50]];
+  const { g, points } = recorder(W, H);
+  const P = preparePlan(edgePlan(recipe('monsoon'), null, 'high'), W, H);
+  for (const t of [0, 1.3, 4.4]) drawEdge(g, P, t, W, H, 1, 0, holes);
+  const over = points.filter(([x, y]) => holes.some(([hx, hy, r]) => (x - hx) ** 2 + (y - hy) ** 2 < r * r));
+  assert.equal(over.length, 0);
+});
+
+test('Low draws a quarter of the pixels at a third of High\'s frame rate', () => {
+  assert.equal(QUALITY.low.scale ** 2, 0.25);
+  assert.ok(QUALITY.low.fps * 3 <= QUALITY.high.fps);
+});
