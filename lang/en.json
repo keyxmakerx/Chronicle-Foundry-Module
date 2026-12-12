@@ -175,6 +175,13 @@
       },
       "Offline": "Chronicle couldn't be reached, so this shows only what the actor holds."
     },
+    "UploadBlocked": {
+      "Title": "Pictures are changed in Chronicle",
+      "Hero": "Your GM has turned off uploading files here. To change your hero's picture or token, open your hero's page in Chronicle and change it there; Foundry picks it up on the next sync.",
+      "NoHero": "Your GM has turned off uploading files here. To change a hero's picture or token, change it on the hero's page in Chronicle; Foundry picks it up on the next sync.",
+      "Open": "Open my hero in Chronicle",
+      "Close": "Close"
+    },
     "HeroSheet": {
       "Tests": {
         "Title": "{name} test",

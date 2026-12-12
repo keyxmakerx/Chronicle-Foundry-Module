@@ -142,7 +142,9 @@ export function pickerRows({
  */
 export function portraitRows(state) {
   const rows = [];
-  if (!state.isPlay && state.editable) {
+  // A player the GM barred from browsing files would only meet Foundry's
+  // refusal in the file picker; they change pictures in Chronicle instead.
+  if (!state.isPlay && state.editable && (state.isGM || state.canBrowse !== false)) {
     rows.push({ action: 'editImage', label: 'CHRONICLE.HeroSheet.Portrait.Choose', note: 'CHRONICLE.HeroSheet.Portrait.ChooseNote' });
   }
   rows.push({

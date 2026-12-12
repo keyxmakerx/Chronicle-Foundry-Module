@@ -47,6 +47,7 @@ import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-w
 import { watchMentionLinks } from './mention-links.mjs';
 import { applyChronicleSheetSetting, registerChronicleSheet } from './chronicle-sheet.mjs';
 import { registerHeroLooks } from './hero-looks.mjs';
+import { registerUploadGuard } from './upload-guard.mjs';
 import { registerNpcLooks } from './npc-looks.mjs';
 import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerNegotiationArguments } from './negotiation-argument.mjs';
@@ -697,6 +698,7 @@ Hooks.on('renderSidebar', () => {
  * Access via `game.modules.get('chronicle-sync').api`.
  */
 Hooks.once('ready', () => {
+  registerUploadGuard();
   const module = game.modules.get('chronicle-sync');
   if (module) {
     module.api = {
