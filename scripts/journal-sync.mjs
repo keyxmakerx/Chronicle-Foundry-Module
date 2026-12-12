@@ -47,6 +47,8 @@ import { sweepPlan } from './_picture-sweep.mjs';
 import { PictureStore, watchGMPictures } from './picture-store.mjs';
 import { mediaId } from './_creature-pictures.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, mayEditPage } from './_change-author.mjs';
+import { memberKey } from './_member-mapping.mjs';
+import { keptOnPush, membersAtLeast, roleRank, scribeGrant } from './_role-grants.mjs';
 import { ASK, askModel, sameName } from './_player-asks.mjs';
 import { getPlayerAsks, playerName } from './player-asks.mjs';
 import { linkFence, findLinked } from './_link-fence.mjs';
@@ -2065,7 +2067,8 @@ export class JournalSync {
         this._api.get(`/entities/${entityId}`),
         this._api.get(`/entities/${entityId}/permissions`),
       ]);
-      const own = mayEditPage(perms, memberOf(getUserMappings(), userId)) && sameName(page?.name, journal.name);
+      const member = memberOf(getUserMappings(), userId);
+      const own = mayEditPage(perms, member, this._memberRank(member)) && sameName(page?.name, journal.name);
       if (own) {
         await this._api.delete(`/entities/${entityId}`);
         this._syncManager?.recordUserOutcome?.(userId);
@@ -2169,8 +2172,9 @@ export class JournalSync {
    * Mapping: visibility "default" → `defaultLevelForVisibility(is_private)`,
    * honoring the operator's `dmOnlyHidden` + `defaultOwnership` settings.
    * Visibility "custom" → explicit Chronicle grants take precedence; role
-   * "1" (Player) sets the `default` level, and per-user grants map to
-   * specific Foundry users via the user-mapping table when known.
+   * "1" (Player) sets the `default` level, role "2" (Scribe) goes on each
+   * matched Scribe or Co-DM, and per-user grants map to specific Foundry
+   * users via the user-mapping table when known.
    *
    * Security: the custom-visibility error path fails closed to NONE — a
    * transient permissions-API error must never widen a GM-restricted
@@ -2232,6 +2236,8 @@ export class JournalSync {
 
     const ownership = { default: L.NONE };
     const droppedUsers = [];
+    // Raise only: a page can carry a user grant and a Scribe grant for the same person.
+    const raise = (fid, level) => { if (!(ownership[fid] >= level)) ownership[fid] = level; };
 
     for (const grant of permsData.permissions) {
       if (grant.subject_type === 'role') {
@@ -2240,8 +2246,6 @@ export class JournalSync {
           ownership.default =
             grant.permission === 'edit' ? L.OWNER : L.OBSERVER;
         }
-        // Role "2" = Scribe. Foundry has no "scribe" concept; covered by
-        // the default level.
       } else if (grant.subject_type === 'public') {
         // A `public` grant means everyone can see it → raise the default to
         // at least OBSERVER (edit → OWNER). Only ever widens toward the
@@ -2256,11 +2260,23 @@ export class JournalSync {
           String(grant.subject_id)
         );
         if (foundryUserId) {
-          ownership[foundryUserId] =
-            grant.permission === 'edit' ? L.OWNER : L.OBSERVER;
+          raise(foundryUserId, grant.permission === 'edit' ? L.OWNER : L.OBSERVER);
         } else {
           droppedUsers.push(String(grant.subject_id));
         }
+      }
+    }
+
+    // A Scribe grant (role "2") covers Scribes and Co-DMs, never Players, so
+    // it goes on each matched member at that role. Members not yet read means
+    // nobody gets it: under-share, never a guess.
+    const scribe = scribeGrant(permsData.permissions);
+    if (scribe) {
+      const level = scribe === 'edit' ? L.OWNER : L.OBSERVER;
+      const members = this._syncManager?.getMembers?.() ?? [];
+      for (const cid of membersAtLeast(members, memberKey)) {
+        const fid = this._syncManager?.getFoundryUserId?.(cid);
+        if (fid) raise(fid, level);
       }
     }
 
@@ -2305,13 +2321,20 @@ export class JournalSync {
    *
    * @param {(foundryUserId: string) => (string|null)} reverseMap - Foundry→Chronicle user id.
    * @param {(foundryUserId: string) => boolean} [isGM] - Whether that Foundry user is a GM.
-   * @returns {{permissions: Array<object>, unmapped: string[], hasUserGrants: boolean}}
+   * @param {object} [opts]
+   * @param {Array<object>} [opts.kept] - Chronicle's grants Foundry cannot hold
+   *   (`keptOnPush`): sent back unchanged, since the save replaces every grant.
+   * @param {Set<string>} [opts.scribes] - Chronicle ids of Scribes and above. A
+   *   Scribe's Foundry level that a kept Scribe grant already explains is that
+   *   grant, not a share of their own, so it sends no user grant.
+   * @returns {{permissions: Array<object>, unmapped: string[], hasUserGrants: boolean, custom: boolean}}
    */
-  _buildPermissionGrants(ownership, isPrivate, reverseMap, isGM = () => false) {
+  _buildPermissionGrants(ownership, isPrivate, reverseMap, isGM = () => false, { kept = [], scribes = new Set() } = {}) {
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
     const permissions = [];
     const unmapped = [];
     let hasUserGrants = false;
+    const scribeLevel = { edit: L.OWNER, view: L.OBSERVER }[scribeGrant(kept)] ?? L.NONE;
 
     if (!isPrivate) {
       // Broad case: the entity is player-visible → grant the Player role view.
@@ -2328,6 +2351,7 @@ export class JournalSync {
         unmapped.push(key);
         continue;
       }
+      if (scribes.has(String(chronicleId)) && level <= scribeLevel) continue;
       permissions.push({
         subject_type: 'user',
         subject_id: chronicleId,
@@ -2336,7 +2360,11 @@ export class JournalSync {
       hasUserGrants = true;
     }
 
-    return { permissions, unmapped, hasUserGrants };
+    for (const g of kept) {
+      permissions.push({ subject_type: g.subject_type, subject_id: String(g.subject_id), permission: g.permission });
+    }
+
+    return { permissions, unmapped, hasUserGrants, custom: hasUserGrants || kept.length > 0 };
   }
 
   /**
@@ -2344,8 +2372,10 @@ export class JournalSync {
    *
    * The default level drives `is_private` plus the broad Player-role grant.
    * Each per-user Foundry ownership entry reverse-maps to a Chronicle user
-   * grant (`subject_type:'user'`); `visibility:'custom'` is sent only when
-   * real user grants exist, else `'default'`. Foundry users that can't be
+   * grant (`subject_type:'user'`). Chronicle's Scribe-role and group grants,
+   * which Foundry cannot hold, are read first and sent back as they were.
+   * `visibility:'custom'` is sent only when user grants or those kept grants
+   * exist, else `'default'`. Foundry users that can't be
    * reverse-mapped are skipped and surfaced (notification + dashboard
    * warning), never silently dropped.
    *
@@ -2366,11 +2396,31 @@ export class JournalSync {
    */
   async _pushPermissions(entityId, ownership, isPrivate, label, journal) {
     if (!this._followsVisibility()) return;
-    const { permissions, unmapped, hasUserGrants } = this._buildPermissionGrants(
+    // The save replaces every grant, so read the ones Foundry cannot hold
+    // first. Unreadable means the push waits: sending without them would
+    // take a Scribe's access away in Chronicle.
+    let kept;
+    try {
+      const current = await this._api.get(`/entities/${entityId}/permissions`);
+      kept = current?.visibility === 'custom' && Array.isArray(current.permissions)
+        ? current.permissions.filter(keptOnPush) : [];
+    } catch (err) {
+      console.warn('Chronicle: could not read a page\'s sharing before sending Foundry\'s', err);
+      this._syncManager?.logActivity?.(
+        'error',
+        `Sharing${label ? ` for "${label}"` : ''} not sent: Chronicle's current sharing could not be read, and sending without it would drop Scribe or group access.`
+      );
+      ui.notifications?.warn?.(
+        `Chronicle: Failed to send permissions${label ? ` for "${noticeText(label)}"` : ''}. See the sync dashboard for details.`
+      );
+      return;
+    }
+    const { permissions, unmapped, custom } = this._buildPermissionGrants(
       ownership,
       isPrivate,
       (fid) => this._syncManager?.getChronicleUserId?.(fid) ?? null,
-      (fid) => game.users?.get?.(fid)?.isGM === true
+      (fid) => game.users?.get?.(fid)?.isGM === true,
+      { kept, scribes: membersAtLeast(this._syncManager?.getMembers?.() ?? [], memberKey) }
     );
 
     // Surface dropped per-user grants — a player whose access didn't propagate
@@ -2392,8 +2442,8 @@ export class JournalSync {
 
     try {
       // Only push when there is something meaningful to say.
-      if (hasUserGrants || permissions.length > 0) {
-        const body = { visibility: hasUserGrants ? 'custom' : 'default', is_private: isPrivate, permissions };
+      if (custom || permissions.length > 0) {
+        const body = { visibility: custom ? 'custom' : 'default', is_private: isPrivate, permissions };
         const key = JSON.stringify(body);
         if (journal && journal.getFlag(FLAG_SCOPE, 'pushedPermissions') === key) return;
         await this._api.put(`/entities/${entityId}/permissions`, body);
@@ -2506,6 +2556,19 @@ export class JournalSync {
   }
 
   /**
+   * A matched member's Chronicle role (1 player, 2 scribe, 3 owner), or 1 when
+   * the member list doesn't name them: never more than Chronicle said.
+   * @param {string|null} memberId
+   * @returns {number}
+   * @private
+   */
+  _memberRank(memberId) {
+    if (!memberId) return 1;
+    const m = (this._syncManager?.getMembers?.() ?? []).find((x) => memberKey(x) === String(memberId));
+    return Math.max(1, roleRank(m?.role));
+  }
+
+  /**
    * Whether Chronicle lets every player whose edit is waiting edit this
    * page. A player can rewrite their journal's link, so the link alone never
    * sends a player's edit under the GM's key. When it does not, the edit
@@ -2519,7 +2582,10 @@ export class JournalSync {
   async _playersMayEdit(journal, entityId, players) {
     const perms = await this._api.get(`/entities/${entityId}/permissions`);
     const mappings = getUserMappings();
-    const allowed = [...players].every((id) => mayEditPage(perms, memberOf(mappings, id)));
+    const allowed = [...players].every((id) => {
+      const member = memberOf(mappings, id);
+      return mayEditPage(perms, member, this._memberRank(member));
+    });
     if (!allowed && !this._warnedPlayerText.has(journal.id)) {
       this._warnedPlayerText.add(journal.id);
       ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Secrets.PlayerEditNotAllowed', { name: noticeText(journal.name) }));
