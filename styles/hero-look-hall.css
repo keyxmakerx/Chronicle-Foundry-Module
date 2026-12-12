@@ -974,3 +974,9 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] .cs-menu.
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] :is(.cs-hall-art .cs-portrait, .cs-hall-stam input, .cs-hall-sweep, .cs-hall-pl, .cs-hall-lvlup) { animation: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] .cs-hall-pl::after { animation: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] :is(.cs-hall-pl, .cs-hall-art .cs-portrait-btn .cs-portrait):hover { transform: none; }
+
+/* Quick minus and plus: Cinzel signs in the hall's gold, a square gold hairline on their own hover. */
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-step { font: 600 18px/1 var(--cs-hall-display); color: var(--cs-hall-gold-soft); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-step:hover { border-color: var(--cs-hall-gold); background: var(--cs-hero-bg); color: var(--cs-hall-gold); box-shadow: inset 0 0 0 2px var(--cs-hero-bg), inset 0 0 0 3px var(--cs-hall-gold-soft); }
+.chronicle-hero-sheet[data-cs-look="hall"] > .cs-step-note { border-color: var(--cs-hall-gold-soft); background: var(--cs-hero-bg); font-family: var(--cs-hero-face); }
+.chronicle-hero-sheet[data-cs-look="hall"] > .cs-step-note button { font-family: var(--cs-hall-display); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }

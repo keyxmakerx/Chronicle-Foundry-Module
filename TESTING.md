@@ -436,6 +436,10 @@ Needs Draw Steel 1.1.0 or later; on an older Draw Steel the sheet is not offered
 - [ ] Click a characteristic box -> Draw Steel's roll dialog for it
 - [ ] Type a new Stamina, temporary Stamina, recoveries, heroic resource or surges value -> it saves; the bar turns amber at or under the winded figure and red at 0 or less
 - [ ] Hero token, recovery heart and surge bolt buttons do what they do on Draw Steel's sheet
+- [ ] Rest the pointer on Stamina, Recoveries, the heroic resource or Surges -> a − and a + appear either side of the number (after the "/ 8" where the look prints one), with no box until the pointer is on one; press + three times quickly -> the number moves at once, and about half a second after the last press one line shows at the foot of the window, e.g. "Piety 0 → 3" with Undo. Undo -> the number goes back and the line says "Piety put back to 0." Check it in each look: each sign and line wears that look's style (gold square in the hall, slanted plates on steel, frosted lenses on glass, gold coins on the gilded card, thin signs in a faint orbit on the night sky)
+- [ ] After a run of presses, open the hero's page in Chronicle -> the number matches, and the page's History lists one change for the run (not one per press), as a change from Foundry
+- [ ] Recoveries stop at 0 and their maximum, Stamina at its maximum and at minus half of it (dead), Surges at 0; the heroic resource can go below 0
+- [ ] Clicking a number's own label words (e.g. the heroic resource's name) changes nothing. An Observer, a Limited viewer, Edit mode, the folded card and a field an active effect locks get no − and +. NPC and monster sheets get none
 - [ ] An active effect that sets one of those values greys its field out, as on Draw Steel's sheet
 - [ ] Take Respite, and Level up when it shows, work
 - [ ] Abilities: use one, its three-dot menu, right click, unfold its description, drag to reorder; Features, Equipment, Projects, Effects and Biography tabs work as on Draw Steel's sheet; drop a treasure on Projects -> it becomes a project
