@@ -229,7 +229,7 @@ test('the shipped list reads cleanly and every file it names exists', () => {
   for (const f of buildRegistrations(r.sets, '').files) assert.ok(existsSync(resolve(ROOT, f)), f);
 });
 
-test('the 24 rune sets are known; anything else is flagged but still loads', () => {
+test('the 29 rune sets are known; anything else is flagged but still loads', () => {
   assert.equal(RUNE_SET_IDS.length, 29);
   const known = readManifest({ version: 1, sets: RUNE_SET_IDS.map((id) => ({ id })) });
   assert.deepEqual(known.problems, []);

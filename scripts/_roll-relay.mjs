@@ -114,7 +114,7 @@ export function powerTierOf(payload) {
   const m = POWER_LABEL.exec(String(payload?.label ?? '').trim());
   const total = Number(payload?.total);
   if (!m || dice.length !== 2 || !dice.every((d) => d?.sides === 10) || !Number.isFinite(total)) return null;
-  if (dice[0].value + dice[1].value >= 19) return 3;
+  if (Number(dice[0].value) + Number(dice[1].value) >= 19) return 3;
   let tier = total <= 11 ? 1 : total <= 16 ? 2 : 3;
   if (m[2]) tier += m[3] === 'edge' ? 1 : -1;
   return Math.max(1, Math.min(3, tier));
