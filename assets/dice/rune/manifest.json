@@ -1347,6 +1347,192 @@
           "edge": "#1e1208"
         }
       ]
+    },
+    {
+      "id": "dichroic",
+      "name": "Dichroic glass",
+      "material": "iridescent",
+      "colours": [
+        {
+          "id": "teal",
+          "name": "Teal and violet",
+          "foreground": "#ffffff",
+          "background": [
+            "#14d6c4",
+            "#8a3cff"
+          ],
+          "outline": "#000000",
+          "edge": "#5a8cf0"
+        },
+        {
+          "id": "sunset",
+          "name": "Gold and blue",
+          "foreground": "#ffffff",
+          "background": [
+            "#ffb21e",
+            "#1f5cff"
+          ],
+          "outline": "#000000",
+          "edge": "#c08a3a"
+        },
+        {
+          "id": "rose",
+          "name": "Rose and green",
+          "foreground": "#ffffff",
+          "background": [
+            "#ff3f8e",
+            "#2fe06a"
+          ],
+          "outline": "#000000",
+          "edge": "#c05a8a"
+        }
+      ]
+    },
+    {
+      "id": "machined",
+      "name": "Machined metal",
+      "material": "metal",
+      "colours": [
+        {
+          "id": "steel",
+          "name": "Steel and black enamel",
+          "foreground": "#12151c",
+          "background": "#a6acb4",
+          "outline": "#ffffff",
+          "edge": "#5e646d"
+        },
+        {
+          "id": "gold",
+          "name": "Gold and oxblood enamel",
+          "foreground": "#4a0a10",
+          "background": "#c9993c",
+          "outline": "#ffffff",
+          "edge": "#7a5414"
+        },
+        {
+          "id": "gunmetal",
+          "name": "Gunmetal and copper",
+          "foreground": "#f2e8d2",
+          "background": "#54585f",
+          "outline": "#000000",
+          "edge": "#b8703c"
+        }
+      ]
+    },
+    {
+      "id": "opal",
+      "name": "Opal",
+      "material": "pristine",
+      "texture": "glitter",
+      "colours": [
+        {
+          "id": "white",
+          "name": "White opal",
+          "foreground": "#16234f",
+          "background": [
+            "#f4f5f7",
+            "#c7cfdb",
+            "#d9ecf7"
+          ],
+          "outline": "#ffffff",
+          "edge": "#9aa6b8"
+        },
+        {
+          "id": "black",
+          "name": "Black opal",
+          "foreground": "#eef2f8",
+          "background": [
+            "#2a2e3c",
+            "#07080d",
+            "#1a3550"
+          ],
+          "outline": "#000000",
+          "edge": "#3a6c8c"
+        },
+        {
+          "id": "fire",
+          "name": "Fire opal",
+          "foreground": "#2a0a02",
+          "background": [
+            "#ffa24a",
+            "#e0601c"
+          ],
+          "outline": "#ffffff",
+          "edge": "#b8380a"
+        }
+      ]
+    },
+    {
+      "id": "liquidcore",
+      "name": "Liquid core",
+      "material": "glass",
+      "texture": "water",
+      "colours": [
+        {
+          "id": "crimson",
+          "name": "Crimson and gold",
+          "foreground": "#ffffff",
+          "background": [
+            "#b0081e",
+            "#ffc04a"
+          ],
+          "outline": "#000000",
+          "edge": "#e8eef6"
+        },
+        {
+          "id": "abyss",
+          "name": "Abyss teal",
+          "foreground": "#ffffff",
+          "background": [
+            "#03394a",
+            "#3ff0e0"
+          ],
+          "outline": "#000000",
+          "edge": "#e6f2f2"
+        },
+        {
+          "id": "violet",
+          "name": "Violet smoke",
+          "foreground": "#ffffff",
+          "background": [
+            "#3a1580",
+            "#e6dcff"
+          ],
+          "outline": "#000000",
+          "edge": "#eeeaf8"
+        }
+      ]
+    },
+    {
+      "id": "rutile",
+      "name": "Rutilated quartz",
+      "material": "glass",
+      "colours": [
+        {
+          "id": "smoky",
+          "name": "Smoky quartz and gold",
+          "foreground": "#fff2d6",
+          "background": "#7a6650",
+          "outline": "#000000",
+          "edge": "#3a2c20"
+        },
+        {
+          "id": "clear",
+          "name": "Clear quartz and gold",
+          "foreground": "#f4c65a",
+          "background": "#dfe7f0",
+          "outline": "#000000",
+          "edge": "#9aa8b8"
+        },
+        {
+          "id": "frost",
+          "name": "Frost feather",
+          "foreground": "#a8d8ff",
+          "background": "#e8f3ff",
+          "outline": "#000000",
+          "edge": "#8fb0cc"
+        }
+      ]
     }
   ]
 }

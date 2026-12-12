@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
-  SeenRolls, buildChatData, buildRollData, characterIdOf, flavorFor, hasRollMessage, heroSpeaker,
+  SeenRolls, buildChatData, buildRollData, characterIdOf, flavorFor, powerTierOf, hasRollMessage, heroSpeaker,
   isRouteMissing, judgeIncoming, modeOf, postBodies,
 } from '../scripts/_roll-relay.mjs';
 
@@ -218,4 +218,19 @@ test('wiring: roll. is allowed, the relay is registered, and gated to the active
   assert.match(src, /options\?\.chronicleSync\) return/);
   assert.match(src, /_routeMissing/);
   assert.ok(JSON.parse(read('lang/en.json')).CHRONICLE.Rolls.FallbackName);
+});
+
+test("a Draw Steel power roll's tier is named in the chat line", () => {
+  const roll = (label, a, b, total) => ({ label, total, dice: [{ sides: 10, value: a }, { sides: 10, value: b }] });
+  assert.equal(powerTierOf(roll('Might, edge', 8, 4, 16)), 2);
+  assert.equal(powerTierOf(roll('Power roll', 3, 4, 9)), 1);
+  assert.equal(powerTierOf(roll('Agility', 9, 8, 17)), 3);
+  assert.equal(powerTierOf(roll('Reason, double edge', 5, 5, 12)), 3);
+  assert.equal(powerTierOf(roll('Presence, double bane', 4, 4, 9)), 1);
+  assert.equal(powerTierOf(roll('Intuition, double bane', 10, 9, 18)), 3, 'a natural 19 is always tier 3');
+  assert.equal(powerTierOf(roll('Fireball', 8, 4, 16)), null, 'other labels are not power rolls');
+  assert.equal(powerTierOf({ label: 'Might', total: 16, dice: [{ sides: 20, value: 16 }] }), null);
+  assert.equal(flavorFor(roll('Might, edge', 8, 4, 16), { powerRolls: true }), 'Might, edge (Tier 2)');
+  assert.equal(flavorFor(roll('Might, edge', 8, 4, 16)), 'Might, edge', 'only in a Draw Steel world');
+  assert.equal(flavorFor({ ...roll('Might', 8, 4, 16), outcome: 'Done' }, { powerRolls: true }), 'Might (Done)', "Chronicle's own outcome wins");
 });

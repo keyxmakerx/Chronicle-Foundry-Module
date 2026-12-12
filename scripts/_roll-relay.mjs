@@ -97,14 +97,38 @@ export function buildRollData(payload, { appearance = null } = {}) {
   return { class: 'Roll', options: {}, formula, terms, total: payload.total, evaluated: true };
 }
 
+/** The labels Chronicle gives a Draw Steel power roll: a characteristic or the plain roll, then any edge or bane. */
+const POWER_LABEL = /^(Power roll|Might|Agility|Reason|Intuition|Presence)(?:, (double )?(edge|bane))?$/;
+
+/**
+ * The tier of a Draw Steel power roll Chronicle made, or null when the roll
+ * isn't one. Chronicle's chat line otherwise names the roll with no result.
+ * The rules are Chronicle's own reading (power_roll.js): 11 or less is tier 1,
+ * 12 to 16 tier 2, 17 or more tier 3; a single edge or bane is already in the
+ * total, a double one moves the tier; a natural 19 or 20 is always tier 3.
+ * @param {object} payload
+ * @returns {1|2|3|null}
+ */
+export function powerTierOf(payload) {
+  const dice = Array.isArray(payload?.dice) ? payload.dice : [];
+  const m = POWER_LABEL.exec(String(payload?.label ?? '').trim());
+  const total = Number(payload?.total);
+  if (!m || dice.length !== 2 || !dice.every((d) => d?.sides === 10) || !Number.isFinite(total)) return null;
+  if (Number(dice[0].value) + Number(dice[1].value) >= 19) return 3;
+  let tier = total <= 11 ? 1 : total <= 16 ? 2 : 3;
+  if (m[2]) tier += m[3] === 'edge' ? 1 : -1;
+  return Math.max(1, Math.min(3, tier));
+}
+
 /**
  * The chat line's flavour: label, then the outcome in brackets. Foundry
  * renders a message's flavour as HTML on every client, and a label is text
  * any Chronicle player typed, so both parts are escaped to stay literal.
  */
-export function flavorFor(payload) {
+export function flavorFor(payload, { powerRolls = false } = {}) {
   const label = escapeHtml(String(payload.label ?? '').trim().slice(0, MAX_LABEL));
-  const outcome = escapeHtml(String(payload.outcome ?? '').trim().slice(0, MAX_LABEL));
+  const tier = powerRolls ? powerTierOf(payload) : null;
+  const outcome = escapeHtml(String(payload.outcome ?? '').trim().slice(0, MAX_LABEL) || (tier ? `Tier ${tier}` : ''));
   if (label && outcome) return `${label} (${outcome})`;
   return label || outcome;
 }
@@ -147,13 +171,14 @@ export function heroSpeaker(speaker, actor) {
  * @param {object|null} [ctx.speaker] - The hero's actor as speaker (heroSpeaker);
  *   without it the roller's name speaks.
  * @param {object|null} [ctx.appearance] - The dice look (see buildRollData).
+ * @param {boolean} [ctx.powerRolls] - The world plays Draw Steel, so a power roll's tier is named.
  */
-export function buildChatData(payload, { gmIds = [], rollerFoundryId = null, fallbackAlias = '', authorId = null, speaker = null, appearance = null } = {}) {
+export function buildChatData(payload, { gmIds = [], rollerFoundryId = null, fallbackAlias = '', authorId = null, speaker = null, appearance = null, powerRolls = false } = {}) {
   const rolls = [buildRollData(payload, { appearance })];
   const data = {
     content: String(payload.total),
     speaker: speaker ?? { alias: String(payload.rollerName || fallbackAlias).slice(0, MAX_NAME) },
-    flavor: flavorFor(payload),
+    flavor: flavorFor(payload, { powerRolls }),
     rolls,
     flags: { [FLAG_SCOPE]: { [ROLL_FLAG]: { id: payload.id, origin: 'chronicle' } } },
   };
