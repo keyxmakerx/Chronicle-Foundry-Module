@@ -156,6 +156,8 @@ async function load() {
     console.debug('Chronicle: the card hand could not read the decks', err?.message);
   }
   if (mine !== seq) return;
+  // A move that started while this read was out is not redrawn under.
+  if (busy) { pendingLoad = true; return; }
   view = next && (next.fan.length || next.piles.length) ? next : null;
   render();
 }
@@ -165,12 +167,17 @@ function soon() {
   timer = setTimeout(load, REFETCH_DELAY_MS);
 }
 
+/** A move that never settles lets the hand go after this long. */
+const HOLD_MAX_MS = 8000;
+
 /** Run a move with reads held back until it ends. */
 async function holding(fn) {
   busy++;
+  let cap;
   try {
-    return await fn();
+    return await Promise.race([fn(), new Promise((r) => { cap = setTimeout(r, HOLD_MAX_MS); })]);
   } finally {
+    clearTimeout(cap);
     busy--;
     if (!busy && pendingLoad) { pendingLoad = false; soon(); }
   }
@@ -294,7 +301,7 @@ function travelIn(ids) {
     const card = slot?.querySelector('[data-dk-card]');
     if (!card) continue;
     if (!fromBox || currentMotion() !== 'full') {
-      holding(() => globalThis.DeckCards.move(card, 'draw', {}));
+      holding(() => globalThis.DeckCards.move(card, 'draw', {})).catch(() => {});
       continue;
     }
     // The card starts on the pile (a translate under its own transform) and
@@ -303,7 +310,7 @@ function travelIn(ids) {
     const dx = Math.round((to.left - fromBox.left) / SCALE);
     const dy = Math.round((to.top - fromBox.top) / SCALE);
     card.style.translate = `${-dx}px ${-dy}px`;
-    holding(() => globalThis.DeckCards.move(card, 'draw', { dx, dy, done: (el) => { el.style.translate = ''; } }));
+    holding(() => globalThis.DeckCards.move(card, 'draw', { dx, dy, done: (el) => { el.style.translate = ''; } })).catch(() => {});
   }
 }
 
@@ -404,14 +411,16 @@ async function leave(card, toPile) {
   const b = pile?.getBoundingClientRect();
   const dx = b ? Math.round((b.left - a.left) / SCALE) : 0;
   const dy = b ? Math.round((b.top - a.top) / SCALE) : -140;
-  await globalThis.DeckCards.move(el, 'play', { dx, dy });
+  // The card stays gone until the read after the move redraws the fan.
+  await globalThis.DeckCards.move(el, 'play', { dx, dy, done: (e) => { e.style.visibility = 'hidden'; } });
 }
 
 async function playerMove(card, verb) {
   await holding(async () => {
     const ok = await ask({ op: 'move', verb, deckId: card.deckId, copyId: card.copy.id });
     if (!ok) return;
-    if (verb === 'play' || verb === 'discard') await leave(card, verb === 'discard');
+    // An ask-first card stays in the hand, waiting for the Director.
+    if ((verb === 'play' && !card.copy.askFirst) || verb === 'discard') await leave(card, verb === 'discard');
   });
   load();
 }
@@ -462,10 +471,11 @@ function openCard(card) {
 
 async function drawFrom(pile, heroId) {
   drawnFrom = pile.deckId;
-  await holding(() => ask(
+  const ok = await holding(() => ask(
     { op: 'draw', deckId: pile.deckId, heroId },
     { path: `/decks/${pile.deckId}/draw`, body: { count: 1 } },
   ));
+  if (!ok) drawnFrom = null;
   load();
 }
 
@@ -560,13 +570,19 @@ export function registerCardHand(apiGetter) {
   // The spot and fold are this client's own: redraw from what is held. Only
   // switching the hand on (or off) reads Chronicle.
   Hooks.on(CARD_HAND_HOOK, () => {
-    if (getSetting('cardHand') && view) render();
+    if (busy) pendingLoad = true;
+    else if (getSetting('cardHand') && view) render();
     else load();
   });
   Hooks.on(DECKS_CHANGED_HOOK, () => { if (getSetting('cardHand')) soon(); });
   // A GM coming changes what a player can read; the GM's key is not ready at ready.
   Hooks.on('userConnected', (user) => { if (user?.isGM && getSetting('cardHand')) soon(); });
   window.addEventListener('resize', () => { if (wid) applyPlace(); });
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && opened) closeOpen(); });
+  // Escape closes an opened card before Foundry's own Escape sees it.
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || !opened) return;
+    ev.preventDefault(); ev.stopPropagation();
+    closeOpen();
+  }, { capture: true });
   load();
 }
