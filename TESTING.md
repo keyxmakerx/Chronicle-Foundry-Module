@@ -872,6 +872,9 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 
 Needs a Draw Steel world with two player logins (one hero each), a scene with both heroes and two monsters, and one monster hidden.
 
+- [ ] With the module just updated, the Combat tab is still the Draw Steel system's own tracker and no turn ribbon shows (the setting starts off)
+- [ ] Configure Settings -> Chronicle Sync -> **Use Chronicle's Combat tab** on, reload -> Chronicle's Combat tab replaces it
+
 - [ ] GM, Combat tab with no fight: **Sudden fight** and the planned fights list show; a player sees "No fight right now." **Sudden fight** -> a fight with every shown token, the hidden monster left out
 - [ ] Before round 1: **Roll for first** posts a d10 everyone sees and ticks "Who goes first"; **Begin** stays greyed until a side is chosen
 - [ ] Heroes first: a player presses **Go** on their hero -> it is Acting, its heroic resource rose by the turn gain once (not twice); the other player has no Go while it acts. **End turn** -> the pick moves to the Director
@@ -883,7 +886,7 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] `?` then click a Recoveries number, a condition, and an ability on the sheet -> a card only you see; **Show the table** posts it to everyone; an item with a secret block shows no secret to players
 - [ ] A hero's turn start plays the class flourish at the token; Motion Calm plays a ring, Off nothing
 - [ ] Practice: tick **Practice fight**, Begin, take damage, spend a Recovery, gain a condition and change Malice -> **End practice** puts Stamina, Recoveries, resource, surges, Victories, conditions, Malice and hero tokens back, with no Victories dialog
-- [ ] World setting **Chronicle runs the Combat tab** off (reload) -> the system's own tracker is back
+- [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
 
 ## Character claims
 

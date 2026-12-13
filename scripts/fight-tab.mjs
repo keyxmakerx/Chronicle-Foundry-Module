@@ -14,7 +14,9 @@
  * the fight (who went first, the agreed order, raised hands) is a flag on the
  * Combat, which players can read. A practice fight's snapshot is Director
  * knowledge (monsters' Stamina, Malice), so it stays in the GM's own client
- * setting. The world setting `fightTab` hands the tab back to the system.
+ * setting. The world setting `fightTab` (off by default) decides whether the
+ * tab is taken over at all; while it is off the system's tracker is never
+ * replaced, and the ribbon and flourishes stay away too.
  */
 
 import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
@@ -672,13 +674,16 @@ export function registerFightTab(getApi) {
     scope: 'world',
     config: true,
     type: Boolean,
-    default: true,
+    // Off until the takeover has been walked in a real world; while off,
+    // Foundry's tracker is left exactly as the system made it.
+    default: false,
     requiresReload: true,
   });
   // Practice snapshots, by combat id, kept only in the Director's browser.
   game.settings.register(MODULE_ID, SNAP_SETTING, {
     scope: 'client', config: false, type: Object, default: {},
   });
+  if (!fightTabOn()) return;
   const Base = CONFIG.ui.combat;
   if (!Base) return;
   class ChronicleFightTab extends Base {

@@ -11,6 +11,7 @@
 
 import { FLAG_SCOPE } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
+import { fightTabOn } from './fight-tab.mjs';
 
 export const FLOURISHES = ['light', 'banner', 'flame', 'shadow'];
 const FLAG = 'flourish';
@@ -71,7 +72,7 @@ function play(token, kind) {
 export function registerFlourish() {
   if (game.system?.id !== 'draw-steel') return;
   Hooks.on('updateCombat', (combat, change) => {
-    if (!('turn' in (change ?? {})) || combat.turn == null) return;
+    if (!fightTabOn() || !('turn' in (change ?? {})) || combat.turn == null) return;
     const c = combat.combatant;
     const actor = c?.actor;
     if (actor?.type !== 'hero') return;

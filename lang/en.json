@@ -1812,8 +1812,8 @@
       }
     },
     "Fight": {
-      "SettingName": "Chronicle runs the Combat tab",
-      "SettingHint": "Under Draw Steel, the Combat tab becomes Chronicle's: sudden and planned fights, practice, and turns picked side by side as the rules say. Turn off to get the Draw Steel system's own tracker back.",
+      "SettingName": "Use Chronicle's Combat tab",
+      "SettingHint": "Under Draw Steel, the Combat tab becomes Chronicle's: sudden and planned fights, practice, and turns picked side by side as the rules say, with the turn ribbon, the ? explain mode and turn flourishes. Off keeps the Draw Steel system's own tracker. Takes effect after a reload.",
       "Combat": "Combat",
       "Fight": "Fight",
       "NoFight": "No fight right now.",
