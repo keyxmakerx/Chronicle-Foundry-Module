@@ -550,7 +550,10 @@
       "DeletedTitle": "{name} deleted",
       "DeletedAsk": "{name} comes from Chronicle. Its page stays in Chronicle either way. Should Foundry bring it in again?",
       "DeletedStop": "Stop bringing it in",
-      "DeletedKeep": "Bring it back next time"
+      "DeletedKeep": "Bring it back next time",
+      "DeletedMany": "{n} creatures",
+      "DeletedAskMany": "These {n} creatures come from Chronicle. Their pages stay in Chronicle either way. Should Foundry bring them in again?",
+      "DeletedKeepMany": "Bring them back next time"
     },
     "Actors": {
       "HeroesFolder": "Chronicle: Heroes",

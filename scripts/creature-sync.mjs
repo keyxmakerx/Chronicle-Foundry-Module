@@ -65,6 +65,8 @@ const OWNER_FLAG = 'creatureOwnerUserId';
 const STATE_KEY = 'foundry';
 /** Actor flag: brought in on its own while the world was open, not yet opened by a GM. */
 export const NEW_FLAG = 'creatureNew';
+/** Creature actors deleted within this long of each other are asked about together. */
+const DELETE_BATCH_MS = 300;
 const PULL_DELAY_MS = 750;
 /** Combatants arrive one hook per token; group once the batch has landed. */
 const TURN_DELAY_MS = 300;
@@ -109,6 +111,13 @@ export class CreatureSync {
     this._onDeleteActor = this._handleDeleteActor.bind(this);
     this._onDirectory = this._markNewInDirectory.bind(this);
     this._onSheet = this._handleSheetOpened.bind(this);
+    /** The open "bring them all in?" question, so live pages wait for its answer. */
+    this._asking = null;
+    /** Pages whose actor was just deleted, kept out while the GM is asked. */
+    this._stopping = new Set();
+    /** Creature actors deleted in one go, asked about together. */
+    this._deleted = [];
+    this._deleteTimer = null;
     this._onCombatant = this._handleCombatant.bind(this);
     this._turnTimers = new Map();
     /** Combatants this client already put on their hero's turn, so one the GM takes out stays out. */
@@ -326,30 +335,52 @@ export class CreatureSync {
    * @returns {Promise<number>} how many failed.
    */
   async _bringInAll(entities) {
-    if (!bringsAll(getSetting('creatureBringIn'))) return 0;
-    const missing = pagesToBringIn({
-      entities,
-      hasActor: (id) => !!this._findActor(id),
-      excluded: getSyncExclusions().excludedEntities,
-      playsFoundry: (id) => playsFoundry(this._matches.get(id)),
-    });
+    if (!bringsAll(getSetting('creatureBringIn')) || this._asking) return 0;
+    const missing = this._missing(entities);
     if (!missing.length) return 0;
     if (asksFirst(missing.length, getSetting('creatureBringInAsked'))) {
-      const n = missing.length;
-      const answer = await choiceDialog({
-        title: game.i18n.format('CHRONICLE.Creatures.ManyTitle', { n }),
-        content: `<p>${escapeHtml(game.i18n.format('CHRONICLE.Creatures.ManyAsk', { n }))}</p>`,
-        buttons: [
-          { action: BRING_ALL, label: game.i18n.localize('CHRONICLE.Creatures.ManyAll'), default: true },
-          { action: BRING_USED, label: game.i18n.localize('CHRONICLE.Creatures.ManyUsed') },
-        ],
-      });
-      // Closing the dialog decides nothing; it asks again next connect.
-      if (!answer) return 0;
-      await setSetting('creatureBringIn', answer.action);
-      await setSetting('creatureBringInAsked', true);
-      if (answer.action !== BRING_ALL || !this._active) return 0;
+      // Not awaited: the rest of the connect pass carries on while the GM
+      // decides, and nothing comes in until they do.
+      this._asking = this._askAboutBatch(entities, missing.length)
+        .catch((err) => log.warn('Creature sync: could not ask about bringing creatures in', err))
+        .finally(() => { this._asking = null; });
+      return 0;
     }
+    return this._makeAll(missing);
+  }
+
+  /** The listed pages that should have an actor and don't, read now. */
+  _missing(entities) {
+    return pagesToBringIn({
+      entities,
+      hasActor: (id) => !!this._findActor(id),
+      excluded: [...(getSyncExclusions().excludedEntities ?? []), ...this._stopping],
+      playsFoundry: (id) => playsFoundry(this._matches.get(id)),
+    });
+  }
+
+  async _askAboutBatch(entities, n) {
+    const answer = await choiceDialog({
+      title: game.i18n.format('CHRONICLE.Creatures.ManyTitle', { n }),
+      content: `<p>${escapeHtml(game.i18n.format('CHRONICLE.Creatures.ManyAsk', { n }))}</p>`,
+      buttons: [
+        { action: BRING_ALL, label: game.i18n.localize('CHRONICLE.Creatures.ManyAll'), default: true },
+        { action: BRING_USED, label: game.i18n.localize('CHRONICLE.Creatures.ManyUsed') },
+      ],
+    });
+    // Closing the dialog decides nothing; it asks again next connect.
+    if (!answer) return;
+    await setSetting('creatureBringIn', answer.action);
+    await setSetting('creatureBringInAsked', true);
+    // Pages may have come or gone while the box was open, so the list is read again.
+    if (answer.action === BRING_ALL && this._active) await this._makeAll(this._missing(entities));
+  }
+
+  /**
+   * @param {object[]} missing
+   * @returns {Promise<number>} how many failed.
+   */
+  async _makeAll(missing) {
     let errors = 0;
     const made = [];
     for (const e of missing) {
@@ -429,7 +460,8 @@ export class CreatureSync {
     // A page with no actor comes in now, unless the GM stopped it or chose
     // "only when used"; it is marked new until a GM opens it.
     const bring = !this._findActor(entity.id);
-    if (bring && (!bringsAll(getSetting('creatureBringIn')) || getSyncExclusions().excludedEntities?.includes(entity.id))) return;
+    if (bring && (this._asking || this._stopping.has(entity.id) || !bringsAll(getSetting('creatureBringIn'))
+      || getSyncExclusions().excludedEntities?.includes(entity.id))) return;
     await this._refreshMatch(entity.id);
     await this._upsert(entity, { create: bring, markNew: bring });
   }
@@ -874,25 +906,46 @@ export class CreatureSync {
    * GM says whether it comes back on the next connect or stays out until a
    * fight or "Add to Foundry" uses it. Only the client that deleted it asks.
    */
-  async _handleDeleteActor(actor, options, userId) {
+  _handleDeleteActor(actor, options, userId) {
     // Any GM who deletes one is asked, not only the GM whose client syncs.
     if (!this._defs || !game.user?.isGM || options?.[APPLY_OPTION] || userId !== game.user.id) return;
     if (!getSetting('syncCreatures')) return;
     const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
     if (!entityId || this._findActor(entityId) || !bringsAll(getSetting('creatureBringIn'))) return;
     this._known.delete(entityId);
-    const name = actor.name ?? '';
-    const answer = await choiceDialog({
-      title: game.i18n.format('CHRONICLE.Creatures.DeletedTitle', { name }),
-      content: `<p>${escapeHtml(game.i18n.format('CHRONICLE.Creatures.DeletedAsk', { name }))}</p>`,
-      buttons: [
-        { action: 'stop', label: game.i18n.localize('CHRONICLE.Creatures.DeletedStop'), default: true },
-        { action: 'keep', label: game.i18n.localize('CHRONICLE.Creatures.DeletedKeep') },
-      ],
-    });
-    // Closing the dialog stops it too: sync never brings back what the GM
-    // deleted without being told to.
-    if (answer?.action !== 'keep') await this._stopBringing(entityId, true);
+    // Kept out at once, so a live edit cannot bring it back before the answer.
+    this._stopping.add(entityId);
+    this._deleted.push({ entityId, name: actor.name ?? '' });
+    // A folder deleted with its contents is one question, not one per creature.
+    clearTimeout(this._deleteTimer);
+    this._deleteTimer = setTimeout(() => {
+      const batch = this._deleted.splice(0);
+      this._askAboutDeletes(batch).catch((err) => log.warn('Creature sync: could not ask about deleted creatures', err));
+    }, DELETE_BATCH_MS);
+  }
+
+  async _askAboutDeletes(batch) {
+    if (!batch.length) return;
+    const name = batch.length === 1 ? batch[0].name : game.i18n.format('CHRONICLE.Creatures.DeletedMany', { n: batch.length });
+    let answer = null;
+    try {
+      answer = await choiceDialog({
+        title: game.i18n.format('CHRONICLE.Creatures.DeletedTitle', { name }),
+        content: `<p>${escapeHtml(game.i18n.format(batch.length === 1 ? 'CHRONICLE.Creatures.DeletedAsk' : 'CHRONICLE.Creatures.DeletedAskMany', { name, n: batch.length }))}</p>`,
+        buttons: [
+          { action: 'stop', label: game.i18n.localize('CHRONICLE.Creatures.DeletedStop'), default: true },
+          { action: 'keep', label: game.i18n.localize(batch.length === 1 ? 'CHRONICLE.Creatures.DeletedKeep' : 'CHRONICLE.Creatures.DeletedKeepMany') },
+        ],
+      });
+    } finally {
+      // Closing the dialog stops them too: sync never brings back what the
+      // GM deleted without being told to.
+      const stop = answer?.action !== 'keep';
+      for (const { entityId } of batch) {
+        if (stop) await this._stopBringing(entityId, true);
+        this._stopping.delete(entityId);
+      }
+    }
   }
 
   /** A "new" mark beside each creature brought in since a GM last opened it. */
@@ -917,7 +970,8 @@ export class CreatureSync {
   /** Opening a new creature's sheet takes its "new" mark off. */
   async _handleSheetOpened(sheet) {
     const actor = sheet?.actor ?? sheet?.document;
-    if (!this._active || !actor?.getFlag?.(FLAG_SCOPE, NEW_FLAG)) return;
+    // Any GM opening it counts; players never see the mark.
+    if (!this._defs || !game.user?.isGM || !actor?.getFlag?.(FLAG_SCOPE, NEW_FLAG)) return;
     try {
       await actor.update(flagRemoval(FLAG_SCOPE, NEW_FLAG), syncOptions({ [APPLY_OPTION]: true }));
       ui.actors?.render?.();

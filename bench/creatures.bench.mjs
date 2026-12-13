@@ -100,11 +100,15 @@ test('deleting a creature asks: stopped stays out until used, kept comes back on
   const keep = await chronicleCreature(seed, 'Carrion Kite', { challenge_rating: '1' });
   await waitFor(() => actorFor(world, stop.id) && actorFor(world, keep.id), 10000, 'both came in');
   await settle();
+  // Deletes close together are asked about together, so each waits out the batch.
+  const batch = () => new Promise((r) => setTimeout(r, 500));
   world.answerChoice = { action: 'stop' };
   await actorFor(world, stop.id).delete();
+  await batch();
   await settle();
   world.answerChoice = { action: 'keep' };
   await actorFor(world, keep.id).delete();
+  await batch();
   await settle();
   delete world.answerChoice;
   assert.ok((await seed.chronicle.get(`/entities/${stop.id}`))?.id, 'the page is not deleted');
