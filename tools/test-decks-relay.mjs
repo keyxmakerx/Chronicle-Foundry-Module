@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import {
   DECKS_MSG, DECKS_WS, PLAYER_VERBS, deckCall, deckErrorFrom, deckReply, isDecksMessage, planDeckAsk, readDeckReply,
 } from '../scripts/_decks-relay.mjs';
-import { cardHtml, cleanCopy, cleanHand, cleanScreen, handSize, playerMoves } from '../scripts/_deck-view.mjs';
+import { cardHtml, cleanCopy, cleanHand, cleanLook, cleanScreen, handSize, playerMoves } from '../scripts/_deck-view.mjs';
 import { decryptReply, encryptReply, generateRequestKeys } from '../scripts/_stash-crypto.mjs';
 import { SATCHEL_TABS } from '../scripts/_satchel.mjs';
 
@@ -20,7 +20,9 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const MAPPINGS = { 'member-mira': 'f-mira', 'member-gm': 'f-gm' };
 
 const HAND = {
-  decks: { d1: { name: 'Fate', kinds: [{ key: 'boon', name: 'Boon', colour: 'teal' }] }, 'bad id!': { name: 'x' } },
+  decks: { d1: { name: 'Fate', kinds: [{ key: 'boon', name: 'Boon', colour: 'teal' }], discard: true,
+    look: { shape: 'tall', border: 'gilt', back: { pattern: 'stars', colour: 'teal', words: 'Fate', sign: 'moon', picture: 'x' }, kinds: [{ key: 'boon', name: 'Boon', colour: 'teal', sign: 'sun' }, { key: '' }], junk: 1 } },
+    'bad id!': { name: 'x' } },
   mine: [{ heroId: 'h1', name: 'Mira', acts: true, hand: [
     { deckId: 'd1', copy: { id: 'c1', deckId: 'd1', faceUp: false, waiting: false, face: { name: 'Leaked', words: 'secret' } } },
     { deckId: 'd1', copy: { id: 'c2', deckId: 'd1', faceUp: true, askFirst: true, face: { name: 'Second Wind', words: 'Regain 5 Stamina.', kindKey: 'boon', rare: true } } },
@@ -35,7 +37,7 @@ test('message types and the live message name', () => {
   assert.equal(DECKS_MSG.ASK, 'decks:ask');
   assert.equal(DECKS_WS, 'decks.changed');
   assert.ok(isDecksMessage({ type: 'decks:reply' }) && !isDecksMessage({ type: 'trackers:list' }) && !isDecksMessage(null));
-  assert.deepEqual([...PLAYER_VERBS], ['turn', 'show', 'play']);
+  assert.deepEqual([...PLAYER_VERBS], ['turn', 'show', 'play', 'discard']);
 });
 
 test('the call runs as the member the sender is matched to, never one the request names', async () => {
@@ -50,7 +52,9 @@ test('only a player\'s moves and a draw are relayed, with checked ids', () => {
     { method: 'post', path: '/decks/d1/copies/c2/play?user=m', body: {} });
   assert.deepEqual(deckCall({ op: 'draw', deckId: 'd1', heroId: 'h1', count: 5 }, 'm'),
     { method: 'post', path: '/decks/d1/draw?user=m', body: { heroId: 'h1' } });
-  for (const verb of ['deal', 'take-back', 'keep', 'discard', 'put-back', '']) {
+  assert.deepEqual(deckCall({ op: 'move', verb: 'discard', deckId: 'd1', copyId: 'c2' }, 'm'),
+    { method: 'post', path: '/decks/d1/copies/c2/discard?user=m', body: {} });
+  for (const verb of ['deal', 'take-back', 'keep', 'put-back', '']) {
     assert.equal(deckCall({ op: 'move', verb, deckId: 'd1', copyId: 'c2' }, 'm'), null, verb);
   }
   assert.equal(deckCall({ op: 'move', verb: 'play', deckId: '../x', copyId: 'c2' }, 'm'), null);
@@ -89,6 +93,18 @@ test('a face-down card carries nothing but its id, even when the reply does', ()
   assert.equal(cleanCopy({ id: '<img>' }), null);
 });
 
+test('a deck brings its look and whether a player may put a card back', () => {
+  const d = cleanHand(HAND).decks.d1;
+  assert.equal(d.discard, true);
+  assert.equal(d.look.shape, 'tall');
+  assert.deepEqual(d.look.back, { pattern: 'stars', colour: 'teal', words: 'Fate', sign: 'moon' });
+  assert.deepEqual(d.look.kinds, [{ key: 'boon', name: 'Boon', colour: 'teal', sign: 'sun' }]);
+  assert.equal('junk' in d.look, false);
+  assert.equal(cleanHand({ decks: { d2: { name: 'x', discard: 'yes' } } }).decks.d2.discard, false);
+  assert.equal(cleanLook({ shape: 'x'.repeat(99) }).shape.length, 24);
+  assert.deepEqual(cleanLook(null).kinds, []);
+});
+
 test('the moves a player is offered', () => {
   const up = cleanCopy({ id: 'c', faceUp: true, face: { name: 'A' } });
   assert.deepEqual(playerMoves(cleanCopy({ id: 'c' }), { acts: true, inHand: true }), ['turn']);
@@ -97,6 +113,9 @@ test('the moves a player is offered', () => {
   assert.deepEqual(playerMoves({ ...up, waiting: true }, { acts: true, inHand: true }), []);
   assert.deepEqual(playerMoves(up, { acts: false, inHand: true }), []);
   assert.deepEqual(playerMoves(up, { acts: true, inHand: false }), []);
+  assert.deepEqual(playerMoves(up, { acts: true, inHand: true, discard: true }), ['play', 'show', 'discard']);
+  assert.deepEqual(playerMoves(cleanCopy({ id: 'c' }), { acts: true, inHand: true, discard: true }), ['turn']);
+  assert.deepEqual(playerMoves({ ...up, waiting: true }, { acts: true, inHand: true, discard: true }), []);
 });
 
 test('a card\'s words are escaped', () => {

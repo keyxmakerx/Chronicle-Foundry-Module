@@ -2,7 +2,7 @@
  * Chronicle Sync - the widgets drawer
  *
  * One place for Chronicle's on-table widgets (the calendar, the tracker
- * ribbon, the jot tab). A Widgets button in the Chronicle tools opens a
+ * ribbon, the jot tab, the hand of cards). A Widgets button in the Chronicle tools opens a
  * drawer beside the scene controls; each person drags a widget onto the
  * table, anywhere, and puts it away with the × on the widget's own rail
  * (widget-rail.mjs) or the drawer's Put away. Each person keeps their own
@@ -41,9 +41,10 @@ const ELEMENTS = {
   calendar: () => document.getElementById('chronicle-calendar-bar') ?? document.getElementById('chronicle-sky-clock'),
   ribbon: () => document.getElementById('chronicle-tracker-ribbon'),
   jot: () => document.getElementById('chronicle-jot-dock'),
+  cards: () => document.getElementById('chronicle-card-hand'),
 };
 
-const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen' };
+const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen', cards: 'layer-group' };
 
 /** @type {HTMLElement|null} */
 let drawer = null;

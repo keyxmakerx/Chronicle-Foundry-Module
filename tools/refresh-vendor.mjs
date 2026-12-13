@@ -40,6 +40,9 @@ export const SOURCES = [
   ['dice', 'static/vendor/three-dice.min.js'],
   // The map pin finishes the viewer draws Chronicle's pins with.
   ['maps', 'internal/plugins/maps/static/js/map_pin_looks.js'],
+  // Card decks on the table: Chronicle's card markup, its moves and its stylesheet.
+  ...['deck_card_markup.js', 'deck_cards.js'].map((f) => ['decks', `internal/plugins/decks/static/js/${f}`]),
+  ['decks', 'static/css/decks_card.css'],
 ];
 
 /** First 12 hex characters of the bytes' sha256; Chronicle reports the same. */

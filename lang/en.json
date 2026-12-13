@@ -504,6 +504,10 @@
         "Name": "Show Chronicle's calendar",
         "Hint": "Chronicle's date and weather on the table, as a strip or a Sky Clock (pick below). For you only."
       },
+      "CardHand": {
+        "Name": "Cards on the table",
+        "Hint": "Show your cards from Chronicle's card decks fanned above the hotbar, with the decks you may draw from beside them. It shows only when you hold a card or may draw."
+      },
       "TrackerRibbon": {
         "Name": "Show the tracker ribbon",
         "Hint": "A slim bar of the trackers you may see, which you can drag anywhere or shrink to a pill. For you only."
@@ -848,6 +852,7 @@
         "VendorEngine_crafting": "crafting",
         "VendorEngine_dice": "dice mat",
         "VendorEngine_maps": "map pin finishes",
+        "VendorEngine_decks": "card decks",
         "SendThemNow": "Send them now",
         "CopyReport": "Copy a report for help",
         "CopyReportHint": "Versions, connection, recent errors. No keys.",
@@ -1335,12 +1340,14 @@
       "Name": {
         "calendar": "Calendar",
         "ribbon": "Tracker ribbon",
-        "jot": "Jot notes"
+        "jot": "Jot notes",
+        "cards": "Cards"
       },
       "Sub": {
         "calendar": "Today\u2019s date, as a strip or the Sky Clock",
         "ribbon": "Your trackers in one row",
-        "jot": "Quick notes, kept in Chronicle"
+        "jot": "Quick notes, kept in Chronicle",
+        "cards": "Your hand of cards, and the decks to draw from"
       },
       "PutAway": "Put away",
       "PutOn": "Put on table",
@@ -1731,6 +1738,18 @@
       "FailedTitle": "Trackers couldn't load",
       "Failed": "Chronicle couldn't be reached through your GM. Try again in a moment.",
       "TryAgain": "Try again"
+    },
+    "CardHand": {
+      "Label": "Your cards",
+      "Fold": "Fold into a pile",
+      "Grow": "Open your hand ({n} cards)",
+      "FaceDown": "Face-down card from {deck}, turn it over",
+      "CardOf": "{name}, held by {who}",
+      "DrawFrom": "Draw a card from {deck}",
+      "DrawFromDirector": "Draw from {deck} to look at it first",
+      "DrawFor": "Draw from {deck} for",
+      "DealTo": "Deal to",
+      "BackToHand": "Back to hand"
     },
     "TrackerRibbon": {
       "Label": "Trackers",

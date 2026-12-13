@@ -91,6 +91,9 @@ export class DecksRelay {
   /** @param {import('./api-client.mjs').ChronicleAPI} api */
   async init(api) {
     this._api = api;
+    // Views read before the key was ready (the card hand at ready) read again now.
+    Hooks.callAll(DECKS_CHANGED_HOOK);
+    if (isActiveGM()) game.socket.emit(CHANNEL, { type: DECKS_MSG.CHANGED });
   }
 
   destroy() {

@@ -33,6 +33,7 @@
     "styles/crafting.css",
     "styles/dm-screen.css",
     "styles/play-tools.css",
+    "styles/card-hand.css",
     "styles/quests.css",
     "styles/sky-clock.css",
     "styles/chronicle-sheet.css",

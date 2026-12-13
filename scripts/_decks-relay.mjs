@@ -31,8 +31,11 @@ export const DECKS_MSG = Object.freeze({
 /** Chronicle's live message that someone's view of the decks changed. */
 export const DECKS_WS = 'decks.changed';
 
-/** The moves a player's client may ask the GM's client to make. */
-export const PLAYER_VERBS = Object.freeze(['turn', 'show', 'play']);
+/**
+ * The moves a player's client may ask the GM's client to make. A discard is
+ * offered only on a deck that allows it, and Chronicle checks it again.
+ */
+export const PLAYER_VERBS = Object.freeze(['turn', 'show', 'play', 'discard']);
 
 const REQUEST_ID = /^[A-Za-z0-9]{8,32}$/;
 
