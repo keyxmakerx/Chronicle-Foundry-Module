@@ -13,10 +13,14 @@
  * pixels at 20 frames a second. Nothing runs while the tab is hidden, the
  * weather is clear, a roof covers the followed point, or the setting is Off.
  * Off motion paints the tint alone, once.
+ *
+ * Weather comes and goes in its own way under full motion (lifeProgress):
+ * rain stops falling and the last drops land, snow thins as it settles, dust
+ * and fog blow on downwind. Calm motion fades; Off motion just switches.
  */
 
 import { changeSignal, coveredAt, edgeMask, edgePlan, effectiveQuality, flashLimiter, nextStrike, QUALITY, reachInner, weatherKey } from './_edge-weather.mjs';
-import { drawEdge, preparePlan } from './_edge-weather-draw.mjs';
+import { drawEdge, LIFE_S, lifeDone, preparePlan } from './_edge-weather-draw.mjs';
 import { currentMotion } from './motion.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
 import { getSetting, setSetting } from './settings.mjs';
@@ -25,8 +29,11 @@ import { MODULE_ID } from './constants.mjs';
 const LOOK_FILES = ['sky_world.js', 'sky_looks.js'];
 /** How long the weather, or a roof coming over, takes to fade in or out. */
 const FADE_MS = 1500;
-/** How long the old weather takes to fade before a new one replaces it. */
-const SWAP_MS = 600;
+/**
+ * How long the old weather gets to clear before a new one begins: rain has
+ * fallen out of view by then and snow and dust have mostly gone.
+ */
+const SWAP_MS = 1400;
 /** Hook the weather icon listens to: `{signal: 'ring'|'dot', reading}` when the day's weather changes on this scene. */
 export const WEATHER_CHANGE_HOOK = 'chronicleSyncWeatherChange';
 
@@ -106,6 +113,19 @@ class EdgeWeatherLayer {
     this.seen = { scene: null, key: undefined };
     this.wxKey = null;
     this.swap = 0;
+    // The weather starting or stopping ({on, at} in drawEdge's seconds), null when steady.
+    this.life = null;
+  }
+
+  /** Seconds on the clock drawEdge and the life envelope share. */
+  clock(now = performance.now()) {
+    return (now - this.t0) / 1000;
+  }
+
+  /** Whether the weather on screen can end in its own way, rather than fade or switch off. */
+  lively() {
+    return !!this.plan && !this.covered && this.el?.style.opacity === '1' && this.raf !== 0
+      && currentMotion() === 'full' && this.quality !== 'still' && !!QUALITY[this.quality];
   }
 
   /** Today's reading for the viewed scene: the GM's own view, else the players' one. */
@@ -139,7 +159,6 @@ class EdgeWeatherLayer {
     if (key === this.key) return;
     this.covered = this.roofed();
     this.key = key;
-    this.quality = quality;
     this.inner = inner;
     if (!reading || quality === 'off') { this.hide(); return; }
     const L = await this.loadLooks();
@@ -150,7 +169,7 @@ class EdgeWeatherLayer {
     try { R = L.resolve(L.spec(reading)); } catch { R = null; }
     const plan = edgePlan(R, reading, quality);
     if (plan.empty) { this.hide(); return; }
-    this.show(plan, weatherKey(reading));
+    this.show(plan, weatherKey(reading), quality);
   }
 
   /**
@@ -187,40 +206,76 @@ class EdgeWeatherLayer {
   }
 
   /**
-   * Draw a plan. A different weather replacing one on screen fades the old
-   * one out first, so the frame never jumps from rain to snow.
+   * Draw a plan. A different weather replacing one on screen lets the old one
+   * end first, so the frame never jumps from rain to snow.
    */
-  show(plan, wxKey = null) {
+  show(plan, wxKey, quality) {
     this.ensureElement();
     if (!this.el) return;
     const token = ++this.swap;
-    if (this.plan && wxKey !== this.wxKey && currentMotion() === 'full' && this.el.style.opacity === '1') {
-      this.el.style.transition = `opacity ${SWAP_MS}ms ease`;
-      this.el.style.opacity = '0';
-      setTimeout(() => { if (token === this.swap) this.draw(plan, wxKey); }, SWAP_MS);
+    const changed = wxKey !== this.wxKey;
+    const ending = this.life && !this.life.on;
+    if (changed && !ending && this.lively()) {
+      this.end();
+      setTimeout(() => { if (token === this.swap) this.draw(plan, wxKey, quality, true); }, SWAP_MS);
       return;
     }
-    this.draw(plan, wxKey);
+    this.draw(plan, wxKey, quality, changed);
   }
 
-  draw(plan, wxKey) {
+  draw(plan, wxKey, quality, entering) {
     if (!this.el) return;
     this.plan = plan;
     this.wxKey = wxKey;
+    this.quality = quality;
     const mask = edgeMask(this.inner);
     this.el.style.maskImage = mask;
     this.el.style.webkitMaskImage = mask;
+    const motion = currentMotion();
+    const full = motion === 'full' && quality !== 'still';
+    this.life = entering && full ? { on: true, at: this.clock() } : null;
     const t = plan.tint;
-    this.el.style.background = t ? `rgba(${t.rgb.join(',')},${t.a})` : 'transparent';
-    this.el.style.transition = currentMotion() === 'full' ? `opacity ${FADE_MS}ms ease` : 'none';
+    const tint = t ? `rgba(${t.rgb.join(',')},${t.a})` : 'transparent';
+    if (this.life) {
+      // The tint gathers as the weather does, from clear.
+      if (this.el.style.opacity !== '1') {
+        this.el.style.transition = 'none';
+        this.el.style.backgroundColor = 'transparent';
+        void this.el.offsetWidth;
+      }
+      this.el.style.transition = `opacity ${FADE_MS}ms ease, background-color ${LIFE_S}s ease`;
+    } else {
+      this.el.style.transition = motion === 'off' ? 'none' : `opacity ${FADE_MS}ms ease`;
+    }
+    this.el.style.backgroundColor = tint;
     this.resize();
     this.applyVisible();
   }
 
-  hide() {
+  /** Let the weather on screen end its own way; paint() finishes it once nothing is left. */
+  end() {
+    this.life = { on: false, at: this.clock() };
+    this.el.style.transition = `opacity ${FADE_MS}ms ease, background-color ${LIFE_S}s ease`;
+    this.el.style.backgroundColor = 'transparent';
+  }
+
+  /**
+   * Stop showing weather. Under full motion it ends its own way; `now` (a
+   * scene closing) clears it at once.
+   */
+  hide({ now = false } = {}) {
     this.swap++;
-    this.plan = null;
     this.wxKey = null;
+    if (!now && this.lively()) {
+      if (!this.life || this.life.on) this.end();
+      return;
+    }
+    this.finish();
+  }
+
+  finish() {
+    this.plan = null;
+    this.life = null;
     this.stop();
     if (this.el) this.el.style.opacity = '0';
   }
@@ -269,7 +324,14 @@ class EdgeWeatherLayer {
     const still = this.quality === 'still';
     let holes = [];
     try { holes = tokenHoles(); } catch { holes = []; }
-    drawEdge(this.g, this.P, still ? 0 : (now - this.t0) / 1000, window.innerWidth, window.innerHeight, Q.scale, still ? 0 : this.flash(now), holes);
+    const ts = this.clock(now);
+    if (lifeDone(this.life, ts)) {
+      this.g.setTransform(1, 0, 0, 1, 0, 0);
+      this.g.clearRect(0, 0, this.el.width, this.el.height);
+      this.finish();
+      return;
+    }
+    drawEdge(this.g, this.P, still ? 0 : ts, window.innerWidth, window.innerHeight, Q.scale, still ? 0 : this.flash(now), holes, still ? null : this.life);
   }
 
   /** This frame's lightning: double flashes on a storm's own schedule, never more than three a second. */
@@ -322,7 +384,7 @@ export function registerEdgeWeather(sceneWeather) {
   const update = () => { layer.update().catch((err) => console.debug('Chronicle Sync | edge weather', err?.message)); };
   const cover = () => layer.checkCover();
   Hooks.on('canvasReady', () => { layer.key = ''; update(); });
-  Hooks.on('canvasTearDown', () => layer.hide());
+  Hooks.on('canvasTearDown', () => layer.hide({ now: true }));
   Hooks.on('chronicleSyncSceneWeather', update);
   Hooks.on('updateSetting', (s) => {
     const k = s?.key ?? '';

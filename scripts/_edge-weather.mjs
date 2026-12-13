@@ -78,8 +78,27 @@ export function windDrift(reading, slant = 0) {
   return Math.max(-0.9, Math.min(0.9, dx));
 }
 
+/**
+ * Where the wind blows the air along the screen, north up: a unit vector
+ * toward where it goes, and how strong it is (0..1). With no wind given it
+ * blows gently from the west.
+ * @param {object|null} reading
+ * @returns {{x:number, y:number, strength:number}}
+ */
+export function windVector(reading) {
+  const w = reading?.wind;
+  const deg = Number(w?.direction_degrees);
+  const kph = Number(w?.speed_kph);
+  const toward = Number.isFinite(deg) ? ((deg + 180) % 360) * Math.PI / 180 : Math.PI / 2;
+  return {
+    x: +Math.sin(toward).toFixed(4),
+    y: +(-Math.cos(toward)).toFixed(4),
+    strength: Number.isFinite(kph) ? Math.min(1, Math.max(0, kph / 60)) : 0.5,
+  };
+}
+
 /** Counts are for a 1920×1080 view at High; drawEdge scales them by the view's area. */
-const REF = { rain: 900, snow: 520, hail: 200, fog: 8, motesCap: 90 };
+const REF = { rain: 900, snow: 520, hail: 200, fog: 8, motesCap: 90, sand: 1500 };
 
 /**
  * What a recipe draws in the frame. Empty (nothing drawn at all) for a clear
@@ -88,12 +107,12 @@ const REF = { rain: 900, snow: 520, hail: 200, fog: 8, motesCap: 90 };
  * @param {object|null} R - SkyLooks.resolve recipe
  * @param {object|null} reading - the day's reading (wind)
  * @param {'still'|'low'|'medium'|'high'} quality
- * @returns {{empty:boolean, tint:{rgb:number[], a:number}|null, drift:number, rain:object[], snow:object|null,
+ * @returns {{empty:boolean, tint:{rgb:number[], a:number}|null, drift:number, wind:object|null, rain:object[], sand:object[], gusts:object|null, grit:object|null, snow:object|null,
  *   hail:object|null, fog:object[], motes:object[], flash:number}}
  */
 export function edgePlan(R, reading, quality) {
   const Q = QUALITY[quality] || QUALITY.low;
-  const plan = { empty: true, tint: null, drift: 0, rain: [], snow: null, hail: null, fog: [], motes: [], flash: 0 };
+  const plan = { empty: true, tint: null, drift: 0, wind: null, rain: [], sand: [], gusts: null, grit: null, snow: null, hail: null, fog: [], motes: [], flash: 0 };
   if (!R) return plan;
   const rain = Math.max(0, Math.min(1.6, R.rain || 0));
   const snow = Math.max(0, Math.min(1.6, R.snow || 0));
@@ -109,6 +128,7 @@ export function edgePlan(R, reading, quality) {
     plan.tint = { rgb: sky.map((c) => Math.round(c * k)), a: +tintA.toFixed(3) };
   }
   plan.drift = windDrift(reading, R.slant);
+  plan.wind = windVector(reading);
   if (quality === 'still') {
     plan.empty = !plan.tint;
     return plan;
@@ -131,6 +151,35 @@ export function edgePlan(R, reading, quality) {
       });
     }
   }
+  // Blowing sand or dust: long streaks driven along the wind at up to three
+  // depths, gusting, so a sandstorm reads as moving air, not a brown tint.
+  const sandAir = (Array.isArray(R.air) ? R.air : []).find((a) => (a?.t === 'sand' || a?.t === 'dust') && hexRgb(a.c) && a.k > 0.1);
+  if (sandAir) {
+    const k = clamp01(sandAir.k);
+    const rgb = hexRgb(sandAir.c);
+    // Grit reads against its own haze only if the near streaks are lighter
+    // (sunlit) and the far ones darker, so each depth gets its own shade.
+    const shade = (to, m) => rgb.map((c, i) => Math.round(c + (to[i] - c) * m));
+    const gust = 0.6 + 0.8 * plan.wind.strength;
+    const depths = [
+      { v: 520, len: 50, w: 1.1, a: 0.45, share: 0.5, rgb: shade([70, 48, 24], 0.35) },
+      { v: 820, len: 90, w: 1.7, a: 0.6, share: 0.33, rgb: shade([250, 222, 176], 0.3) },
+      { v: 1150, len: 150, w: 2.6, a: 0.75, share: 0.17, rgb: shade([255, 236, 200], 0.45) },
+    ].slice(3 - Q.rainLayers);
+    const total = REF.sand * k * Q.density;
+    const shares = depths.reduce((n, d) => n + d.share, 0);
+    for (const d of depths) {
+      plan.sand.push({ n: Math.round(total * d.share / shares), v: Math.round(d.v * gust), len: d.len, w: d.w, a: +(d.a * (0.6 + 0.4 * k)).toFixed(3), rgb: d.rgb });
+    }
+    // Walls of dust: long soft clouds that sweep through the frame on the
+    // wind, so the storm comes in gusts rather than as an even haze.
+    if (Q.fog) plan.gusts = { n: Math.max(3, Math.round(12 * Q.density * k)), rgb: shade([255, 238, 205], 0.25), a: +(0.6 * k).toFixed(3), v: Math.round(240 * gust), len: 680, thick: 230 };
+    // Fine grit: a fast sparkle of single grains under the streaks.
+    plan.grit = { n: Math.round(REF.sand * 1.6 * k * Q.density), v: Math.round(1250 * gust), a: +(0.55 * (0.6 + 0.4 * k)).toFixed(3), rgb: shade([255, 244, 222], 0.5) };
+    // Airborne sand lights up rather than greys out: the frame takes the
+    // sand's own colour, not the gloom of the sky behind it.
+    plan.tint = { rgb: rgb, a: +Math.max(0.3, Math.min(0.4, 0.25 + 0.2 * k)).toFixed(3) };
+  }
   if (snow > 0.02) plan.snow = { n: Math.round(REF.snow * snow * Q.density), v: 55, size: 2.2, a: 0.8 };
   if (hail > 0.02) plan.hail = { n: Math.round(REF.hail * hail * Q.density), v: 1400, size: 1.8, a: 0.85 };
   if (Q.fog) {
@@ -139,7 +188,7 @@ export function edgePlan(R, reading, quality) {
       // Thick air takes the colour of what thickens it: blowing sand or smog, not grey fog.
       const dusty = (Array.isArray(R.air) ? R.air : []).find((a) => (a?.t === 'sand' || a?.t === 'haze') && hexRgb(a.c));
       const fogRgb = hexRgb(R.fogTint?.[0]) || (dusty && hexRgb(dusty.c)) || [215, 220, 226];
-      plan.fog.push({ n: Math.max(2, Math.round(REF.fog * Q.density * fog)), rgb: fogRgb, a: +(0.45 * fog).toFixed(3), r: 230, v: 28 * (R.drift || 1) });
+      plan.fog.push({ n: Math.max(2, Math.round(REF.fog * Q.density * fog)), rgb: fogRgb, a: +(0.45 * fog).toFixed(3), r: 230, v: (dusty ? 90 : 28) * (R.drift || 1) });
     }
     for (const b of Array.isArray(R.air) ? R.air : []) {
       if (b?.t !== 'blob' || !(b.k > 0.15)) continue;
@@ -161,7 +210,9 @@ export function edgePlan(R, reading, quality) {
     }
   }
   if (Q.flashes) plan.flash = clamp01(Math.max(R.flash?.lightning || 0, (R.storm || 0) > 0.6 ? R.storm : 0));
-  plan.empty = !plan.tint && !plan.rain.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length;
+  // Lightning seen through blowing sand is warm, not blue-white.
+  if (plan.sand.length) plan.flashRgb = [255, 232, 196];
+  plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length;
   return plan;
 }
 

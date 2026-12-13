@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url';
 import {
   CLEAR_INNER, EDGE_MASK, QUALITY, REACH, changeSignal, coveredAt, edgeDistance, edgeMask, edgePlan, effectiveQuality,
   flashLimiter, nextStrike, playersReading, qualityFromPerformance, reachInner, weatherKey, windDrift,
+  hexRgb,
 } from '../scripts/_edge-weather.mjs';
-import { drawEdge, preparePlan } from '../scripts/_edge-weather-draw.mjs';
+import { drawEdge, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor/chronicle');
@@ -159,7 +160,8 @@ function recorder(w, h) {
   const points = [];
   const g = {
     canvas: { width: w, height: h }, setTransform() {}, clearRect() {}, beginPath() {}, stroke() {}, fill() {}, fillRect() {},
-    moveTo(x, y) { points.push([x, y]); }, lineTo() {}, arc() {}, drawImage() {},
+    moveTo(x, y) { points.push([x, y]); }, rect(x, y) { points.push([x, y]); }, lineTo() {}, arc() {}, drawImage() {},
+    save() {}, restore() {}, translate() {}, rotate() {},
     set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set lineCap(_v) {}, set globalAlpha(_v) {}, set globalCompositeOperation(_v) {},
   };
   return { g, points };
@@ -169,7 +171,7 @@ test('a frame never starts a drop in the clear middle of the view', () => {
   globalThis.OffscreenCanvas ??= class { constructor() {} getContext() { return { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }; } };
   const W = 1600;
   const H = 900;
-  for (const id of ['monsoon', 'blizzard', 'hail', 'thunderstorm']) {
+  for (const id of ['monsoon', 'blizzard', 'hail', 'thunderstorm', 'sandstorm']) {
     const { g, points } = recorder(W, H);
     const P = preparePlan(edgePlan(recipe(id), null, 'high'), W, H);
     for (const t of [0, 0.7, 3.1, 11]) drawEdge(g, P, t, W, H, 1, 0);
@@ -233,4 +235,61 @@ test('the icon flashes once for a new kind of weather, never for wind or a newly
   assert.equal(changeSignal(rain, snow, { flash: false, motion: 'full' }), null);
   assert.equal(changeSignal(rain, snow, { flash: true, motion: 'calm' }), 'dot');
   assert.equal(changeSignal(rain, snow, { flash: true, motion: 'off' }), 'dot');
+});
+
+test('a sandstorm blows: streaks, grit and dust walls along the wind, lit in the sand\'s colour', () => {
+  const reading = { preset_id: 'sandstorm', wind: { direction_degrees: 270, speed_kph: 50 } };
+  const R = recipe('sandstorm');
+  const hi = edgePlan(R, reading, 'high');
+  const lo = edgePlan(R, reading, 'low');
+  assert.equal(hi.sand.length, 3);
+  assert.ok(hi.grit.n > 0 && hi.gusts.n > 0);
+  assert.ok(lo.sand.length === 1 && !lo.gusts, 'Low keeps one depth of streaks and no dust walls');
+  assert.deepEqual(hi.tint.rgb, hexRgb(R.air.find((a) => a.t === 'sand').c), 'the frame takes the sand\'s colour');
+  const near = hi.sand[hi.sand.length - 1].rgb;
+  const far = hi.sand[0].rgb;
+  assert.ok(near.reduce((a, b) => a + b) > far.reduce((a, b) => a + b), 'near streaks are lighter than far ones');
+  for (const id of ['rain', 'thunderstorm', 'blizzard', 'fog']) {
+    const p = edgePlan(recipe(id), null, 'high');
+    assert.ok(!p.sand.length && !p.grit && !p.gusts, `${id} has no blowing sand`);
+  }
+});
+
+test('stopped weather lets what is in the air finish and starts nothing new, then is done', () => {
+  const W = 1600;
+  const H = 900;
+  const P = preparePlan(edgePlan(recipe('monsoon'), null, 'high'), W, H);
+  const drops = (t, life) => { const { g, points } = recorder(W, H); drawEdge(g, P, t, W, H, 1, 0, [], life); return points.length; };
+  const steady = drops(10, null);
+  const stop = { on: false, at: 10 };
+  assert.equal(drops(10, stop), steady, 'nothing vanishes the moment it stops');
+  assert.ok(drops(10.6, stop) < steady * 0.7, 'drops land and none replace them');
+  assert.ok(drops(10 + LIFE_S, stop) < steady * 0.1, 'the rain has fallen out of view');
+  assert.equal(lifeDone(stop, 10 + LIFE_S), false);
+  assert.equal(lifeDone(stop, 10 + LIFE_S + 0.25), true);
+  assert.equal(lifeDone({ on: true, at: 10 }, 99), false, 'starting weather never ends itself');
+  assert.equal(lifeDone(null, 99), false);
+  const start = { on: true, at: 10 };
+  assert.ok(drops(10.05, start) < steady * 0.15, 'new rain starts from the edge it falls from');
+  assert.ok(drops(10 + LIFE_S, start) > steady * 0.8, 'and is in full by the end');
+});
+
+test('snow thins as it goes, and the change runs over LIFE_S', () => {
+  assert.equal(lifeProgress(null, 5), 1);
+  assert.equal(lifeProgress({ on: false, at: 5 }, 5), 0);
+  assert.ok(Math.abs(lifeProgress({ on: false, at: 5 }, 5 + LIFE_S / 2) - 0.5) < 1e-9);
+  assert.equal(lifeProgress({ on: true, at: 5 }, 50), 1);
+  const W = 1600;
+  const H = 900;
+  const P = preparePlan(edgePlan(recipe('blizzard'), null, 'high'), W, H);
+  const alphas = (t, life) => {
+    const seen = [];
+    const { g } = recorder(W, H);
+    Object.defineProperty(g, 'fillStyle', { set(v) { const m = /rgba\(255,255,255,([\d.]+)\)/.exec(v); if (m) seen.push(+m[1]); } });
+    drawEdge(g, P, t, W, H, 1, 0, [], life);
+    return seen[0] ?? 0;
+  };
+  const steady = alphas(10, null);
+  assert.ok(alphas(10 + LIFE_S / 2, { on: false, at: 10 }) < steady * 0.6, 'flakes fade as the snow stops');
+  assert.equal(alphas(10 + LIFE_S, { on: false, at: 10 }), 0, 'and are gone at the end');
 });
