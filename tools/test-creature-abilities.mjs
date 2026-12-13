@@ -79,7 +79,7 @@ test('targets become the system\'s target types, keeping words it has no type fo
     ['One creature or object per minion', 'creatureObject', 1, 'One creature or object per minion'],
     ['The triggering creature', 'creature', 1, 'The triggering creature'],
     ['The triggering creature or object', 'creatureObject', 1, 'The triggering creature or object'],
-    ['Self and three allies', 'selfAlly', 4, 'Self and three allies'],
+    ['Self and three allies', 'selfAlly', 3, 'Self and three allies'],
     ['Each enemy', 'enemy', null, ''],
     ['Self or one creature', 'selfOrCreature', 1, ''],
     ['One war dog', 'special', null, 'One war dog'],
@@ -262,6 +262,7 @@ test('more of the book\'s wording becomes effects the system can apply', () => {
   assert.deepEqual(parseTier('M < 2 the target is slowed (save ends)')[0].condition, 'slowed');
   assert.deepEqual(kinds('4 damage, 3 psychic damage'), ['damage', 'damage']);
   assert.deepEqual(kinds('3 damage, vertical push 2'), ['damage', 'forced']);
+  assert.deepEqual(kinds('M < 3 4 poison damage, weakened (save ends)'), ['damage', 'applied']);
   assert.deepEqual(parseTier('5 corruption or fire damage')[0].types, ['corruption', 'fire']);
   assert.deepEqual(parseTier('4 cold, fire, lightning, or sonic damage')[0].types, ['cold', 'fire', 'lightning', 'sonic']);
   // A hero's potency by strength, and a characteristic added to forced movement.

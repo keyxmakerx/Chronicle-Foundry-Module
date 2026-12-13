@@ -116,7 +116,7 @@ export function parseTarget(text) {
     const base = m[1] === 'creature' ? (m[2] ? 'creatureObject' : 'creature') : m[1] === 'enemy' ? 'enemy' : 'ally';
     return { type: base, value: 1, custom: raw };
   }
-  if ((m = t.match(/^self and (one|two|three|four|five|six|\d+) all(?:y|ies)$/))) return { type: 'selfAlly', value: count(m[1]) + 1, custom: raw };
+  if ((m = t.match(/^self and (one|two|three|four|five|six|\d+) all(?:y|ies)$/))) return { type: 'selfAlly', value: count(m[1]), custom: raw };
   if ((m = t.match(/^each (enemy|ally|creature)$/))) return out(m[1]);
   return out('special', null, raw);
 }
@@ -133,7 +133,7 @@ export function parseTier(text, known = {}) {
   // inside other wording ("4 cold, fire, or sonic damage") is left alone.
   const parts = String(text ?? '').split(';').flatMap((part) => {
     const pieces = part.split(',');
-    const simple = /^\s*(?:vertical )?(?:\{@movement )?(?:push|pull|slide)\}? \d+\s*$|^\s*(?:\{@condition )?\w+\}?\s*$|^\s*\d+(?: \+ @chr)? (?:\w+ )?damage\s*$/i;
+    const simple = /^\s*(?:vertical )?(?:\{@movement )?(?:push|pull|slide)\}? \d+\s*$|^\s*(?:\{@condition )?\w+\}?\s*$|^\s*(?:[MARIP] ?< ?-?\d+ )?\d+(?: \+ @chr)? (?:\w+ )?damage\s*$|^\s*(?:\{@condition )?\w+\}?(?: \((?:\{@duration )?[\w |-]+\}?\))?\s*$/i;
     return pieces.length > 1 && pieces.every((p) => simple.test(p)) ? pieces : [part];
   });
   for (const part of parts) {
