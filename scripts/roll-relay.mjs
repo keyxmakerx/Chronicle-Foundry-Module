@@ -96,6 +96,7 @@ export const rollRelay = {
         authorId: game.user.id,
         speaker: this._heroSpeaker(payload),
         appearance: chronicleRollAppearance(payload.rollerDice),
+        powerRolls: game.system?.id === 'draw-steel',
       });
       // The Roll class rebuilds each term from its saved results, so nothing is rolled again.
       data.rolls = data.rolls.map((r) => Roll.fromData(r));

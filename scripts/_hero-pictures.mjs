@@ -4,7 +4,8 @@
  * A hero page's portrait is its page picture (`image_path`) and its token the
  * `token_image` field when the page has one; both are Chronicle media ids,
  * copied into the world by the picture store. Each role falls back to the
- * other, then to the page's stand-in (its tag's picture, `standin.image_path`),
+ * other, then to the page's stand-in (its tag's picture, `standin.image_path`,
+ * or the drawn figure Chronicle names for an NPC, `standin.figure`),
  * and a page with none of these changes nothing: sync never clears a Foundry
  * picture and never invents one. A picture is replaced only while it is still
  * a stock default or still the very file sync last wrote, so a portrait or
@@ -25,6 +26,7 @@
 import { FLAG_SCOPE } from './constants.mjs';
 import {
   mediaId, isStockPicture, TOKEN_FIELD, FRAMED_FIELD, loopChoice, noteFramed, flagChanged, standInChoice,
+  figurePath, isMediaChoice,
 } from './_creature-pictures.mjs';
 
 /** Actor flag: what sync last applied, `{ img, token, imgPath, tokenPath }`. */
@@ -74,7 +76,7 @@ export function heroChoice(entity, look = null) {
 
 /** The ids the store must copy as pictures for this choice. */
 export function heroPictureIds(choice) {
-  return [...new Set([choice.img, choice.token, choice.framed].filter(Boolean))];
+  return [...new Set([choice.img, choice.token, choice.framed].filter(isMediaChoice))];
 }
 
 /** The ids the store must copy as moving tokens for this choice. */
@@ -117,7 +119,7 @@ export function heroPicturePlan({ choice, local, applied, current, chronicleLead
     if (!want || (appliedKey === key && !(chronicleLeads && !applied?.[pathKey]))) continue;
     // A loop that fails to copy again leaves the one already on the token.
     if (role === 'token' && choice.loop && !loopPath && applied?.loop === choice.loop) continue;
-    const path = onLoop ? loopPath : local?.get(want) || '';
+    const path = onLoop ? loopPath : figurePath(want) || local?.get(want) || '';
     if (!path) continue;
     const now = current?.[role];
     const ours = applied?.[pathKey] && now === applied[pathKey];

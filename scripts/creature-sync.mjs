@@ -40,7 +40,7 @@ import { noticeText } from './_escape-html.mjs';
 import { log } from './logger.mjs';
 import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
-import { GENERIC_TOKEN, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
+import { GENERIC_TOKEN, figurePath, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
 import {
   ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, planAbilityItems,
 } from './_creature-abilities.mjs';
@@ -677,7 +677,7 @@ export class CreatureSync {
       const choice = pictureChoice(formEntity(page, form));
       this._pictures ??= new PictureStore({ api: this._api });
       const local = await this._pictures.ensure(pictureIds(choice));
-      await before({ img: choice.img === 'generic' ? GENERIC_TOKEN : local.get(choice.img) || '', name: formName });
+      await before({ img: choice.img === 'generic' ? GENERIC_TOKEN : figurePath(choice.img) || local.get(choice.img) || '', name: formName });
     }
 
     const paths = this.staminaPaths();

@@ -139,3 +139,12 @@ test('a look Chronicle did not name, or named badly, changes nothing', () => {
   assert.equal(tokenLookChanged({ tokenImage: W }, null), true);
   assert.deepEqual(heroChoice({ image_path: A, fields_data: { token_image: T } }, { tokenImage: 'not-an-id' }), { img: A, token: T });
 });
+
+test('an NPC with no picture wears its drawn stand-in, and a GM portrait stays', () => {
+  const choice = heroChoice({ standin: { image_path: '', figure: 'guard' } });
+  assert.deepEqual(heroPictureIds(choice), [], 'a figure is never fetched from Chronicle');
+  const fresh = heroPicturePlan({ choice, local: new Map(), applied: null, current: { img: 'icons/svg/mystery-man.svg', token: 'icons/svg/mystery-man.svg' } });
+  assert.equal(fresh.img, 'modules/chronicle-sync/assets/standins/guard.svg');
+  const kept = heroPicturePlan({ choice, local: new Map(), applied: null, current: { img: 'worlds/w/my-guard.png', token: 'worlds/w/my-guard.png' } });
+  assert.equal(kept.img, undefined, 'a hand-set portrait is never replaced by a stand-in');
+});
