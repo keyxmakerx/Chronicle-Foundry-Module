@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { LOOKS, LOOK_COLOURS, drawConditions, tokenOffset } from '../scripts/_condition-looks-draw.mjs';
-import { LOOK_ORDER, awayFrom, conditionFrame, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from '../scripts/_condition-looks.mjs';
+import { LOOKS, LOOK_COLOURS, drawConditions, tokenDrain, tokenOffset } from '../scripts/_condition-looks-draw.mjs';
+import { LOOK_ORDER, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from '../scripts/_condition-looks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -32,11 +32,12 @@ function fakeContext() {
   });
 }
 
-test('the five looked conditions, in a fixed draw order, from a Set or a list', () => {
+test('the six looked conditions, in a fixed draw order, from a Set or a list', () => {
   assert.deepEqual(Object.keys(LOOKS).sort(), Object.keys(LOOK_COLOURS).sort());
   assert.deepEqual([...LOOK_ORDER].sort(), Object.keys(LOOKS).sort());
   assert.deepEqual(lookedStatuses(new Set(['dazed', 'prone', 'bleeding', 'dead'])), ['bleeding', 'dazed']);
   assert.deepEqual(lookedStatuses(['restrained', 'frightened']), ['frightened', 'restrained']);
+  assert.deepEqual(lookedStatuses(['dazed', 'weakened']), ['weakened', 'dazed']);
   assert.deepEqual(lookedStatuses(undefined), []);
 });
 
@@ -137,4 +138,32 @@ test('the looks only read: no writes, only Draw Steel worlds, only tokens this p
   assert.match(src, /token\.visible && !s\.token\.document\?\.isSecret/);
   assert.match(src, /find\(\(o\) => o\.visible && !o\.document\?\.isSecret\)/, 'a hidden source of fear gives no direction');
   assert.match(readFileSync(resolve(ROOT, 'scripts/module.mjs'), 'utf8'), /registerConditionLooks\(\)/);
+});
+
+test('weakened drains the token: none at first, full once arrived, back to none as it leaves', () => {
+  const at = (t, tOff = null, motion = 'full') => tokenDrain(conditionFrame('weakened', { t0: 0, tOff, end: 'time' }, t, t, motion));
+  assert.equal(at(0), 0);
+  assert.equal(at(5), 1);
+  assert.ok(at(30.45, 30) > 0 && at(30.45, 30) < 1, 'part-way out');
+  assert.equal(at(31, 30), 0);
+  assert.equal(at(5, null, 'off'), 1, 'Off shows it at once');
+  assert.equal(tokenDrain(conditionFrame('dazed', { t0: 0, tOff: null }, 5, 5, 'full')), 0, 'only weakened drains');
+  assert.deepEqual(tokenOffset(conditionFrame('weakened', { t0: 0, tOff: null }, 5, 5, 'full')), { x: 0, y: 0 }, 'it never moves the token');
+});
+
+test('the drain matrix leaves colours alone at 0 and greys and dims them at 1', () => {
+  const id = drainMatrix(0);
+  [0, 6, 12, 18].forEach((i) => assert.ok(Math.abs(id[i] - 1) < 1e-9));
+  [1, 2, 5, 7, 11, 13].forEach((i) => assert.ok(Math.abs(id[i]) < 1e-9));
+  const m = drainMatrix(1), red = [m[0], m[5], m[10]];
+  // Pure red keeps a quarter of its colour and loses a fifth of its light.
+  assert.ok(red[0] > red[1] && red[1] > 0, 'red is greyed, not removed');
+  assert.ok(Math.abs(m[0] + m[1] + m[2] - 0.78) < 1e-9, 'a white pixel dims to 78%');
+  assert.equal(m[18], 1, 'opacity is untouched');
+});
+
+test('the drain filter comes off when weakened leaves or the look is dropped', () => {
+  const src = readFileSync(resolve(ROOT, 'scripts/condition-looks.mjs'), 'utf8');
+  assert.match(src, /drain\(s, 0\);\n  s\.sprite\?\.destroy/);
+  assert.match(src, /mesh\.filters = list\.length \? list : null/);
 });

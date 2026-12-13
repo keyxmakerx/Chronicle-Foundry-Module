@@ -7,14 +7,15 @@
  *
  * Every client draws from the actor's statuses, which Draw Steel already
  * sends, so nothing is written. Only tokens this person can see get a look,
- * never a secret token. The lasting motion rests after eight seconds
+ * never a secret token. Weakened greys the token's own picture with a colour
+ * filter, taken off again when it leaves. The lasting motion rests after eight seconds
  * without input and the frame loop stops, as every looping animation in
  * Chronicle does; Calm and Off hold each look still.
  */
 
 import { currentMotion } from './motion.mjs';
-import { HALF, R, drawConditions, tokenOffset } from './_condition-looks-draw.mjs';
-import { IDLE_S, awayFrom, conditionFrame, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
+import { HALF, R, drawConditions, tokenDrain, tokenOffset } from './_condition-looks-draw.mjs';
+import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
 
 /** token id → { token, conds: { k: { t0, tOff, end } }, last: [k], fear, canvas, ctx, sprite } */
 const shown = new Map();
@@ -81,6 +82,7 @@ function drop(id) {
   const s = shown.get(id);
   if (!s) return;
   settle(s);
+  drain(s, 0);
   s.sprite?.destroy({ texture: true, baseTexture: true });
   shown.delete(id);
 }
@@ -144,9 +146,22 @@ function shiftMesh(s, off) {
   s.applied = applied;
 }
 
+/** Grey the token's own picture by k (0..1); at 0 the filter comes off so the token is exactly as Foundry drew it. */
+function drain(s, k) {
+  const mesh = s.token?.mesh;
+  if (!mesh) return;
+  const list = (mesh.filters ?? []).filter((f) => f !== s.drainFilter);
+  if (k <= 0.001) { if (s.drainFilter && mesh.filters?.includes(s.drainFilter)) mesh.filters = list.length ? list : null; return; }
+  const CMF = globalThis.PIXI?.ColorMatrixFilter ?? globalThis.PIXI?.filters?.ColorMatrixFilter;
+  if (!CMF) return;
+  s.drainFilter ??= new CMF();
+  s.drainFilter.matrix = drainMatrix(k);
+  if (!mesh.filters?.includes(s.drainFilter)) mesh.filters = [...list, s.drainFilter];
+}
+
 function drawOne(s, t, motion) {
   const frames = [];
-  let fear = null;
+  let fear = null, weak = null;
   for (const k of Object.keys(s.conds)) {
     const st = s.conds[k];
     if (hasLeft(k, st, t, motion)) { delete s.conds[k]; continue; }
@@ -155,18 +170,20 @@ function drawOne(s, t, motion) {
       const dir = swingFear(s.fear, awayFrom(fearSource(s.token), centreOf(s.token)), t, motion);
       p.ux = dir.ux; p.uy = dir.uy; fear = p;
     }
+    if (k === 'weakened') weak = p;
     frames.push(p);
   }
   if (!frames.length) { drop(s.token.id); return false; }
   if (!ensureSprite(s)) return false;
   // A token this person can't see is neither drawn nor uploaded.
-  if (!s.token.visible || s.token.document?.isSecret) { s.sprite.visible = false; return false; }
+  if (!s.token.visible || s.token.document?.isSecret) { s.sprite.visible = false; drain(s, 0); return false; }
   const c = s.ctx, u = s.unit;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, s.canvas.width, s.canvas.height);
   c.setTransform(u, 0, 0, u, HALF * u, HALF * u);
   drawConditions(c, frames);
   const tex = s.sprite.texture;
   if (tex?.source?.update) tex.source.update(); else tex?.baseTexture?.update?.();
+  drain(s, tokenDrain(weak));
   const off = fear ? tokenOffset(fear) : { x: 0, y: 0 };
   const scale = Math.max(s.token.w, s.token.h) / 2 / R;
   s.off = off; s.spriteOff = { x: off.x * scale, y: off.y * scale };

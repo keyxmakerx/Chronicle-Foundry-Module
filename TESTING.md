@@ -893,6 +893,7 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 On a Draw Steel scene with a hero token and a monster token, as the GM, with a player logged in on a second browser:
 - [ ] Right-click the hero token, open the condition menu, turn on **Bleeding**: a dark cut draws onto the token, blood runs from it, drops fall and a small pool grows below. Broken: nothing, or Foundry's icon only.
 - [ ] **Dazed**: three gold stars pop out and circle above the token. **Slowed**: clock ticks draw round the rim and one ticks forward each second. **Restrained**: iron chains draw in from both ends and cross the token.
+- [ ] **Weakened**: the hero's token slowly loses its colour and dims, and grey motes drift down off it. Remove it: the colour comes back fully, with no grey left on the token. Broken: the token stays grey after weakened is gone.
 - [ ] Use a monster ability that frightens the hero (or apply Frightened with the monster as its source): the hero recoils away from the monster, a shadow stretches away from it, and every few seconds the token shivers. Frighten the hero from a second monster: the shadow swings round to point away from the new one.
 - [ ] Hide the frightening monster (GM token visibility off): on the player's screen the shadow falls straight down, never towards the hidden monster.
 - [ ] Roll a passed save on a save-ends condition: the look breaks off (stars fly out, chains snap apart). Remove a condition from the menu instead: it fades.

@@ -8,7 +8,7 @@
 import { LOOKS, clamp } from './_condition-looks-draw.mjs';
 
 /** Draw order, so overlapping looks always stack the same way. */
-export const LOOK_ORDER = ['frightened', 'bleeding', 'slowed', 'restrained', 'dazed'];
+export const LOOK_ORDER = ['frightened', 'weakened', 'bleeding', 'slowed', 'restrained', 'dazed'];
 
 /** Seconds without input before the lasting motion rests, and how long it takes to come to a stop. */
 export const IDLE_S = 8;
@@ -98,4 +98,19 @@ export function swingFear(mem, want, t, motion) {
 /** The lasting motion's speed, 0..1: it eases to a stop after IDLE_S without input and comes back quickly. */
 export function nextPace(pace, idle, dt) {
   return clamp(pace + (idle ? -dt / SETTLE_S : dt / 0.6));
+}
+
+/**
+ * The colour matrix for a drained token (PIXI's 4x5 layout): saturation
+ * down to a quarter and brightness down a fifth at full drain, the same
+ * as the CSS saturate() and brightness() the signed mockup used.
+ */
+export function drainMatrix(k) {
+  const s = 1 - 0.75 * clamp(k), b = 1 - 0.22 * clamp(k);
+  return [
+    (0.213 + 0.787 * s) * b, (0.715 - 0.715 * s) * b, (0.072 - 0.072 * s) * b, 0, 0,
+    (0.213 - 0.213 * s) * b, (0.715 + 0.285 * s) * b, (0.072 - 0.072 * s) * b, 0, 0,
+    (0.213 - 0.213 * s) * b, (0.715 - 0.715 * s) * b, (0.072 + 0.928 * s) * b, 0, 0,
+    0, 0, 0, 1, 0,
+  ];
 }
