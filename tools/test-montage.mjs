@@ -155,3 +155,15 @@ test('wiring: the module registers montages and the GM tool', () => {
   const lang = JSON.parse(read('lang/en.json'));
   assert.ok(lang.CHRONICLE.Montage?.Form?.Title, 'strings live under CHRONICLE.Montage');
 });
+
+test('wiring: rolls go through the system so the montage tag reaches the message', () => {
+  const src = read('scripts/montage.mjs');
+  // The actor's own rollCharacteristic passes only two arguments on, dropping the tag.
+  assert.match(src, /actor\.system\.rollCharacteristic\(p\.chr,/);
+  assert.doesNotMatch(src, /\bactor\.rollCharacteristic\(/);
+  assert.match(src, /x\?\.kind === 'montage'/);
+  assert.match(src, /out\?\.truncated/);
+  // Chronicle and chat hear about a turn only after the scene saved it.
+  assert.doesNotMatch(src, /if \(next\) afterTurn\(/);
+  assert.match(src, /M\.turnIds\(s\)\.includes\(data\.actorId\)/);
+});

@@ -35,6 +35,8 @@ const versions = new Map();
 
 /** GM writes go one at a time, so two rolls landing together both count. */
 let queue = Promise.resolve();
+// Chronicle writes, one at a time, so each carries the version the last one left.
+let chronicleQueue = Promise.resolve();
 
 /** Local, unsaved choices in an open prompt: picked chips and typed words. */
 const draft = { chr: '', diff: '', idea: '', asking: '' };
@@ -59,14 +61,21 @@ async function save(scene, next) {
   await scene.update({ [`flags.${MODULE_ID}.${M.MONTAGE_FLAG}`]: next ? JSON.stringify(next) : '' });
 }
 
-/** Runs a change to a scene's montage on the GM's client, in order. */
+/**
+ * Runs a change to a scene's montage on the GM's client, in order. Work the
+ * change hands to `later` runs only once the new state is saved, so a failed
+ * save never leaves Chronicle or chat counting a turn Foundry did not keep.
+ */
 function change(sceneId, fn) {
   queue = queue.then(async () => {
     const scene = game.scenes.get(sceneId);
     const s = stateOf(scene);
     if (!scene || !s) return;
-    const next = await fn(s, scene);
-    if (next) await save(scene, next);
+    const after = [];
+    const next = await fn(s, scene, (job) => after.push(job));
+    if (!next) return;
+    await save(scene, next);
+    for (const job of after) job();
   }).catch((err) => {
     console.warn('Chronicle Sync | Montage change failed', err);
     ui.notifications?.warn(t('Errors.Change'));
@@ -98,7 +107,13 @@ async function readTest(testId) {
  * the page moved it too: read again and try once more. A failure leaves the
  * montage counted in Foundry and says so; the Director can fix the page.
  */
-async function countInChronicle(s, side, roll) {
+function countInChronicle(s, side, roll) {
+  const run = chronicleQueue.then(() => tallyOnce(s, side, roll));
+  chronicleQueue = run.catch(() => {});
+  return run;
+}
+
+async function tallyOnce(s, side, roll) {
   const api = getApi();
   if (!api) return;
   const path = `/tests/${encodeURIComponent(s.testId)}/tally`;
@@ -117,12 +132,26 @@ async function countInChronicle(s, side, roll) {
   }
 }
 
-async function recordInChronicle(s, resultId) {
+function recordInChronicle(s, resultId) {
+  const run = chronicleQueue.then(() => recordOnce(s, resultId));
+  chronicleQueue = run.catch(() => {});
+  return run;
+}
+
+async function recordOnce(s, resultId) {
   const api = getApi();
   if (!api) throw new Error('not connected');
-  if (!versions.has(s.testId)) await readTest(s.testId);
-  const out = await api.post(`/tests/${encodeURIComponent(s.testId)}/record`, { result: resultId, version: versions.get(s.testId) });
-  if (Number.isInteger(out?.version)) versions.set(s.testId, out.version);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      if (!versions.has(s.testId)) await readTest(s.testId);
+      const out = await api.post(`/tests/${encodeURIComponent(s.testId)}/record`, { result: resultId, version: versions.get(s.testId) });
+      if (Number.isInteger(out?.version)) versions.set(s.testId, out.version);
+      return;
+    } catch (err) {
+      if (err?.status === 409 && attempt === 0) { versions.delete(s.testId); continue; }
+      throw err;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- GM side
@@ -164,13 +193,16 @@ function onChatMessage(message) {
   // The roll counts for the hero only when its author may roll for them.
   const author = message.author ?? (typeof message.user === 'string' ? game.users.get(message.user) : message.user);
   if (!owns(author, actorId)) return;
+  // A roll counts for the hero it was rolled as, not just one its author owns.
+  const speaker = message.speaker?.actor;
+  if (speaker && speaker !== actorId) return;
   const roll = message.rolls?.[0];
   if (!roll || roll.product === undefined) return;
-  change(sceneId, async (s) => {
+  change(sceneId, async (s, _scene, later) => {
     const landed = M.landRoll(s, actorId, { key, product: roll.product, critical: roll.isCritical === true, total: roll.total });
     if (!landed) return null;
     const entry = landed.state.log[landed.state.log.length - 1];
-    afterTurn(s, landed.state, entry);
+    later(() => afterTurn(s, landed.state, entry));
     return landed.state;
   });
 }
@@ -182,9 +214,11 @@ function onSocket(data, senderId) {
   if (data.type === M.MONTAGE_MSG.PROPOSE) {
     change(data.sceneId, (s) => M.propose(s, data.actorId, { idea: String(data.idea ?? ''), chr: String(data.chr ?? '') }));
   } else if (data.type === M.MONTAGE_MSG.SKIP) {
-    change(data.sceneId, (s) => {
+    change(data.sceneId, (s, _scene, later) => {
+      // A player passes only on their hero's own turn.
+      if (!M.turnIds(s).includes(data.actorId)) return null;
       const next = M.skipTurn(s, data.actorId, data.why);
-      if (next) afterTurn(s, next, next.log[next.log.length - 1]);
+      if (next) later(() => afterTurn(s, next, next.log[next.log.length - 1]));
       return next;
     });
   }
@@ -214,9 +248,11 @@ async function rollFor(actorId) {
   const s = stateOf(scene);
   const p = s?.pend?.[actorId];
   const actor = game.actors.get(actorId);
-  if (!p || p.stage !== 'set' || !actor?.rollCharacteristic) return;
+  if (!p || p.stage !== 'set' || !actor) return;
+  // The system's own roll: the actor's wrapper drops the message options that tag the roll.
+  if (typeof actor.system?.rollCharacteristic !== 'function') { ui.notifications?.warn(t('Errors.Roll')); return; }
   try {
-    await actor.rollCharacteristic(p.chr, { difficulty: p.diff }, {}, {
+    await actor.system.rollCharacteristic(p.chr, { difficulty: p.diff }, {}, {
       data: { flags: { [MODULE_ID]: { montage: { sceneId: scene.id, actorId, key: p.key } } } },
     });
   } catch (err) {
@@ -271,13 +307,15 @@ export async function openMontage() {
   const scene = canvas.scene;
   if (!scene) { ui.notifications.warn(t('Errors.NoScene')); return; }
   if (stateOf(scene)) { focusPrompt(); return; }
+  if (!isActiveGM()) { ui.notifications.warn(t('Errors.NotActiveGM')); return; }
   if (!isDrawSteel()) { ui.notifications.warn(t('Errors.NotDrawSteel')); return; }
   const api = getApi();
   if (!api) { ui.notifications.warn(t('Errors.NotConnected')); return; }
   let tests;
   try {
     const out = await api.get('/tests');
-    tests = (Array.isArray(out) ? out : out?.data ?? []).filter((x) => !x.recorded);
+    tests = (Array.isArray(out) ? out : out?.data ?? []).filter((x) => x?.kind === 'montage' && !x.recorded);
+    if (out?.truncated) ui.notifications.info(t('Errors.Truncated'));
   } catch (err) {
     console.warn('Chronicle Sync | Montage tests unavailable', err);
     ui.notifications.warn(err?.status === 404 ? t('Errors.NeedsChronicle') : t('Errors.Tests'));
@@ -323,7 +361,15 @@ export async function openMontage() {
   try {
     const test = await readTest(form.testId);
     const s = M.newMontage({ ...form, heroes: chosen, road }, test);
-    await save(scene, s);
+    let started = false;
+    const run = queue.then(async () => {
+      if (stateOf(scene)) return;
+      await save(scene, s);
+      started = true;
+    });
+    queue = run.catch(() => {});
+    await run;
+    if (!started) return;
     ChatMessage.create({ content: `<p>${esc(t('Chat.Begins', { name: s.name, needed: s.needed, limit: s.limit, rounds: s.rounds }))}</p>`, speaker: { alias: s.name } }).catch(() => {});
   } catch (err) {
     console.warn('Chronicle Sync | Montage start failed', err);
@@ -336,6 +382,7 @@ async function endMontage() {
   const DialogV2 = foundry.applications?.api?.DialogV2;
   const sure = DialogV2 ? await DialogV2.confirm({ window: { title: t('End.Confirm') }, content: `<p>${esc(t('End.ConfirmText'))}</p>`, rejectClose: false }).catch(() => false) : true;
   if (!sure || !scene) return;
+  if (!isActiveGM()) { ui.notifications?.warn(t('Errors.NotActiveGM')); return; }
   queue = queue.then(() => save(scene, null)).catch(() => {});
 }
 
@@ -484,8 +531,16 @@ function endHtml(s) {
     <p>${esc(t('End.Tally', { succ: s.succ, fail: s.fail }))}</p>${gm}</div>`;
 }
 
+/**
+ * What makes a new question: only the heroes this person answers for, so
+ * another player's move never wipes what someone is typing.
+ */
 function popKey(s) {
-  return JSON.stringify([game.user.id, s.pend, s.acted, s.round, !!s.ended, s.recorded, draft.asking]);
+  const mine = game.user.isGM
+    ? (draft.asking ? [draft.asking] : [])
+    : s.heroes.map((h) => h.actorId).filter((id) => owns(game.user, id));
+  const pick = (o) => mine.map((id) => o?.[id] ?? null);
+  return JSON.stringify([game.user.id, mine, pick(s.pend), pick(s.acted), s.round, !!s.ended, s.recorded, draft.asking]);
 }
 
 /** Draws the montage of the scene on view, or clears it. */
@@ -522,11 +577,17 @@ export function render() {
   const pop = s.ended ? endHtml(s) : game.user.isGM ? directorPop(s) : playerPop(s);
   const fresh = key !== lastPopKey;
   lastPopKey = key;
+  const typing = document.activeElement?.closest?.('#cs-montage') ? document.activeElement : null;
+  const caret = typing?.dataset?.mgK === 'idea' ? [typing.selectionStart, typing.selectionEnd] : null;
   root.className = `cs-mg-look-${s.look}`;
   root.innerHTML = `${s.look === 'bar' ? barHtml(s) : ''}${s.look === 'panel' ? panelHtml(s) : ''}
     ${s.look === 'road' ? `<div class="cs-mg-title">${esc(titleLine(s))}</div><div class="cs-mg-sand" style="--cs-mg-sand:${(s.fail / s.limit) * 46}%"></div>${s.fail ? `<div class="cs-mg-sand-l">${esc(t('Sandstorm', { n: s.fail, of: s.limit }))}</div>` : ''}` : ''}
     ${heroesHtml(s)}${pop.replace(/class="cs-mg-(pop|end)/, fresh ? 'class="cs-mg-$1' : 'class="cs-mg-still cs-mg-$1')}
     ${game.user.isGM && !s.ended ? `<button type="button" class="cs-mg-q cs-mg-endlink" data-mg="close-montage">${esc(t('End.Stop'))}</button>` : ''}`;
+  if (caret) {
+    const again = root.querySelector('[data-mg-k="idea"]');
+    if (again) { again.focus(); again.setSelectionRange(...caret); }
+  }
 }
 
 function focusPrompt() {
@@ -559,17 +620,17 @@ function onClick(ev) {
     }
     case 'gmskip':
       draft.asking = '';
-      return direct((cur) => {
+      return direct((cur, _scene, later) => {
         const next = M.skipTurn(cur, id, 'none');
-        if (next) afterTurn(cur, next, next.log[next.log.length - 1]);
+        if (next) later(() => afterTurn(cur, next, next.log[next.log.length - 1]));
         return next;
       });
     case 'setdiff':
       return direct((cur) => M.setTest(cur, id, { diff: b.dataset.v }));
     case 'auto':
-      return direct((cur) => {
+      return direct((cur, _scene, later) => {
         const next = M.justWorks(cur, id);
-        if (next) afterTurn(cur, next, next.log[next.log.length - 1]);
+        if (next) later(() => afterTurn(cur, next, next.log[next.log.length - 1]));
         return next;
       });
     case 'redo':

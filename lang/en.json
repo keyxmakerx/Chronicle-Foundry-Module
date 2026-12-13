@@ -2592,6 +2592,7 @@
         "NeedsChronicle": "Update Chronicle to run montages from Foundry.",
         "Tests": "Chronicle's tests couldn't be read.",
         "NoTests": "Add a test to a page's Tests block in Chronicle first.",
+        "Truncated": "Chronicle has more tests than it sent; only the first ones are listed.",
         "NoHeroes": "No player heroes to include."
       }
     }
