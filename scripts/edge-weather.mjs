@@ -250,7 +250,9 @@ class EdgeWeatherLayer {
     this.el.style.webkitMaskImage = mask;
     const motion = currentMotion();
     const full = motion === 'full' && quality !== 'still';
-    this.life = entering && full ? { on: true, at: this.clock() } : null;
+    // A refresh of the same weather keeps its arrival going, so frost still creeping in doesn't jump.
+    const arriving = !entering && full && this.life?.on ? this.life : null;
+    this.life = entering && full ? { on: true, at: this.clock() } : arriving;
     const t = plan.tint;
     const tint = t ? `rgba(${t.rgb.join(',')},${t.a})` : 'transparent';
     if (this.life) {

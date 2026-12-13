@@ -37,6 +37,7 @@ export function preparePlan(plan, cssW, cssH, inner = CLEAR_INNER) {
     sand: (plan.sand || []).map((l, i) => ({ ...l, n: n(l.n), r: seeds(n(l.n), 61 + i) })),
     gusts: plan.gusts ? { ...plan.gusts, r: seeds(plan.gusts.n, 71) } : null,
     grit: plan.grit ? { ...plan.grit, n: n(plan.grit.n), r: seeds(n(plan.grit.n), 81) } : null,
+    frost: plan.frost ? { ...plan.frost, r: seeds(plan.frost.n, 101) } : null,
     snow: plan.snow ? { ...plan.snow, n: n(plan.snow.n), r: seeds(n(plan.snow.n), 21) } : null,
     hail: plan.hail ? { ...plan.hail, n: n(plan.hail.n), r: seeds(n(plan.hail.n), 31) } : null,
     fog: plan.fog.map((f, i) => ({ ...f, radius: f.r, r: seeds(f.n, 41 + i) })),
@@ -66,8 +67,8 @@ function blob(rgb) {
  * cloud of sand has grain and edges instead of a smooth gradient. Drawn once
  * per colour; where the canvas can't give pixels it falls back to a blob.
  */
-function puff(rgb) {
-  const key = `puff:${rgb.join(',')}`;
+function puff(rgb, crisp = false) {
+  const key = `puff:${rgb.join(',')}:${crisp ? 1 : 0}`;
   if (sprites.has(key)) return sprites.get(key);
   const N = 96;
   const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
@@ -95,9 +96,10 @@ function puff(rgb) {
       return top + (bot - top) * sy;
     };
   };
-  const o1 = grid(5, 91);
-  const o2 = grid(9, 92);
-  const o3 = grid(17, 93);
+  // Crisp is frost: finer grain and a hard edge, so it reads as crystals, not cloud.
+  const o1 = grid(crisp ? 9 : 5, 91);
+  const o2 = grid(crisp ? 17 : 9, 92);
+  const o3 = grid(crisp ? 33 : 17, 93);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const u = x / (N - 1);
@@ -105,7 +107,7 @@ function puff(rgb) {
       const d = Math.hypot(u - 0.5, w - 0.5) * 2;
       const fall = Math.max(0, 1 - d * d) ** 1.6;
       const n = o1(u, w) * 0.55 + o2(u, w) * 0.3 + o3(u, w) * 0.15;
-      const a = Math.max(0, Math.min(1, (n - 0.3) * 1.9)) * fall;
+      const a = Math.max(0, Math.min(1, crisp ? (n - 0.42) * 3.4 : (n - 0.3) * 1.9)) * fall;
       const i = (y * N + x) * 4;
       img.data[i] = rgb[0];
       img.data[i + 1] = rgb[1];
@@ -391,7 +393,8 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
   const blowOff = life ? (life.on ? 1 - k : k) * Math.max(cssW, cssH) * 0.35 : 0;
   for (const f of P.fog) {
     if (thin <= 0) break;
-    const img = blob(f.rgb);
+    // Ragged puffs, not smooth discs, so a bank has wisps and thin places.
+    const img = puff(f.rgb);
     for (let i = 0; i < f.n; i++) {
       const r = f.r;
       const ang = r[i * 4] * 6.2832 + (t * f.v * (0.7 + r[i * 4 + 2] * 0.6)) / Math.max(cssW, cssH);
@@ -402,6 +405,27 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
       const y = hh + Math.sin(ang) * hh * rr + wv.y * blowOff * sign;
       g.globalAlpha = f.a * thin;
       g.drawImage(img, x - rad, y - rad, rad * 2, rad * 2);
+    }
+    g.globalAlpha = 1;
+  }
+
+  // Frost creeps in from the frame's edge over FROST_S once the cold comes,
+  // and thaws as it goes; it never moves, so it is drawn from fixed seeds.
+  if (P.frost?.n && thin > 0) {
+    const F = P.frost;
+    const img = puff(F.rgb, true);
+    const grow = life?.on ? Math.min(1, (t - life.at) / FROST_S) : 1;
+    const per = 2 * (cssW + cssH);
+    for (let i = 0; i < F.n; i++) {
+      const r = F.r;
+      let d = r[i * 4] * per;
+      const inset = (r[i * 4 + 1] ** 2 * F.depth) * (0.4 + 0.6 * grow);
+      let x;
+      let y;
+      if (d < cssW) { x = d; y = inset; } else if ((d -= cssW) < cssH) { x = cssW - inset; y = d; } else if ((d -= cssH) < cssW) { x = cssW - d; y = cssH - inset; } else { x = inset; y = cssH - (d - cssW); }
+      const size = F.size * (0.6 + 0.8 * r[i * 4 + 2]) * (0.5 + 0.5 * grow);
+      g.globalAlpha = F.a * thin * grow * (0.7 + 0.3 * r[i * 4 + 3]);
+      g.drawImage(img, x - size / 2, y - size / 2, size, size);
     }
     g.globalAlpha = 1;
   }
@@ -436,6 +460,9 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
     drawBolt(g, boltPath(bolt.seed, bolt.right || cssW, cssH, bolt.left || 0), a, P.flashRgb || [225, 232, 255]);
   }
 }
+
+/** Seconds frost takes to creep in from the edge once the cold arrives. */
+export const FROST_S = 18;
 
 /** Seconds a bolt stays on screen, flash and afterglow together. */
 export const BOLT_S = 0.45;

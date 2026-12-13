@@ -97,6 +97,16 @@ export function windVector(reading) {
   };
 }
 
+/** How much frost a weather lays on the frame, 0..1. */
+const FROST_EFFECTS = { frost: 0.9, ice: 0.8, 'snow-heavy': 0.8, 'freezing-rain': 0.6, 'diamond-dust': 0.6, snow: 0.5, sleet: 0.4, flurries: 0.3, thundersnow: 0.6, 'snow-glow': 0.4 };
+// Presets reach this through their effect (hard frost is frost, an ice storm is ice).
+export function frostOf(R, snow = 0) {
+  let k = 0;
+  for (const e of Array.isArray(R?.effects) ? R.effects : []) k = Math.max(k, FROST_EFFECTS[e] || 0);
+  if (snow > 0.02) k = Math.max(k, Math.min(0.5, 0.25 + snow * 0.3));
+  return clamp01(k);
+}
+
 /** The frame under a kind marked "darker light": its tint deeper and stronger. */
 function darker(t) {
   const base = t || { rgb: [40, 44, 56], a: 0 };
@@ -113,12 +123,12 @@ const REF = { rain: 900, snow: 520, hail: 200, fog: 8, motesCap: 90, sand: 1500 
  * @param {object|null} R - SkyLooks.resolve recipe
  * @param {object|null} reading - the day's reading (wind)
  * @param {'still'|'low'|'medium'|'high'} quality
- * @returns {{empty:boolean, tint:{rgb:number[], a:number}|null, drift:number, wind:object|null, rain:object[], sand:object[], gusts:object|null, grit:object|null, snow:object|null,
+ * @returns {{empty:boolean, tint:{rgb:number[], a:number}|null, drift:number, wind:object|null, rain:object[], sand:object[], gusts:object|null, grit:object|null, frost:object|null, snow:object|null,
  *   hail:object|null, fog:object[], motes:object[], flash:number}}
  */
 export function edgePlan(R, reading, quality) {
   const Q = QUALITY[quality] || QUALITY.low;
-  const plan = { empty: true, tint: null, drift: 0, wind: null, rain: [], sand: [], gusts: null, grit: null, snow: null, hail: null, fog: [], motes: [], flash: 0 };
+  const plan = { empty: true, tint: null, drift: 0, wind: null, rain: [], sand: [], gusts: null, grit: null, frost: null, snow: null, hail: null, fog: [], motes: [], flash: 0 };
   if (!R) return plan;
   const rain = Math.max(0, Math.min(1.6, R.rain || 0));
   const snow = Math.max(0, Math.min(1.6, R.snow || 0));
@@ -190,6 +200,10 @@ export function edgePlan(R, reading, quality) {
     // sand's own colour, not the gloom of the sky behind it.
     plan.tint = { rgb: rgb, a: +Math.max(0.3, Math.min(0.4, 0.25 + 0.2 * k)).toFixed(3) };
   }
+  // Frost on the frame for cold weather: how cold reads from the sky's own
+  // effects, since a player's reading carries no temperature.
+  const frost = frostOf(R, snow);
+  if (frost > 0 && Q.fog) plan.frost = { n: Math.round(56 * frost), rgb: [232, 242, 252], a: +(0.85 * frost).toFixed(3), depth: 80, size: 160 };
   if (snow > 0.02) plan.snow = { n: Math.round(REF.snow * snow * Q.density), v: 55, size: 2.2, a: 0.8 };
   if (hail > 0.02) plan.hail = { n: Math.round(REF.hail * hail * Q.density), v: 1400, size: 1.8, a: 0.85 };
   if (Q.fog) {
@@ -224,7 +238,7 @@ export function edgePlan(R, reading, quality) {
   if (extras?.dark) plan.tint = darker(plan.tint);
   // Lightning seen through blowing sand is warm, not blue-white.
   if (plan.sand.length) plan.flashRgb = [255, 232, 196];
-  plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length && !plan.flash;
+  plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length && !plan.flash && !plan.frost;
   return plan;
 }
 
