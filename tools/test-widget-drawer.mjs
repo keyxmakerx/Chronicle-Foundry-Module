@@ -51,8 +51,8 @@ test('spots are fractions of the screen, so another screen size lands in the sam
   assert.deepEqual(placePatch('ribbon', { fx: 0.25, fy: 0.8 }, { width: 2000, height: 1000 }), { x: 500, y: 800, mini: false });
 });
 
-test('the calendar keeps the strip\'s spot and the nearest Sky Clock corner', () => {
-  assert.deepEqual(placePatch('calendar', { fx: 0.1, fy: 0.9 }, VP), { x: 100, y: 450, corner: 'bl', mini: false });
+test('the calendar keeps the strip\'s spot and the nearest Sky Clock corner, and drops a Sky Clock drag spot that would win over it', () => {
+  assert.deepEqual(placePatch('calendar', { fx: 0.1, fy: 0.9 }, VP), { x: 100, y: 450, corner: 'bl', gx: null, gy: null, mini: false });
   assert.equal(cornerFor(0.9, 0.1), 'tr');
   assert.equal(cornerFor(0.2, 0.2), 'tl');
   assert.equal(cornerFor(0.7, 0.6), 'br');
