@@ -88,22 +88,28 @@ export function dismountPlace(mount, rider, tokens, grid) {
   const center = { i: m.i + Math.floor(m.w / 2), j: m.j + Math.floor(m.h / 2) };
   const { placements } = layoutItems(
     [{ key: 'rider', w: rider.width, h: rider.height }], center,
-    { occupied: occupiedCells(others, grid), radius: Math.max(m.w, m.h) + 2 },
+    { occupied: occupiedCells(others, grid), bounds: grid.bounds ?? null, radius: Math.max(m.w, m.h) + 2 },
   );
   return placements.length ? cellToPoint(placements[0].i, placements[0].j, grid) : null;
 }
 
 /**
  * What a token change means for riding.
- * @param {{id: string, flag: object|null}} doc - the changed token and its riding flag
+ * @param {{id: string, x: number, y: number, flag: object|null}} doc - the changed token and its riding flag
  * @param {{moved: boolean, follow: boolean}} change - whether x/y changed, and whether it was a follow write
- * @param {Array<{id: string, flag: object|null}>} tokens - the scene's tokens
+ * @param {Array<{id: string, x: number, y: number, flag: object|null}>} tokens - the scene's tokens, as they are now
  * @returns {{dismount: boolean, riders: string[]}} dismount: the rider walked off; riders: tokens to carry
  */
 export function rideReaction(doc, change, tokens) {
   if (!change.moved) return { dismount: false, riders: [] };
   const riders = tokens.filter((t) => t.flag?.mount === doc.id && t.id !== doc.id).map((t) => t.id);
-  // A rider moved on its own (dragged, or moved by the GM) has climbed down.
-  const dismount = !!doc.flag?.mount && !change.follow;
+  // A rider moved on its own (dragged, or moved by the GM) has climbed down,
+  // unless it is still in its seat: rider and mount dragged together.
+  let dismount = !!doc.flag?.mount && !change.follow;
+  if (dismount) {
+    const mount = tokens.find((t) => t.id === doc.flag.mount);
+    const seat = mount ? followPlace(mount, doc.flag) : null;
+    if (seat && seat.x === doc.x && seat.y === doc.y) dismount = false;
+  }
   return { dismount, riders };
 }

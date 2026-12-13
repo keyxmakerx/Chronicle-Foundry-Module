@@ -12,7 +12,7 @@ import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { getUserMappings } from './settings.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { CREATURE_FLAG } from './creature-sync.mjs';
-import { COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle } from './_companions.mjs';
+import { COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid } from './_companions.mjs';
 
 const CHANNEL = `module.${MODULE_ID}`;
 
@@ -43,11 +43,6 @@ export function companionsOf(heroActor) {
   return ids.map((id) => game.actors.get(id)).filter(Boolean);
 }
 
-function gridOf(scene) {
-  const g = scene.grid;
-  return { size: g.size, originX: 0, originY: 0 };
-}
-
 /**
  * Bring out or tuck away. Runs on the active GM's client.
  * @param {{type: string, sceneId: string, heroTokenId: string, actorId: string}} data
@@ -73,7 +68,7 @@ async function handle(data, user) {
   if (placed.length) return;
   const proto = companion.prototypeToken;
   const others = scene.tokens.contents.map((tk) => ({ x: tk.x, y: tk.y, width: tk.width, height: tk.height }));
-  const at = companionPlace(hero, { width: proto.width, height: proto.height }, others, gridOf(scene));
+  const at = companionPlace(hero, { width: proto.width, height: proto.height }, others, sceneGrid(scene.dimensions, scene.grid?.size));
   if (!at) {
     ui.notifications?.warn(t('NoRoom', { name: noticeText(companion.name) }));
     return;

@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle,
+  COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid,
 } from '../scripts/_companions.mjs';
 import {
   canRide, dismountPlace, followPlace, mountedPlace, rideReaction, sizeRank, touching,
@@ -101,9 +101,29 @@ test('climbing down lands beside the mount, never on it', () => {
 });
 
 test('a mount moving carries its riders; a rider moving alone climbs down', () => {
-  const tokens = [{ id: 'g', flag: null }, { id: 'o', flag: { mount: 'g' } }, { id: 't', flag: null }];
-  assert.deepEqual(rideReaction({ id: 'g', flag: null }, { moved: true, follow: false }, tokens), { dismount: false, riders: ['o'] });
-  assert.deepEqual(rideReaction({ id: 'o', flag: { mount: 'g' } }, { moved: true, follow: false }, tokens), { dismount: true, riders: [] });
-  assert.deepEqual(rideReaction({ id: 'o', flag: { mount: 'g' } }, { moved: true, follow: true }, tokens), { dismount: false, riders: [] });
-  assert.deepEqual(rideReaction({ id: 'g', flag: null }, { moved: false, follow: false }, tokens), { dismount: false, riders: [] });
+  const g = { id: 'g', x: 500, y: 300, flag: null };
+  const o = { id: 'o', x: 500, y: 300, flag: { mount: 'g', dx: 0, dy: 0 } };
+  const tokens = [g, o, { id: 't', x: 0, y: 0, flag: null }];
+  assert.deepEqual(rideReaction(g, { moved: true, follow: false }, tokens), { dismount: false, riders: ['o'] });
+  const walked = { ...o, x: 900 };
+  assert.deepEqual(rideReaction(walked, { moved: true, follow: false }, [g, walked]), { dismount: true, riders: [] });
+  assert.deepEqual(rideReaction(walked, { moved: true, follow: true }, [g, walked]), { dismount: false, riders: [] });
+  assert.deepEqual(rideReaction(g, { moved: false, follow: false }, tokens), { dismount: false, riders: [] });
+});
+
+test('rider and mount dragged together: the rider is still in its seat', () => {
+  const g = { id: 'g', x: 800, y: 500, flag: null };
+  const o = { id: 'o', x: 800, y: 500, flag: { mount: 'g', dx: 0, dy: 0 } };
+  assert.equal(rideReaction(o, { moved: true, follow: false }, [g, o]).dismount, false);
+});
+
+test('the scene grid reads padding and keeps placing inside the scene', () => {
+  const grid = sceneGrid({ size: 100, sceneX: 250, sceneY: 150, sceneWidth: 500, sceneHeight: 300 });
+  assert.deepEqual(grid, { size: 100, originX: 250, originY: 150, bounds: { minI: 0, minJ: 0, maxI: 4, maxJ: 2 } });
+  // A hero at the right edge: the companion goes left or below, never off the scene.
+  const hero = { x: 250 + 400, y: 150, width: 1, height: 1 };
+  const spot = companionPlace(hero, { width: 1, height: 1 }, [hero], grid);
+  assert.ok(spot.x >= 250 && spot.x <= 250 + 400 && spot.y >= 150 && spot.y <= 150 + 200);
+  assert.equal((spot.x - 250) % 100, 0, 'on the grid');
+  assert.deepEqual(sceneGrid(undefined, 50).size, 50);
 });

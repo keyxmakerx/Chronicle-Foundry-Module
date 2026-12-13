@@ -8,6 +8,28 @@
 
 import { layoutItems, occupiedCells, pointToCell, cellToPoint } from './_encounter-roster.mjs';
 
+/**
+ * A scene's square grid as the placing rules read it: size, the scene
+ * rectangle's top-left (padding sits around it) and the cells inside it.
+ * Same reading as the Encounters tab's.
+ * @param {{size?: number, sceneX?: number, sceneY?: number, sceneWidth?: number, sceneHeight?: number}} d - scene.dimensions
+ * @param {number} [gridSize] - scene.grid.size, when dimensions has none
+ */
+export function sceneGrid(d = {}, gridSize = 100) {
+  const size = d.size || gridSize || 100;
+  return {
+    size,
+    originX: d.sceneX ?? 0,
+    originY: d.sceneY ?? 0,
+    bounds: {
+      minI: 0,
+      minJ: 0,
+      maxI: Math.max(0, Math.floor((d.sceneWidth ?? size) / size) - 1),
+      maxJ: Math.max(0, Math.floor((d.sceneHeight ?? size) / size) - 1),
+    },
+  };
+}
+
 /** Module socket message types. */
 export const COMPANION_MSG = Object.freeze({ BRING: 'companion:bring', TUCK: 'companion:tuck' });
 
@@ -52,15 +74,14 @@ export function mayHandle({ senderIsGM, ownsHero, ownsCompanion, isCompanion }) 
  * @param {{x: number, y: number, width: number, height: number}} hero
  * @param {{width: number, height: number}} companion - in squares
  * @param {Array<{x: number, y: number, width: number, height: number}>} tokens - the scene's tokens
- * @param {{size: number, originX: number, originY: number}} grid
- * @param {{minI: number, minJ: number, maxI: number, maxJ: number}|null} [bounds]
+ * @param {{size: number, originX: number, originY: number, bounds?: object}} grid - from sceneGrid
  */
-export function companionPlace(hero, companion, tokens, grid, bounds = null) {
+export function companionPlace(hero, companion, tokens, grid) {
   const h = pointToCell(hero.x + 1, hero.y + 1, grid);
   const { placements } = layoutItems(
     [{ key: 'c', w: companion.width, h: companion.height }],
     { i: h.i + Math.max(1, Math.ceil(hero.width || 1)), j: h.j },
-    { occupied: occupiedCells(tokens, grid), bounds, radius: 6 },
+    { occupied: occupiedCells(tokens, grid), bounds: grid.bounds ?? null, radius: 6 },
   );
   return placements.length ? cellToPoint(placements[0].i, placements[0].j, grid) : null;
 }

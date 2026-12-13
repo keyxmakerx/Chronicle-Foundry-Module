@@ -9,6 +9,7 @@
 
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
+import { sceneGrid } from './_companions.mjs';
 import { noticeText } from './_escape-html.mjs';
 import {
   RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, mountedPlace, rideReaction,
@@ -31,7 +32,7 @@ function isActiveGM() {
 }
 
 function gridOf(scene) {
-  return { size: scene.grid.size, originX: 0, originY: 0 };
+  return sceneGrid(scene.dimensions, scene.grid?.size);
 }
 
 function ridingOf(tokenDoc) {
@@ -53,6 +54,8 @@ function shape(tokenDoc) {
 function mayMount(user, rider, mount) {
   if (user.isGM) return true;
   if (!rider.actor?.testUserPermission(user, 'OWNER')) return false;
+  // A hidden token is the GM's secret: no button may name it.
+  if (mount.hidden) return false;
   const friendly = mount.disposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY;
   return friendly || !!mount.actor?.testUserPermission(user, 'OWNER');
 }
@@ -111,8 +114,8 @@ async function onUpdateToken(doc, change, options) {
   const moved = change.x !== undefined || change.y !== undefined;
   const scene = doc.parent;
   if (!moved || !scene) return;
-  const tokens = scene.tokens.contents.map((tk) => ({ id: tk.id, flag: ridingOf(tk) }));
-  const plan = rideReaction({ id: doc.id, flag: ridingOf(doc) }, { moved, follow: !!options?.[RIDE_FOLLOW_OPTION] }, tokens);
+  const tokens = scene.tokens.contents.map((tk) => ({ id: tk.id, x: tk.x, y: tk.y, flag: ridingOf(tk) }));
+  const plan = rideReaction({ id: doc.id, x: doc.x, y: doc.y, flag: ridingOf(doc) }, { moved, follow: !!options?.[RIDE_FOLLOW_OPTION] }, tokens);
   if (plan.dismount) await doc.update(flagRemoval(FLAG_SCOPE, RIDING_FLAG), syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
   const updates = plan.riders.map((id) => {
     const rider = scene.tokens.get(id);
