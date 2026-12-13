@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DICE_ENGINE_SOURCES, cleanLook, cleanMode, drawSteelCrits, engineUrls, groupsFromRolls,
+  DICE_ENGINE_SOURCES, cleanLook, cleanMode, defaultMode, drawSteelCrits, engineUrls, groupsFromRolls,
   readLooks, rememberLook, tableFor,
 } from '../scripts/_dice-engine.mjs';
 import { buildChatData, buildRollData, chronicleThrowFlag } from '../scripts/_roll-relay.mjs';
@@ -48,11 +48,13 @@ test('every engine file keeps Chronicle\'s folders, so its relative imports reso
   }
 });
 
-test('a stored mode falls back to Chronicle\'s dice', () => {
+test('Dice So Nice stays the default where it is on; a stored mode falls back to the default', () => {
+  assert.equal(defaultMode(true), 'dice-so-nice');
+  assert.equal(defaultMode(false), 'chronicle');
   assert.equal(cleanMode('dice-so-nice'), 'dice-so-nice');
+  assert.equal(cleanMode('off'), 'off');
   assert.equal(cleanMode('nonsense'), 'chronicle');
-  assert.equal(cleanMode('off'), 'chronicle');
-  assert.equal(cleanMode(undefined), 'chronicle');
+  assert.equal(cleanMode(undefined, 'dice-so-nice'), 'dice-so-nice');
 });
 
 const term = (faces, results) => ({ class: 'Die', faces, results: results.map((r) => (typeof r === 'number' ? { result: r, active: true } : r)) });
@@ -138,5 +140,10 @@ test('wiring: every client throws, Dice So Nice is told to skip in both its hook
   assert.match(mat, /loadVendored\(\[MAT_FILES\[0\], STAGE_FILE, \.\.\.MAT_FILES\.slice\(1\)\]\)/);
   assert.match(mat, /readyTrayStage\(shim\.diceTrayStage\)/);
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE.ThrownDice;
-  assert.ok(lang.Mode.chronicle && lang.Mode['dice-so-nice'] && lang.Crits.Name);
+  assert.ok(lang.Mode.chronicle && lang.Mode['dice-so-nice'] && lang.Mode.off && lang.Crits.Name && lang.Failed);
+  // A failed start is said once, and Off keeps Dice So Nice from throwing too.
+  assert.match(src, /if \(warned\) return;/);
+  assert.match(src, /throwMessage\(message\)\.catch\(warnOnce\)/);
+  assert.match(src, /mode\(\) === 'off' \|\| throwsHere/);
+  assert.match(src, /await engine\.libs\(\)/);
 });

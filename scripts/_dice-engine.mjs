@@ -55,12 +55,22 @@ export function engineUrls(base) {
   };
 }
 
-/** The ways a player can have dice shown in Foundry. */
-export const DICE_MODES = Object.freeze(['chronicle', 'dice-so-nice']);
+/** The ways a player can have dice shown in Foundry: Chronicle's, Dice So Nice's, or none. */
+export const DICE_MODES = Object.freeze(['chronicle', 'dice-so-nice', 'off']);
 
-/** A stored mode, or Chronicle's dice when it is anything else. */
-export function cleanMode(v) {
-  return DICE_MODES.includes(v) ? v : 'chronicle';
+/**
+ * The mode a client starts with. Where Dice So Nice is on, it stays the
+ * default until Chronicle's dice have passed a live check in a real world;
+ * each player can switch.
+ * @param {boolean} diceSoNiceActive
+ */
+export function defaultMode(diceSoNiceActive) {
+  return diceSoNiceActive ? 'dice-so-nice' : 'chronicle';
+}
+
+/** A stored mode, or the default when it is anything else. */
+export function cleanMode(v, fallback = 'chronicle') {
+  return DICE_MODES.includes(v) ? v : fallback;
 }
 
 /** The die sizes Chronicle's engine throws. */

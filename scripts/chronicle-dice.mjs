@@ -6,7 +6,8 @@
  * table in Foundry as it does in Chronicle: the same sets, the same landing
  * shows, the same crit effects. Each client throws for itself, in its own
  * player's choice: Chronicle's dice (the default), or Dice So Nice left to
- * do it as before.
+ * do it as before, or no 3D dice at all. Where Dice So Nice is on it stays
+ * the default for now, and a failed start says so once and points there.
  *
  * A Chronicle roll is thrown in the dice Chronicle threw it in, with
  * Chronicle's verdict on which dice crit (the GM's relay writes both on the
@@ -25,7 +26,7 @@ import { LOOK_SETTING } from './dice-so-nice.mjs';
 import { readLook } from './_rune-dice.mjs';
 import { rollFlag } from './_roll-relay.mjs';
 import {
-  DICE_MODES, SRC_ELEMENT_ID, cleanMode, drawSteelCrits, engineUrls, groupsFromRolls, readLooks,
+  DICE_MODES, SRC_ELEMENT_ID, cleanMode, defaultMode, drawSteelCrits, engineUrls, groupsFromRolls, readLooks,
   rememberLook, tableFor,
 } from './_dice-engine.mjs';
 
@@ -62,12 +63,31 @@ function writeSrcElement() {
 
 let loading = null;
 
-/** Chronicle.dice, loaded once. */
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Chronicle.dice, loaded once with its engine and libraries. dice.js itself
+ * goes on quietly without dice when its files fail, so the engine is
+ * imported here first (by the same URL, so the browser keeps one copy) and
+ * a failure reaches the caller instead of leaving rolls silently bare.
+ */
 export function loadChronicleDice() {
   loading = loading || (async () => {
+    if (!hasWebGL()) throw new Error('no WebGL in this browser');
     writeSrcElement();
     const shim = await loadVendored(['dice.js']);
     if (typeof shim.dice?.roll !== 'function') throw new Error('Chronicle dice did not register');
+    const u = diceEngineUrls();
+    const engine = await import(u.engine);
+    engine.configure(u.libs);
+    await engine.libs();
     return shim.dice;
   })();
   loading.catch(() => { loading = null; });
@@ -84,14 +104,17 @@ export function readyTrayStage(stage) {
   return stage.ready(diceEngineUrls());
 }
 
+let startMode = 'chronicle';
+
 export function registerChronicleDiceSettings() {
+  startMode = defaultMode(!!game.modules?.get('dice-so-nice')?.active);
   game.settings.register(MODULE_ID, MODE_SETTING, {
     name: 'CHRONICLE.ThrownDice.Mode.Name',
     hint: 'CHRONICLE.ThrownDice.Mode.Hint',
     scope: 'client',
     config: true,
     type: String,
-    default: 'chronicle',
+    default: startMode,
     choices: Object.fromEntries(DICE_MODES.map((m) => [m, `CHRONICLE.ThrownDice.Mode.${m}`])),
   });
   game.settings.register(MODULE_ID, CRITS_SETTING, {
@@ -120,13 +143,13 @@ function setting(key, fallback) {
   }
 }
 
-function usingChronicleDice() {
-  return cleanMode(setting(MODE_SETTING, 'chronicle')) === 'chronicle';
+function mode() {
+  return cleanMode(setting(MODE_SETTING, startMode), startMode);
 }
 
 /** Whether this client throws this message itself. */
 function throwsHere(message) {
-  if (!usingChronicleDice() || !message?.isRoll) return false;
+  if (mode() !== 'chronicle' || !message?.isRoll) return false;
   // A whisper or blind roll this player can't read is not thrown, so its dice can't give it away.
   if (message.isContentVisible === false) return false;
   return !!groupsFromRolls(message.rolls?.map((r) => r.toJSON?.() ?? r));
@@ -148,6 +171,16 @@ function throwPlan(message) {
   return { groups, table: tableFor(look, { crits }), rule };
 }
 
+let warned = false;
+
+/** Once a session: Chronicle's dice couldn't start here, and where to switch. */
+function warnOnce(err) {
+  log.warn('Chronicle dice: a roll was not thrown', err);
+  if (warned) return;
+  warned = true;
+  ui.notifications?.warn(game.i18n.localize('CHRONICLE.ThrownDice.Failed'));
+}
+
 async function throwMessage(message) {
   const { groups, table, rule } = throwPlan(message);
   const dice = await loadChronicleDice();
@@ -161,9 +194,9 @@ export function registerChronicleDiceHooks() {
   Hooks.on('createChatMessage', (message) => {
     try {
       if (!throwsHere(message)) return;
-      throwMessage(message).catch((err) => log.warn('Chronicle dice: a roll was not thrown', err));
+      throwMessage(message).catch(warnOnce);
     } catch (err) {
-      log.warn('Chronicle dice: a roll was not thrown', err);
+      warnOnce(err);
     }
   });
   // Dice So Nice 6 decides in PreProcess; older versions still read the
@@ -171,7 +204,9 @@ export function registerChronicleDiceHooks() {
   // no change there and warns about nothing.
   const skip = (id, interception) => {
     try {
-      if (interception && throwsHere(game.messages?.get(id))) interception.willTrigger3DRoll = false;
+      // Off means no 3D dice at all; Chronicle's dice throw these themselves.
+      if (!interception) return;
+      if (mode() === 'off' || throwsHere(game.messages?.get(id))) interception.willTrigger3DRoll = false;
     } catch (err) {
       log.warn('Chronicle dice: could not tell Dice So Nice to skip a roll', err);
     }

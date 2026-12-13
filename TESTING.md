@@ -65,6 +65,17 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] A player with Dice So Nice turned off in its own settings, or with Foundry's canvas off, still sees the roll card
 - [ ] Dice So Nice's settings → Special Effects: a new player has two "Chronicle crit" lines (twelve success crits → sparkles, twelve fail crits → dark); the trigger's result list names all 24 crits
 
+## Chronicle's thrown dice
+
+- [ ] With Dice So Nice on, Settings → Chronicle Sync → Thrown dice starts on "Dice So Nice"; rolls look as before. Without Dice So Nice it starts on "Chronicle's dice"
+- [ ] Pick "Chronicle's dice", then roll `/r 2d10` as GM and as a player: Chronicle's dice fly across the screen in your Chronicle set, and Dice So Nice throws nothing for that roll
+- [ ] In a Draw Steel world, roll until a natural 19 or 20 on the two d10 (or `/r 2d10` until it comes up): the crit effect plays; turn "Crit animations" off and it doesn't
+- [ ] Roll from Chronicle's Table: Foundry throws it in the roller's Chronicle set, with the crit Chronicle showed
+- [ ] A whispered roll to the GM: the GM sees dice, another player sees none
+- [ ] Pick "No 3D dice": rolls show only the chat card, Dice So Nice included
+- [ ] Open the Dice mat on Detailed: rolls land as 3D dice, not flat ones
+- [ ] Break it on purpose (Chrome with hardware acceleration off, or rename `vendor/chronicle/dice/`): one warning toast says Chronicle's 3D dice couldn't start and where to switch, once per session; no errors beyond it
+
 ## Journal Sync (Pages)
 
 ### Chronicle -> Foundry
