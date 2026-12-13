@@ -207,7 +207,8 @@ export class FrameHost {
   }
 
   _postCard() {
-    if (!this.card) return;
+    // Without a frame (the Connect message is up) the card waits for the next one.
+    if (!this.card || !this.frame) return;
     this._post({ type: 'chronicle:screen-open', section: this.card.section, focus: this.card.focus || undefined });
     this.card = null;
   }
