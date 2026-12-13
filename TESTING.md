@@ -875,13 +875,15 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] With the module just updated, the Combat tab is still the Draw Steel system's own tracker and no turn ribbon shows (the setting starts off)
 - [ ] Configure Settings -> Chronicle Sync -> **Use Chronicle's Combat tab** on, reload -> Chronicle's Combat tab replaces it
 
-- [ ] GM, Combat tab with no fight: **Sudden fight** and the planned fights list show; a player sees "No fight right now." **Sudden fight** -> a fight with every shown token, the hidden monster left out
+- [ ] GM, Combat tab with no fight: **Sudden fight**, **Practice fight** and the planned fights list show; a player sees "No fight right now." **Sudden fight** -> a fight with every shown token, the hidden monster left out
 - [ ] Before round 1: **Roll for first** posts a d10 everyone sees and ticks "Who goes first"; **Begin** stays greyed until a side is chosen
 - [ ] Heroes first: a player presses **Go** on their hero -> it is Acting, its heroic resource rose by the turn gain once (not twice); the other player has no Go while it acts. **End turn** -> the pick moves to the Director
 - [ ] A player cannot start the other player's hero, a monster, or anyone on the Director's pick (no button; a forged socket ask does nothing)
 - [ ] GM **Start now** on a hero out of order, then check the pick did not move; drag a hero card above another -> both players see the new order
 - [ ] A hero with a "when another hero ends their turn" ability gets **Go next** right after the other hero ends a turn; it does not use up the heroes' pick
 - [ ] Defeat every member of a monster group -> it shows Down, and the picks keep alternating correctly
+- [ ] At the sidebar's narrowest, a hero with a long name still shows Go / Ready / Done, and the header ? is a full circle. The GM's score line reads "Malice N, +N next round", and the next round adds exactly that
+- [ ] With the OS set to reduce motion, or Motion on Calm, the ribbon, its quick bar and a face's panel appear without sliding; the NOW / NEXT pills and the hand mark are not cut off at the top
 - [ ] Turn ribbon: faces in order (done, now, next); the hidden monster, if the GM starts it, shows to players as "Someone unseen" with no picture. Quick bar: **Hero token: 2 surges** asks first; **Lower hand** / **Raise hand** moves the face
 - [ ] `?` then click a Recoveries number, a condition, and an ability on the sheet -> a card only you see; **Show the table** posts it to everyone; an item with a secret block shows no secret to players
 - [ ] A hero's turn start plays the class flourish at the token; Motion Calm plays a ring, Off nothing

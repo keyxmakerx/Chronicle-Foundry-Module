@@ -109,7 +109,10 @@ export function bandHtml(v, t) {
 export function scoreLine(v, t) {
   const parts = [];
   if (v.tokens != null) parts.push(`<span data-explain="tokens">${esc(t('HeroTokens', { n: v.tokens }))}</span>`);
-  if (v.gm && v.malice != null) parts.push(`<span data-explain="malice">${esc(t('Malice', { n: v.malice }))}</span>`);
+  if (v.gm && v.malice != null) {
+    const words = v.maliceNext != null ? t('MaliceNext', { n: v.malice, next: v.maliceNext }) : t('Malice', { n: v.malice });
+    parts.push(`<span data-explain="malice">${esc(words)}</span>`);
+  }
   return parts.length ? `<div class="cs-fscore">${parts.join(' · ')}</div>` : '';
 }
 

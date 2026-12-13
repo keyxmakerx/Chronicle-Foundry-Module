@@ -45,8 +45,8 @@
 .cs-fgo small { font-size: 11px; color: var(--cs-text-muted); }
 
 /* The two sides. */
-.cs-flist { flex: 1; padding: 6px 8px 10px; display: grid; gap: 10px; align-content: start; }
-.cs-fside { display: grid; gap: 4px; border-left: 2px solid transparent; padding-left: 6px; }
+.cs-flist { flex: 1; padding: 6px 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+.cs-fside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; border-left: 2px solid transparent; padding-left: 6px; }
 .cs-fside.heroes { border-left-color: var(--cs-ok); }
 .cs-fside.foes { border-left-color: var(--cs-bad); }
 .cs-fcard { position: relative; display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; background: var(--cs-surface-2); transition: opacity 200ms, box-shadow 200ms, transform 200ms; }
@@ -90,7 +90,7 @@
 
 /* The tab's ? and header buttons. */
 .cs-fheadacts { display: flex; align-items: center; gap: 6px; }
-.cs-fq { border: 1px solid var(--cs-line); background: none; color: var(--cs-text); width: 24px; height: 24px; border-radius: 50%; font: 700 12px/1 system-ui, sans-serif; cursor: pointer; padding: 0; }
+.cs-fight .cs-fq { flex: none; border: 1px solid var(--cs-line); background: none; color: var(--cs-text); width: 24px; height: 24px; border-radius: 50%; font: 700 12px/1 system-ui, sans-serif; cursor: pointer; padding: 0; }
 .cs-fq:hover, .cs-fq:focus-visible { border-color: var(--cs-accent); }
 body.cs-explaining .cs-fq[data-fight="explain"] { background: var(--cs-accent); color: var(--cs-on-accent); border-color: var(--cs-accent); }
 
@@ -105,7 +105,7 @@ body.cs-explaining .cs-fq[data-fight="explain"] { background: var(--cs-accent); 
 .cs-trhead { display: grid; line-height: 1.15; min-width: 88px; }
 .cs-trhead b { font-size: 13px; }
 .cs-trhead span { font-size: 11.5px; opacity: .75; }
-.cs-trtrack { display: flex; gap: 6px; max-width: 520px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 8px 2px 2px; mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+.cs-trtrack { display: flex; gap: 6px; max-width: 520px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 14px 2px 2px; mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
 .cs-trtrack::-webkit-scrollbar { display: none; }
 .cs-trface { all: unset; cursor: pointer; scroll-snap-align: center; position: relative; flex: none; width: 62px; display: grid; justify-items: center; gap: 2px; padding: 4px 2px 3px; border-radius: 12px; transition: background 160ms, transform 200ms cubic-bezier(.2, .9, .25, 1.2), opacity 200ms; }
 .cs-trface:hover { background: rgba(255, 255, 255, .08); transform: translateY(-2px); }
@@ -189,3 +189,11 @@ body.cs-explaining [data-explain]:hover, body.cs-explaining [data-document-uuid]
 @keyframes cs-flosmoke { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 30% { opacity: .95; } 100% { transform: translate(var(--x), var(--y)) scale(1.6); opacity: 0; } }
 
 html[data-cs-motion="off"] #chronicle-turn-ribbon *, html[data-cs-motion="off"] .cs-fight * { animation: none !important; transition: none !important; }
+/* Reduced motion and Calm: the ribbon, its bar and panels appear in place. */
+@media (prefers-reduced-motion: reduce) {
+  #chronicle-turn-ribbon *, .cs-fight * { animation: none !important; transition: none !important; }
+}
+html[data-cs-motion="calm"] #chronicle-turn-ribbon .cs-trib,
+html[data-cs-motion="calm"] .cs-trbar,
+html[data-cs-motion="calm"] .cs-trpanel { animation: cs-trfade 160ms ease-out; }
+@keyframes cs-trfade { from { opacity: 0; } }

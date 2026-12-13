@@ -268,7 +268,17 @@ export function buildView(combat) {
     notes,
     tokens: game.actors?.heroTokens?.value ?? null,
     malice: game.actors?.malice?.value ?? null,
+    maliceNext: gm ? maliceNextRound(combat) : null,
   };
+}
+
+/**
+ * The Malice the next round brings, as the system adds it: the new round's
+ * number plus each living player-owned hero in the fight.
+ */
+function maliceNextRound(combat) {
+  const alive = combat.combatants.filter((c) => c.actor?.type === 'hero' && c.hasPlayerOwner && !c.actor.statuses?.has?.('dead')).length;
+  return (Number(combat.round) || 0) + 1 + alive;
 }
 
 // ---- Writing the fight (answering GM only) ---------------------------------------
@@ -431,14 +441,15 @@ export function registerFightSocket() {
 
 // ---- Between fights and before round 1 -----------------------------------------
 
-/** Everyone in sight on the current scene joins a fight that starts now. */
-async function suddenFight() {
+/** Everyone in sight on the current scene joins a fight that starts now (or a practice one). */
+async function suddenFight({ practice = false } = {}) {
   const scene = canvas?.scene;
   if (!scene) return;
   const tokens = scene.tokens.filter((d) => !d.hidden && d.actor);
   if (!tokens.length) { ui.notifications?.warn(t('NobodyInSight')); return; }
   const combat = await getDocumentClass('Combat').create({ scene: scene.id, active: true });
   await combat.createEmbeddedDocuments('Combatant', tokens.map((d) => ({ tokenId: d.id, sceneId: scene.id, actorId: d.actorId, hidden: false })));
+  if (practice) await setFight(combat, { ...fightOf(combat), practice: true });
 }
 
 /**
@@ -575,7 +586,9 @@ function draw(app, root) {
     if (!gm) { root.innerHTML = `<header class="cs-fhead"><div><b>${escapeHtml(t('Combat'))}</b></div></header><p class="cs-fmuted cs-fpad">${escapeHtml(t('NoFight'))}</p>`; return; }
     root.innerHTML = `<header class="cs-fhead"><div><b>${escapeHtml(t('Combat'))}</b></div></header>`
       + `<div class="cs-fidle"><button type="button" class="cs-fbtn go wide" data-fight="sudden">${escapeHtml(t('SuddenFight'))}</button>`
-      + `<p class="cs-fmuted">${escapeHtml(t('SuddenHint'))}</p><div class="cs-ftab">${escapeHtml(t('Planned'))}</div>`
+      + `<p class="cs-fmuted">${escapeHtml(t('SuddenHint'))}</p>`
+      + `<button type="button" class="cs-fbtn wide" data-fight="practice">${escapeHtml(t('PracticeFight'))}</button>`
+      + `<p class="cs-fmuted">${escapeHtml(t('PracticeHint'))}</p><div class="cs-ftab">${escapeHtml(t('Planned'))}</div>`
       // The Encounters pane brings its own look from the DM Screen's styles.
       + `<div class="cs-fplanned chronicle-dm-screen"><div class="dms" data-fight-planned></div></div></div>`;
     const pane = new EncountersPane(app._csGetApi ?? (() => null));
@@ -599,6 +612,7 @@ async function onClick(app, ev) {
   try {
     switch (op) {
       case 'sudden': await suddenFight(); break;
+      case 'practice': await suddenFight({ practice: true }); break;
       case 'explain': toggleExplain(); break;
       case 'rollfirst': if (combat) await rollFirst(combat); break;
       case 'first': if (combat) await setFight(combat, { ...fightOf(combat), first: b.dataset.side }); break;

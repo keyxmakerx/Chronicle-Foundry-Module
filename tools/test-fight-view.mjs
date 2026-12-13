@@ -72,3 +72,8 @@ test('hero cards the viewer may move are draggable', () => {
   assert.ok(liveHtml(view(), t).includes('draggable="true"'));
   assert.ok(!liveHtml(view({ heroes: [hero({ mine: false })] }), t).includes('draggable="true"'));
 });
+
+test('the Director sees what Malice the next round brings', () => {
+  const html = bandHtml(view({ gm: true, malice: 4, maliceNext: 6 }), (k, d) => (k === 'MaliceNext' ? `Malice ${d.n}, +${d.next} next round` : k));
+  assert.ok(html.includes('Malice 4, +6 next round'));
+});
