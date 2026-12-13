@@ -8,7 +8,7 @@
 import { sizeKey } from './_token-size.mjs';
 import { layoutItems, occupiedCells, pointToCell, cellToPoint } from './_encounter-roster.mjs';
 
-/** Token flag on the rider: `{mount: tokenId, dx, dy}` in scene pixels. */
+/** Token flag on the rider: `{mount: tokenId, dx, dy, scaleX, scaleY}`; offsets in scene pixels, scales as before mounting. */
 export const RIDING_FLAG = 'riding';
 
 /** Write option on a rider moved because its mount moved. */
@@ -61,13 +61,29 @@ export function canRide(rider, mount, grid) {
   return { ok: true };
 }
 
+/** How much smaller the rider's picture is drawn while it sits on its mount. */
+export const RIDER_SCALE = 0.6;
+
 /**
  * Where the rider sits once it climbs on: the mount's top-left square, kept
- * as an offset from the mount.
- * @returns {{x: number, y: number, flag: {mount: string, dx: number, dy: number}}}
+ * as an offset from the mount, its picture drawn smaller so the mount shows
+ * round it. The rider's own scale is kept to give back on the way down.
+ * @param {{id: string, x: number, y: number}} mount
+ * @param {{scaleX?: number, scaleY?: number}} [rider]
+ * @returns {{x: number, y: number, scaleX: number, scaleY: number, flag: object}}
  */
-export function mountedPlace(mount) {
-  return { x: mount.x, y: mount.y, flag: { mount: mount.id, dx: 0, dy: 0 } };
+export function mountedPlace(mount, rider = {}) {
+  const sx = Number(rider.scaleX) || 1;
+  const sy = Number(rider.scaleY) || 1;
+  return {
+    x: mount.x, y: mount.y, scaleX: sx * RIDER_SCALE, scaleY: sy * RIDER_SCALE,
+    flag: { mount: mount.id, dx: 0, dy: 0, scaleX: sx, scaleY: sy },
+  };
+}
+
+/** The rider's picture scale once it is back on foot. */
+export function footScale(flag) {
+  return { scaleX: Number(flag?.scaleX) || 1, scaleY: Number(flag?.scaleY) || 1 };
 }
 
 /** The rider's place after its mount moved to (x, y). */

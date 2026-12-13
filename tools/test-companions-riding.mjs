@@ -12,7 +12,7 @@ import {
   COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid,
 } from '../scripts/_companions.mjs';
 import {
-  canRide, dismountPlace, followPlace, mountedPlace, rideReaction, sizeRank, touching,
+  canRide, dismountPlace, followPlace, footScale, mountedPlace, rideReaction, RIDER_SCALE, sizeRank, touching,
 } from '../scripts/_riding.mjs';
 
 const grid = { size: 100, originX: 0, originY: 0 };
@@ -83,8 +83,14 @@ test('a rider climbs onto a bigger mount it touches', () => {
 
 test('the rider sits on the mount and follows it by its offset', () => {
   const goat = { id: 'g', ...at(5, 3, 2) };
-  const place = mountedPlace(goat);
-  assert.deepEqual(place, { x: 500, y: 300, flag: { mount: 'g', dx: 0, dy: 0 } });
+  const place = mountedPlace(goat, { scaleX: 0.5, scaleY: 0.5 });
+  assert.deepEqual(place, {
+    x: 500, y: 300, scaleX: 0.5 * RIDER_SCALE, scaleY: 0.5 * RIDER_SCALE,
+    flag: { mount: 'g', dx: 0, dy: 0, scaleX: 0.5, scaleY: 0.5 },
+  });
+  assert.deepEqual(footScale(place.flag), { scaleX: 0.5, scaleY: 0.5 }, 'its own scale comes back on foot');
+  assert.deepEqual(footScale(null), { scaleX: 1, scaleY: 1 });
+  assert.ok(RIDER_SCALE < 1);
   assert.deepEqual(followPlace({ x: 800, y: 500 }, place.flag), { x: 800, y: 500 });
   assert.deepEqual(followPlace({ x: 800, y: 500 }, { mount: 'g', dx: 100, dy: 0 }), { x: 900, y: 500 });
 });
