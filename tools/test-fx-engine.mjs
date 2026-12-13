@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const FX_FILES = ['core.js', 'score.js', 'bodies.js', 'sound.js', 'stage.js', 'ladder.js'];
+const FX_FILES = ['core.js', 'score.js', 'bodies.js', 'sound.js', 'stage.js', 'ladder.js', 'cutscene_fx.js'];
 for (const f of FX_FILES) {
   const mine = new URL(`../vendor/chronicle/${f}`, import.meta.url);
   const theirs = process.env.CHRONICLE_DIR && join(process.env.CHRONICLE_DIR, 'static', 'js', 'fx', f);

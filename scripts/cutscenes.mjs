@@ -3,7 +3,8 @@
  *
  * The Director shows a cut scene from Chronicle to chosen players. Players
  * who are only in Foundry get the same full-screen takeover here, played by
- * Chronicle's own engine (vendor/chronicle/cutscene_engine.js, unchanged),
+ * Chronicle's own engines (vendor/chronicle/cutscene_engine.js with the
+ * effects engine's core.js and cutscene_fx.js, all unchanged),
  * and can watch it again from the Satchel while its rewatch window is open.
  *
  * Chronicle sends the showing to the GM's client alone. The active GM's
@@ -71,6 +72,10 @@ import {
 
 const CHANNEL = `module.${MODULE_ID}`;
 const ENGINE_FILE = 'cutscene_engine.js';
+// The effects engine draws the scene's fire, embers, fog, rain and dust and
+// the fade's richer scene changes, as Chronicle's stage loads it. Optional:
+// if it fails, the scene engine draws everything itself.
+const EFFECTS_FILES = ['core.js', 'cutscene_fx.js'];
 
 /** Hook fired when this client's list of watchable showings changes. */
 export const CHANGED_HOOK = 'chronicleCutscenesChanged';
@@ -152,6 +157,11 @@ export async function playShowing(showing, { label, failed, canContinue = false,
   try {
     await loadStandalone([ENGINE_FILE]);
     engine = globalThis.ChronicleCutscene;
+    try {
+      await loadStandalone(EFFECTS_FILES);
+    } catch (err) {
+      console.warn('Chronicle: cut scene effects did not load; playing the plain version', err);
+    }
     if (typeof engine?.play !== 'function') throw new Error('the cut scene engine did not load');
   } catch (err) {
     console.warn('Chronicle: could not load the cut scene engine', err);
