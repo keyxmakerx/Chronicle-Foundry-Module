@@ -179,8 +179,57 @@ export function edgeDistance(x, y, w, h) {
 /** Inside this edgeDistance the view is clear; the frame fades in to full by 1. */
 export const CLEAR_INNER = 0.55;
 
-/** The mask that keeps the middle clear; the compositor applies it, so it costs no drawing. */
-export const EDGE_MASK = `radial-gradient(ellipse farthest-side at 50% 50%, transparent ${CLEAR_INNER * 100}%, rgba(0,0,0,.45) 78%, #000 100%)`;
+/**
+ * How far in the frame reaches, each person's choice: the clear middle's
+ * size. Medium is the look signed on Sign-offs.
+ */
+export const REACH = Object.freeze({ thin: 0.68, medium: CLEAR_INNER, wide: 0.42 });
+
+/** The clear middle for a reach choice; anything unknown is Medium. */
+export function reachInner(choice) {
+  return REACH[choice] ?? CLEAR_INNER;
+}
+
+/**
+ * The mask that keeps the middle clear; the compositor applies it, so it
+ * costs no drawing. The half-strength stop sits the same share of the way
+ * out at every reach, so Thin and Wide keep Medium's soft edge.
+ * @param {number} [inner]
+ */
+export function edgeMask(inner = CLEAR_INNER) {
+  const i = Math.max(0.2, Math.min(0.9, Number(inner) || CLEAR_INNER));
+  const mid = Math.round((i + (1 - i) * 0.51) * 100);
+  return `radial-gradient(ellipse farthest-side at 50% 50%, transparent ${Math.round(i * 100)}%, rgba(0,0,0,.45) ${mid}%, #000 100%)`;
+}
+
+export const EDGE_MASK = edgeMask(CLEAR_INNER);
+
+/**
+ * What makes one day's weather different from another's, for the icon's
+ * flash: the kind and how it falls, never the wind alone, so a gust of
+ * re-read numbers doesn't flash. Null when there is no weather.
+ * @param {object|null} r - a reading
+ * @returns {string|null}
+ */
+export function weatherKey(r) {
+  if (!r || typeof r !== 'object') return null;
+  const p = r.precipitation && typeof r.precipitation === 'object' ? r.precipitation.type ?? '' : '';
+  return [r.preset_id ?? '', r.preset_label ?? '', r.icon ?? '', p].join('|');
+}
+
+/**
+ * How the icon tells a person the weather changed: a ring once, a still dot
+ * under Calm or Off motion, or nothing when they switched the flash off or
+ * the weather did not change. The first reading on a scene is never a change.
+ * @param {string|null} before - weatherKey of the last reading on this scene, or undefined for none yet
+ * @param {string|null} after
+ * @param {{flash: boolean, motion: 'full'|'calm'|'off'}} p
+ * @returns {'ring'|'dot'|null}
+ */
+export function changeSignal(before, after, { flash, motion }) {
+  if (!flash || before === undefined || after === null || before === after) return null;
+  return motion === 'full' ? 'ring' : 'dot';
+}
 
 /**
  * A gate that lets lightning flash at most `maxPerSecond` times in any

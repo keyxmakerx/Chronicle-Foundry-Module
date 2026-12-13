@@ -10,8 +10,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CLEAR_INNER, QUALITY, coveredAt, edgeDistance, edgePlan, effectiveQuality, flashLimiter, nextStrike,
-  playersReading, qualityFromPerformance, windDrift,
+  CLEAR_INNER, EDGE_MASK, QUALITY, REACH, changeSignal, coveredAt, edgeDistance, edgeMask, edgePlan, effectiveQuality,
+  flashLimiter, nextStrike, playersReading, qualityFromPerformance, reachInner, weatherKey, windDrift,
 } from '../scripts/_edge-weather.mjs';
 import { drawEdge, preparePlan } from '../scripts/_edge-weather-draw.mjs';
 
@@ -193,4 +193,44 @@ test('drops are never started over a token near the edge', () => {
 test('Low draws a quarter of the pixels at a third of High\'s frame rate', () => {
   assert.equal(QUALITY.low.scale ** 2, 0.25);
   assert.ok(QUALITY.low.fps * 3 <= QUALITY.high.fps);
+});
+
+test('each reach keeps a clear middle, Medium being the signed look', () => {
+  assert.equal(reachInner('medium'), CLEAR_INNER);
+  assert.equal(reachInner('nonsense'), CLEAR_INNER);
+  assert.ok(REACH.thin > REACH.medium && REACH.medium > REACH.wide && REACH.wide > 0.3);
+  assert.equal(EDGE_MASK, 'radial-gradient(ellipse farthest-side at 50% 50%, transparent 55%, rgba(0,0,0,.45) 78%, #000 100%)');
+  assert.match(edgeMask(REACH.wide), /transparent 42%/);
+  assert.match(edgeMask(REACH.thin), /transparent 68%/);
+});
+
+test('a wider reach draws further in, and still never in its own clear middle', () => {
+  const W = 1600;
+  const H = 900;
+  const P = (inner) => preparePlan(edgePlan(recipe('monsoon'), null, 'high'), W, H, inner);
+  const deepest = (inner) => {
+    const { g, points } = recorder(W, H);
+    for (const t of [0, 0.7, 3.1]) drawEdge(g, P(inner), t, W, H, 1, 0);
+    assert.equal(points.filter(([x, y]) => edgeDistance(x, y, W, H) < inner - 0.05).length, 0, `reach ${inner}`);
+    return Math.min(...points.map(([x, y]) => edgeDistance(x, y, W, H)));
+  };
+  assert.ok(deepest(REACH.wide) < deepest(REACH.medium));
+  assert.ok(deepest(REACH.medium) < deepest(REACH.thin));
+});
+
+test('the icon flashes once for a new kind of weather, never for wind or a newly opened scene', () => {
+  const rain = weatherKey({ preset_id: 'rain', preset_label: 'Rain', precipitation: { type: 'rain' }, wind: { speed_kph: 10 } });
+  const gust = weatherKey({ preset_id: 'rain', preset_label: 'Rain', precipitation: { type: 'rain' }, wind: { speed_kph: 40 } });
+  const snow = weatherKey({ preset_id: 'snow', preset_label: 'Snow', precipitation: { type: 'snow' } });
+  const on = { flash: true, motion: 'full' };
+  assert.equal(weatherKey(null), null);
+  assert.equal(rain, gust, 'wind alone is not a change');
+  assert.equal(changeSignal(rain, snow, on), 'ring');
+  assert.equal(changeSignal(rain, rain, on), null);
+  assert.equal(changeSignal(undefined, snow, on), null, 'the first reading on a scene');
+  assert.equal(changeSignal(null, snow, on), 'ring', 'weather arriving on a clear-linked scene');
+  assert.equal(changeSignal(rain, null, on), null, 'weather going away with the link');
+  assert.equal(changeSignal(rain, snow, { flash: false, motion: 'full' }), null);
+  assert.equal(changeSignal(rain, snow, { flash: true, motion: 'calm' }), 'dot');
+  assert.equal(changeSignal(rain, snow, { flash: true, motion: 'off' }), 'dot');
 });

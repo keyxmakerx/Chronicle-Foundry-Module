@@ -24,12 +24,15 @@ function seeds(n, salt) {
 /**
  * The plan made ready to draw at a view size (CSS pixels): counts scaled by
  * area and each set's random numbers made. Call again when the view resizes.
+ * `inner` is the clear middle (reachInner), so drops are skipped where the
+ * mask hides them at this person's reach.
  */
-export function preparePlan(plan, cssW, cssH) {
+export function preparePlan(plan, cssW, cssH, inner = CLEAR_INNER) {
   const k = Math.max(0.4, Math.min(1.8, (cssW * cssH) / REF_AREA));
   const n = (v) => Math.round(v * k);
   return {
     ...plan,
+    inner,
     rain: plan.rain.map((l, i) => ({ ...l, n: n(l.n), r: seeds(n(l.n), 11 + i) })),
     snow: plan.snow ? { ...plan.snow, n: n(plan.snow.n), r: seeds(n(plan.snow.n), 21) } : null,
     hail: plan.hail ? { ...plan.hail, n: n(plan.hail.n), r: seeds(n(plan.hail.n), 31) } : null,
@@ -78,7 +81,7 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = []) {
   g.setTransform(scale, 0, 0, scale, 0, 0);
   const hw = cssW / 2;
   const hh = cssH / 2;
-  const skip = (CLEAR_INNER - 0.04) ** 2;
+  const skip = ((P.inner ?? CLEAR_INNER) - 0.04) ** 2;
   const clear = (x, y) => {
     const nx = (x - hw) / hw;
     const ny = (y - hh) / hh;

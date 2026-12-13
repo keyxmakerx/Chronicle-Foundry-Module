@@ -279,8 +279,20 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
   });
 
-  // How rich the weather round the edge of the view is, each person's own;
-  // Auto follows Foundry's own performance setting.
+  // The weather round the edge of the view, each person's own: on or off
+  // (the weather icon flips this), how rich it is, how far in it reaches and
+  // whether the icon flashes when the weather changes. Auto quality follows
+  // Foundry's own performance setting.
+  game.settings.register(MODULE_ID, 'edgeWeatherOn', {
+    name: 'CHRONICLE.Settings.EdgeWeatherOn.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeatherOn.Hint',
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
   game.settings.register(MODULE_ID, 'edgeWeather', {
     name: 'CHRONICLE.Settings.EdgeWeather.Name',
     hint: 'CHRONICLE.Settings.EdgeWeather.Hint',
@@ -292,10 +304,33 @@ export function registerSettings() {
       high: 'CHRONICLE.Settings.EdgeWeather.High',
       medium: 'CHRONICLE.Settings.EdgeWeather.Medium',
       low: 'CHRONICLE.Settings.EdgeWeather.Low',
-      off: 'CHRONICLE.Settings.EdgeWeather.Off',
     },
     default: 'auto',
     onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
+  game.settings.register(MODULE_ID, 'edgeWeatherReach', {
+    name: 'CHRONICLE.Settings.EdgeWeatherReach.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeatherReach.Hint',
+    scope: 'client',
+    config: true,
+    type: String,
+    choices: {
+      thin: 'CHRONICLE.Settings.EdgeWeatherReach.Thin',
+      medium: 'CHRONICLE.Settings.EdgeWeatherReach.Medium',
+      wide: 'CHRONICLE.Settings.EdgeWeatherReach.Wide',
+    },
+    default: 'medium',
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
+  game.settings.register(MODULE_ID, 'edgeWeatherFlash', {
+    name: 'CHRONICLE.Settings.EdgeWeatherFlash.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeatherFlash.Hint',
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
   });
 
   // The calendar strip is an extra each person turns on; nothing shows by default.

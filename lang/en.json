@@ -389,6 +389,19 @@
       "EventAdded": "Added \"{name}\" to Chronicle's calendar.",
       "AddRefused": "Chronicle didn't take the event. Check the date and your key's role."
     },
+    "WeatherIcon": {
+      "Title": "Weather settings",
+      "Where": "Today on {scene}, as your calendar shows it",
+      "NoWeather": "No weather today",
+      "On": "Weather at the edges",
+      "Quality": "Quality",
+      "QualityAuto": "Auto follows Foundry's own performance setting.",
+      "QualityCalm": "Calm motion keeps it at Low.",
+      "Reach": "How far in it reaches",
+      "Flash": "Flash when the weather changes",
+      "FlashFull": "Once, softly, never a strobe.",
+      "FlashCalm": "With Calm motion, a still dot instead."
+    },
     "EdgeWeather": {
       "Menu": "Chronicle weather",
       "Title": "Chronicle weather for {scene}",
@@ -487,14 +500,28 @@
         "Calm": "Calm",
         "Off": "Off"
       },
-      "EdgeWeather": {
+      "EdgeWeatherOn": {
         "Name": "Weather at the edges",
-        "Hint": "How rich the Chronicle weather round the edge of the map is. Auto follows Foundry's own performance setting. Just for you.",
+        "Hint": "Show the Chronicle weather round the edge of a map linked to a Chronicle place. The weather icon turns it on and off too. Just for you."
+      },
+      "EdgeWeather": {
+        "Name": "Weather quality",
+        "Hint": "How rich the weather at the edges is. Auto follows Foundry's own performance setting; Calm motion keeps it at Low. Just for you.",
         "Auto": "Auto (match Foundry's performance setting)",
         "High": "High",
         "Medium": "Medium",
-        "Low": "Low",
-        "Off": "Off"
+        "Low": "Low"
+      },
+      "EdgeWeatherReach": {
+        "Name": "How far in the weather reaches",
+        "Hint": "How much of the edge of your view the weather covers. The middle always stays clear. Just for you.",
+        "Thin": "Thin",
+        "Medium": "Medium",
+        "Wide": "Wide"
+      },
+      "EdgeWeatherFlash": {
+        "Name": "Flash when the weather changes",
+        "Hint": "The weather icon flashes once, softly, when the day's weather changes. With Calm motion it shows a still dot instead. Just for you."
       },
       "CalendarTemperatureUnit": {
         "Name": "Calendar temperature unit",
@@ -1239,6 +1266,10 @@
       "ToggleTrackerRibbon": {
         "Name": "Show or hide the tracker ribbon",
         "Hint": "Switches the slim bar of trackers. Just for you."
+      },
+      "ToggleEdgeWeather": {
+        "Name": "Turn the weather at the edges on or off",
+        "Hint": "The Chronicle weather round the edge of a linked map. Just for you."
       },
       "QuickRoll": {
         "Name": "Quick roll a table",

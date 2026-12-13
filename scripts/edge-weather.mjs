@@ -15,16 +15,20 @@
  * Off motion paints the tint alone, once.
  */
 
-import { EDGE_MASK, coveredAt, edgePlan, effectiveQuality, flashLimiter, nextStrike, QUALITY } from './_edge-weather.mjs';
+import { changeSignal, coveredAt, edgeMask, edgePlan, effectiveQuality, flashLimiter, nextStrike, QUALITY, reachInner, weatherKey } from './_edge-weather.mjs';
 import { drawEdge, preparePlan } from './_edge-weather-draw.mjs';
 import { currentMotion } from './motion.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
-import { getSetting } from './settings.mjs';
+import { getSetting, setSetting } from './settings.mjs';
 import { MODULE_ID } from './constants.mjs';
 
 const LOOK_FILES = ['sky_world.js', 'sky_looks.js'];
-/** How long a change of weather, or a roof coming over, takes to fade. */
+/** How long the weather, or a roof coming over, takes to fade in or out. */
 const FADE_MS = 1500;
+/** How long the old weather takes to fade before a new one replaces it. */
+const SWAP_MS = 600;
+/** Hook the weather icon listens to: `{signal: 'ring'|'dot', reading}` when the day's weather changes on this scene. */
+export const WEATHER_CHANGE_HOOK = 'chronicleSyncWeatherChange';
 
 /** The level being viewed, through whichever v14 surface this build has. */
 function viewedLevelId() {
@@ -97,6 +101,11 @@ class EdgeWeatherLayer {
     this.loading = null;
     this._onResize = () => this.resize();
     this._coverTimer = 0;
+    this.inner = reachInner('medium');
+    // The weather last seen on the viewed scene, for the icon's flash.
+    this.seen = { scene: null, key: undefined };
+    this.wxKey = null;
+    this.swap = 0;
   }
 
   /** Today's reading for the viewed scene: the GM's own view, else the players' one. */
@@ -121,12 +130,17 @@ class EdgeWeatherLayer {
     const reading = this.reading();
     let perf = 1;
     try { perf = game.settings.get('core', 'performanceMode'); } catch { /* older core: Medium */ }
-    const quality = effectiveQuality(getSetting('edgeWeather'), perf, currentMotion());
-    const key = JSON.stringify([reading, quality, globalThis.canvas?.scene?.id]);
+    const on = getSetting('edgeWeatherOn') !== false;
+    const quality = on ? effectiveQuality(getSetting('edgeWeather'), perf, currentMotion()) : 'off';
+    const inner = reachInner(getSetting('edgeWeatherReach'));
+    const sceneId = globalThis.canvas?.scene?.id ?? null;
+    this.noticeChange(sceneId, reading);
+    const key = JSON.stringify([reading, quality, sceneId, inner]);
     if (key === this.key) return;
     this.covered = this.roofed();
     this.key = key;
     this.quality = quality;
+    this.inner = inner;
     if (!reading || quality === 'off') { this.hide(); return; }
     const L = await this.loadLooks();
     if (key !== this.key) return;
@@ -136,7 +150,20 @@ class EdgeWeatherLayer {
     try { R = L.resolve(L.spec(reading)); } catch { R = null; }
     const plan = edgePlan(R, reading, quality);
     if (plan.empty) { this.hide(); return; }
-    this.show(plan);
+    this.show(plan, weatherKey(reading));
+  }
+
+  /**
+   * Tell the weather icon when the day's weather on the viewed scene changes,
+   * whether or not this person shows it at the edges. Opening a scene, or the
+   * first reading after it opens, is not a change.
+   */
+  noticeChange(sceneId, reading) {
+    const key = weatherKey(reading);
+    const before = this.seen.scene === sceneId ? this.seen.key : undefined;
+    this.seen = { scene: sceneId, key };
+    const signal = changeSignal(before, key, { flash: getSetting('edgeWeatherFlash') !== false, motion: currentMotion() });
+    if (signal) Hooks.callAll(WEATHER_CHANGE_HOOK, { signal, reading });
   }
 
   ensureElement() {
@@ -148,7 +175,7 @@ class EdgeWeatherLayer {
     el.setAttribute('aria-hidden', 'true');
     Object.assign(el.style, {
       position: 'fixed', inset: '0', width: '100vw', height: '100vh', pointerEvents: 'none',
-      opacity: '0', transition: `opacity ${FADE_MS}ms ease`, maskImage: EDGE_MASK, webkitMaskImage: EDGE_MASK,
+      opacity: '0', transition: `opacity ${FADE_MS}ms ease`,
     });
     // Just above the board and below Foundry's interface, which comes later in the page.
     const z = getComputedStyle(board).zIndex;
@@ -159,10 +186,30 @@ class EdgeWeatherLayer {
     window.addEventListener('resize', this._onResize);
   }
 
-  show(plan) {
+  /**
+   * Draw a plan. A different weather replacing one on screen fades the old
+   * one out first, so the frame never jumps from rain to snow.
+   */
+  show(plan, wxKey = null) {
     this.ensureElement();
     if (!this.el) return;
+    const token = ++this.swap;
+    if (this.plan && wxKey !== this.wxKey && currentMotion() === 'full' && this.el.style.opacity === '1') {
+      this.el.style.transition = `opacity ${SWAP_MS}ms ease`;
+      this.el.style.opacity = '0';
+      setTimeout(() => { if (token === this.swap) this.draw(plan, wxKey); }, SWAP_MS);
+      return;
+    }
+    this.draw(plan, wxKey);
+  }
+
+  draw(plan, wxKey) {
+    if (!this.el) return;
     this.plan = plan;
+    this.wxKey = wxKey;
+    const mask = edgeMask(this.inner);
+    this.el.style.maskImage = mask;
+    this.el.style.webkitMaskImage = mask;
     const t = plan.tint;
     this.el.style.background = t ? `rgba(${t.rgb.join(',')},${t.a})` : 'transparent';
     this.el.style.transition = currentMotion() === 'full' ? `opacity ${FADE_MS}ms ease` : 'none';
@@ -171,7 +218,9 @@ class EdgeWeatherLayer {
   }
 
   hide() {
+    this.swap++;
     this.plan = null;
+    this.wxKey = null;
     this.stop();
     if (this.el) this.el.style.opacity = '0';
   }
@@ -183,7 +232,7 @@ class EdgeWeatherLayer {
     const h = window.innerHeight;
     this.el.width = Math.max(1, Math.round(w * Q.scale));
     this.el.height = Math.max(1, Math.round(h * Q.scale));
-    this.P = preparePlan(this.plan, w, h);
+    this.P = preparePlan(this.plan, w, h, this.inner);
     this.paint(performance.now());
   }
 
@@ -277,7 +326,7 @@ export function registerEdgeWeather(sceneWeather) {
   Hooks.on('chronicleSyncSceneWeather', update);
   Hooks.on('updateSetting', (s) => {
     const k = s?.key ?? '';
-    if (k === 'core.performanceMode' || k === `${MODULE_ID}.motion`) update();
+    if (k === 'core.performanceMode' || k === `${MODULE_ID}.motion` || k.startsWith(`${MODULE_ID}.edgeWeather`)) update();
   });
   for (const h of ['controlToken', 'refreshToken', 'canvasPan', 'createRegion', 'updateRegion', 'deleteRegion',
     'createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior', 'skyCoverChanged', 'daLevelChanged']) {
@@ -289,6 +338,16 @@ export function registerEdgeWeather(sceneWeather) {
   // Foundry's performance mode is a client setting too; a slow look-again catches a change to it.
   setInterval(update, 5000);
   if (globalThis.canvas?.ready) update();
+}
+
+/** Turn this person's weather at the edges on or off; the icon and the shortcut call this. */
+export function toggleEdgeWeather() {
+  return setSetting('edgeWeatherOn', getSetting('edgeWeatherOn') === false);
+}
+
+/** For the weather icon: today's reading on the viewed scene (null on an unlinked or clear one) and whether it shows. */
+export function edgeWeatherNow() {
+  return { reading: layer?.reading() ?? null, on: getSetting('edgeWeatherOn') !== false };
 }
 
 /** For tests and the problem report: what the layer is doing now. */

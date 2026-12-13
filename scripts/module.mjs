@@ -15,7 +15,8 @@ import { ShopWidget } from './shop-widget.mjs';
 import { CalendarSync } from './calendar-sync.mjs';
 import { registerCalendarBar } from './calendar-bar.mjs';
 import { SceneWeather, registerSceneWeather } from './scene-weather.mjs';
-import { registerEdgeWeather } from './edge-weather.mjs';
+import { registerEdgeWeather, toggleEdgeWeather } from './edge-weather.mjs';
+import { registerWeatherSettings } from './weather-settings.mjs';
 import { ActorSync } from './actor-sync.mjs';
 import { CreatureSync } from './creature-sync.mjs';
 import { ItemSync } from './item-sync.mjs';
@@ -146,6 +147,7 @@ Hooks.once('init', () => {
       openCalendar: () => { openCalendarWindow(); },
       toggleHoverArt: () => { toggleHoverArt(); },
       toggleTrackerRibbon: () => { toggleTrackerRibbon(); },
+      toggleEdgeWeather: () => { toggleEdgeWeather(); },
     },
     connected: notebookAvailable,
   });
@@ -326,6 +328,7 @@ Hooks.once('ready', async () => {
     // GM's client reads it, players draw what it shares.
     registerSceneWeather(sceneWeather);
     registerEdgeWeather(sceneWeather);
+    registerWeatherSettings();
   } catch (err) {
     console.warn('Chronicle Sync | Edge weather unavailable', err);
   }

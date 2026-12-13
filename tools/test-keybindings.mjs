@@ -42,7 +42,7 @@ test('each shortcut names keys found in en.json', () => {
 });
 
 test('six shortcuts: Chronicle Sync, DM Screen, Satchel, Calendar, token art and the tracker ribbon', () => {
-  assert.deepEqual(SHORTCUTS.map((s) => s.action), ['openDashboard', 'openDMScreen', 'openSatchel', 'openCalendar', 'toggleHoverArt', 'toggleTrackerRibbon']);
+  assert.deepEqual(SHORTCUTS.map((s) => s.action), ['openDashboard', 'openDMScreen', 'openSatchel', 'openCalendar', 'toggleHoverArt', 'toggleTrackerRibbon', 'toggleEdgeWeather']);
 });
 
 function quickRoll({ shown = true, gm = true, open = false, focus = { tagName: 'BODY' } } = {}) {
