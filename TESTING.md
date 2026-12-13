@@ -776,16 +776,21 @@ Needs a GM and a player client on the same scene, and an NPC page synced as a jo
 
 Every user. Needs a Chronicle that serves its framable screen page (`/embed/campaigns/:id/screen`), Foundry v13 or v14, and one player matched in Chronicle Sync > Members.
 
-- [ ] The right-hand sidebar has a d20 tab, tooltip "Chronicle", for the GM and for players
+- [ ] The right-hand sidebar has an open-book tab, tooltip "Chronicle", right after the Combat tab, for the GM and for players. Its top row says **DM Screen** (GM) or **Players' screen** (player), with a pop-out icon at the right
 - [ ] A player who never pressed Allow opens the tab: "Your Chronicle screen isn't connected..." and **Connect to Chronicle**; pressing it opens Chronicle's Allow window, and Allow shows the players' screen filling the tab with no border or padding around it
 - [ ] The GM opens the tab: Chronicle's DM Screen, the same as on the website, filling the tab
 - [ ] A player who already connected the notebook goes straight to the screen, with no second Allow
-- [ ] As GM, the scene controls show two Chronicle groups under Foundry's own: **Chronicle Sync** (rotate arrows: Open Chronicle Sync, Linked, Problems, Settings, each opening the dashboard on that section) and **Director** (d20: GM Screen, Table tools, Widgets drawer, Calendar, Dice mat, Satchel). As a player there is one **Chronicle** group (open book: players' screen first, then Widgets drawer, Calendar, Dice mat, Satchel) and neither GM group
-- [ ] The Director group: the d20 **Open the GM Screen** opens Chronicle's DM Screen in its own window, the page edge to edge under Foundry's slim title bar only. A player's group has **Open the players' screen** doing the same with their screen
+- [ ] As GM, the scene controls show two Chronicle groups under Foundry's own: **Chronicle Sync** (rotate arrows: Open Chronicle Sync, Sync everything now, Problems, Settings) and **Director** (d20: DM Screen, Encounters, Table tools, Widgets drawer, Calendar, Dice mat, Find a rule). As a player there is one **Chronicle** group (open book: Players' screen, Satchel, Widgets drawer, Calendar, Dice mat, Find a rule) and neither GM group
+- [ ] **Sync everything now**: a notice says "Chronicle: synced. Nothing is waiting." (or that some changes are still waiting)
+- [ ] The Director group's **Open the DM Screen**, with the sidebar folded away: the sidebar opens on the Chronicle tab showing the DM Screen. A player's **Open the players' screen** does the same with their screen. Broken: a floating window opens instead
+- [ ] **Encounters** opens the tab with the Fight card open. **Find a rule**, or "/" with the cursor on the map, opens the tab on the Rules card with the cursor in "Find a rule"; typing filters it. "/" typed into chat is just a slash. On the GM's client with the tracker ribbon showing, "/" stays quick roll
+- [ ] Switch Foundry to the light interface (Configure Settings → Core → interface colour scheme): the screen in the tab turns light; back to dark, it turns dark, without reloading
+- [ ] Narrow the sidebar as far as it goes: the screen keeps its icon bar down the side, not the phone layout
+- [ ] The tab's pop-out icon opens the screen in its own window, the page edge to edge under Foundry's slim title bar only; the page fills the window's whole height
 - [ ] Move and resize that window, close it, reload Foundry, open it again: same place and size. Another player's browser keeps its own
-- [ ] Right-click the sidebar's d20 tab (Foundry's pop out): the same edge-to-edge window opens, not a second framed box
+- [ ] Right-click the sidebar's Chronicle tab (Foundry's pop out): the same edge-to-edge window opens, not a second framed box
 - [ ] Disconnect the app in Chronicle, then use the screen: it says Chronicle no longer accepts the connection and offers Connect again
-- [ ] Foundry v12: no sidebar tab, the buttons still open the window, and nothing errors in the console
+- [ ] Foundry v12: no sidebar tab, the buttons (and Encounters, Find a rule) open the window instead, and nothing errors in the console
 
 ## Table tools
 

@@ -2112,9 +2112,15 @@ module answers `chronicle:notes-token` with the token and current `entityId`),
 with `noteId`. Module to frame: `chronicle:notes-token`, `chronicle:jots-page`
 with `entityId`, `chronicle:jot-target` with `entityId` and `source`
 (`sheet`, `token`, `scene`, `hero`, or both empty: where the jot window's
-writing line files a new jot; an older Chronicle ignores it), `chronicle:open-note`.
+writing line files a new jot; an older Chronicle ignores it), `chronicle:open-note`;
+to the screen frame only, after the token: `chronicle:theme` with `dark` (a
+boolean: the theme of the Foundry tab or window the frame sits in; sent again
+when Foundry's theme changes) and `chronicle:screen-open` with `section` (a card
+id such as `fight` or `rules`, `^[a-z-]{1,32}$`) and optional `focus: "search"`
+(the cursor goes to that card's search). A Chronicle without them ignores them;
+until `chronicle:theme` arrives the frame is dark.
 
-Re-verify by: 2027-01-05 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `allow_app.templ`, `static/js/notes_embed.js`, `static/js/widgets/jot_capture.js`, `internal/plugins/calendar/routes.go` `RegisterAppRoutes`)
+Re-verify by: 2027-01-05 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `static/js/notes_embed.js` for the screen messages, `allow_app.templ`, `static/js/notes_embed.js`, `static/js/widgets/jot_capture.js`, `internal/plugins/calendar/routes.go` `RegisterAppRoutes`)
 
 ---
 
