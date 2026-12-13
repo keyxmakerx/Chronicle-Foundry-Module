@@ -120,7 +120,10 @@ async function tallyOnce(s, side, roll) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       if (!versions.has(s.testId)) await readTest(s.testId);
-      const out = await api.post(path, { side, step: 1, version: versions.get(s.testId), roll });
+      // Chronicle refuses a tally with no version, so a retry can never count twice.
+      const version = versions.get(s.testId);
+      if (!Number.isInteger(version)) throw new Error('no version');
+      const out = await api.post(path, { side, step: 1, version, roll });
       if (Number.isInteger(out?.version)) versions.set(s.testId, out.version);
       return;
     } catch (err) {

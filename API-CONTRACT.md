@@ -2037,7 +2037,7 @@ count through the active GM's client: the GM's client tallies each landed roll.
 |---|---|---|
 | GET | `/tests` | `{"data":[Test],"total":N,"truncated":bool}`; the module lists only `kind` `montage`. |
 | GET | `/tests/:testID` | One `Test`: `{id, page:{id,name}, name, kind, shown, needed, limit, successes, failures, results:[{result,label}], recorded, rolls:[{hero,what,total,result,side,at}], offer, version, updatedAt}`. |
-| POST | `/tests/:testID/tally` | Body `{"side":"success"\|"failure","step":1\|-1,"version":N,"roll":{hero,what,total,result}?}`. Answers the new `Test`. A stale `version` is 409: the module re-reads and tries once more. A roll is logged only when the count moved (newest 60 kept). |
+| POST | `/tests/:testID/tally` | Body `{"side":"success"\|"failure","step":1\|-1,"version":N,"roll":{hero,what,total,result}?}`. Answers the new `Test`. `version` is required (400 without it). A stale `version` is 409: the module re-reads and tries once more. A roll is logged only when the count moved (newest 60 kept). |
 | POST | `/tests/:testID/record` | Body `{"result":"<result id>","reset":bool,"version":N}`. Records the ending; `reset` clears the count and the roll log. |
 
 Re-verify by: 2027-01-10 (Chronicle `internal/plugins/pagetests/`, `internal/plugins/syncapi/tests_api_handler.go`, `internal/app/sync_tests.go`; keyxmakerx/Chronicle#3200)
