@@ -10,10 +10,11 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
+import { DICE_ENGINE_SOURCES } from '../scripts/_dice-engine.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor', 'chronicle');
@@ -23,7 +24,12 @@ const WIDGETS = 'static/js/widgets/';
 const CRAFTING = 'internal/plugins/crafting/static/';
 const ROLLS = 'internal/plugins/rolls/static/js/';
 
-/** Every vendored file: its engine and its path in Chronicle. Adding a copy starts here. */
+/**
+ * Every vendored file: its engine, its path in Chronicle and, where it is not
+ * the file's bare name, its path in vendor/chronicle/ (the dice engine keeps
+ * its folders, since it imports its sets and crits relative to itself).
+ * Adding a copy starts here.
+ */
 export const SOURCES = [
   ['cutscenes', 'static/js/cutscene_engine.js'],
   ...['core', 'score', 'bodies', 'sound', 'stage', 'ladder', 'cutscene_fx'].map((f) => ['effects', `static/js/fx/${f}.js`]),
@@ -40,10 +46,21 @@ export const SOURCES = [
   ['dice', 'static/vendor/three-dice.min.js'],
   // The map pin finishes the viewer draws Chronicle's pins with.
   ['maps', 'internal/plugins/maps/static/js/map_pin_looks.js'],
+  // Chronicle's thrown 3D dice: the engine, its sets and crits, and the mat's 3D stage.
+  ...DICE_ENGINE_SOURCES.map(([target, source]) => ['dice', source, target]),
   // Card decks on the table: Chronicle's card markup, its moves and its stylesheet.
   ...['deck_card_markup.js', 'deck_cards.js'].map((f) => ['decks', `internal/plugins/decks/static/js/${f}`]),
   ['decks', 'static/css/decks_card.css'],
 ];
+
+/** A copy's path in vendor/chronicle/. */
+export const targetOf = ([, source, target]) => target || basename(source);
+
+/** Every file under a folder, as paths relative to it with forward slashes. */
+export function listFiles(dir, prefix = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? listFiles(join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`]);
+}
 
 /** First 12 hex characters of the bytes' sha256; Chronicle reports the same. */
 export const digestOf = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
@@ -78,10 +95,12 @@ function main() {
     console.error(`Not found in ${chronicle}:\n${missing.map(([, s]) => `  ${s}`).join('\n')}`);
     process.exit(1);
   }
-  const entries = SOURCES.map(([engine, source]) => {
+  const entries = SOURCES.map((src) => {
+    const [engine, source] = src;
     const bytes = readFileSync(join(chronicle, source));
-    const file = basename(source);
+    const file = targetOf(src);
     const target = join(VENDOR, file);
+    mkdirSync(dirname(target), { recursive: true });
     const changed = !existsSync(target) || !readFileSync(target).equals(bytes);
     if (changed) writeFileSync(target, bytes);
     console.log(`${changed ? 'updated  ' : 'unchanged'} ${file}`);
@@ -89,7 +108,7 @@ function main() {
   });
   writeFileSync(MANIFEST, manifestSource(entries));
   const known = new Set(entries.map((e) => e.file));
-  const extra = readdirSync(VENDOR).filter((f) => !known.has(f));
+  const extra = listFiles(VENDOR).filter((f) => !known.has(f));
   if (extra.length) console.warn(`Not from Chronicle, left as is: ${extra.join(', ')}`);
 }
 

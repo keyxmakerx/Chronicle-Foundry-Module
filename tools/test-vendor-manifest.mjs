@@ -13,7 +13,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -22,7 +22,8 @@ import { VENDOR_MANIFEST } from '../scripts/_vendor-manifest.mjs';
 import { SHOP_ROOM_FILES } from '../scripts/_shop-room-data.mjs';
 import { MAT_FILES } from '../scripts/_dice-mat.mjs';
 import { THREE_FILE } from '../scripts/_hourglass.mjs';
-import { SOURCES, digestOf, manifestSource } from './refresh-vendor.mjs';
+import { SOURCES, digestOf, listFiles, manifestSource, targetOf } from './refresh-vendor.mjs';
+import { DICE_ENGINE_SOURCES } from '../scripts/_dice-engine.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor', 'chronicle');
@@ -37,12 +38,13 @@ test('every digest is the sha256 of the vendored bytes', () => {
 });
 
 test('the manifest and vendor/chronicle/ list the same files', () => {
-  assert.deepEqual(Object.keys(VENDOR_MANIFEST).sort(), readdirSync(VENDOR).sort());
+  assert.deepEqual(Object.keys(VENDOR_MANIFEST).sort(), listFiles(VENDOR).sort());
 });
 
 test('the manifest is what the refresh tool writes', () => {
-  const entries = SOURCES.map(([engine, source]) => {
-    const file = source.split('/').pop();
+  const entries = SOURCES.map((src) => {
+    const [engine, source] = src;
+    const file = targetOf(src);
     return { file, engine, source, digest: VENDOR_MANIFEST[file]?.digest };
   });
   assert.equal(read('scripts/_vendor-manifest.mjs'), manifestSource(entries));
@@ -72,6 +74,8 @@ function freshnessPairs() {
   for (const f of MAT_FILES) pairs.set(f, `internal/plugins/rolls/static/js/${f}`);
   assert.match(dice, /'static', 'vendor', THREE_FILE/);
   pairs.set(THREE_FILE, `static/vendor/${THREE_FILE}`);
+  assert.match(dice, /DICE_ENGINE_SOURCES/, 'test-dice-mat.mjs compares the dice engine');
+  for (const [file, source] of DICE_ENGINE_SOURCES) pairs.set(file, source);
   assert.match(read('tools/test-pin-finish.mjs'), /'internal', 'plugins', 'maps', 'static', 'js', 'map_pin_looks\.js'/);
   pairs.set('map_pin_looks.js', 'internal/plugins/maps/static/js/map_pin_looks.js');
   const decks = read('tools/test-card-hand.mjs').match(/const DECK_FILES = \[([^\]]*)\]/);

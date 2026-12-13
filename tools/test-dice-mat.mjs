@@ -8,11 +8,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { THREE_FILE } from '../scripts/_hourglass.mjs';
+import { DICE_CRIT_FILES, DICE_ENGINE_SOURCES, DICE_SET_FILES } from '../scripts/_dice-engine.mjs';
 import {
   MAT_FILES, MAT_MESSAGE, MAT_POOL_SIDES, cleanChoices, cleanShape, createSeats, isMatRoll, matMessage, matView,
   readMatMessage, seatColor, seatKey, seatSpot,
@@ -207,4 +208,22 @@ test('vendored three.js matches Chronicle (needs CHRONICLE_DIR)', { skip: !chron
     `Chronicle has no static/vendor/${THREE_FILE}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
   assert.ok(readFileSync(theirs).equals(readFileSync(join(VENDOR, THREE_FILE))),
     `vendor/chronicle/${THREE_FILE} differs from Chronicle's; copy it again from static/vendor/`);
+});
+
+// The thrown 3D dice: the engine, every set and crit, and the mat's stage.
+test('vendored dice engine matches Chronicle (needs CHRONICLE_DIR)', { skip: !chronicleDir && 'CHRONICLE_DIR not set' }, () => {
+  const root = resolve(chronicleDir);
+  for (const [file, source] of DICE_ENGINE_SOURCES) {
+    const theirs = join(root, source);
+    assert.ok(existsSync(theirs), `Chronicle has no ${source}; it moved or was renamed, so update scripts/_dice-engine.mjs`);
+    assert.ok(readFileSync(theirs).equals(readFileSync(join(VENDOR, file))),
+      `vendor/chronicle/${file} differs from Chronicle's ${source}; run tools/refresh-vendor.mjs`);
+  }
+  // A set or crit Chronicle added would be asked for by a roll and fail to load here.
+  for (const [dir, known] of [['sets', DICE_SET_FILES], ['crits', DICE_CRIT_FILES]]) {
+    const at = join(root, 'static', 'js', 'dice', dir);
+    if (!existsSync(at)) continue;
+    const theirs = readdirSync(at).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
+    assert.deepEqual(theirs.filter((f) => !known.includes(f)), [], `Chronicle has dice ${dir} the module doesn't copy; add them to scripts/_dice-engine.mjs`);
+  }
 });

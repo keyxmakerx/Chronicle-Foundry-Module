@@ -45,7 +45,10 @@ test('chat data keeps the dice, modifier, total, speaker, flavor and flag', () =
   assert.deepEqual(roll.terms.slice(1).map((t) => t.operator ?? t.number), ['+', 2]);
   assert.equal(data.speaker.alias, 'Mara');
   assert.equal(data.flavor, 'Brutal Slam (Tier 3)');
-  assert.deepEqual(data.flags['chronicle-sync'].roll, { id: 'r1', origin: 'chronicle' });
+  assert.deepEqual(data.flags['chronicle-sync'].roll, {
+    id: 'r1', origin: 'chronicle',
+    throw: { look: { set: '', colour: '', succ: '', fail: '' }, crits: ['', ''] },
+  });
   assert.equal(data.whisper, undefined);
   assert.equal(data.blind, undefined);
 });
