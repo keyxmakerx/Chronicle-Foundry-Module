@@ -167,5 +167,9 @@ test('wiring: rolls go through the system so the montage tag reaches the message
   assert.doesNotMatch(src, /if \(next\) afterTurn\(/);
   assert.match(src, /M\.turnIds\(s\)\.includes\(data\.actorId\)/);
   assert.match(src, /if \(!Number\.isInteger\(version\)\) throw/);
+  // Parts redraw only when they change, so motion plays once and focus stays put.
+  assert.match(src, /if \(el\.dataset\.html === html\) return;/);
+  assert.doesNotMatch(src, /root\.innerHTML =/);
+  assert.match(read('styles/montage.css'), /html\[data-cs-motion="off"\]/);
   assert.match(src, /if \(!Number\.isInteger\(version\)\) throw/);
 });

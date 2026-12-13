@@ -580,17 +580,60 @@ export function render() {
   const pop = s.ended ? endHtml(s) : game.user.isGM ? directorPop(s) : playerPop(s);
   const fresh = key !== lastPopKey;
   lastPopKey = key;
-  const typing = document.activeElement?.closest?.('#cs-montage') ? document.activeElement : null;
-  const caret = typing?.dataset?.mgK === 'idea' ? [typing.selectionStart, typing.selectionEnd] : null;
   root.className = `cs-mg-look-${s.look}`;
-  root.innerHTML = `${s.look === 'bar' ? barHtml(s) : ''}${s.look === 'panel' ? panelHtml(s) : ''}
-    ${s.look === 'road' ? `<div class="cs-mg-title">${esc(titleLine(s))}</div><div class="cs-mg-sand" style="--cs-mg-sand:${(s.fail / s.limit) * 46}%"></div>${s.fail ? `<div class="cs-mg-sand-l">${esc(t('Sandstorm', { n: s.fail, of: s.limit }))}</div>` : ''}` : ''}
-    ${heroesHtml(s)}${pop.replace(/class="cs-mg-(pop|end)/, fresh ? 'class="cs-mg-$1' : 'class="cs-mg-still cs-mg-$1')}
-    ${game.user.isGM && !s.ended ? `<button type="button" class="cs-mg-q cs-mg-endlink" data-mg="close-montage">${esc(t('End.Stop'))}</button>` : ''}`;
-  if (caret) {
-    const again = root.querySelector('[data-mg-k="idea"]');
-    if (again) { again.focus(); again.setSelectionRange(...caret); }
+  const look = s.look === 'bar' ? barHtml(s) : s.look === 'panel' ? panelHtml(s)
+    : `<div class="cs-mg-title">${esc(titleLine(s))}</div>${s.fail ? `<div class="cs-mg-sand-l">${esc(t('Sandstorm', { n: s.fail, of: s.limit }))}</div>` : ''}`;
+  patch('look', look);
+  sand(s.look === 'road' ? (s.fail / s.limit) * 46 : null);
+  patch('heroes', heroesHtml(s));
+  patch('pop', pop.replace(/class="cs-mg-(pop|end)/, fresh ? 'class="cs-mg-$1' : 'class="cs-mg-still cs-mg-$1'));
+  patch('endlink', game.user.isGM && !s.ended ? `<button type="button" class="cs-mg-q cs-mg-endlink" data-mg="close-montage">${esc(t('End.Stop'))}</button>` : '');
+}
+
+/**
+ * Redraws one part of the montage only when its markup changed, so a chip
+ * press leaves the turn ring, the bar and the sandstorm playing once and
+ * resting, and keyboard focus comes back to the same control.
+ */
+function patch(slot, html) {
+  let el = root.querySelector(`:scope > [data-mg-slot="${slot}"]`);
+  if (!el) {
+    el = document.createElement('div');
+    el.dataset.mgSlot = slot;
+    el.className = 'cs-mg-slot';
+    root.appendChild(el);
   }
+  if (el.dataset.html === html) return;
+  const had = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
+  const sel = had ? focusSelector(had) : null;
+  const caret = had?.dataset?.mgK === 'idea' ? [had.selectionStart, had.selectionEnd] : null;
+  el.innerHTML = html;
+  el.dataset.html = html;
+  if (!sel) return;
+  const again = el.querySelector(sel);
+  if (!again) return;
+  again.focus();
+  if (caret) again.setSelectionRange(...caret);
+}
+
+function focusSelector(node) {
+  const d = node.dataset ?? {};
+  if (d.mgK) return `[data-mg-k="${CSS.escape(d.mgK)}"]`;
+  if (!d.mg) return null;
+  return ['mg', 'id', 'g', 'v'].filter((k) => d[k] !== undefined)
+    .map((k) => `[data-${k === 'mg' ? 'mg' : k}="${CSS.escape(d[k])}"]`).join('');
+}
+
+/** The sandstorm keeps one node, so its width slides instead of popping in. */
+function sand(width) {
+  let el = root.querySelector(':scope > .cs-mg-sand');
+  if (width === null) { el?.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'cs-mg-sand';
+    root.prepend(el);
+  }
+  el.style.setProperty('--cs-mg-sand', `${width}%`);
 }
 
 function focusPrompt() {
