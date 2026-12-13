@@ -162,10 +162,14 @@ export function freshAsk(asks, seen, piles) {
  * @returns {{verb: 'draw'|'ask'|'take-back', heroId?: string, userId?: string, hero?: string, player?: string}[]}
  */
 export function pileWords(pile) {
-  const asked = new Set((pile?.asked ?? []).map((a) => a.player));
+  // Match an open ask to its player by id; a Chronicle that sends no id on
+  // askable entries leaves only the name, which two players may share.
+  const ids = new Set((pile?.asked ?? []).map((a) => a.userId));
+  const names = new Set((pile?.asked ?? []).map((a) => a.player));
+  const isAsked = (a) => (a.userId ? ids.has(a.userId) : Boolean(a.player) && names.has(a.player));
   return [
     { verb: 'draw' },
-    ...(pile?.askable ?? []).filter((a) => !(a.player && asked.has(a.player))).map((a) => ({ verb: 'ask', heroId: a.heroId, hero: a.hero, player: a.player })),
+    ...(pile?.askable ?? []).filter((a) => !isAsked(a)).map((a) => ({ verb: 'ask', heroId: a.heroId, hero: a.hero, player: a.player })),
     ...(pile?.asked ?? []).map((a) => ({ verb: 'take-back', userId: a.userId, player: a.player })),
   ];
 }

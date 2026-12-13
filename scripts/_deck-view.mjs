@@ -132,7 +132,7 @@ export function cleanScreen(body) {
   const decks = list(body?.decks).filter((d) => id(d?.id)).map((d) => ({
     id: d.id, name: str(d.name).trim() || '…', kind: str(d.kind, 16), kinds: cleanKinds(d.kinds), look: cleanLook(d.look),
     pile: count(d.pile) ?? 0, picked: d.picked === true,
-    askable: list(d.askable).map((a) => ({ heroId: id(a?.heroId), hero: str(a?.hero).trim(), player: str(a?.player).trim() }))
+    askable: list(d.askable).map((a) => ({ heroId: id(a?.heroId), userId: id(a?.userId), hero: str(a?.hero).trim(), player: str(a?.player).trim() }))
       .filter((a) => a.heroId && a.hero),
     asked: list(d.asked).map((a) => ({ userId: id(a?.userId), player: str(a?.player).trim() })).filter((a) => a.userId && a.player),
     drawn: list(d.drawn).map((s) => {

@@ -147,6 +147,14 @@ test('the Director\'s words on a pile: draw, ask each hero\'s player, take an as
   assert.deepEqual(pileWords({}).map((w) => w.verb), ['draw'], 'with no one to ask, only the draw');
 });
 
+test('two players with the same name keep their own ask words, matched by id', () => {
+  const s = cleanScreen({ decks: [{ id: 'd1', name: 'Omens', pile: 4,
+    askable: [{ heroId: 'h1', userId: 'u1', hero: 'Mira', player: 'Sam' }, { heroId: 'h2', userId: 'u2', hero: 'Tam', player: 'Sam' }],
+    asked: [{ userId: 'u2', player: 'Sam' }] }] });
+  const words = pileWords(directorView(s).piles[0]).map((w) => w.verb + (w.heroId || w.userId || ''));
+  assert.deepEqual(words, ['draw', 'askh1', 'take-backu2']);
+});
+
 test('the hand starts centred over the hotbar', () => {
   assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }, 700), { x: 400, y: 488 });
   assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }), { x: 400, y: 518 });
