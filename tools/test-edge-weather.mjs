@@ -337,3 +337,25 @@ test('a bolt forks down one side of the open view, the same for both flashes of 
     assert.ok(main.pts.at(-1)[1] < 900 * 0.75, 'and stays in the top part of the view');
   }
 });
+
+test('lightning marked on a clear-looking kind still strikes', () => {
+  const r = { preset_id: 'dry-sky', preset_label: 'Dry sky', icon: 'fa-sun', extras: { lightning: true } };
+  const p = edgePlan(recipe('clear'), r, 'high');
+  assert.equal(p.empty, false);
+  assert.ok(p.flash >= 0.75);
+});
+
+test('sand never slants: every grit stream ends level with where it began', () => {
+  const W = 1600;
+  const H = 900;
+  const reading = { preset_id: 'sandstorm', wind: { direction_degrees: 250, speed_kph: 50 } };
+  const P = preparePlan(edgePlan(recipe('sandstorm'), reading, 'high'), W, H);
+  const ends = [];
+  let at = null;
+  const { g } = recorder(W, H);
+  g.moveTo = (x, y) => { at = [x, y]; };
+  g.quadraticCurveTo = (_cx, _cy, x, y) => ends.push([at, [x, y]]);
+  drawEdge(g, P, 3, W, H, 1, 0);
+  assert.ok(ends.length > 50);
+  for (const [[x0, y0], [x1, y1]] of ends) assert.ok(Math.abs(y1 - y0) < 1e-9 || Math.abs(x1 - x0) < 1e-9, 'level along the wind');
+});

@@ -113,10 +113,10 @@ export function drawWindow(g, plan, t, size, opt = {}) {
       const bend = Math.cos(ph) * len * 0.15;
       if (horiz) {
         g.moveTo(a, b);
-        g.quadraticCurveTo(a - sgn * len / 2, b - bend, a - sgn * len, b - bend * 2);
+        g.quadraticCurveTo(a - sgn * len / 2, b - bend, a - sgn * len, b);
       } else {
         g.moveTo(b, a);
-        g.quadraticCurveTo(b - bend, a - sgn * len / 2, b - bend * 2, a - sgn * len);
+        g.quadraticCurveTo(b - bend, a - sgn * len / 2, b, a - sgn * len);
       }
     }
     g.stroke();

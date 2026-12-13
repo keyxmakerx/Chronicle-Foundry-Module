@@ -183,7 +183,7 @@ export function edgePlan(R, reading, quality) {
     // Clouds of dust: big ragged puffs that roll through the frame on the
     // wind, so the storm comes in gusts rather than as an even haze. They are
     // the storm's body; the streams of grit only ride over them.
-    if (Q.fog) plan.gusts = { n: Math.max(4, Math.round(22 * Q.density * k)), rgb: shade([255, 232, 196], 0.25), shade: shade([96, 64, 34], 0.45), a: +Math.min(1, 1.05 * k).toFixed(3), v: Math.round(170 * gust), len: 560, thick: 300 };
+    if (Q.fog) plan.gusts = { n: Math.max(4, Math.round(14 * Q.density * k)), rgb: shade([255, 232, 196], 0.25), shade: shade([96, 64, 34], 0.45), a: +Math.min(1, 1.05 * k).toFixed(3), v: Math.round(170 * gust), len: 560, thick: 300 };
     // Fine grit: a fast sparkle of single grains under the streaks.
     plan.grit = { n: Math.round(REF.sand * 1.6 * k * Q.density), v: Math.round(1250 * gust), a: +(0.55 * (0.6 + 0.4 * k)).toFixed(3), rgb: shade([255, 244, 222], 0.5) };
     // Airborne sand lights up rather than greys out: the frame takes the
@@ -224,7 +224,7 @@ export function edgePlan(R, reading, quality) {
   if (extras?.dark) plan.tint = darker(plan.tint);
   // Lightning seen through blowing sand is warm, not blue-white.
   if (plan.sand.length) plan.flashRgb = [255, 232, 196];
-  plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length;
+  plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length && !plan.flash;
   return plan;
 }
 

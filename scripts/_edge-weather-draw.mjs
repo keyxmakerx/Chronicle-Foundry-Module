@@ -72,7 +72,11 @@ function puff(rgb) {
   const N = 96;
   const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
   const g = c.getContext('2d');
-  if (!g?.createImageData || !g.putImageData) return blob(rgb);
+  if (!g?.createImageData || !g.putImageData) {
+    const b = blob(rgb);
+    sprites.set(key, b);
+    return b;
+  }
   const img = g.createImageData(N, N);
   const grid = (n, salt) => {
     const v = seeds(n * n, salt);
@@ -110,6 +114,32 @@ function puff(rgb) {
     }
   }
   g.putImageData(img, 0, 0);
+  sprites.set(key, c);
+  return c;
+}
+
+/**
+ * A whole dust cloud as one sprite: a darker puff low and behind for body, a
+ * light one over it and a second, fainter one trailing, so drawing a cloud
+ * is a single stamp per frame.
+ */
+function cloud(rgb, shade) {
+  const key = `cloud:${rgb.join(',')}:${shade ? shade.join(',') : ''}`;
+  if (sprites.has(key)) return sprites.get(key);
+  const Wc = 192;
+  const Hc = 112;
+  const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(Wc, Hc) : Object.assign(document.createElement('canvas'), { width: Wc, height: Hc });
+  const g = c.getContext('2d');
+  if (!g?.drawImage) return puff(rgb);
+  if (shade) {
+    g.globalAlpha = 0.55;
+    g.drawImage(puff(shade), 6, 22, Wc * 0.9, Hc * 0.8);
+  }
+  g.globalAlpha = 1;
+  g.drawImage(puff(rgb), 14, 6, Wc * 0.62, Hc * 0.82);
+  g.globalAlpha = 0.6;
+  g.drawImage(puff(rgb), Wc * 0.36, 16, Wc * 0.6, Hc * 0.8);
+  g.globalAlpha = 1;
   sprites.set(key, c);
   return c;
 }
@@ -237,8 +267,7 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
   const going = life && !life.on ? 1 - k : 1;
   if (P.gusts?.n && thin > 0) {
     const G = P.gusts;
-    const img = puff(G.rgb);
-    const under = G.shade ? puff(G.shade) : null;
+    const img = cloud(G.rgb, G.shade || null);
     const span = (along ? W : H) + G.len;
     for (let i = 0; i < G.n; i++) {
       const r = G.r;
@@ -248,28 +277,24 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
       const run = wrap(base + v * t, span) - G.len / 2;
       const cross = edgeBias(r[i * 4 + 1]) + Math.sin(t * 0.5 + r[i * 4 + 3] * 6.28) * 0.025;
       const [x, y] = place(run, cross, span - G.len);
-      const len = G.len * (0.6 + 0.7 * r[i * 4 + 3]);
-      const thick = G.thick * (0.7 + 0.6 * r[i * 4 + 2]);
-      // A darker puff under and behind gives the cloud its body.
-      if (under) {
+      // One stamp per cloud; it swells and thins a little as it rolls, so it billows.
+      const swell = 1 + 0.08 * Math.sin(t * 0.6 + r[i * 4 + 3] * 6.28);
+      const len = G.len * (0.6 + 0.7 * r[i * 4 + 3]) * swell;
+      const thick = G.thick * (0.7 + 0.6 * r[i * 4 + 2]) / swell;
+      g.globalAlpha = G.a * thin * (0.75 + 0.25 * Math.sin(t * 0.7 + r[i * 4 + 3] * 6.28));
+      if (along) {
+        const flip = sgn < 0;
+        if (flip) { g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(img, -len / 2, -thick / 2, len, thick); g.restore(); }
+        else g.drawImage(img, x - len / 2, y - thick / 2, len, thick);
+      } else {
         g.save();
-        g.globalAlpha = G.a * thin * 0.55;
-        g.translate(x - (along ? sgn * len * 0.08 : 0), y + thick * 0.14);
-        if (!along) g.rotate(Math.PI / 2);
-        g.drawImage(under, -len * 0.55, -thick * 0.5, len * 1.1, thick);
-        g.restore();
-      }
-      // Each cloud is two puffs, turning slowly against each other, so it billows.
-      for (let j = 0; j < 2; j++) {
-        g.save();
-        g.globalAlpha = G.a * thin * (j ? 0.6 : 1) * (0.75 + 0.25 * Math.sin(t * 0.7 + r[i * 4 + 3] * 6.28 + j));
-        g.translate(x + (j ? len * 0.22 : 0) * (along ? sgn : 0), y + (j ? thick * 0.12 : 0));
-        if (!along) g.rotate(Math.PI / 2);
-        g.rotate((j ? -1 : 1) * (0.15 * Math.sin(t * 0.3 + i)));
+        g.translate(x, y);
+        g.rotate(Math.PI / 2);
         g.drawImage(img, -len / 2, -thick / 2, len, thick);
         g.restore();
       }
     }
+    g.globalAlpha = 1;
   }
   for (const l of P.sand || []) {
     if (!l.n) continue;
@@ -294,10 +319,11 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
       const py = along ? y + off : y;
       if (clear(px, py)) continue;
       const len = l.len * (0.6 + 0.8 * r[i * 4 + 3]);
-      const bend = Math.cos(ph) * len * 0.03;
+      // A slight bow, ending level with where it began: never a slant.
+      const bend = Math.cos(ph) * len * 0.12;
       g.moveTo(px, py);
-      if (along) g.quadraticCurveTo(px - sgn * len / 2, py - bend, px - sgn * len, py - bend * 2);
-      else g.quadraticCurveTo(px - bend, py - sgn * len / 2, px - bend * 2, py - sgn * len);
+      if (along) g.quadraticCurveTo(px - sgn * len / 2, py - bend, px - sgn * len, py);
+      else g.quadraticCurveTo(px - bend, py - sgn * len / 2, px, py - sgn * len);
     }
     g.stroke();
   }
