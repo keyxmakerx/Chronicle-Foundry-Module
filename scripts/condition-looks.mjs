@@ -39,7 +39,14 @@ export function registerConditionLooks() {
   });
   for (const hook of ['createActiveEffect', 'deleteActiveEffect']) Hooks.on(hook, (effect) => later(() => syncActor(effect.target ?? effect.parent, effect)));
   Hooks.on('updateActor', (actor) => later(() => syncActor(actor)));
-  Hooks.on('refreshToken', (token) => safely(() => { const s = shown.get(token.id); if (s) place(s); }));
+  // Foundry has just placed the picture again, so any offset of ours is gone: put it back.
+  Hooks.on('refreshToken', (token) => safely(() => {
+    const s = shown.get(token.id);
+    if (!s) return;
+    s.applied = { x: 0, y: 0 };
+    if (s.off && (s.off.x || s.off.y)) shiftMesh(s, s.off);
+    place(s, s.spriteOff);
+  }));
   Hooks.on('deleteToken', (doc) => safely(() => drop(doc.id)));
 }
 
@@ -77,18 +84,24 @@ function drop(id) {
   s.sprite?.destroy({ texture: true, baseTexture: true });
   shown.delete(id);
 }
-function clearAll() { for (const id of [...shown.keys()]) drop(id); }
+function clearAll() { stop(); for (const id of [...shown.keys()]) drop(id); }
 
-/** The token's centre as it is drawn now, following a move in progress. */
-function centreOf(token) {
-  return { x: (token.x ?? 0) + (token.w ?? 0) / 2, y: (token.y ?? 0) + (token.h ?? 0) / 2 };
+/**
+ * The token's centre as it is drawn now, following a move in progress:
+ * the picture's own position, less the offset this file last put on it.
+ */
+function centreOf(token, s = shown.get(token.id)) {
+  const m = token.mesh?.position, a = s?.applied ?? { x: 0, y: 0 };
+  if (m && Number.isFinite(m.x)) return { x: m.x - a.x, y: m.y - a.y };
+  return token.center ?? { x: (token.x ?? 0) + (token.w ?? 0) / 2, y: (token.y ?? 0) + (token.h ?? 0) / 2 };
 }
 
 /** The centre of the token that frightened this actor, when it is on this scene. */
 function fearSource(token) {
   const uuid = token.actor?.system?.statuses?.frightened?.sources?.values?.().next().value;
   const actor = uuid ? globalThis.fromUuidSync?.(uuid, { strict: false }) : null;
-  const other = actor?.getActiveTokens?.()?.[0];
+  // A source this person can't see gives no direction, so the shadow never points at a hidden monster.
+  const other = actor?.getActiveTokens?.()?.find((o) => o.visible && !o.document?.isSecret);
   return other ? centreOf(other) : null;
 }
 
@@ -113,19 +126,22 @@ function ensureSprite(s) {
   return true;
 }
 
-function place(s, off = { x: 0, y: 0 }) {
+function place(s, off) {
   if (!s.sprite) return;
+  off = off ?? { x: 0, y: 0 };
   const c = centreOf(s.token);
   s.sprite.position.set(c.x + off.x, c.y + off.y);
   s.sprite.visible = !!s.token.visible && !s.token.document?.isSecret;
 }
 
-/** Move the token's picture by the look's offset; Foundry places it again from the token on its next refresh. */
-function shiftMesh(token, off) {
-  const mesh = token.mesh;
+/** Move the token's picture by the look's offset (look units); Foundry places it again from the token on its next refresh. */
+function shiftMesh(s, off) {
+  const mesh = s.token.mesh;
   if (!mesh?.position) return;
-  const c = centreOf(token), scale = Math.max(token.w, token.h) / 2 / R;
-  mesh.position.set(c.x + off.x * scale, c.y + off.y * scale);
+  const c = centreOf(s.token, s), scale = Math.max(s.token.w, s.token.h) / 2 / R;
+  const applied = { x: off.x * scale, y: off.y * scale };
+  mesh.position.set(c.x + applied.x, c.y + applied.y);
+  s.applied = applied;
 }
 
 function drawOne(s, t, motion) {
@@ -143,6 +159,8 @@ function drawOne(s, t, motion) {
   }
   if (!frames.length) { drop(s.token.id); return false; }
   if (!ensureSprite(s)) return false;
+  // A token this person can't see is neither drawn nor uploaded.
+  if (!s.token.visible || s.token.document?.isSecret) { s.sprite.visible = false; return false; }
   const c = s.ctx, u = s.unit;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, s.canvas.width, s.canvas.height);
   c.setTransform(u, 0, 0, u, HALF * u, HALF * u);
@@ -151,13 +169,17 @@ function drawOne(s, t, motion) {
   if (tex?.source?.update) tex.source.update(); else tex?.baseTexture?.update?.();
   const off = fear ? tokenOffset(fear) : { x: 0, y: 0 };
   const scale = Math.max(s.token.w, s.token.h) / 2 / R;
-  place(s, { x: off.x * scale, y: off.y * scale });
-  if (off.x || off.y) { shiftMesh(s.token, off); s.shifted = true; } else settle(s);
+  s.off = off; s.spriteOff = { x: off.x * scale, y: off.y * scale };
+  if (off.x || off.y) { shiftMesh(s, off); s.shifted = true; } else settle(s);
+  place(s, s.spriteOff);
   return frames.some((p) => !p.still && (p.a < 1 || p.l > 0 || pace > 0));
 }
 
 function frame() {
-  const t = now(), dt = Math.min(0.05, t - last); last = t;
+  const t = now();
+  // Thirty drawings a second is plenty for these looks and halves the uploads.
+  if (t - last < 1 / 31) return;
+  const dt = Math.min(0.05, t - last); last = t;
   const motion = currentMotion();
   pace = nextPace(pace, t - lastInput > IDLE_S, dt);
   lt += dt * pace;
@@ -184,6 +206,7 @@ function stop() {
 
 /** Give a shifted token back to Foundry, which places its picture from the token again. */
 function settle(s) {
+  s.off = null; s.spriteOff = null;
   if (!s.shifted) return;
   s.shifted = false;
   s.token.renderFlags?.set?.({ refreshPosition: true });

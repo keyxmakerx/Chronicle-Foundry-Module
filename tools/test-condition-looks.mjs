@@ -135,5 +135,6 @@ test('the looks only read: no writes, only Draw Steel worlds, only tokens this p
   assert.doesNotMatch(src, /(actor|document|effect)\??\.(update|delete)\(|setFlag\(|EmbeddedDocuments\(/);
   assert.match(src, /game\?\.system\?\.id !== 'draw-steel'/);
   assert.match(src, /token\.visible && !s\.token\.document\?\.isSecret/);
+  assert.match(src, /find\(\(o\) => o\.visible && !o\.document\?\.isSecret\)/, 'a hidden source of fear gives no direction');
   assert.match(readFileSync(resolve(ROOT, 'scripts/module.mjs'), 'utf8'), /registerConditionLooks\(\)/);
 });
