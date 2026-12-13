@@ -2,7 +2,7 @@
 /** What a player's push names and what Chronicle holds back (scripts/_player-picks-held.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices, heldPlayerMessage, acceptsHeldMessage, PICKS_HELD_MESSAGE } from '../scripts/_player-picks-held.mjs';
+import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices, heldPlayerMessage, acceptsHeldMessage, PICKS_HELD_MESSAGE, PlayerHeldPacer } from '../scripts/_player-picks-held.mjs';
 
 const mappings = { m1: 'fp1', m2: 'fp2' };
 const memberFor = (id) => Object.entries(mappings).find(([, f]) => f === id)?.[0] ?? null;
@@ -94,4 +94,18 @@ test('a long reason is cut to what a player will accept', () => {
   const msg = heldPlayerMessage({ actorName: 'P', held: long, players: ['fp1'], isGM });
   assert.equal(msg.reasons.length, 600);
   assert.equal(acceptsHeldMessage(msg, true, 'fp1'), true);
+});
+
+test('a player hears the same refusal again when they try again later, but once per burst', () => {
+  let now = 0;
+  const pacer = new PlayerHeldPacer({ gapMs: 30000, now: () => now });
+  assert.deepEqual(pacer.due('a1', overBudget, ['fp1']), ['fp1']);
+  now = 5000;
+  assert.deepEqual(pacer.due('a1', overBudget, ['fp1']), [], 'same burst: not repeated');
+  assert.deepEqual(pacer.due('a1', overBudget, ['fp2']), ['fp2'], 'another player still hears it');
+  assert.deepEqual(pacer.due('a2', overBudget, ['fp1']), ['fp1'], 'another hero still says it');
+  const other = [{ key: 'kit', reason: 'not on the list' }];
+  assert.deepEqual(pacer.due('a1', other, ['fp1']), ['fp1'], 'a different refusal still says it');
+  now = 31000;
+  assert.deepEqual(pacer.due('a1', overBudget, ['fp1']), ['fp1'], 'trying again later says it again');
 });

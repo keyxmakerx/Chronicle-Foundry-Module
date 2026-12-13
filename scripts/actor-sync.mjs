@@ -2751,19 +2751,20 @@ export class ActorSync {
    * Tell the GM, and the players who made the change, which of a player's
    * picks Chronicle did not take, and why. The change stays in Foundry (sync
    * never undoes a player's item), so nothing is written back and nothing
-   * can loop. Told once per distinct answer per actor.
+   * can loop. The GM is told once per distinct answer per actor; the players
+   * every time they try, paced so one burst says it once.
    * @param {Actor} actor
    * @param {Array<{key: string, reason: string}>} held
    * @param {Set<string>|undefined} [players] - Foundry user ids behind the burst.
    * @private
    */
   _tellHeld(actor, held, players) {
+    tellPlayersHeld(actor, held, players);
     if (!this._heldNotices.shouldTell(actor.id, held)) return;
     ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.PlayerPicksHeld', {
       actor: noticeText(actor.name),
       reasons: noticeText(describeHeld(held)),
     }));
-    tellPlayersHeld(actor, held, players);
   }
 
   /**

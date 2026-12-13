@@ -11,7 +11,9 @@
 
 import { SOCKET_CHANNEL } from './stash-sync.mjs';
 import { noticeText } from './_escape-html.mjs';
-import { acceptsHeldMessage, heldPlayerMessage } from './_player-picks-held.mjs';
+import { PlayerHeldPacer, acceptsHeldMessage, heldPlayerMessage } from './_player-picks-held.mjs';
+
+const pacer = new PlayerHeldPacer();
 
 /** Listen for held-change messages. Called once at ready on every client. */
 export function registerPicksHeldSocket() {
@@ -39,6 +41,8 @@ export function tellPlayersHeld(actor, held, players) {
     isGM: (id) => game.users.get(id)?.isGM === true,
   });
   if (!msg) return;
+  msg.toUserIds = pacer.due(actor?.id ?? '', held, msg.toUserIds);
+  if (!msg.toUserIds.length) return;
   try {
     game.socket.emit(SOCKET_CHANNEL, msg, { recipients: msg.toUserIds });
   } catch (err) {

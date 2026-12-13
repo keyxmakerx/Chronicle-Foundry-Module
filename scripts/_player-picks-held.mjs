@@ -139,3 +139,38 @@ export class HeldNotices {
     return true;
   }
 }
+
+/**
+ * Paces the player's error. Unlike the GM's notice it is not once per
+ * answer: a player who dismissed it and tries the same thing again must hear
+ * again, and the message is not queued for someone who missed it. It only
+ * keeps one burst of pushes from repeating the same error.
+ */
+export class PlayerHeldPacer {
+  /** @param {{gapMs?: number, now?: () => number}} [opts] */
+  constructor({ gapMs = 30000, now = () => Date.now() } = {}) {
+    this._gapMs = gapMs;
+    this._now = now;
+    /** @type {Map<string, number>} */
+    this._last = new Map();
+  }
+
+  /**
+   * The players to tell now about this answer for this actor.
+   * @param {string} actorId
+   * @param {Array<{key: string, reason: string}>} held
+   * @param {string[]} userIds
+   * @returns {string[]}
+   */
+  due(actorId, held, userIds) {
+    const t = this._now();
+    const signature = JSON.stringify(held);
+    for (const [k, at] of this._last) if (t - at >= this._gapMs) this._last.delete(k);
+    return userIds.filter((id) => {
+      const k = JSON.stringify([id, actorId, signature]);
+      if (this._last.has(k)) return false;
+      this._last.set(k, t);
+      return true;
+    });
+  }
+}
