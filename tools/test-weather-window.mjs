@@ -10,9 +10,9 @@ function recorder() {
   const grad = () => ({ addColorStop() {} });
   const g = {
     setTransform() {}, clearRect() {}, fillRect() {}, beginPath() {}, arc() {}, lineTo() {},
-    moveTo() { calls.marks++; }, stroke() { calls.strokes++; }, fill() { calls.fills++; },
+    moveTo() { calls.marks++; }, stroke() { calls.strokes++; }, fill() { calls.fills++; }, quadraticCurveTo() {},
     createRadialGradient: grad, createLinearGradient() { calls.sweeps++; return grad(); },
-    set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set globalAlpha(_v) {},
+    set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set globalAlpha(_v) {}, set lineCap(_v) {}, set lineJoin(_v) {},
   };
   return { g, calls };
 }

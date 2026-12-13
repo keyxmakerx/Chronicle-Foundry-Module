@@ -14,7 +14,7 @@ import {
   flashLimiter, nextStrike, playersReading, qualityFromPerformance, reachInner, weatherKey, windDrift,
   hexRgb,
 } from '../scripts/_edge-weather.mjs';
-import { drawEdge, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
+import { boltPath, drawEdge, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor/chronicle');
@@ -161,7 +161,7 @@ function recorder(w, h) {
   const g = {
     canvas: { width: w, height: h }, setTransform() {}, clearRect() {}, beginPath() {}, stroke() {}, fill() {}, fillRect() {},
     moveTo(x, y) { points.push([x, y]); }, rect(x, y) { points.push([x, y]); }, lineTo() {}, arc() {}, drawImage() {},
-    save() {}, restore() {}, translate() {}, rotate() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, quadraticCurveTo() {},
     set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set lineCap(_v) {}, set globalAlpha(_v) {}, set globalCompositeOperation(_v) {},
   };
   return { g, points };
@@ -309,4 +309,31 @@ test('sand streaks fade out as a sandstorm stops, so slow ones never vanish at t
   const stop = { on: false, at: 10 };
   assert.ok(streakAlpha(10, stop) > 0.3);
   assert.ok(streakAlpha(10 + LIFE_S, stop) < 0.01, 'nothing left to cut off when the layer finishes');
+});
+
+test('a kind\'s extras from Chronicle: lightning flashes and darker light deepens the frame', () => {
+  const plain = { preset_id: 'dust-bowl', preset_label: 'Dust bowl', icon: 'fa-wind' };
+  const R = recipe('sandstorm');
+  const base = edgePlan(R, plain, 'high');
+  const lit = edgePlan(R, { ...plain, extras: { lightning: true } }, 'high');
+  const dark = edgePlan(R, { ...plain, extras: { dark: true } }, 'high');
+  assert.equal(base.flash, 0);
+  assert.ok(lit.flash >= 0.75, 'lightning strikes');
+  assert.equal(edgePlan(R, { ...plain, extras: { lightning: true } }, 'low').flash, 0, 'Low never flashes');
+  assert.ok(dark.tint.a > base.tint.a && dark.tint.rgb[0] < base.tint.rgb[0], 'darker and deeper');
+  assert.ok(edgePlan(R, { ...plain, extras: { dark: true } }, 'still').tint.a > edgePlan(R, plain, 'still').tint.a, 'Off motion keeps the darker frame');
+  assert.deepEqual(playersReading({ ...plain, extras: { lightning: true, dark: 'yes', secret: 1 } }).extras, { lightning: true });
+  assert.equal(playersReading({ ...plain, extras: { dark: false } }).extras, undefined);
+});
+
+test('a bolt forks down one side of the open view, the same for both flashes of a strike', () => {
+  const a = boltPath(1234, 1500, 900, 70);
+  assert.deepEqual(a, boltPath(1234, 1500, 900, 70));
+  assert.ok(a.length >= 3, 'a main stroke and branches');
+  for (const seed of [1, 77, 4242, 99991, 123456]) {
+    const [main] = boltPath(seed, 1500, 900, 70);
+    const x0 = main.pts[0][0];
+    assert.ok((x0 > 70 && x0 < 70 + 0.25 * 1430) || (x0 < 1500 && x0 > 1500 - 0.25 * 1430), `starts in a side band: ${x0}`);
+    assert.ok(main.pts.at(-1)[1] < 900 * 0.75, 'and stays in the top part of the view');
+  }
 });

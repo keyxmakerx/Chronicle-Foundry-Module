@@ -97,6 +97,12 @@ export function windVector(reading) {
   };
 }
 
+/** The frame under a kind marked "darker light": its tint deeper and stronger. */
+function darker(t) {
+  const base = t || { rgb: [40, 44, 56], a: 0 };
+  return { rgb: base.rgb.map((c) => Math.round(c * 0.55)), a: +Math.min(0.6, base.a + 0.18).toFixed(3) };
+}
+
 /** Counts are for a 1920×1080 view at High; drawEdge scales them by the view's area. */
 const REF = { rain: 900, snow: 520, hail: 200, fog: 8, motesCap: 90, sand: 1500 };
 
@@ -127,9 +133,12 @@ export function edgePlan(R, reading, quality) {
     const k = 1 - dark * 0.55;
     plan.tint = { rgb: sky.map((c) => Math.round(c * k)), a: +tintA.toFixed(3) };
   }
+  // Extras the owner set on their kind of weather in Chronicle's calendar.
+  const extras = reading?.extras;
   plan.drift = windDrift(reading, R.slant);
   plan.wind = windVector(reading);
   if (quality === 'still') {
+    if (extras?.dark) plan.tint = darker(plan.tint);
     plan.empty = !plan.tint;
     return plan;
   }
@@ -162,18 +171,19 @@ export function edgePlan(R, reading, quality) {
     const shade = (to, m) => rgb.map((c, i) => Math.round(c + (to[i] - c) * m));
     const gust = 0.6 + 0.8 * plan.wind.strength;
     const depths = [
-      { v: 520, len: 50, w: 1.1, a: 0.45, share: 0.5, rgb: shade([70, 48, 24], 0.35) },
-      { v: 820, len: 90, w: 1.7, a: 0.6, share: 0.33, rgb: shade([250, 222, 176], 0.3) },
-      { v: 1150, len: 150, w: 2.6, a: 0.75, share: 0.17, rgb: shade([255, 236, 200], 0.45) },
+      { v: 420, len: 16, w: 0.9, a: 0.3, share: 0.5, rgb: shade([70, 48, 24], 0.35) },
+      { v: 640, len: 26, w: 1.2, a: 0.38, share: 0.33, rgb: shade([250, 222, 176], 0.3) },
+      { v: 900, len: 40, w: 1.6, a: 0.45, share: 0.17, rgb: shade([255, 236, 200], 0.45) },
     ].slice(3 - Q.rainLayers);
     const total = REF.sand * k * Q.density;
     const shares = depths.reduce((n, d) => n + d.share, 0);
     for (const d of depths) {
       plan.sand.push({ n: Math.round(total * d.share / shares), v: Math.round(d.v * gust), len: d.len, w: d.w, a: +(d.a * (0.6 + 0.4 * k)).toFixed(3), rgb: d.rgb });
     }
-    // Walls of dust: long soft clouds that sweep through the frame on the
-    // wind, so the storm comes in gusts rather than as an even haze.
-    if (Q.fog) plan.gusts = { n: Math.max(3, Math.round(12 * Q.density * k)), rgb: shade([255, 238, 205], 0.25), a: +(0.6 * k).toFixed(3), v: Math.round(240 * gust), len: 680, thick: 230 };
+    // Clouds of dust: big ragged puffs that roll through the frame on the
+    // wind, so the storm comes in gusts rather than as an even haze. They are
+    // the storm's body; the streams of grit only ride over them.
+    if (Q.fog) plan.gusts = { n: Math.max(4, Math.round(22 * Q.density * k)), rgb: shade([255, 232, 196], 0.25), shade: shade([96, 64, 34], 0.45), a: +Math.min(1, 1.05 * k).toFixed(3), v: Math.round(170 * gust), len: 560, thick: 300 };
     // Fine grit: a fast sparkle of single grains under the streaks.
     plan.grit = { n: Math.round(REF.sand * 1.6 * k * Q.density), v: Math.round(1250 * gust), a: +(0.55 * (0.6 + 0.4 * k)).toFixed(3), rgb: shade([255, 244, 222], 0.5) };
     // Airborne sand lights up rather than greys out: the frame takes the
@@ -210,6 +220,8 @@ export function edgePlan(R, reading, quality) {
     }
   }
   if (Q.flashes) plan.flash = clamp01(Math.max(R.flash?.lightning || 0, (R.storm || 0) > 0.6 ? R.storm : 0));
+  if (extras?.lightning && Q.flashes) plan.flash = Math.max(plan.flash, 0.75);
+  if (extras?.dark) plan.tint = darker(plan.tint);
   // Lightning seen through blowing sand is warm, not blue-white.
   if (plan.sand.length) plan.flashRgb = [255, 232, 196];
   plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length;
@@ -327,6 +339,9 @@ export function playersReading(r) {
   }
   if (r.wind && typeof r.wind === 'object') {
     out.wind = { direction_degrees: num(r.wind.direction_degrees), speed_kph: num(r.wind.speed_kph) };
+  }
+  if (r.extras && typeof r.extras === 'object' && (r.extras.lightning === true || r.extras.dark === true)) {
+    out.extras = { lightning: r.extras.lightning === true || undefined, dark: r.extras.dark === true || undefined };
   }
   return JSON.parse(JSON.stringify(out));
 }

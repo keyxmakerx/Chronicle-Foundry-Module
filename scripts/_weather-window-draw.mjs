@@ -79,17 +79,45 @@ export function drawWindow(g, plan, t, size, opt = {}) {
     g.stroke();
   });
 
+  // Dust: a few ragged clouds rolling through, and streams of grit waving
+  // straight along the wind, as on the edges, never on a slant.
+  const horiz = Math.abs(wv.x) >= Math.abs(wv.y);
+  const sgn = (horiz ? wv.x : wv.y) >= 0 ? 1 : -1;
+  if (plan.gusts) {
+    const c = plan.gusts.rgb.join(',');
+    for (let i = 0; i < 4; i++) {
+      const run = mod(rnd(i, 71) * (w + 80 * u) + 26 * u * t * (0.7 + rnd(i, 72) * 0.6), w + 80 * u) - 40 * u;
+      const a = sgn > 0 ? run : w - run;
+      const b = h * (0.15 + rnd(i, 73) * 0.7) + Math.sin(t * 0.5 + i) * 4 * u;
+      const x = horiz ? a : b;
+      const y = horiz ? b : a;
+      const r = w * (0.28 + rnd(i, 74) * 0.18);
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(${c},${Math.min(0.8, plan.gusts.a)})`);
+      gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+    }
+  }
   (plan.sand || []).forEach((l, li) => {
     g.strokeStyle = `rgba(${l.rgb.join(',')},${Math.min(0.95, l.a + 0.3)})`;
-    g.lineWidth = Math.max(1.2, l.w) * u;
+    g.lineWidth = Math.max(1, l.w) * u;
+    g.lineCap = 'round';
     g.beginPath();
     for (let i = 0; i < 26; i++) {
       const run = mod(rnd(i, 61 + li) * (w + 60 * u) + l.v * 0.1 * u * t, w + 60 * u) - 30 * u;
-      const y = rnd(i, 62 + li) * h;
-      const x = wv.x >= 0 ? run : w - run;
-      const len = l.len * 0.3 * u * (0.6 + rnd(i, 63));
-      g.moveTo(x, y);
-      g.lineTo(x - wv.x * len, y - wv.y * len);
+      const a = sgn > 0 ? run : w - run;
+      const ph = run / u * 0.05 + rnd(i, 63) * 6.28;
+      const b = rnd(i, 62 + li) * h + Math.sin(ph) * 3 * u;
+      const len = l.len * 0.5 * u * (0.6 + rnd(i, 63));
+      const bend = Math.cos(ph) * len * 0.15;
+      if (horiz) {
+        g.moveTo(a, b);
+        g.quadraticCurveTo(a - sgn * len / 2, b - bend, a - sgn * len, b - bend * 2);
+      } else {
+        g.moveTo(b, a);
+        g.quadraticCurveTo(b - bend, a - sgn * len / 2, b - bend * 2, a - sgn * len);
+      }
     }
     g.stroke();
   });
@@ -149,6 +177,21 @@ export function drawWindow(g, plan, t, size, opt = {}) {
     const c = plan.flashRgb || [235, 240, 255];
     g.fillStyle = `rgba(${c.join(',')},${0.45 * opt.flash})`;
     g.fillRect(0, 0, w, h);
+    // A small forked bolt, so the window shows the strike and not only its light.
+    const pts = [[w * 0.62, 0]];
+    for (let i = 1; i <= 6; i++) pts.push([w * 0.62 + (rnd(i, 81) - 0.5) * 26 * u - i * 2 * u, i * h * 0.13]);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const [lw, col] of [[5 * u, `rgba(${c.join(',')},${0.35 * opt.flash})`], [1.6 * u, `rgba(255,255,255,${opt.flash})`]]) {
+      g.strokeStyle = col;
+      g.lineWidth = lw;
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.moveTo(pts[3][0], pts[3][1]);
+      g.lineTo(pts[3][0] + 14 * u, pts[3][1] + 16 * u);
+      g.stroke();
+    }
   }
   // A change of weather sweeps through the window from the side the wind comes from.
   const k = opt.sweep;

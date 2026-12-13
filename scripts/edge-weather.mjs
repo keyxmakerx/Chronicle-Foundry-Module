@@ -20,7 +20,7 @@
  */
 
 import { changeSignal, coveredAt, edgeMask, edgePlan, effectiveQuality, flashLimiter, nextStrike, QUALITY, reachInner, weatherKey } from './_edge-weather.mjs';
-import { drawEdge, LIFE_S, lifeDone, preparePlan } from './_edge-weather-draw.mjs';
+import { BOLT_S, drawEdge, LIFE_S, lifeDone, preparePlan } from './_edge-weather-draw.mjs';
 import { currentMotion } from './motion.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
 import { getSetting, setSetting } from './settings.mjs';
@@ -90,6 +90,21 @@ function regionsOf(scene) {
   return out;
 }
 
+/** Where the open view ends on each side: past the scene controls and before the sidebar. */
+function openSides() {
+  const box = (...ids) => {
+    for (const id of ids) {
+      const b = document.getElementById(id)?.getBoundingClientRect?.();
+      if (b && b.width) return b;
+    }
+    return null;
+  };
+  const side = box('ui-right', 'sidebar');
+  const tools = box('scene-controls', 'controls');
+  const W = window.innerWidth;
+  return { left: tools && tools.right < W / 2 ? tools.right : 0, right: side && side.left > W / 2 ? side.left : W };
+}
+
 class EdgeWeatherLayer {
   constructor(sceneWeather) {
     this.sw = sceneWeather;
@@ -104,6 +119,8 @@ class EdgeWeatherLayer {
     this.key = '';
     this.strikes = [];
     this.flashOk = flashLimiter(3);
+    // When the bolt now on screen first struck (performance.now()), 0 for none.
+    this.boltAt = 0;
     this.looks = null;
     this.loading = null;
     this._onResize = () => this.resize();
@@ -331,7 +348,10 @@ class EdgeWeatherLayer {
       this.finish();
       return;
     }
-    drawEdge(this.g, this.P, still ? 0 : ts, window.innerWidth, window.innerHeight, Q.scale, still ? 0 : this.flash(now), holes, still ? null : this.life);
+    const flash = still ? 0 : this.flash(now);
+    const age = this.boltAt ? (now - this.boltAt) / 1000 : -1;
+    const bolt = !still && age >= 0 && age < BOLT_S ? { seed: this.boltAt, age, ...openSides() } : null;
+    drawEdge(this.g, this.P, still ? 0 : ts, window.innerWidth, window.innerHeight, Q.scale, flash, holes, still ? null : this.life, bolt);
   }
 
   /** This frame's lightning: double flashes on a storm's own schedule, never more than three a second. */
@@ -341,7 +361,11 @@ class EdgeWeatherLayer {
     if (!this.strikes.length) this.strikes = nextStrike(now, k, Math.random());
     if (now >= this.strikes[0]) {
       const at = this.strikes.shift();
-      if (now - at < 90 && this.flashOk(now)) return k;
+      if (now - at < 90 && this.flashOk(now)) {
+        // The second flash of a pair lights the same bolt again.
+        if (!this.boltAt || at - this.boltAt > 1000) this.boltAt = at;
+        return k;
+      }
     }
     return 0;
   }

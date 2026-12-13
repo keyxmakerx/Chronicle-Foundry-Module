@@ -1368,6 +1368,10 @@ weather where a page is: the region whose climate covers it, or the world's.
 With `?audience=players` it answers as a player sees it, echoing
 `"audience":"players"`: a reading only when the party's weather today is
 that place's (the world counting as one place), and never the zone or lock.
+A day of one of the owner's own kinds of weather carries that kind's extras
+as `reading.extras` (`{"lightning":true,"dark":true}`, each left out when
+off) for every viewer: the module flashes forked lightning for `lightning`
+and deepens the frame for `dark`. A Chronicle from before them sends none.
 404 when the page is not in the campaign, and from a Chronicle without the
 route. **Used by:** `scene-weather.mjs`, which sends players only the
 players' answer, and nothing without the echo.

@@ -62,6 +62,59 @@ function blob(rgb) {
 }
 
 /**
+ * A ragged puff of dust: soft round falloff broken up by layered noise, so a
+ * cloud of sand has grain and edges instead of a smooth gradient. Drawn once
+ * per colour; where the canvas can't give pixels it falls back to a blob.
+ */
+function puff(rgb) {
+  const key = `puff:${rgb.join(',')}`;
+  if (sprites.has(key)) return sprites.get(key);
+  const N = 96;
+  const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
+  const g = c.getContext('2d');
+  if (!g?.createImageData || !g.putImageData) return blob(rgb);
+  const img = g.createImageData(N, N);
+  const grid = (n, salt) => {
+    const v = seeds(n * n, salt);
+    return (x, y) => {
+      const fx = x * (n - 1);
+      const fy = y * (n - 1);
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const x1 = Math.min(n - 1, x0 + 1);
+      const y1 = Math.min(n - 1, y0 + 1);
+      const sx = fx - x0;
+      const sy = fy - y0;
+      const at = (a, b) => v[b * n + a];
+      const top = at(x0, y0) + (at(x1, y0) - at(x0, y0)) * sx;
+      const bot = at(x0, y1) + (at(x1, y1) - at(x0, y1)) * sx;
+      return top + (bot - top) * sy;
+    };
+  };
+  const o1 = grid(5, 91);
+  const o2 = grid(9, 92);
+  const o3 = grid(17, 93);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const u = x / (N - 1);
+      const w = y / (N - 1);
+      const d = Math.hypot(u - 0.5, w - 0.5) * 2;
+      const fall = Math.max(0, 1 - d * d) ** 1.6;
+      const n = o1(u, w) * 0.55 + o2(u, w) * 0.3 + o3(u, w) * 0.15;
+      const a = Math.max(0, Math.min(1, (n - 0.3) * 1.9)) * fall;
+      const i = (y * N + x) * 4;
+      img.data[i] = rgb[0];
+      img.data[i + 1] = rgb[1];
+      img.data[i + 2] = rgb[2];
+      img.data[i + 3] = Math.round(a * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  sprites.set(key, c);
+  return c;
+}
+
+/**
  * Spread a 0..1 seed across the view, crowded into the outer fifth on each
  * side: wind-driven grit crosses the whole width, so only where it sits
  * across the wind decides whether the frame shows it.
@@ -125,8 +178,9 @@ function born(life, base, v, t, span) {
  * @param {number} [flash] - 0..1 lightning brightness this frame
  * @param {Array<[number, number, number]>} [holes] - circles (x, y, r) kept free of drops: the tokens near the edge
  * @param {{on:boolean, at:number}|null} [life] - the weather starting or stopping (lifeProgress)
+ * @param {{seed:number, age:number, left?:number, right?:number}|null} [bolt] - a lightning strike: its seed, seconds since it began and where the open view ends on each side
  */
-export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life = null) {
+export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life = null, bolt = null) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, g.canvas.width, g.canvas.height);
   g.setTransform(scale, 0, 0, scale, 0, 0);
@@ -170,41 +224,60 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
     g.stroke();
   }
 
-  // Blowing sand: dust walls sweep through first, streaks run over them
-  // along the wind, and a gust swells and passes.
+  // Blowing sand: textured dust clouds roll through first, then streams of
+  // grit ride over them in waves. Both run straight along the wind's main
+  // axis, never on a slant, so the storm reads as air moving, not as rain.
   const wv = P.wind || { x: 1, y: 0, strength: 0.5 };
+  const along = Math.abs(wv.x) >= Math.abs(wv.y);
+  const sgn = (along ? wv.x : wv.y) >= 0 ? 1 : -1;
+  const place = (run, cross, span) => {
+    const a = sgn > 0 ? run : span - run;
+    return along ? [a - 150, cross * H - 100] : [cross * W - 150, a - 100];
+  };
+  const going = life && !life.on ? 1 - k : 1;
   if (P.gusts?.n && thin > 0) {
     const G = P.gusts;
-    const img = blob(G.rgb);
-    const ang = Math.atan2(wv.y, wv.x);
-    const span = Math.abs(wv.x) >= Math.abs(wv.y) ? W + G.len : H + G.len;
+    const img = puff(G.rgb);
+    const under = G.shade ? puff(G.shade) : null;
+    const span = (along ? W : H) + G.len;
     for (let i = 0; i < G.n; i++) {
       const r = G.r;
       const v = G.v * (0.75 + r[i * 4 + 2] * 0.5);
       const base = r[i * 4] * span;
       if (life && !born(life, base, v, t, span)) continue;
       const run = wrap(base + v * t, span) - G.len / 2;
-      const cross = edgeBias(r[i * 4 + 1]);
-      const along = Math.abs(wv.x) >= Math.abs(wv.y);
-      const x = along ? (wv.x >= 0 ? run : W - run) - 150 : cross * W - 150;
-      const y = along ? cross * H - 100 : (wv.y >= 0 ? run : H - run) - 100;
-      const len = G.len * (0.7 + 0.6 * r[i * 4 + 3]);
-      g.save();
-      g.globalAlpha = G.a * thin * (0.7 + 0.3 * Math.sin(t * 0.8 + r[i * 4 + 3] * 6.28));
-      g.translate(x, y);
-      g.rotate(ang);
-      g.drawImage(img, -len / 2, -G.thick / 2, len, G.thick);
-      g.restore();
+      const cross = edgeBias(r[i * 4 + 1]) + Math.sin(t * 0.5 + r[i * 4 + 3] * 6.28) * 0.025;
+      const [x, y] = place(run, cross, span - G.len);
+      const len = G.len * (0.6 + 0.7 * r[i * 4 + 3]);
+      const thick = G.thick * (0.7 + 0.6 * r[i * 4 + 2]);
+      // A darker puff under and behind gives the cloud its body.
+      if (under) {
+        g.save();
+        g.globalAlpha = G.a * thin * 0.55;
+        g.translate(x - (along ? sgn * len * 0.08 : 0), y + thick * 0.14);
+        if (!along) g.rotate(Math.PI / 2);
+        g.drawImage(under, -len * 0.55, -thick * 0.5, len * 1.1, thick);
+        g.restore();
+      }
+      // Each cloud is two puffs, turning slowly against each other, so it billows.
+      for (let j = 0; j < 2; j++) {
+        g.save();
+        g.globalAlpha = G.a * thin * (j ? 0.6 : 1) * (0.75 + 0.25 * Math.sin(t * 0.7 + r[i * 4 + 3] * 6.28 + j));
+        g.translate(x + (j ? len * 0.22 : 0) * (along ? sgn : 0), y + (j ? thick * 0.12 : 0));
+        if (!along) g.rotate(Math.PI / 2);
+        g.rotate((j ? -1 : 1) * (0.15 * Math.sin(t * 0.3 + i)));
+        g.drawImage(img, -len / 2, -thick / 2, len, thick);
+        g.restore();
+      }
     }
   }
   for (const l of P.sand || []) {
     if (!l.n) continue;
-    // Slow streaks take longer than LIFE_S to cross, so they fade as they go rather than vanish at the end.
-    g.strokeStyle = `rgba(${l.rgb.join(',')},${l.a * (life && !life.on ? 1 - k : 1)})`;
+    // Streams take longer than LIFE_S to cross, so they fade as they go rather than vanish at the end.
+    g.strokeStyle = `rgba(${l.rgb.join(',')},${l.a * going})`;
     g.lineWidth = l.w;
     g.lineCap = 'round';
     g.beginPath();
-    const along = Math.abs(wv.x) >= Math.abs(wv.y);
     const span = along ? W : H;
     for (let i = 0; i < l.n; i++) {
       const r = l.r;
@@ -212,22 +285,26 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
       const base = r[i * 4] * span;
       if (!born(life, base, v, t, span)) continue;
       const run = wrap(base + v * t, span);
-      const cross = edgeBias(r[i * 4 + 1]) + Math.sin(t * 0.9 + r[i * 4 + 3] * 6.28) * 0.01;
-      const x = along ? (wv.x >= 0 ? run : W - run) - 150 : cross * W - 150;
-      const y = along ? cross * H - 100 + (wv.y * (run - span / 2)) * 0.15 : (wv.y >= 0 ? run : H - run) - 100;
-      const gust = 0.55 + 0.45 * Math.sin(x * 0.004 - t * 1.7 + r[i * 4 + 3]);
-      if (gust < 0.35 || clear(x, y)) continue;
-      const len = l.len * (0.6 + 0.6 * r[i * 4 + 3]) * gust;
-      g.moveTo(x, y);
-      g.lineTo(x - wv.x * len, y - wv.y * len);
+      // The stream a grain rides in waves across the wind as it goes.
+      const ph = run * 0.011 + r[i * 4 + 3] * 6.28 - t * 0.8;
+      const cross = edgeBias(r[i * 4 + 1]);
+      const [x, y] = place(run, cross, span);
+      const off = Math.sin(ph) * 9;
+      const px = along ? x : x + off;
+      const py = along ? y + off : y;
+      if (clear(px, py)) continue;
+      const len = l.len * (0.6 + 0.8 * r[i * 4 + 3]);
+      const bend = Math.cos(ph) * len * 0.03;
+      g.moveTo(px, py);
+      if (along) g.quadraticCurveTo(px - sgn * len / 2, py - bend, px - sgn * len, py - bend * 2);
+      else g.quadraticCurveTo(px - bend, py - sgn * len / 2, px - bend * 2, py - sgn * len);
     }
     g.stroke();
   }
   if (P.grit?.n) {
     const l = P.grit;
-    const along = Math.abs(wv.x) >= Math.abs(wv.y);
     const span = along ? W : H;
-    g.fillStyle = `rgba(${l.rgb.join(',')},${l.a * (life && !life.on ? 1 - k : 1)})`;
+    g.fillStyle = `rgba(${l.rgb.join(',')},${l.a * going})`;
     g.beginPath();
     for (let i = 0; i < l.n; i++) {
       const r = l.r;
@@ -235,12 +312,13 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
       const base = r[i * 4] * span;
       if (!born(life, base, v, t, span)) continue;
       const run = wrap(base + v * t, span);
-      const cross = edgeBias(r[i * 4 + 1]) + Math.sin(t * 3 + r[i * 4 + 3] * 40) * 0.004;
-      const x = along ? (wv.x >= 0 ? run : W - run) - 150 : cross * W - 150;
-      const y = along ? cross * H - 100 : (wv.y >= 0 ? run : H - run) - 100;
-      if (clear(x, y)) continue;
-      const s = 0.7 + r[i * 4 + 3] * 1.1;
-      g.rect(x, y, s * (along ? 2.2 : 1), s * (along ? 1 : 2.2));
+      const [x, y0] = place(run, edgeBias(r[i * 4 + 1]), span);
+      const off = Math.sin(run * 0.011 + r[i * 4 + 3] * 6.28 - t * 0.8) * 9;
+      const px = along ? x : x + off;
+      const py = along ? y0 + off : y0;
+      if (clear(px, py)) continue;
+      const sz = 0.7 + r[i * 4 + 3] * 1.1;
+      g.rect(px, py, sz * (along ? 2.2 : 1), sz * (along ? 1 : 2.2));
     }
     g.fill();
   }
@@ -325,5 +403,81 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
     const c = P.flashRgb || [235, 240, 255];
     g.fillStyle = `rgba(${c.join(',')},${Math.min(0.14, flash * 0.14)})`;
     g.fillRect(0, 0, cssW, cssH);
+  }
+  if (bolt && bolt.age >= 0 && bolt.age < BOLT_S && (!life || life.on)) {
+    // Bright while the sky flashes, then a short afterglow.
+    const a = bolt.age < 0.2 ? 1 : 1 - (bolt.age - 0.2) / (BOLT_S - 0.2);
+    drawBolt(g, boltPath(bolt.seed, bolt.right || cssW, cssH, bolt.left || 0), a, P.flashRgb || [225, 232, 255]);
+  }
+}
+
+/** Seconds a bolt stays on screen, flash and afterglow together. */
+export const BOLT_S = 0.45;
+
+/** A small seeded random source, so both flashes of a strike draw the same bolt. */
+function rng(seed) {
+  let a = (Math.floor(seed) >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A forked bolt from the top of the view down one side, kept to the outer
+ * band the frame shows: a jagged main stroke and two or three branches.
+ * `right` and `left` are where the open view ends on each side (the sidebar,
+ * the scene controls), so a bolt is never struck behind them.
+ * @returns {{w:number, pts:number[][]}[]} strokes, main first
+ */
+export function boltPath(seed, right, cssH, left = 0) {
+  const R = rng(seed);
+  const onLeft = R() < 0.5;
+  const open = Math.max(200, right - left);
+  const x0 = onLeft ? left + 30 + R() * open * 0.18 : right - 30 - R() * open * 0.18;
+  const out = onLeft ? -1 : 1;
+  const steps = 9 + Math.floor(R() * 5);
+  const drop = (cssH * (0.38 + R() * 0.2)) / steps;
+  const main = [[x0, -8]];
+  for (let i = 1; i <= steps; i++) {
+    const [px, py] = main[i - 1];
+    main.push([px + (R() - 0.45) * 46 + out * 6, py + drop * (0.7 + R() * 0.6)]);
+  }
+  const strokes = [{ w: 2.4, pts: main }];
+  const forks = 2 + Math.floor(R() * 2);
+  for (let f = 0; f < forks; f++) {
+    const from = main[2 + Math.floor(R() * (steps - 4))];
+    const dir = R() < 0.6 ? out : -out;
+    const pts = [from];
+    for (let i = 1; i <= 3 + Math.floor(R() * 3); i++) {
+      const [px, py] = pts[i - 1];
+      pts.push([px + dir * (14 + R() * 26), py + drop * (0.4 + R() * 0.5)]);
+    }
+    strokes.push({ w: 1.2, pts });
+  }
+  return strokes;
+}
+
+function drawBolt(g, strokes, a, rgb) {
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const line = (pts) => {
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.stroke();
+  };
+  for (const s of strokes) {
+    g.strokeStyle = `rgba(${rgb.join(',')},${0.22 * a})`;
+    g.lineWidth = s.w * 5;
+    line(s.pts);
+  }
+  for (const s of strokes) {
+    g.strokeStyle = `rgba(255,255,255,${0.95 * a})`;
+    g.lineWidth = s.w;
+    line(s.pts);
   }
 }
