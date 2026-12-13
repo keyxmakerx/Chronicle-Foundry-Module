@@ -271,11 +271,21 @@ export function fingerprint(value) {
   return h.toString(36);
 }
 
+/**
+ * Chronicle's creature editor writes keywords as text ("Melee, Strike,
+ * Weapon"); older pages and examples hold a list. Both are read, so one
+ * ability's keyword format never drops the creature's other abilities.
+ */
+export function keywordList(raw) {
+  const list = Array.isArray(raw) ? raw : (typeof raw === 'string' ? raw.split(',') : []);
+  return list.map((k) => String(k ?? '').trim()).filter(Boolean);
+}
+
 /** One Chronicle ability as Draw Steel ability item data. */
 export function abilityItem(ability, { villain = false, known = {}, key, hash, flagScope }) {
   const [type, category] = villain ? ['villain', 'villain'] : (TYPES[String(ability.type ?? '').toLowerCase()] ?? ['none', '']);
-  const keywords = (ability.keywords || [])
-    .map((k) => String(k).toLowerCase())
+  const keywords = keywordList(ability.keywords)
+    .map((k) => k.toLowerCase())
     .filter((k) => !known.keywords || known.keywords.includes(k));
   const tierTexts = TIERS.map((t) => ability[t] ?? '');
   const hasTiers = tierTexts.some((t) => plainText(t));

@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ABILITY_FLAG, plainText, parseDistance, parseTarget, parseTier, powerEffects, rollBonus,
-  abilityItem, desiredAbilities, planAbilityItems, abilitiesFingerprint, hasAbilityFields,
+  abilityItem, desiredAbilities, planAbilityItems, abilitiesFingerprint, hasAbilityFields, keywordList,
 } from '../scripts/_creature-abilities.mjs';
 
 const SCOPE = 'chronicle-sync';
@@ -229,4 +229,24 @@ test('a GM ability added after sync made one by that name replaces sync\'s copy'
   const desired = [{ key: 'a:bite', hash: 'h1', data: { name: 'Bite' } }];
   const items = [{ id: 'i1', name: 'Bite', type: 'ability', key: 'a:bite', hash: 'h1' }, { id: 'i2', name: 'Bite', type: 'ability' }];
   assert.deepEqual(planAbilityItems(desired, items), { create: [], remove: ['i1'] });
+});
+
+test('keywords written as text, as Chronicle\'s creature editor saves them, still make every ability', () => {
+  const fields = { abilities_json: JSON.stringify([
+    { name: 'Bite', type: 'signature', keywords: 'Melee, Strike, Weapon', distance: 'Melee 1', target: 'One creature',
+      power_roll: '+2', tier1: '3 damage', tier2: '5 damage', tier3: '7 damage; A<2 prone' },
+    { name: 'Scatter', type: 'maneuver', keywords: '', distance: 'Self', target: 'Self', effect: 'Shift 2.' },
+  ]) };
+  const desired = desiredAbilities(fields, { flagScope: SCOPE, known: { keywords: ['melee', 'strike', 'weapon'] } });
+  assert.deepEqual(desired.map((d) => d.data.name), ['Bite', 'Scatter']);
+  assert.deepEqual(desired[0].data.system.keywords, ['melee', 'strike', 'weapon']);
+  assert.deepEqual(desired[1].data.system.keywords, []);
+});
+
+test('keywordList reads a list or comma text and drops blanks', () => {
+  assert.deepEqual(keywordList(['Area', ' Magic ']), ['Area', 'Magic']);
+  assert.deepEqual(keywordList('Melee, Strike,, Weapon'), ['Melee', 'Strike', 'Weapon']);
+  assert.deepEqual(keywordList(''), []);
+  assert.deepEqual(keywordList(null), []);
+  assert.deepEqual(keywordList(7), []);
 });
