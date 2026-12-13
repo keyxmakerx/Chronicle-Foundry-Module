@@ -6,8 +6,13 @@
  * member. It stores the keys that pass and answers the rest as
  * `held: [{key, reason}]`. A held key is not an error and is never undone in
  * Foundry: the player's item stays, and the GM is told once why Chronicle
- * did not take it.
+ * did not take it. The players behind the change are told too, over the
+ * module socket (picks-held-relay.mjs), since their sheet still shows it.
  */
+
+/** Socket message type: the GM's client tells a player Chronicle held their change. */
+export const PICKS_HELD_MESSAGE = 'picks-held';
+const MAX_NOTICE_TEXT = 600;
 
 /**
  * The Chronicle member a burst of player changes is made for. Only
@@ -55,6 +60,45 @@ export function describeHeld(held) {
 }
 
 /**
+ * The message the GM's client sends the players behind a held change, or
+ * null when there is no one to tell. GMs are left out: they get their own
+ * notice.
+ * @param {object} p
+ * @param {string} p.actorName
+ * @param {Array<{key: string, reason: string}>} p.held
+ * @param {Iterable<string>|null|undefined} p.players - Foundry user ids.
+ * @param {(userId: string) => boolean} p.isGM
+ * @returns {{type: string, actor: string, reasons: string, toUserIds: string[]}|null}
+ */
+export function heldPlayerMessage({ actorName, held, players, isGM }) {
+  const toUserIds = [...(players ?? [])].filter((id) => typeof id === 'string' && id && !isGM(id));
+  if (!held?.length || !toUserIds.length) return null;
+  return {
+    type: PICKS_HELD_MESSAGE,
+    actor: String(actorName ?? '').slice(0, 200),
+    reasons: describeHeld(held).slice(0, MAX_NOTICE_TEXT),
+    toUserIds,
+  };
+}
+
+/**
+ * Whether a client should show a held-change message it heard. Every client
+ * hears the module socket and a player can emit on it, so only a GM's
+ * message addressed to this user counts.
+ * @param {any} data
+ * @param {boolean} senderIsGM
+ * @param {string} myUserId
+ * @returns {boolean}
+ */
+export function acceptsHeldMessage(data, senderIsGM, myUserId) {
+  return data?.type === PICKS_HELD_MESSAGE
+    && senderIsGM === true
+    && Array.isArray(data.toUserIds) && data.toUserIds.includes(myUserId)
+    && typeof data.actor === 'string'
+    && typeof data.reasons === 'string' && data.reasons.length > 0 && data.reasons.length <= MAX_NOTICE_TEXT;
+}
+
+/**
  * Tracks which held answer each actor's GM was already told, so a later push
  * that re-sends the same item (every mapped edit re-sends the item-derived
  * fields) does not repeat the notice, while a different refusal still shows.
@@ -93,5 +137,40 @@ export class HeldNotices {
     if (this._told.get(actorId) === signature) return false;
     this._told.set(actorId, signature);
     return true;
+  }
+}
+
+/**
+ * Paces the player's error. Unlike the GM's notice it is not once per
+ * answer: a player who dismissed it and tries the same thing again must hear
+ * again, and the message is not queued for someone who missed it. It only
+ * keeps one burst of pushes from repeating the same error.
+ */
+export class PlayerHeldPacer {
+  /** @param {{gapMs?: number, now?: () => number}} [opts] */
+  constructor({ gapMs = 30000, now = () => Date.now() } = {}) {
+    this._gapMs = gapMs;
+    this._now = now;
+    /** @type {Map<string, number>} */
+    this._last = new Map();
+  }
+
+  /**
+   * The players to tell now about this answer for this actor.
+   * @param {string} actorId
+   * @param {Array<{key: string, reason: string}>} held
+   * @param {string[]} userIds
+   * @returns {string[]}
+   */
+  due(actorId, held, userIds) {
+    const t = this._now();
+    const signature = JSON.stringify(held);
+    for (const [k, at] of this._last) if (t - at >= this._gapMs) this._last.delete(k);
+    return userIds.filter((id) => {
+      const k = JSON.stringify([id, actorId, signature]);
+      if (this._last.has(k)) return false;
+      this._last.set(k, t);
+      return true;
+    });
   }
 }
