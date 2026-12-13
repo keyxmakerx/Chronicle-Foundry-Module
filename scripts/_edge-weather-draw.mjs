@@ -199,7 +199,8 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
   }
   for (const l of P.sand || []) {
     if (!l.n) continue;
-    g.strokeStyle = `rgba(${l.rgb.join(',')},${l.a})`;
+    // Slow streaks take longer than LIFE_S to cross, so they fade as they go rather than vanish at the end.
+    g.strokeStyle = `rgba(${l.rgb.join(',')},${l.a * (life && !life.on ? 1 - k : 1)})`;
     g.lineWidth = l.w;
     g.lineCap = 'round';
     g.beginPath();

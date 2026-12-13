@@ -293,3 +293,20 @@ test('snow thins as it goes, and the change runs over LIFE_S', () => {
   assert.ok(alphas(10 + LIFE_S / 2, { on: false, at: 10 }) < steady * 0.6, 'flakes fade as the snow stops');
   assert.equal(alphas(10 + LIFE_S, { on: false, at: 10 }), 0, 'and are gone at the end');
 });
+
+test('sand streaks fade out as a sandstorm stops, so slow ones never vanish at the end', () => {
+  const W = 1920;
+  const H = 1080;
+  const reading = { preset_id: 'sandstorm', wind: { direction_degrees: 270, speed_kph: 10 } };
+  const P = preparePlan(edgePlan(recipe('sandstorm'), reading, 'high'), W, H);
+  const streakAlpha = (t, life) => {
+    const seen = [];
+    const { g } = recorder(W, H);
+    Object.defineProperty(g, 'strokeStyle', { set(v) { const m = /,([\d.e-]+)\)$/.exec(v); if (m) seen.push(+m[1]); } });
+    drawEdge(g, P, t, W, H, 1, 0, [], life);
+    return Math.max(...seen);
+  };
+  const stop = { on: false, at: 10 };
+  assert.ok(streakAlpha(10, stop) > 0.3);
+  assert.ok(streakAlpha(10 + LIFE_S, stop) < 0.01, 'nothing left to cut off when the layer finishes');
+});

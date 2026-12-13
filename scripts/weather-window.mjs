@@ -51,6 +51,7 @@ class WeatherWindow {
     this.flashOk = flashLimiter(3);
     this.stopRest = null;
     this.asked = 0;
+    this.pending = null;
     this._onResize = () => this.place();
   }
 
@@ -66,6 +67,8 @@ class WeatherWindow {
     this.label();
     this.place();
     this.run();
+    // Weather arriving on a scene that had none: the window was not there to ring yet.
+    if (this.pending) { const e = this.pending; this.pending = null; this.signal(e); }
   }
 
   ensure() {
@@ -108,7 +111,7 @@ class WeatherWindow {
     const name = this.reading?.preset_label || t('NoWeather');
     this.glass.classList.toggle('is-held', !on);
     this.glass.setAttribute('aria-pressed', String(on));
-    this.glass.setAttribute('aria-label', t(on ? 'WindowOn' : 'WindowOff', { weather: name }));
+    this.glass.setAttribute('aria-label', t('WindowLabel', { weather: name }));
     this.glass.title = t(on ? 'WindowOn' : 'WindowOff', { weather: name });
     this.el.querySelector('.cs-wxw-glyph').innerHTML = `<i class="fa-solid ${weatherIconClass(this.reading?.icon)}"></i>`;
     this.el.style.setProperty('--cs-wx-c', ringColour(this.reading, this.plan));
@@ -139,7 +142,7 @@ class WeatherWindow {
 
   /** The weather changed on this scene (edge-weather.mjs works out when). */
   signal({ signal, reading }) {
-    if (!this.el) return;
+    if (!this.el) { this.pending = { signal, reading }; return; }
     // The change arrives before refresh() has read it; name the new weather, not the old.
     if (reading) this.reading = reading;
     if (signal === 'dot') { this.glass.classList.add('is-unseen'); return; }
@@ -200,6 +203,8 @@ class WeatherWindow {
   }
 
   remove() {
+    this.asked++;
+    this.pending = null;
     this.stop();
     this.stopRest?.();
     this.stopRest = null;

@@ -401,6 +401,7 @@
       "Flash": "Flash when the weather changes",
       "FlashFull": "Once, softly, never a strobe.",
       "FlashCalm": "With Calm motion, a still dot instead.",
+      "WindowLabel": "{weather}: weather at the edges",
       "WindowOn": "{weather}. Weather at the edges is on: click to turn it off.",
       "WindowOff": "{weather}. Weather at the edges is off: click to turn it on.",
       "WindFrom": "{wind} from the {from}",
