@@ -240,8 +240,13 @@ export function registerScreenTab() {
   if (!sidebar?.Sidebar?.TABS || !sidebar.AbstractSidebarTab || !globalThis.CONFIG?.ui) return false;
   try {
     CONFIG.ui[SCREEN_TAB] = makeScreenTab(sidebar.AbstractSidebarTab);
-    sidebar.Sidebar.TABS = tabsWithScreen(sidebar.Sidebar.TABS, SCREEN_TAB,
-      { icon: 'fa-solid fa-book-open', tooltip: 'CHRONICLE.Screen.TabTooltip' });
+    const entry = { icon: 'fa-solid fa-book-open', tooltip: 'CHRONICLE.Screen.TabTooltip' };
+    try {
+      sidebar.Sidebar.TABS = tabsWithScreen(sidebar.Sidebar.TABS, SCREEN_TAB, entry);
+    } catch {
+      // A Foundry whose TABS can't be replaced still gets the tab, at the end.
+      sidebar.Sidebar.TABS[SCREEN_TAB] = entry;
+    }
     return true;
   } catch (err) {
     // A missing tab must never stop the module loading; the window still works.
