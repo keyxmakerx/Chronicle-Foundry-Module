@@ -114,3 +114,18 @@ export function drainMatrix(k) {
     0, 0, 0, 1, 0,
   ];
 }
+
+/**
+ * Which restrained look shows: it follows whatever restrained the token, read
+ * from the names of the effect and the ability or creature it came from. A
+ * net, rope or web throws the net; earth or stone raises the rocks; iron,
+ * chains or shackles bring the manacles. Anything else takes the world's
+ * chosen look.
+ */
+export function restrainedVariant(names, fallback = 'manacles') {
+  const text = (Array.isArray(names) ? names : [names]).filter((n) => typeof n === 'string').join(' ').toLowerCase();
+  if (/\b(nets?|netted|ropes?|lasso|snares?|webs?|webbing|bolas?|tangle)\b/.test(text)) return 'net';
+  if (/\b(stones?|earth|earthen|rocks?|boulders?|mud)\b|\b(petrif|entomb)/.test(text)) return 'stone';
+  if (/\b(iron|chains?|shackles?|manacles?|fetters?|cuffs?)\b/.test(text)) return 'manacles';
+  return fallback;
+}

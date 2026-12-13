@@ -892,11 +892,11 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 
 On a Draw Steel scene with a hero token and a monster token, as the GM, with a player logged in on a second browser:
 - [ ] Right-click the hero token, open the condition menu, turn on **Bleeding**: a dark cut draws onto the token, blood runs from it, drops fall and a small pool grows below. Broken: nothing, or Foundry's icon only.
-- [ ] **Dazed**: three gold stars pop out and circle above the token. **Slowed**: clock ticks draw round the rim and one ticks forward each second. **Restrained**: iron chains draw in from both ends and cross the token.
+- [ ] **Dazed**: three gold stars pop out and circle above the token. **Slowed**: clock ticks draw round the rim and one ticks forward each second. **Restrained**: iron manacles drop and clamp shut below the token, with a padlock. Configure Settings → Chronicle Sync → **Restrained look**: Stone shackles, A soft net and Plain lines each show instead. Restrain the hero with a monster ability whose name has "net" or "rope" in it: the net shows whatever the setting says.
 - [ ] **Weakened**: the hero's token slowly loses its colour and dims, and grey motes drift down off it. Remove it: the colour comes back fully, with no grey left on the token. Broken: the token stays grey after weakened is gone.
 - [ ] Use a monster ability that frightens the hero (or apply Frightened with the monster as its source): the hero recoils away from the monster, a shadow stretches away from it, and every few seconds the token shivers. Frighten the hero from a second monster: the shadow swings round to point away from the new one.
 - [ ] Hide the frightening monster (GM token visibility off): on the player's screen the shadow falls straight down, never towards the hidden monster.
-- [ ] Roll a passed save on a save-ends condition: the look breaks off (stars fly out, chains snap apart). Remove a condition from the menu instead: it fades.
+- [ ] Roll a passed save on a save-ends condition: the look breaks off (stars fly out, the manacles spring open). Remove a condition from the menu instead: it fades.
 - [ ] Move a conditioned token: the look travels with it. Reload the page with conditions already on: they show at once, with no arrival replayed.
 - [ ] Settings → Chronicle Sync → Motion **Calm**: looks fade in and hold still. **Off**: they show still at once. Leave the mouse alone for 10 seconds: the movement slows to a stop; moving the mouse brings it back.
 - [ ] A secret or hidden token with conditions shows no look to the player.
