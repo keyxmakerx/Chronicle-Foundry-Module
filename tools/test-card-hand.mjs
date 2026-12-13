@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  FAN, MOST_PILES, arrivals, deckLayout, directorView, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+  FAN, MOST_PILES, arrivals, deckLayout, directorView, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from '../scripts/_card-hand.mjs';
 import { cleanHand, cleanScreen } from '../scripts/_deck-view.mjs';
 
@@ -120,6 +120,33 @@ test('one deck is a plain pile; several are fanned until one is chosen', () => {
   assert.deepEqual(deckLayout([a, b], 'gone'), { mode: 'fan', piles: [a, b] }, 'a deck no longer offered is forgotten');
 });
 
+test('the Director\'s ask to draw: read defensively, popped up once, its deck marked', () => {
+  const h = cleanHand({
+    decks: { d1: { name: 'Fate' } },
+    draws: [{ deckId: 'd1', pile: 3, canDraw: true, invited: true, heroes: [{ id: 'h2', name: 'Tam' }] }],
+    asks: [{ deckId: 'd1', deckName: 'Fate', heroId: 'h2', key: 'ask1' }, { deckId: 'bad id', heroId: 'h2', key: 'x' }, { deckId: 'd1', heroId: 'h2' }],
+  });
+  assert.deepEqual(h.asks, [{ deckId: 'd1', deckName: 'Fate', heroId: 'h2', key: 'ask1' }]);
+  assert.deepEqual(cleanHand({}).asks, []);
+  const piles = playerPiles(h);
+  assert.equal(piles[0].askedFor, 'h2');
+  assert.equal(playerPiles(HAND)[0].askedFor, '');
+  assert.equal(freshAsk(h.asks, new Set(), piles).key, 'ask1');
+  assert.equal(freshAsk(h.asks, new Set(['ask1']), piles), null, 'each ask pops up once');
+  assert.equal(freshAsk(h.asks, new Set(), []), null, 'not for a deck the player cannot draw from');
+});
+
+test('the Director\'s words on a pile: draw, ask each hero\'s player, take an ask back', () => {
+  const s = cleanScreen({ decks: [{ id: 'd1', name: 'Omens', pile: 4,
+    askable: [{ heroId: 'h1', hero: 'Mira', player: 'Sam' }, { heroId: 'h2', hero: 'Tam', player: 'Jo' }, { heroId: '', hero: 'x' }],
+    asked: [{ userId: 'u2', player: 'Jo' }, { userId: 'bad id' }] }] });
+  assert.equal(s.decks[0].askable.length, 2);
+  assert.deepEqual(s.decks[0].asked, [{ userId: 'u2', player: 'Jo' }]);
+  const pile = directorView(s).piles[0];
+  assert.deepEqual(pileWords(pile).map((w) => w.verb + (w.heroId || w.userId || '')), ['draw', 'askh1', 'take-backu2']);
+  assert.deepEqual(pileWords({}).map((w) => w.verb), ['draw'], 'with no one to ask, only the draw');
+});
+
 test('the hand starts centred over the hotbar', () => {
   assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }, 700), { x: 400, y: 488 });
   assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }), { x: 400, y: 518 });
@@ -142,7 +169,10 @@ test('wiring: the rail, Chronicle\'s own cards and moves, nothing saved in Found
   assert.match(read('scripts/module.mjs'), /registerCardHand\(\(\) => syncManager\?\.api \?\? null\)/);
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE;
   assert.match(src, /deckLayout\(view\.piles, chosenDeck\)/);
-  for (const k of ['Label', 'Fold', 'Grow', 'FaceDown', 'CardOf', 'DrawFrom', 'DrawFromDirector', 'DrawFor', 'DealTo', 'BackToHand', 'ChooseDeck', 'ChooseThis', 'OtherDecks']) {
+  assert.match(src, /api\.post\(`\/decks\/\$\{pile\.deckId\}\/ask`, \{ heroId: w\.heroId \}\)/);
+  assert.match(src, /api\.delete\(`\/decks\/\$\{pile\.deckId\}\/ask\/\$\{w\.userId\}`\)/);
+  assert.match(src, /freshAsk\(view\.asks, seenAsks\(\), view\.piles\)/);
+  for (const k of ['Label', 'Fold', 'Grow', 'FaceDown', 'CardOf', 'DrawFrom', 'DeckWords', 'DrawToLook', 'AskToDraw', 'TakeBackAsk', 'AskedPile', 'AskedTitle', 'DrawForHero', 'Later', 'DrawFor', 'DealTo', 'BackToHand', 'ChooseDeck', 'ChooseThis', 'OtherDecks']) {
     assert.ok(lang.CardHand[k], k);
   }
   for (const k of ['TurnOver', 'Play', 'AskToPlay', 'Show', 'PutBack', 'OnTable', 'Refused', 'MoveFailed']) assert.ok(lang.Decks[k], k);

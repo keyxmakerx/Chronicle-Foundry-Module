@@ -112,6 +112,10 @@ export function cleanHand(body) {
       deckId: d.deckId, pile: count(d.pile), drawsLeft: count(d.drawsLeft), canDraw: d.canDraw === true,
       invited: d.invited === true, heroes: heroes(d.heroes),
     })),
+    // The Director's asks to draw waiting for this player; `key` is the ask's
+    // own id, new for each ask, so a client pops each one up once.
+    asks: list(body?.asks).map((a) => ({ deckId: id(a?.deckId), deckName: str(a?.deckName).trim(), heroId: id(a?.heroId), key: id(a?.key) }))
+      .filter((a) => a.deckId && a.heroId && a.key),
   };
 }
 
@@ -128,6 +132,9 @@ export function cleanScreen(body) {
   const decks = list(body?.decks).filter((d) => id(d?.id)).map((d) => ({
     id: d.id, name: str(d.name).trim() || '…', kind: str(d.kind, 16), kinds: cleanKinds(d.kinds), look: cleanLook(d.look),
     pile: count(d.pile) ?? 0, picked: d.picked === true,
+    askable: list(d.askable).map((a) => ({ heroId: id(a?.heroId), hero: str(a?.hero).trim(), player: str(a?.player).trim() }))
+      .filter((a) => a.heroId && a.hero),
+    asked: list(d.asked).map((a) => ({ userId: id(a?.userId), player: str(a?.player).trim() })).filter((a) => a.userId && a.player),
     drawn: list(d.drawn).map((s) => {
       const face = cleanFace(s?.face);
       return face && id(s?.copyId) ? { id: s.copyId, face } : null;

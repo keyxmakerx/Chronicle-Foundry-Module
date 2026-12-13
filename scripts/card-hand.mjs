@@ -27,7 +27,7 @@ import { cleanScreen } from './_deck-view.mjs';
 import { deckErrorFrom } from './_decks-relay.mjs';
 import { DECKS_CHANGED_HOOK, askDecks } from './decks-relay.mjs';
 import {
-  FAN, SIZES, arrivals, deckLayout, directorView, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+  FAN, SIZES, arrivals, deckLayout, directorView, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from './_card-hand.mjs';
 import { loadVendored, loadVendoredStyles } from './vendor-chronicle.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
@@ -68,6 +68,29 @@ let seen = null;
 let drawnFrom = null;
 /** The deck chosen from a fan of several, drawn from as a plain pile. */
 let chosenDeck = null;
+/** The Director's asks to draw this client has already popped up, kept on this computer. */
+const ASKS_SEEN_KEY = `${MODULE_ID}.deckAsksSeen`;
+const ASKS_SEEN_MAX = 50;
+let asksSeen = null;
+
+function seenAsks() {
+  if (asksSeen) return asksSeen;
+  let list = [];
+  try {
+    const raw = JSON.parse(globalThis.localStorage?.getItem(ASKS_SEEN_KEY) ?? '[]');
+    if (Array.isArray(raw)) list = raw.filter((k) => typeof k === 'string').slice(-ASKS_SEEN_MAX);
+  } catch { /* a broken list starts again */ }
+  asksSeen = new Set(list);
+  return asksSeen;
+}
+
+function markAskSeen(key) {
+  const seen = seenAsks();
+  seen.add(key);
+  try {
+    globalThis.localStorage?.setItem(ASKS_SEEN_KEY, JSON.stringify([...seen].slice(-ASKS_SEEN_MAX)));
+  } catch { /* storage full or off: it pops up again next time, no harm */ }
+}
 let seq = 0;
 let timer = null;
 let busy = 0;
@@ -125,7 +148,7 @@ async function readPlayer() {
   const h = got.hand;
   const decks = {};
   for (const [id, d] of Object.entries(h.decks)) decks[id] = { name: d.name, look: d.look, discard: d.discard };
-  return { director: false, fan: playerFan(h), piles: playerPiles(h), decks, heroes: [] };
+  return { director: false, fan: playerFan(h), piles: playerPiles(h), decks, heroes: [], asks: h.asks };
 }
 
 /** The Director's view from Chronicle, or null without a key or decks. */
@@ -162,6 +185,8 @@ async function load() {
   if (busy) { pendingLoad = true; return; }
   view = next && (next.fan.length || next.piles.length) ? next : null;
   render();
+  const ask = view && !view.director ? freshAsk(view.asks, seenAsks(), view.piles) : null;
+  if (ask) popAsk(ask);
 }
 
 function soon() {
@@ -205,8 +230,9 @@ function pileHtml(p) {
   const d = deckOf(p.deckId);
   const layers = Math.min(4, Math.max(1, p.pile ?? 1));
   const back = markup.card(d.look, { up: false }, { size: SIZES.fan, deckName: d.name });
-  const label = view.director ? t('DrawFromDirector', { deck: p.name }) : t('DrawFrom', { deck: p.name });
-  return `<div class="cs-ch-pile" role="button" tabindex="0" data-ch-pile="${esc(p.deckId)}" aria-label="${esc(label)}" title="${esc(label)}">`
+  const label = view.director ? t('DeckWords', { deck: p.name })
+    : p.askedFor ? t('AskedPile', { deck: p.name }) : t('DrawFrom', { deck: p.name });
+  return `<div class="cs-ch-pile${p.askedFor ? ' is-asked' : ''}" role="button" tabindex="0" data-ch-pile="${esc(p.deckId)}" aria-label="${esc(label)}" title="${esc(label)}">`
     + Array.from({ length: layers }, (_, k) => `<span class="cs-ch-layer${k === layers - 1 ? ' is-top' : ''}" style="--k:${layers - 1 - k}" aria-hidden="true"><span class="cs-ch-scale">${back}</span></span>`).join('')
     + (p.pile !== null ? `<span class="cs-ch-count" aria-hidden="true">${p.pile}</span>` : '')
     + `<span class="cs-ch-name" aria-hidden="true">${esc(p.name)}</span></div>`;
@@ -345,7 +371,7 @@ function travelIn(ids) {
  * with quiet words under it. A click outside or Escape closes it.
  * @param {{card?: object, label?: string, words: {text: string, run: () => void}[]}} o
  */
-function showOpen({ card = null, label = '', words }) {
+function showOpen({ card = null, art = '', label = '', words }) {
   closeOpen();
   const back = document.activeElement;
   opened = document.createElement('div');
@@ -356,7 +382,7 @@ function showOpen({ card = null, label = '', words }) {
   opened.setAttribute('aria-label', card ? cardLabel(card) : label);
   const quiet = words.map((w, i) => `${i ? '<span class="cs-ch-sep" aria-hidden="true">·</span>' : ''}`
     + `<button type="button" data-ch-word="${i}">${esc(w.text)}</button>`).join('');
-  opened.innerHTML = `<div class="cs-ch-held">${card ? cardMarkup(card, SIZES.open) : ''}`
+  opened.innerHTML = `<div class="cs-ch-held">${card ? cardMarkup(card, SIZES.open) : art}`
     + `<div class="cs-ch-quiet">${label ? `<span class="cs-ch-lbl">${esc(label)}</span>` : ''}${quiet}</div></div>`;
   document.body.appendChild(opened);
   const el = opened;
@@ -503,8 +529,57 @@ async function drawFrom(pile, heroId) {
   load();
 }
 
+/** The Director's ask to a hero's player, or taking an open ask back. */
+async function directorAsk(pile, w) {
+  const api = getApi();
+  if (!api) return;
+  try {
+    if (w.verb === 'ask') await api.post(`/decks/${pile.deckId}/ask`, { heroId: w.heroId });
+    else await api.delete(`/decks/${pile.deckId}/ask/${w.userId}`);
+  } catch (err) {
+    sayError(deckErrorFrom(err).message || td('MoveFailed'));
+  }
+  load();
+}
+
+function directorPile(pile) {
+  const words = pileWords(pile).map((w) => ({
+    text: w.verb === 'draw' ? t('DrawToLook')
+      : w.verb === 'ask' ? t('AskToDraw', { hero: w.hero, player: w.player || w.hero }) : t('TakeBackAsk', { player: w.player }),
+    run: () => (w.verb === 'draw' ? drawFrom(pile, '') : directorAsk(pile, w)),
+  }));
+  // With no one to ask, a pile draws at once, as before.
+  if (words.length === 1) { drawFrom(pile, ''); return; }
+  showOpen({ label: pile.name, words });
+}
+
+/**
+ * The Director asked this player to draw: the hand opens on that deck and
+ * the deck comes up big, ready to draw; the card travels in from the pile.
+ */
+function popAsk(ask) {
+  markAskSeen(ask.key);
+  const pile = view.piles.find((p) => p.deckId === ask.deckId);
+  if (!pile) return;
+  chosenDeck = ask.deckId;
+  if (savedPlace().mini) savePlace({ mini: false });
+  else render();
+  const d = deckOf(ask.deckId);
+  const hero = pile.heroes.find((x) => x.id === ask.heroId)?.name ?? '';
+  showOpen({
+    art: markup.card(d.look, { up: false }, { size: SIZES.open, deckName: d.name }),
+    label: t('AskedTitle', { deck: ask.deckName || pile.name }),
+    words: [
+      { text: hero ? t('DrawForHero', { hero }) : td('Draw'), run: () => drawFrom(pile, ask.heroId) },
+      { text: t('Later'), run: () => {} },
+    ],
+  });
+}
+
 function choosePile(pile) {
-  if (view.director || pile.heroes.length < 2) { drawFrom(pile, pile.heroes[0]?.id); return; }
+  if (view.director) { directorPile(pile); return; }
+  if (pile.askedFor) { drawFrom(pile, pile.askedFor); return; }
+  if (pile.heroes.length < 2) { drawFrom(pile, pile.heroes[0]?.id); return; }
   showOpen({
     label: t('DrawFor', { deck: pile.name }),
     words: pile.heroes.map((h) => ({ text: h.name, run: () => drawFrom(pile, h.id) })),

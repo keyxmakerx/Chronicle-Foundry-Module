@@ -62,6 +62,9 @@
 .cs-ch-others:hover { border-bottom-color: #f4ecdc; }
 .cs-ch-others:focus-visible { outline: 2px solid #f0e3c4; outline-offset: 2px; }
 
+/* A deck the Director asked this player to draw from glows softly. */
+.cs-ch-pile.is-asked .cs-ch-layer.is-top .dk-wrap { filter: drop-shadow(0 0 10px rgba(253, 230, 138, .65)); }
+
 /* A move that did not go through: one quiet line over the hand. */
 .cs-ch-err { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); margin: 0; max-width: 420px; text-align: center;
   font: 600 12px/1.35 system-ui, sans-serif; color: #fde68a; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
