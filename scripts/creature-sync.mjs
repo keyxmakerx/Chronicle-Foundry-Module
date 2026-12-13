@@ -153,10 +153,15 @@ export class CreatureSync {
     try {
       const result = await api.get('/entity-types');
       const types = result?.data || result || [];
-      const enabled = types.filter((t) => t.enabled !== false);
+      const enabled = types.filter((t) => t && t.enabled !== false);
+      // Matched the way Chronicle tells a creature page: the system's preset,
+      // a category made from a creature preset, or a campaign's own
+      // "creature" or "...-monster" category made before the system.
       const match = enabled.find((t) => t.slug === this._defs.preset_slug)
-        || enabled.find((t) => t.preset_category === 'creature');
+        || enabled.find((t) => t.preset_category === 'creature')
+        || enabled.find((t) => t.slug === 'creature' || String(t.slug ?? '').endsWith('-monster'));
       this._typeId = match?.id ?? null;
+      this._typeSlug = match?.slug ?? null;
     } catch (err) {
       log.warn('Creature sync: could not read page types', err);
     }
@@ -342,7 +347,7 @@ export class CreatureSync {
       return;
     }
     if (entity.entity_type_id && entity.entity_type_id !== this._typeId) return;
-    if (!entity.entity_type_id && entity.type_slug !== this._defs.preset_slug) return;
+    if (!entity.entity_type_id && entity.type_slug !== this._typeSlug) return;
     // Only a page already in Foundry follows the edit; a new page waits until it is used.
     if (!this._findActor(entity.id)) return;
     await this._refreshMatch(entity.id);
