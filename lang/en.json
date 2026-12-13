@@ -608,7 +608,22 @@
     },
     "Creatures": {
       "Folder": "Chronicle: Creatures",
-      "TurnGroup": "{hero} and {pets}"
+      "TurnGroup": "{hero} and {pets}",
+      "New": "new",
+      "NewTitle": "Brought in from Chronicle since you last opened it",
+      "BroughtIn": "Chronicle Sync brought in {n} creatures from Chronicle. They are in the Chronicle: Creatures folder.",
+      "BroughtInOne": "Chronicle Sync brought in {name} from Chronicle. It is in the Chronicle: Creatures folder.",
+      "ManyTitle": "Bring in {n} creatures?",
+      "ManyAsk": "Chronicle has {n} creature pages that are not in Foundry yet. Each would become an actor in the Chronicle: Creatures folder, and new pages would follow as they are written. To be asked again later, turn Sync Creatures off and on in Chronicle Sync's settings.",
+      "ManyAll": "Bring them all in",
+      "ManyUsed": "Only when used in a fight",
+      "DeletedTitle": "{name} deleted",
+      "DeletedAsk": "{name} comes from Chronicle. Its page stays in Chronicle either way. Should Foundry bring it in again?",
+      "DeletedStop": "Stop bringing it in",
+      "DeletedKeep": "Bring it back next time",
+      "DeletedMany": "{n} creatures",
+      "DeletedAskMany": "These {n} creatures come from Chronicle. Their pages stay in Chronicle either way. Should Foundry bring them in again?",
+      "DeletedKeepMany": "Bring them back next time"
     },
     "Actors": {
       "HeroesFolder": "Chronicle: Heroes",

@@ -1432,6 +1432,18 @@ export class SyncManager {
   }
 
   /**
+   * Creature sync switched on while connected: start it now and bring in its
+   * pages, as a connect would. Before the first connect there is nothing to
+   * do; the connect starts it.
+   */
+  async startCreatureSync() {
+    const mod = this._modules.find((m) => m.feedArea === 'creatures');
+    if (!mod || !this.api || !this._initialSyncDone) return;
+    await mod.init(this.api);
+    if (mod.feedActive?.()) await mod.onInitialSync({ feed: { mode: 'full' } });
+  }
+
+  /**
    * "Sync now": send every waiting Foundry change, then bring in Chronicle's.
    * Foundry's go first, with the version each document last saw, so a page
    * changed on both sides goes through the GM's conflict setting. A change

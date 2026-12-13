@@ -2432,8 +2432,10 @@ Re-verify by: 2026-12-15 (Chronicle `internal/plugins/transformations`, `interna
 
 ### What the module does with `creature_add.requested`
 
-Creature pages reach Foundry when they are used: a fight places one, or the
-DM presses "Add to Foundry" on the page (Chronicle's
+Every creature page comes into Foundry on its own unless the GM chose
+"only when used" or stopped the page by deleting its actor; then it comes in
+when used: a fight places one, or the DM presses "Add to Foundry" on the
+page (Chronicle's
 `POST /campaigns/:id/foundry-vtt/creature-add/:eid`, a web route; the button
 shows only on a creature page of a campaign Foundry has connected to).
 `scripts/creature-sync.mjs` makes that page's actor when it has none (a page
@@ -2442,7 +2444,7 @@ row of type `creature_add`, so a world that was closed makes the actor from
 the delta on connect; a full rescan cannot see them. The highest `seq` acted
 on per page is kept in the world setting `creatureAddsHandled`, so a replay
 or the live copy of a handled request never brings back an actor the GM
-deleted. Live edits and the connect walk update only actors that exist.
+deleted. Using a stopped page takes it off the stop list.
 `tools/test-creature-add.mjs`, bench `chr-creature-add-offline`.
 
 Re-verify by: 2026-12-19 (Chronicle `internal/plugins/foundry_vtt/creature_add.go`, `internal/app/creature_add_adapters.go`, `internal/plugins/syncapi/sync_change_bus.go`)

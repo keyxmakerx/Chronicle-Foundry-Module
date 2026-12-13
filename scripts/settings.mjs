@@ -132,9 +132,34 @@ export function registerSettings() {
     default: false,
   });
 
+  // On by default under Draw Steel, the system whose Chronicle package maps
+  // creatures; a world that switched it off keeps its own choice.
   game.settings.register(MODULE_ID, 'syncCreatures', {
     name: game.i18n.localize('CHRONICLE.Settings.SyncCreatures.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.SyncCreatures.Hint'),
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: game.system?.id === 'draw-steel',
+    // Switching it on again is how a GM who chose "only when used" gets
+    // asked again; one GM client writes that, not every client.
+    onChange: (on) => {
+      if (!on || !game.user?.isActiveGM) return;
+      game.settings.set(MODULE_ID, 'creatureBringIn', 'all').catch(() => {});
+      game.settings.set(MODULE_ID, 'creatureBringInAsked', false).catch(() => {});
+    },
+  });
+
+  // Internal: whether every creature page becomes an actor ("all") or only
+  // one a fight or "Add to Foundry" uses ("used"), and whether the GM has
+  // answered the question a big first batch asks (_creature-bring-in.mjs).
+  game.settings.register(MODULE_ID, 'creatureBringIn', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: 'all',
+  });
+  game.settings.register(MODULE_ID, 'creatureBringInAsked', {
     scope: 'world',
     config: false,
     type: Boolean,

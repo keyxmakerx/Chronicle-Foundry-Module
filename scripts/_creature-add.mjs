@@ -1,5 +1,6 @@
 /**
- * Creature pages reach Foundry when they are used: a fight places one
+ * Every creature page reaches Foundry on its own; one the GM stopped, or any
+ * page under "only when used", comes in when it is used: a fight places one
  * (`CreatureSync.ensureActor`), or the DM presses "Add to Foundry" on the
  * page, which Chronicle sends as `creature_add.requested` and records in the
  * change feed. A request is acted on once: the highest `seq` handled per page
