@@ -28,6 +28,7 @@ import {
 } from './_roll-relay.mjs';
 import { chronicleRollAppearance } from './dice-so-nice.mjs';
 import { feedDiceMat } from './dice-mat.mjs';
+import { learnRollerLook } from './chronicle-dice.mjs';
 
 /** True on the one client that should relay: the active GM. */
 function _isActiveGM() {
@@ -74,7 +75,9 @@ export const rollRelay = {
     try {
       const rollerId = payload?.rollerId;
       const fid = rollerId ? this._syncManager?.getFoundryUserId?.(rollerId) ?? null : null;
-      feedDiceMat(payload, { rollerFoundryId: fid && game.users.get(fid) ? fid : null, relay: _isActiveGM() });
+      const known = fid && game.users.get(fid) ? fid : null;
+      feedDiceMat(payload, { rollerFoundryId: known, relay: _isActiveGM() });
+      learnRollerLook(known, payload?.rollerDice).catch(() => {});
     } catch (err) {
       log.warn('Could not show a Chronicle roll on the Dice mat', err);
     }

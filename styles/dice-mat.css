@@ -11,6 +11,11 @@
 .dtr-mat { position: relative; width: 100%; aspect-ratio: 10.7 / 7.5; overflow: hidden; border-radius: 12px; }
 .dtr-matart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dtr-flat { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+/* Chronicle's 3D stage lies over the mat's art, the same size, with each roller's name tag above it. */
+.tray3d { position: absolute; inset: 0; }
+.tray3d[hidden] { display: none; }
+.tray3d-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.tray3d-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 
 .tray3d-tag {
   position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 999px;

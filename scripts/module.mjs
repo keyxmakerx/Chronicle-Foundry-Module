@@ -66,6 +66,7 @@ import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs'
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
+import { registerChronicleDiceHooks, registerChronicleDiceSettings } from './chronicle-dice.mjs';
 import { questLive, registerQuestBoard } from './quest-board.mjs';
 import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
@@ -130,6 +131,12 @@ Hooks.once('init', () => {
   registerHoverArtSettings();
   registerDiceTraySetting();
   registerDiceMatSettings();
+  try {
+    registerChronicleDiceSettings();
+    registerChronicleDiceHooks();
+  } catch (err) {
+    console.warn('Chronicle Sync | Chronicle dice unavailable', err);
+  }
   registerMotion();
   registerHitFeel();
   try {

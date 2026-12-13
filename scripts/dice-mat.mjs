@@ -4,8 +4,10 @@
  * Chronicle's shared dice mat in a Foundry panel: the public rolls of the
  * table, each under its roller's name tag, whether made in Chronicle or in
  * Foundry. The drawing is Chronicle's own tray script, vendored unchanged
- * under vendor/chronicle/; Foundry has no 3D engine, so every level draws
- * flat dice on the mat's art.
+ * under vendor/chronicle/, with Chronicle's 3D dice engine
+ * (chronicle-dice.mjs), so the detailed level throws the same 3D dice
+ * Chronicle's mat does; the simple and flat levels, or a browser without
+ * WebGL, draw flat dice on the mat's art.
  *
  * Only the GM's client holds the Chronicle socket. It judges each roll
  * (_dice-mat.mjs: public only, never a stub, gm, blind or self roll) and
@@ -16,6 +18,7 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
+import { readyTrayStage } from './chronicle-dice.mjs';
 import {
   MAT_FILES, MAT_FINISHES, MAT_LEVELS, MAT_POOL_SIDES, MAT_SHAPES, cleanChoices, cleanShape, createSeats,
   matMessage, matView, readMatMessage, seatColor, seatSpot,
@@ -23,6 +26,8 @@ import {
 import { addDie, createPool, formulaOf, poolIsEmpty, setModifier } from './_dice-tray.mjs';
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
+// Chronicle's 3D stage for the mat's dice; without it the mat draws flat dice.
+const STAGE_FILE = 'dice_tray_stage.js';
 const SETTINGS = { level: 'diceMatLevel', finish: 'diceMatFinish', others: 'diceMatOthers', shape: 'diceMatShape' };
 // Everyone's own tower or bowl, on their Foundry user so every client draws it.
 const SHAPE_FLAG = 'diceShape';
@@ -117,8 +122,11 @@ function hexOf(css, fallback) {
 }
 
 function load() {
-  loading = loading || loadVendored(MAT_FILES).then((shim) => {
+  // The 3D stage sits between the art it draws on and the core that makes trays.
+  loading = loading || loadVendored([MAT_FILES[0], STAGE_FILE, ...MAT_FILES.slice(1)]).then((shim) => {
     if (!shim.diceTray?.mount) throw new Error('dice tray did not register');
+    // Without the stage's engine the core draws flat dice, as it does without WebGL.
+    if (shim.diceTrayStage?.ready) readyTrayStage(shim.diceTrayStage).catch((err) => log.warn('Dice mat: 3D dice unavailable, flat dice instead', err));
     return shim.diceTray;
   });
   loading.catch(() => { loading = null; });

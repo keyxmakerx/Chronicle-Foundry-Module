@@ -12,6 +12,7 @@
  * never sent to Chronicle.
  */
 
+import { chronicleThrowFlag } from './_dice-engine.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 
@@ -180,7 +181,8 @@ export function buildChatData(payload, { gmIds = [], rollerFoundryId = null, fal
     speaker: speaker ?? { alias: String(payload.rollerName || fallbackAlias).slice(0, MAX_NAME) },
     flavor: flavorFor(payload, { powerRolls }),
     rolls,
-    flags: { [FLAG_SCOPE]: { [ROLL_FLAG]: { id: payload.id, origin: 'chronicle' } } },
+    // Every client throws the dice Chronicle threw: the roller's look and the server's crits.
+    flags: { [FLAG_SCOPE]: { [ROLL_FLAG]: { id: payload.id, origin: 'chronicle', throw: chronicleThrowFlag(payload) } } },
   };
   if (authorId) data.author = authorId;
   if (payload.mode === 'gm') {
