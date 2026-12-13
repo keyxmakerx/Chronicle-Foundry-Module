@@ -14,7 +14,7 @@ import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
 import { HOVER_ART_FLAG, HOVER_DELAY_MS, hoverArtFor, previewPlace, tokenArt } from './_hover-art.mjs';
 import { PICTURES_FLAG, framedPathFor } from './_creature-pictures.mjs';
 import { HERO_PICTURES_FLAG } from './_hero-pictures.mjs';
-import { npcHoverCard } from './_npc-hover.mjs';
+import { nameplateShown, npcHoverCard } from './_npc-hover.mjs';
 import { VILLAIN_FLAG, hasStatBlock, villainKey, villainMarks } from './_npc-looks.mjs';
 import { isTalkLive } from './_npc-presence.mjs';
 import { LINK_FLAG, TALK_FLAG } from './npc-presence.mjs';
@@ -176,6 +176,7 @@ function _onHover(token, hovered) {
       return;
     }
     hidePreview();
+    if (canvas?.hud?.token?.rendered) return;
     const card = _cardFor(token);
     if (card !== undefined) {
       if (!card) return;
@@ -186,7 +187,15 @@ function _onHover(token, hovered) {
     const src = _artFor(token);
     if (!src) return;
     state.token = token;
-    state.timer = setTimeout(() => _show(src, token.name), HOVER_DELAY_MS);
+    // The caption follows the token's own Display Name, so it never names
+    // a token whose nameplate this viewer couldn't see.
+    const doc = token.document;
+    const named = nameplateShown({
+      displayName: doc?.displayName,
+      isGM: !!game.user.isGM,
+      isOwner: !!(token.actor?.isOwner ?? doc?.isOwner),
+    });
+    state.timer = setTimeout(() => _show(src, named ? token.name : ''), HOVER_DELAY_MS);
   } catch (err) {
     console.warn('Chronicle Sync | Token art preview unavailable', err);
     hidePreview();
@@ -205,11 +214,16 @@ function _show(src, name) {
     img.addEventListener('error', hidePreview);
     img.addEventListener('load', () => { if (state.el) _place(); });
     el.appendChild(img);
+    const cap = _el('b', 'cs-hover-name');
+    el.appendChild(cap);
     document.body.appendChild(el);
     state.el = el;
     state.img = img;
+    state.cap = cap;
   }
-  state.img.title = name ?? '';
+  // The card covers the token's nameplate, so it carries the name itself.
+  state.cap.textContent = name ?? '';
+  state.cap.hidden = !name;
   state.img.src = src;
   state.el.hidden = false;
   state.el.classList.remove('cs-peek');
@@ -347,6 +361,8 @@ export function hidePreview() {
 
 /** GM: a HUD button switching this token's preview off and on. */
 function _onRenderHud(hud, html) {
+  // The open HUD is what the GM is working with; the card would cover it.
+  hidePreview();
   if (!game.user.isGM) return;
   const root = html instanceof HTMLElement ? html : html?.[0];
   const col = root?.querySelector('.col.right');
