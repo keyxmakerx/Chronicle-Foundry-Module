@@ -1324,6 +1324,7 @@
       }
     },
     "SceneControl": {
+      "Montage": "Run a montage",
       "Dashboard": "Open Chronicle Sync",
       "DMScreen": "Open the GM Screen",
       "Satchel": "Open my Satchel",
@@ -2447,6 +2448,151 @@
       "Crits": {
         "Name": "Crit animations",
         "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on the two d10. Only with Chronicle's dice."
+      }
+    },
+    "Montage": {
+      "Start": {
+        "ask": "The Director asks each hero",
+        "say": "Each hero says what they try, in turn",
+        "all": "Everyone at once"
+      },
+      "Title": "{name} · Round {round} of {rounds}",
+      "BarMeta": "{level} · Round {round} of {rounds}",
+      "OfN": "{n} of {of}",
+      "Progress": "Montage progress",
+      "Heroes": "Heroes in the montage",
+      "Hero": "Hero",
+      "ThisRound": "This round",
+      "Successes": "Successes",
+      "Failures": "Failures",
+      "TheirTurn": "Their turn",
+      "WaitingHow": "Waiting for how hard",
+      "Rolling": "Rolling {diff} {chr}",
+      "Helps": "Helps another hero",
+      "Nothing": "Does nothing",
+      "Sandstorm": "Sandstorm: {n} of {of} failures",
+      "AskHero": "Ask {hero} for a test",
+      "AskSub": "They get it on their screen with a Roll button.",
+      "WhatHappens": "What is happening",
+      "Characteristic": "Characteristic",
+      "HowHard": "How hard",
+      "HowHardFor": "How hard for {hero}",
+      "Ask": "Ask {hero}",
+      "DoesNothing": "{hero} does nothing this round",
+      "Close": "Close",
+      "WantToTry": "What the heroes try",
+      "OneWants": "{hero} wants to try",
+      "ManyWant": "{n} heroes want to try",
+      "SayHowHard": "Say how hard. Their Roll button lights up.",
+      "JustWorks": "Just works",
+      "JustWorksHint": "A clever idea can just work: a success with no roll",
+      "SomethingElse": "Ask for something else",
+      "WaitingRoll": "Waiting for {hero} to roll a {diff} {chr} test.",
+      "RollForThem": "Roll for them",
+      "RollYourTest": "Roll your test",
+      "DirectorAsks": "The Director asks you for a test",
+      "DirectorSays": "The Director says",
+      "TestName": "{diff} {chr} test",
+      "Roll": "Roll",
+      "DoneRound": "Done for this round",
+      "DoneRoundSub": "You wait until every other hero has acted.",
+      "Sent": "Sent",
+      "SentSub": "“{idea}” is with the Director, who says how hard.",
+      "WillAsk": "The Director will ask you for a test.",
+      "NotYet": "Not your turn yet",
+      "IsUp": "{hero} is up.",
+      "YourTurn": "Your turn, {hero}",
+      "WhatTry": "What do you try? The Director says how hard.",
+      "WhatTryLabel": "What you try",
+      "Send": "Send to the Director",
+      "HelpInstead": "Help someone instead",
+      "DoNothing": "Do nothing",
+      "Mark": {
+        "ok": "success",
+        "bad": "failure",
+        "skip": "did nothing",
+        "wait": "waiting"
+      },
+      "Level": {
+        "easy": "Easy",
+        "moderate": "Moderate",
+        "hard": "Hard"
+      },
+      "Diff": {
+        "easy": "Easy",
+        "medium": "Medium",
+        "hard": "Hard"
+      },
+      "Chr": {
+        "might": "Might",
+        "agility": "Agility",
+        "reason": "Reason",
+        "intuition": "Intuition",
+        "presence": "Presence"
+      },
+      "Look": {
+        "road": "Road and sandstorm on the map",
+        "bar": "A bar at the top",
+        "panel": "A side panel"
+      },
+      "Outcome": {
+        "successReward": "Success with a reward",
+        "success": "Success",
+        "successConsequence": "Success with a consequence",
+        "failure": "Failure",
+        "failureConsequence": "Failure with a consequence"
+      },
+      "Form": {
+        "Title": "Run a montage",
+        "Test": "Chronicle test",
+        "Level": "How hard a montage",
+        "Heroes": "Heroes",
+        "Start": "How a turn starts",
+        "Look": "How progress shows",
+        "Rounds": "Rounds",
+        "Go": "Start",
+        "Hint": "The test's own successes and failures are used when it has them; otherwise the book's limits for this many heroes.",
+        "PickRoad": "Click the map where the party is heading. Escape shows a bar instead."
+      },
+      "Chat": {
+        "Begins": "{name} begins: {needed} successes before {limit} failures, {rounds} rounds.",
+        "Round": "Round {round} of {rounds} begins. Every hero acts once.",
+        "Tally": "Successes {succ} of {needed} · Failures {fail} of {limit}",
+        "Success": "{hero}: {outcome}. One success for the montage.",
+        "Failure": "{hero}: {outcome}. One failure for the montage.",
+        "JustWorks": "{hero}: {idea} just works, no roll. One success.",
+        "Helps": "{hero} helps another hero this round.",
+        "Nothing": "{hero} does nothing this round."
+      },
+      "End": {
+        "Over": "{name} · montage over",
+        "total": "Total success",
+        "partial": "Partial success",
+        "failure": "Total failure",
+        "Victories": "Victories: {n}",
+        "Tally": "{succ} successes, {fail} failures",
+        "Record": "Record “{label}” in Chronicle",
+        "Pick": "Pick the result to record in Chronicle:",
+        "Recorded": "Recorded on the Chronicle page.",
+        "Close": "Close the montage",
+        "Stop": "End the montage",
+        "Confirm": "End the montage?",
+        "ConfirmText": "It comes off the map for everyone. The count stays on the Chronicle page."
+      },
+      "Errors": {
+        "Change": "The montage couldn't be updated. Try again.",
+        "Tally": "That roll counted here but didn't reach Chronicle. Check the Tests block on the page.",
+        "Record": "The result couldn't be recorded in Chronicle.",
+        "Roll": "The roll couldn't start.",
+        "NoGM": "The Director isn't connected, so this can't be sent.",
+        "NotActiveGM": "Only the active GM runs the montage.",
+        "NoScene": "Open a scene first.",
+        "NotDrawSteel": "Montages need the Draw Steel system.",
+        "NotConnected": "Connect to Chronicle first.",
+        "NeedsChronicle": "Update Chronicle to run montages from Foundry.",
+        "Tests": "Chronicle's tests couldn't be read.",
+        "NoTests": "Add a test to a page's Tests block in Chronicle first.",
+        "NoHeroes": "No player heroes to include."
       }
     }
   }

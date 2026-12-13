@@ -75,6 +75,7 @@ import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
+import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
 import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
@@ -383,6 +384,12 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
   }
   try {
+    // Draw Steel montages run on the scene and counted into their Chronicle test.
+    if (isDrawSteel()) registerMontage(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | Montages unavailable', err);
+  }
+  try {
     // The hand of cards on the table, with the decks to draw from.
     registerCardHand(() => syncManager?.api ?? null);
   } catch (err) {
@@ -588,10 +595,12 @@ Hooks.on('getSceneControlButtons', (controls) => {
       diceMat: () => { openDiceMat(); },
       widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
+      montage: isDrawSteel() ? () => { openMontage(); } : undefined,
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
       dmScreen: game.i18n.localize('CHRONICLE.SceneControl.DMScreen'),
+      montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),

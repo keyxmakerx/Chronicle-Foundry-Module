@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { IDLE_TOOL, addChronicleControls } from '../scripts/_scene-controls.mjs';
 
-const run = { dashboard() {}, dmScreen() {}, satchel() {}, calendar() {}, diceMat() {} };
-const titles = { dashboard: 'Open Chronicle Sync', dmScreen: 'Open the DM Screen', satchel: 'Open my Satchel', calendar: 'Open the Chronicle calendar', diceMat: 'Open the dice mat' };
+const run = { dashboard() {}, dmScreen() {}, satchel() {}, calendar() {}, diceMat() {}, montage() {} };
+const titles = { dashboard: 'Open Chronicle Sync', dmScreen: 'Open the DM Screen', satchel: 'Open my Satchel', calendar: 'Open the Chronicle calendar', diceMat: 'Open the dice mat', montage: 'Run a montage' };
 
 function names(controls) {
   if (Array.isArray(controls)) {
@@ -17,7 +17,7 @@ function names(controls) {
 }
 
 const CASES = [
-  ['GM, connected', { isGM: true, notebook: true }, ['dashboard', 'dm-screen', 'satchel', 'calendar', 'dice-mat']],
+  ['GM, connected', { isGM: true, notebook: true }, ['dashboard', 'dm-screen', 'montage', 'satchel', 'calendar', 'dice-mat']],
   ['GM, not connected', { isGM: true, notebook: false }, ['dashboard', 'dm-screen']],
   ['player, connected', { isGM: false, notebook: true }, ['satchel', 'calendar', 'dice-mat']],
   ['player, not connected', { isGM: false, notebook: false }, null],
