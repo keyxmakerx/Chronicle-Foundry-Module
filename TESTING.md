@@ -868,6 +868,23 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 - [ ] **Start stage N**: the creature changes form the way the stage says (quiet or reveal); then the scene waits for one click and the arriving rows land there. The stage reads **Started**, and still does after closing and reopening the GM Screen
 - [ ] A "round 3" stage turns due at the start of round 3; a manual stage is never due but its Start works any time
 
+## Combat tab and turn ribbon (Draw Steel)
+
+Needs a Draw Steel world with two player logins (one hero each), a scene with both heroes and two monsters, and one monster hidden.
+
+- [ ] GM, Combat tab with no fight: **Sudden fight** and the planned fights list show; a player sees "No fight right now." **Sudden fight** -> a fight with every shown token, the hidden monster left out
+- [ ] Before round 1: **Roll for first** posts a d10 everyone sees and ticks "Who goes first"; **Begin** stays greyed until a side is chosen
+- [ ] Heroes first: a player presses **Go** on their hero -> it is Acting, its heroic resource rose by the turn gain once (not twice); the other player has no Go while it acts. **End turn** -> the pick moves to the Director
+- [ ] A player cannot start the other player's hero, a monster, or anyone on the Director's pick (no button; a forged socket ask does nothing)
+- [ ] GM **Start now** on a hero out of order, then check the pick did not move; drag a hero card above another -> both players see the new order
+- [ ] A hero with a "when another hero ends their turn" ability gets **Go next** right after the other hero ends a turn; it does not use up the heroes' pick
+- [ ] Defeat every member of a monster group -> it shows Down, and the picks keep alternating correctly
+- [ ] Turn ribbon: faces in order (done, now, next); the hidden monster, if the GM starts it, shows to players as "Someone unseen" with no picture. Quick bar: **Hero token: 2 surges** asks first; **Lower hand** / **Raise hand** moves the face
+- [ ] `?` then click a Recoveries number, a condition, and an ability on the sheet -> a card only you see; **Show the table** posts it to everyone; an item with a secret block shows no secret to players
+- [ ] A hero's turn start plays the class flourish at the token; Motion Calm plays a ring, Off nothing
+- [ ] Practice: tick **Practice fight**, Begin, take damage, spend a Recovery, gain a condition and change Malice -> **End practice** puts Stamina, Recoveries, resource, surges, Victories, conditions, Malice and hero tokens back, with no Victories dialog
+- [ ] World setting **Chronicle runs the Combat tab** off (reload) -> the system's own tracker is back
+
 ## Character claims
 
 Needs the Player Character Claiming addon on in Chronicle, a character linked to an actor, and two players linked to Chronicle members (Chronicle Sync → Settings → Players). Run as the GM.

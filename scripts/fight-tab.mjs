@@ -10,9 +10,11 @@
  * pays the heroic resource), so nothing here adds resource itself.
  *
  * Players' writes to the fight go to the answering GM over the module socket
- * and are checked there against who owns what; the record of the fight
- * (who went first, the agreed order, raised hands) is a flag on the Combat.
- * The world setting `fightTab` hands the tab back to the system.
+ * and are checked there against who owns what, one at a time; the record of
+ * the fight (who went first, the agreed order, raised hands) is a flag on the
+ * Combat, which players can read. A practice fight's snapshot is Director
+ * knowledge (monsters' Stamina, Malice), so it stays in the GM's own client
+ * setting. The world setting `fightTab` hands the tab back to the system.
  */
 
 import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
@@ -20,8 +22,8 @@ import { SOCKET_CHANNEL } from './stash-sync.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { log } from './logger.mjs';
 import {
-  afterStart, armedNow, interjects, moveInOrder, newRound, nextUp, normalFight, pickSide,
-  roundOver, sideOf, toggleHand,
+  afterStart, armedNow, entryOf, interjects, mayArm, moveInOrder, newRound, nextUp, normalFight,
+  outOfTurnFor, pickSide, playerMayStart, roundOver, sideOf, toggleHand,
 } from './_fight-turns.mjs';
 import { liveHtml } from './_fight-view.mjs';
 import { escapeHtml } from './_escape-html.mjs';
@@ -76,6 +78,7 @@ export function unitsOf(combat) {
         side: sideOfCombatant(lead),
         left: Math.max(0, Number(group.initiative) || 0), max: 1,
         hidden: members.every((m) => m.hidden),
+        down: members.length > 0 && members.every((m) => m.defeated),
       });
       continue;
     }
@@ -85,6 +88,7 @@ export function unitsOf(combat) {
       left: Math.max(0, Number(c.initiative) || 0),
       max: Math.max(1, Number(c.actor?.system?.combat?.turns) || 1),
       hidden: !!c.hidden,
+      down: !!c.defeated,
     });
   }
   return out;
@@ -96,9 +100,16 @@ function sideOfCombatant(c) {
   return sideOf({ type: actor?.type, friendly, playerOwned: playerOwned(actor) });
 }
 
-/** The units that count for turns: hidden ones have not joined yet. */
+/** The units that count for turns (see entryOf: hidden ones have not joined, downed ones are out). */
 export function turnEntries(units) {
-  return units.filter((u) => !u.hidden).map((u) => ({ id: u.id, side: u.side, left: u.left, max: u.max }));
+  return units.map(entryOf).filter(Boolean);
+}
+
+/** A unit's name as this user may see it: a hidden one is not named to players. */
+function unitName(unit, gm) {
+  if (!unit) return '';
+  if (unit.hidden && !gm) return t('Unseen');
+  return unit.kind === 'group' ? (unit.doc.name || unit.lead?.name || '') : (unit.lead?.name ?? '');
 }
 
 export function actingUnit(combat, units) {
@@ -130,7 +141,7 @@ function goNextList(combat, units, fight) {
   if (!endedUnit || endedUnit.side !== 'heroes') return [];
   const out = [];
   for (const u of units) {
-    if (u.id === ended || u.side !== 'heroes' || u.left <= 0 || u.hidden) continue;
+    if (u.id === ended || u.side !== 'heroes' || u.left <= 0 || u.hidden || u.down) continue;
     const ability = interjectAbility(u.lead?.actor);
     if (ability) out.push({ unit: u, ability });
   }
@@ -179,6 +190,7 @@ export function buildView(combat) {
 
   const stateOf = (u) => {
     if (acting?.id === u.id) return 'acting';
+    if (u.down) return 'down';
     if (u.left <= 0) return 'done';
     return 'ready';
   };
@@ -193,7 +205,7 @@ export function buildView(combat) {
     const canPick = !acting && state === 'ready' && pick === 'heroes';
     return {
       id: u.id,
-      name: u.kind === 'group' ? (u.doc.name || u.lead?.name) : (u.lead?.name ?? ''),
+      name: unitName(u, gm),
       img: u.lead?.img || actor?.img || '',
       mine,
       hand: fight.hands.includes(u.id),
@@ -209,12 +221,12 @@ export function buildView(combat) {
 
   const foes = units.filter((u) => u.side === 'foes' && (gm || !u.hidden)).map((u) => ({
     id: u.id,
-    name: u.kind === 'group' ? (u.doc.name || u.lead?.name || '') : (u.lead?.name ?? ''),
+    name: unitName(u, gm),
     hidden: u.hidden,
     state: stateOf(u),
     canGo: gm && !acting && stateOf(u) === 'ready' && pick === 'foes',
     canOverride: gm && !acting && stateOf(u) === 'ready' && pick !== 'foes',
-    members: u.members.filter((m) => !m.defeated).map((m) => ({
+    members: u.members.filter((m) => !m.defeated && (gm || !m.hidden)).map((m) => ({
       name: m.name, value: m.actor?.system?.stamina?.value ?? 0, max: m.actor?.system?.stamina?.max ?? 0,
     })),
   }));
@@ -244,7 +256,7 @@ export function buildView(combat) {
     roundOver: over,
     acting: acting ? {
       id: acting.id,
-      name: acting.kind === 'group' ? (acting.doc.name || acting.lead?.name) : acting.lead?.name,
+      name: unitName(acting, gm),
       mine: ownsUnit(user, acting),
       canEnd: ownsUnit(user, acting),
     } : null,
@@ -296,15 +308,30 @@ async function nextRound(combat) {
   await setFight(combat, newRound(fightOf(combat)));
 }
 
-/** Can this user start this unit now? The GM always can. */
+/** Can this user start this unit now? The GM always can; a player by the rules in playerMayStart. */
 function mayStart(user, combat, unitId) {
   if (user?.isGM) return true;
   const units = unitsOf(combat);
   const u = units.find((x) => x.id === unitId);
-  if (!u || !ownsUnit(user, u) || u.left <= 0 || actingUnit(combat, units)) return false;
+  if (!u || u.down) return false;
   const fight = fightOf(combat);
-  if (pickSide(turnEntries(units), fight) === 'heroes' && u.side === 'heroes') return 'pick';
-  return goNextList(combat, units, fight).some((g) => g.unit.id === unitId) ? 'out' : false;
+  return playerMayStart({
+    owns: ownsUnit(user, u),
+    side: u.side,
+    left: u.left,
+    someoneActing: !!actingUnit(combat, units),
+    pick: pickSide(turnEntries(units), fight),
+    canGoNext: goNextList(combat, units, fight).some((g) => g.unit.id === unitId),
+  });
+}
+
+// Asks are answered one at a time: each reads the fight, then writes it, and
+// two at once would both read the same record and one write would be lost.
+let answering = Promise.resolve();
+function answerInTurn(ask, user) {
+  const run = answering.then(() => answer(ask, user));
+  answering = run.catch(() => {});
+  return run;
 }
 
 /** Carry out one ask, after checking who sent it. */
@@ -317,7 +344,7 @@ async function answer(ask, user) {
     case 'start': {
       const ok = mayStart(user, combat, ask.id);
       if (!ok) return;
-      await startTurn(combat, ask.id, { outOfTurn: ok === 'out' || !!ask.out });
+      await startTurn(combat, ask.id, { outOfTurn: outOfTurnFor(ok, user.isGM, ask.out) });
       return;
     }
     case 'gonext': {
@@ -349,8 +376,10 @@ async function answer(ask, user) {
     case 'arm': {
       // Set ahead: go straight after a named hero, with an ability that allows it.
       const after = units.find((u) => u.id === ask.after);
-      if (!unit || !ownsUnit(user, unit) || unit.side !== 'heroes' || !interjectAbility(unit.lead?.actor)) return;
-      if (!after || after.id === unit.id || after.side !== 'heroes') return;
+      if (!unit || !mayArm(
+        { id: unit.id, owns: ownsUnit(user, unit), side: unit.side, hasAbility: !!interjectAbility(unit.lead?.actor) },
+        after && !after.down ? { id: after.id, side: after.side, left: after.left } : null,
+      )) return;
       await setFight(combat, { ...fightOf(combat), armed: { id: unit.id, after: after.id } });
       return;
     }
@@ -372,7 +401,7 @@ async function answer(ask, user) {
 export async function ask(combat, op, data = {}) {
   const msg = { type: MSG_ASK, combatId: combat.id, op, ...data };
   if (isAnsweringGM(game.user, game.users?.activeGM)) {
-    try { await answer(msg, game.user); } catch (err) { log.warn('Fight: could not carry that out', err); ui.notifications?.error(t('Failed')); }
+    try { await answerInTurn(msg, game.user); } catch (err) { log.warn('Fight: could not carry that out', err); ui.notifications?.error(t('Failed')); }
     return;
   }
   if (!game.users?.activeGM) { ui.notifications?.warn(t('NoGM')); return; }
@@ -386,7 +415,7 @@ export function registerFightSocket() {
     if (data?.type !== MSG_ASK || typeof data.op !== 'string' || typeof data.combatId !== 'string') return;
     if (!isAnsweringGM(game.user, game.users?.activeGM)) return;
     const user = game.users.get(senderId);
-    answer(data, user).catch((err) => log.warn('Fight: could not carry out a player ask', err));
+    answerInTurn(data, user).catch((err) => log.warn('Fight: could not carry out a player ask', err));
   });
   // The tab shows sheet numbers, Malice and hero tokens: redraw when those move.
   const redraw = foundry.utils.debounce(() => { if (fightTabOn()) ui.combat?.render(); }, 80);
@@ -408,14 +437,31 @@ async function suddenFight() {
   await combat.createEmbeddedDocuments('Combatant', tokens.map((d) => ({ tokenId: d.id, sceneId: scene.id, actorId: d.actorId, hidden: false })));
 }
 
-/** Who goes first: a d10 to chat, heroes on the party's threshold or higher. */
+/**
+ * Who goes first: a d10 for the table, heroes on the party's lowest threshold
+ * or higher, as the system's own roll counts it (10 with no heroes in).
+ */
 async function rollFirst(combat) {
   const roll = await new Roll('1d10').evaluate();
   const heroes = combat.combatants.filter((c) => c.actor?.type === 'hero').map((c) => c.actor);
-  const threshold = heroes.reduce((n, a) => Math.min(n, Number(a.system?.combat?.initiativeThreshold) || 10), heroes.length ? 10 : 6);
+  const threshold = heroes.reduce((n, a) => Math.min(n, Number(a.system?.combat?.initiativeThreshold) || 10), 10);
   const first = roll.total >= threshold ? 'heroes' : 'foes';
-  await roll.toMessage({ flavor: t(first === 'heroes' ? 'RolledHeroes' : 'RolledDirector') });
+  await roll.toMessage({ flavor: t(first === 'heroes' ? 'RolledHeroes' : 'RolledDirector') }, { messageMode: 'public' });
   await setFight(combat, { ...fightOf(combat), first });
+}
+
+const SNAP_SETTING = 'practiceSnapshots';
+
+function snapshots() {
+  try { return { ...(game.settings.get(MODULE_ID, SNAP_SETTING) ?? {}) }; } catch { return {}; }
+}
+
+async function keepSnapshot(combatId, snap) {
+  const all = snapshots();
+  if (snap) all[combatId] = snap; else delete all[combatId];
+  // Snapshots of fights that no longer exist go too.
+  for (const id of Object.keys(all)) if (!game.combats.get(id)) delete all[id];
+  await game.settings.set(MODULE_ID, SNAP_SETTING, all);
 }
 
 /** What a practice fight puts back when it ends. */
@@ -431,6 +477,8 @@ function practiceSnapshot(combat) {
       recoveries: s.recoveries?.value ?? null,
       resource: s.hero?.primary?.value ?? null,
       surges: s.hero?.surges ?? null,
+      victories: s.hero?.victories ?? null,
+      effects: a.effects.map((e) => e.id),
     };
   }
   return { actors, tokens: game.actors?.heroTokens?.value ?? null, malice: game.actors?.malice?.value ?? null };
@@ -446,23 +494,42 @@ async function restorePractice(snap) {
     if (v.recoveries != null) update['system.recoveries.value'] = v.recoveries;
     if (v.resource != null) update['system.hero.primary.value'] = v.resource;
     if (v.surges != null) update['system.hero.surges'] = v.surges;
+    if (v.victories != null) update['system.hero.victories'] = v.victories;
     if (Object.keys(update).length) await a.update(update);
-    // Conditions gained in practice go too.
-    const gained = a.effects.filter((e) => e.getFlag?.(FLAG_SCOPE, 'practice')).map((e) => e.id);
-    if (gained.length) await a.deleteEmbeddedDocuments('ActiveEffect', gained);
+    // Conditions and other effects gained in practice go too.
+    if (Array.isArray(v.effects)) {
+      const gained = a.effects.filter((e) => !v.effects.includes(e.id)).map((e) => e.id);
+      if (gained.length) await a.deleteEmbeddedDocuments('ActiveEffect', gained);
+    }
   }
   if (snap?.tokens != null) await game.settings.set(DS, 'heroTokens', { value: snap.tokens });
   if (snap?.malice != null) await game.settings.set(DS, 'malice', { value: snap.malice });
 }
 
+/** Begin round 1; a practice fight first notes what it will put back. */
+async function beginFight(combat) {
+  const f = fightOf(combat);
+  if (!f.first) return;
+  if (f.practice) await keepSnapshot(combat.id, practiceSnapshot(combat));
+  await combat.startCombat();
+}
+
 async function endFight(combat) {
-  const practice = fightOf(combat).practice;
+  const practice = fightOf(combat).practice && combat.started;
   const ok = await foundry.applications.api.DialogV2.confirm({
     window: { title: t(practice ? 'EndPractice' : 'EndFight') },
     content: `<p>${escapeHtml(t(practice ? 'EndPracticeAsk' : 'EndFightAsk'))}</p>`,
   });
   if (!ok) return;
-  if (practice) await restorePractice(practice);
+  if (practice) {
+    const snap = snapshots()[combat.id];
+    if (snap) await restorePractice(snap);
+    else ui.notifications?.warn(t('PracticeNoSnapshot'));
+    // Back to before round 1, so deleting it is not the end of an encounter:
+    // the system then resets no Malice and asks for no Victories.
+    await combat.update({ round: 0, turn: null });
+    await keepSnapshot(combat.id, null);
+  }
   await combat.delete();
   if (practice) ui.notifications?.info(t('PracticeOver'));
 }
@@ -526,7 +593,7 @@ async function onClick(app, ev) {
       case 'explain': toggleExplain(); break;
       case 'rollfirst': if (combat) await rollFirst(combat); break;
       case 'first': if (combat) await setFight(combat, { ...fightOf(combat), first: b.dataset.side }); break;
-      case 'begin': if (combat && fightOf(combat).first) await combat.startCombat(); break;
+      case 'begin': if (combat) await beginFight(combat); break;
       case 'endfight': if (combat) await endFight(combat); break;
       case 'adjust': await adjust(combat, b.dataset.id, b.dataset.k, Number(b.dataset.d)); break;
       case 'start': case 'gonext': case 'end': case 'hand': case 'round':
@@ -558,8 +625,7 @@ async function onChange(app, ev) {
   const box = ev.target.closest?.('input[data-fight="practice"]');
   const combat = app.viewed;
   if (!box || !combat || !game.user?.isGM) return;
-  const f = fightOf(combat);
-  await setFight(combat, { ...f, practice: box.checked ? practiceSnapshot(combat) : null });
+  await setFight(combat, { ...fightOf(combat), practice: box.checked });
 }
 
 function wireDrag(app, root) {
@@ -608,6 +674,10 @@ export function registerFightTab(getApi) {
     type: Boolean,
     default: true,
     requiresReload: true,
+  });
+  // Practice snapshots, by combat id, kept only in the Director's browser.
+  game.settings.register(MODULE_ID, SNAP_SETTING, {
+    scope: 'client', config: false, type: Object, default: {},
   });
   const Base = CONFIG.ui.combat;
   if (!Base) return;

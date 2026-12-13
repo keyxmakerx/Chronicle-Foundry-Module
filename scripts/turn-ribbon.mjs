@@ -69,13 +69,18 @@ function applyPlace() {
 
 // ---- Markup ---------------------------------------------------------------------
 
+/** A face's picture, or a plain mark where the picture is not shown. */
+function faceImg(src) {
+  return src ? `<img src="${esc(src)}" alt="">` : '<span class="cs-trnoface" aria-hidden="true"><i class="fa-solid fa-question"></i></span>';
+}
+
 function faceHtml(face) {
   const pill = face.when === 'now' ? `<span class="cs-trpill now">${esc(t('Now'))}</span>`
     : face.when === 'next' ? `<span class="cs-trpill">${esc(t('Next'))}</span>` : '';
   const badges = [face.hand ? '✋' : '', face.armed ? '↪' : ''].filter(Boolean).join('');
   const label = [face.name, face.when === 'now' ? t('Now') : face.when === 'next' ? t('Next') : face.when === 'done' ? t('Done') : ''].filter(Boolean).join(', ');
   return `<button type="button" class="cs-trface side-${face.side} is-${face.when}${openFace === face.key ? ' is-open' : ''}" data-tr="face" data-id="${esc(face.id)}" data-key="${esc(face.key)}" role="listitem" aria-label="${esc(label)}">`
-    + `${pill}<img src="${esc(face.img)}" alt=""><span class="cs-trname">${esc(face.name)}</span>`
+    + `${pill}${faceImg(face.img)}<span class="cs-trname">${esc(face.name)}</span>`
     + (face.hp ? staminaBar(face.hp.value, face.hp.max) : '<span class="cs-fbar is-blank"></span>')
     + (badges ? `<span class="cs-trbadge" aria-hidden="true">${badges}</span>` : '')
     + `</button>`;
@@ -113,7 +118,7 @@ function panelHtml(combat, v, face) {
     acts.push(`<label class="cs-trafter"><span>${esc(t('TurnLook'))}</span><select data-tr="flourish" data-id="${esc(face.id)}" aria-label="${esc(t('TurnLook'))}">`
       + FLOURISHES.map((k) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(t(`Look.${k}`))}</option>`).join('') + `</select></label>`);
   }
-  const head = `<div class="cs-trp1"><img src="${esc(face.img)}" alt=""><b>${esc(face.name)}</b>`
+  const head = `<div class="cs-trp1">${faceImg(face.img)}<b>${esc(face.name)}</b>`
     + (face.hp ? `<span class="cs-fhp"><b>${esc(face.hp.value)}</b>/${esc(face.hp.max)}</span>` : '') + `</div>`;
   const sheet = hero?.sheet ? `<div class="cs-fsheet">`
     + `<span class="r main" data-explain="resource"><b>${esc(hero.sheet.res)}</b> ${esc(hero.sheet.resLabel)}</span>`
@@ -132,7 +137,8 @@ function barHtml(combat, v) {
   const unit = acting ? unitsOf(combat).find((u) => u.id === acting.id) : null;
   const actor = unit?.lead?.actor;
   const mine = acting?.mine;
-  const who = acting ? `<span class="cs-trwho"><img src="${esc(unit?.lead?.img ?? '')}" alt=""><b>${esc(acting.name)}</b></span>`
+  const shownImg = unit && (!unit.hidden || game.user.isGM) ? (unit.lead?.img ?? '') : '';
+  const who = acting ? `<span class="cs-trwho">${faceImg(shownImg)}<b>${esc(acting.name)}</b></span>`
     : `<span class="cs-trwho"><b>${esc(t(v.gm ? 'Director' : 'NoTurn'))}</b></span>`;
   const qa = (op, icon, label, on = true) => `<button type="button" class="cs-trqa" data-tr="${op}"${on ? '' : ' disabled'}><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${esc(label)}</span></button>`;
   if (mine) {
@@ -158,6 +164,7 @@ function ribbonHtml(combat, place) {
   const fight = fightOf(combat);
   const order = ribbonOrder(turnEntries(units), fight, acting?.id ?? null);
   const counts = new Map();
+  const veiled = (u) => !!u?.hidden && !user.isGM;
   const faces = order.map((o) => {
     const u = units.find((x) => x.id === o.id);
     const n = (counts.get(o.id) ?? 0) + 1;
@@ -166,8 +173,10 @@ function ribbonHtml(combat, place) {
     const st = u?.lead?.actor?.system?.stamina;
     return {
       id: o.id, key: `${o.id}#${n}`, when: o.when, side: u?.side ?? 'foes',
-      name: u?.kind === 'group' ? (u.doc.name || u.lead?.name) : (u?.lead?.name ?? ''),
-      img: u?.lead?.img || u?.lead?.actor?.img || '',
+      // A hidden unit the Director started is neither named nor shown to players.
+      name: veiled(u) ? game.i18n.localize('CHRONICLE.Fight.Unseen')
+        : u?.kind === 'group' ? (u.doc.name || u.lead?.name) : (u?.lead?.name ?? ''),
+      img: veiled(u) ? '' : (u?.lead?.img || u?.lead?.actor?.img || ''),
       hp: owns && st ? { value: st.value ?? 0, max: st.max ?? 0 } : null,
       hand: fight.hands.includes(o.id), armed: fight.armed?.id === o.id,
     };
@@ -282,10 +291,22 @@ function actingActor(combat) {
   return u && ownsUnit(game.user, u) ? u.lead?.actor ?? null : null;
 }
 
-/** A hero token for two surges, the way the hero sheet's own button does it. */
+/**
+ * A hero token for two surges, the way the hero sheet's own button does it:
+ * the same question first, then the system's spend, and the surges only when
+ * the spend was not refused.
+ */
 async function spendForSurges(actor) {
   if (!actor || actor.type !== 'hero') return;
-  const ok = await game.actors?.heroTokens?.spendToken?.('gainSurges', { flavor: actor.name });
+  const tokens = game.actors?.heroTokens;
+  if (!tokens?.spendToken) return;
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    window: { title: game.i18n.localize('DRAW_STEEL.Setting.HeroTokens.GainSurges.label') },
+    content: `<p>${esc(game.i18n.format('DRAW_STEEL.Setting.HeroTokens.GainSurges.dialogContent', { value: tokens.value }))}</p>`,
+    rejectClose: false,
+  });
+  if (!yes) return;
+  const ok = await tokens.spendToken('gainSurges', { flavor: actor.name });
   if (ok !== false) await actor.update({ 'system.hero.surges': (actor.system.hero.surges ?? 0) + 2 });
 }
 
@@ -328,11 +349,6 @@ function onDragEnd() {
   wid?.removeEventListener('pointercancel', onDragEnd);
   if (drag && wid) savePlace({ x: wid.offsetLeft, y: wid.offsetTop });
   drag = null;
-}
-
-/** Switch the ribbon on or off for this person. */
-export async function toggleTurnRibbon() {
-  await setSetting('turnRibbon', !getSetting('turnRibbon')).catch(() => {});
 }
 
 /** Mount the ribbon's listeners. Every user calls this at ready. */

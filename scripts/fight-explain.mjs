@@ -6,7 +6,8 @@
  * condition. A short explanation arrives in chat that only this person sees,
  * with a button that shows it to the table. Anyone may use it, on anything
  * they can already see: a document they may not read is refused, and only an
- * item's player-facing text is used (never the Director's notes).
+ * item's player-facing text is used (never the Director's notes). The card
+ * carries only an embed or escaped words, never a document's stored HTML.
  */
 
 import { escapeHtml as esc } from './_escape-html.mjs';
@@ -57,16 +58,29 @@ function ownWords(key, el) {
   }
 }
 
-/** A document's explanation: an ability as its own card, anything else its player-facing text. */
+/** Plain words from stored HTML, with any secret blocks left out. */
+function plainWords(html) {
+  const box = document.createElement('div');
+  box.innerHTML = String(html ?? '');
+  box.querySelectorAll('section.secret, script, style').forEach((n) => n.remove());
+  return box.textContent.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * A document's explanation. An item is embedded, so the system draws it the
+ * way its sheet does and each reader's own client enriches it with their own
+ * rights (secrets out, the Director's notes never included); anything else
+ * gives its description as plain words.
+ */
 async function documentWords(uuid) {
   const doc = await fromUuid(uuid);
   if (!doc) return null;
   if (!doc.testUserPermission?.(game.user, 'OBSERVER') && !doc.isOwner) return { refused: true };
-  if (doc.documentName === 'Item' && doc.type === 'ability') {
+  if (doc.documentName === 'Item' && typeof doc.system?.toEmbed === 'function') {
     return { title: doc.name, body: `@Embed[${doc.uuid} inline]`, raw: true };
   }
-  const text = doc.system?.description?.value ?? doc.description ?? '';
-  return { title: doc.name, body: text || t('NoText'), raw: !!text };
+  const text = plainWords(doc.system?.description?.value ?? doc.description ?? '');
+  return { title: doc.name, body: text || t('NoText') };
 }
 
 /** A condition's rule, from the rules page the system points at. */

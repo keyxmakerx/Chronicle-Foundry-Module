@@ -120,7 +120,7 @@ test('set ahead fires only after the named creature, and only with a turn left',
 
 test('a stored record with junk in it is made safe', () => {
   const f = normalFight({ first: 'villains', order: { heroes: ['a', 3, null] }, hands: 'x', armed: { id: 1 } });
-  assert.deepEqual(f, { first: null, order: { heroes: ['a'], foes: [] }, hands: [], taken: [], extra: [], armed: null, practice: null });
+  assert.deepEqual(f, { first: null, order: { heroes: ['a'], foes: [] }, hands: [], taken: [], extra: [], armed: null, practice: false });
 });
 
 test('the ribbon shows turns taken, the one now, then the rest', async () => {
@@ -132,4 +132,47 @@ test('the ribbon shows turns taken, the one now, then the rest', async () => {
     { id: 'tyne', when: 'done' }, { id: 'A', when: 'now' },
     { id: 'orrin', when: 'next' }, { id: 'B', when: 'later' }, { id: 'jade', when: 'later' },
   ]);
+});
+
+test('a unit that is all down keeps the turns it took and has none left', async () => {
+  const { entryOf, pickSide: side } = await import('../scripts/_fight-turns.mjs');
+  assert.equal(entryOf({ id: 'x', side: 'foes', left: 1, max: 1, hidden: true }), null);
+  assert.deepEqual(entryOf({ id: 'A', side: 'foes', left: 0, max: 1, down: true }), { id: 'A', side: 'foes', left: 0, max: 1 });
+  assert.deepEqual(entryOf({ id: 'B', side: 'foes', left: 1, max: 1, down: true }), { id: 'B', side: 'foes', left: 0, max: 0 });
+  // Heroes first, a hero went, the foe that went has since died: still the heroes' pick.
+  const list = [e('tyne', 'heroes', 0), e('orrin', 'heroes'), entryOf({ id: 'A', side: 'foes', left: 0, max: 1, down: true }), e('B', 'foes', 1)];
+  assert.equal(side(list, { first: 'heroes' }), 'heroes');
+});
+
+test('a player starts only their own hero, on the heroes\' pick or with Go next', async () => {
+  const { playerMayStart } = await import('../scripts/_fight-turns.mjs');
+  const base = { owns: true, side: 'heroes', left: 1, someoneActing: false, pick: 'heroes', canGoNext: false };
+  assert.equal(playerMayStart(base), 'pick');
+  assert.equal(playerMayStart({ ...base, owns: false }), false);
+  assert.equal(playerMayStart({ ...base, side: 'foes' }), false);
+  assert.equal(playerMayStart({ ...base, left: 0 }), false);
+  assert.equal(playerMayStart({ ...base, someoneActing: true }), false);
+  assert.equal(playerMayStart({ ...base, pick: 'foes' }), false);
+  assert.equal(playerMayStart({ ...base, pick: 'foes', canGoNext: true }), 'out');
+});
+
+test('only the Director can call a turn out of order', async () => {
+  const { outOfTurnFor } = await import('../scripts/_fight-turns.mjs');
+  assert.equal(outOfTurnFor('pick', false, true), false, 'a player cannot make a pick not count');
+  assert.equal(outOfTurnFor('out', false, false), true);
+  assert.equal(outOfTurnFor(true, true, true), true);
+  assert.equal(outOfTurnFor(true, true, false), false);
+});
+
+test('set ahead needs the ability and a different hero who still has a turn', async () => {
+  const { mayArm } = await import('../scripts/_fight-turns.mjs');
+  const me = { id: 'jade', owns: true, side: 'heroes', hasAbility: true };
+  const tyne = { id: 'tyne', side: 'heroes', left: 1 };
+  assert.equal(mayArm(me, tyne), true);
+  assert.equal(mayArm({ ...me, hasAbility: false }, tyne), false);
+  assert.equal(mayArm({ ...me, owns: false }, tyne), false);
+  assert.equal(mayArm(me, { ...tyne, left: 0 }), false);
+  assert.equal(mayArm(me, { ...tyne, id: 'jade' }), false);
+  assert.equal(mayArm(me, { ...tyne, side: 'foes' }), false);
+  assert.equal(mayArm(me, null), false);
 });

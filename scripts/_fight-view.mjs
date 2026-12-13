@@ -36,17 +36,18 @@ export function sheetLine(h, t) {
     + `</div>`;
 }
 
-/** What sits at the right of a card: Acting, Done, or the button to start. */
+/** What sits at the right of a card: Acting, Done, Down, or the button to start. */
 function stateCell(c, t) {
   if (c.state === 'acting') return `<span class="cs-fst on">${esc(t('Acting'))}</span>`;
   if (c.state === 'done') return `<span class="cs-fst">${esc(t('Done'))}</span>`;
+  if (c.state === 'down') return `<span class="cs-fst">${esc(t('Down'))}</span>`;
   if (c.canGo) return `<button type="button" class="cs-fquiet" data-fight="start" data-id="${esc(c.id)}">${esc(t('Go'))}</button>`;
   if (c.canOverride) return `<button type="button" class="cs-fquiet" data-fight="start" data-id="${esc(c.id)}" data-out="1" title="${esc(t('StartNowHint'))}">${esc(t('StartNow'))}</button>`;
   return `<span class="cs-fst">${esc(t('Ready'))}</span>`;
 }
 
 function heroCard(h, t, canDrag) {
-  const cls = ['cs-fcard', h.state === 'acting' ? 'is-acting' : '', h.state === 'done' ? 'is-done' : ''].filter(Boolean).join(' ');
+  const cls = ['cs-fcard', h.state === 'acting' ? 'is-acting' : '', ['done', 'down'].includes(h.state) ? 'is-done' : ''].filter(Boolean).join(' ');
   const hand = h.hand ? `<span class="cs-fhand" title="${esc(t('HandUp'))}" aria-label="${esc(t('HandUp'))}">✋</span>` : '';
   const stamina = h.stamina
     ? `<span class="cs-fhp" data-explain="stamina"><b>${esc(h.stamina.value)}</b>/${esc(h.stamina.max)}</span>` : '';
@@ -60,7 +61,7 @@ function heroCard(h, t, canDrag) {
 }
 
 function foeCard(g, t, gm) {
-  const cls = ['cs-fgroup', g.state === 'acting' ? 'is-acting' : '', g.state === 'done' ? 'is-done' : '', g.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
+  const cls = ['cs-fgroup', g.state === 'acting' ? 'is-acting' : '', ['done', 'down'].includes(g.state) ? 'is-done' : '', g.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
   const rows = g.members.map((m) => `<div class="cs-frow"><span class="cs-fname"><span>${esc(m.name)}</span>`
     + (gm && m.max ? `<span class="cs-fhp"><b>${esc(m.value)}</b>/${esc(m.max)}</span>` : '')
     + `</span>${gm && m.max ? staminaBar(m.value, m.max) : ''}</div>`).join('');

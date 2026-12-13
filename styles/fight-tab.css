@@ -110,6 +110,9 @@ body.cs-explaining .cs-fq[data-fight="explain"] { background: var(--cs-accent); 
 .cs-trface { all: unset; cursor: pointer; scroll-snap-align: center; position: relative; flex: none; width: 62px; display: grid; justify-items: center; gap: 2px; padding: 4px 2px 3px; border-radius: 12px; transition: background 160ms, transform 200ms cubic-bezier(.2, .9, .25, 1.2), opacity 200ms; }
 .cs-trface:hover { background: rgba(255, 255, 255, .08); transform: translateY(-2px); }
 .cs-trface:focus-visible { outline: 2px solid var(--cs-accent); }
+.cs-trnoface { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--cs-surface-2, rgba(255, 255, 255, .08)); color: var(--cs-text-muted, #aaa); }
+.cs-trwho .cs-trnoface { width: 30px; height: 30px; }
+.cs-trp1 .cs-trnoface { width: 34px; height: 34px; }
 .cs-trface img { width: 40px; height: 40px; border-radius: 50%; border: 0; object-fit: cover; box-shadow: 0 0 0 2px rgba(255, 255, 255, .18); transition: box-shadow 200ms, transform 200ms; }
 .cs-trface.side-foes img { box-shadow: 0 0 0 2px rgba(232, 85, 62, .55); }
 .cs-trface.is-now img { box-shadow: 0 0 0 3px var(--cs-accent), 0 0 16px 2px color-mix(in srgb, var(--cs-accent) 70%, transparent); transform: scale(1.08); }

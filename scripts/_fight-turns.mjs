@@ -12,8 +12,10 @@
  * An entry is {id, side: 'heroes'|'foes', left, max}: `left` is the turns it
  * still has this round (the Draw Steel system keeps this in the combatant's
  * initiative), `max` its turns per round. The fight record is
- * {first, order: {heroes, foes}, hands, taken, extra, armed}: `extra` holds the
- * turns taken out of order (Go next, set ahead), which are not picks.
+ * {first, order: {heroes, foes}, hands, taken, extra, armed, practice}: `extra`
+ * holds the turns taken out of order (Go next, set ahead), which are not picks.
+ * The record is readable by players, so it holds nothing the Director keeps
+ * to themselves (a practice fight's snapshot is kept on the GM's side).
  */
 
 export const SIDES = ['heroes', 'foes'];
@@ -47,7 +49,7 @@ export function normalFight(raw) {
     taken: list(r.taken),
     extra: list(r.extra),
     armed,
-    practice: r.practice && typeof r.practice === 'object' ? r.practice : null,
+    practice: !!r.practice,
   };
 }
 
@@ -203,4 +205,51 @@ export function ribbonOrder(entries, fight, actingId = null) {
     ...(actingId ? [{ id: actingId, when: 'now' }] : []),
     ...rest.map((id, i) => ({ id, when: i === 0 ? 'next' : 'later' })),
   ];
+}
+
+/**
+ * The entry a unit counts as. Hidden units have not joined yet; a unit whose
+ * every member is down keeps the turns it already took (they were picks) but
+ * has none left.
+ * @param {{id: string, side: string, left: number, max: number, hidden?: boolean, down?: boolean}} u
+ * @returns {{id: string, side: string, left: number, max: number}|null}
+ */
+export function entryOf(u) {
+  if (!u || u.hidden) return null;
+  const left = Math.max(0, u.left ?? 0);
+  const max = Math.max(left, u.max ?? 1);
+  return u.down ? { id: u.id, side: u.side, left: 0, max: max - left } : { id: u.id, side: u.side, left, max };
+}
+
+/**
+ * May a player start this unit now? Their own hero, with a turn left, while
+ * nobody is acting: on the heroes' pick as a pick, or straight after a turn
+ * ends when an ability lets them (out of turn). The GM is not asked here.
+ * @param {{owns: boolean, side: string, left: number, someoneActing: boolean, pick: string|null, canGoNext: boolean}} s
+ * @returns {'pick'|'out'|false}
+ */
+export function playerMayStart(s) {
+  if (!s?.owns || s.side !== 'heroes' || !(s.left > 0) || s.someoneActing) return false;
+  if (s.pick === 'heroes') return 'pick';
+  return s.canGoNext ? 'out' : false;
+}
+
+/**
+ * Whether a started turn is out of order. A player's turn is what the rules
+ * made it; only the Director may say a turn they start is out of order.
+ */
+export function outOfTurnFor(allowed, isGM, askedOut) {
+  if (isGM) return allowed === 'out' || !!askedOut;
+  return allowed === 'out';
+}
+
+/**
+ * May this hero be set to go straight after another? Their own hero, with an
+ * ability that allows it, after a different hero who still has a turn.
+ * @param {{owns: boolean, side: string, hasAbility: boolean, id: string}} unit
+ * @param {{id: string, side: string, left: number}|null} after
+ */
+export function mayArm(unit, after) {
+  if (!unit?.owns || unit.side !== 'heroes' || !unit.hasAbility) return false;
+  return !!after && after.id !== unit.id && after.side === 'heroes' && after.left > 0;
 }
