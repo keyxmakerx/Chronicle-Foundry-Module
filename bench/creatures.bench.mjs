@@ -125,6 +125,17 @@ test('deleting a creature asks: stopped stays out until used, kept comes back on
   assert.ok(!JSON.parse(world.game.settings.get('chronicle-sync', 'syncExclusions')).excludedEntities.includes(stop.id), '"Add to Foundry" takes it off the stop list');
 }, { settings: ON }));
 
+test('switching Sync Creatures on mid-session starts it without a reload and brings the pages in', () => scenario('fvtt-creature-switch-on', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const e = await chronicleCreature(seed, 'Dry-country Stalker', { challenge_rating: '2' });
+  await settle();
+  assert.ok(!actorFor(world, e.id), 'off: no actor');
+  await world.game.settings.set('chronicle-sync', 'syncCreatures', true);
+  await world.syncManager.startCreatureSync();
+  await settle();
+  assert.ok(actorFor(world, e.id), 'on: the page came in');
+}, { settings: { syncCreatures: false } }));
+
 test('a Foundry Stamina change stays in Foundry while the page does not allow sending back', () => scenario('fvtt-creature-edit', async ({ seed, world }) => {
   await openWorld(world, MODULES);
   const e = await chronicleCreature(seed, 'Goblin Sniper', { challenge_rating: '1', hp: 15 });

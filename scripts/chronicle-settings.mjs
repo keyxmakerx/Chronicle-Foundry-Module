@@ -229,6 +229,12 @@ export async function saveSettingsForm(form) {
       game.modules.get(MODULE_ID)?.api?.syncManager?.syncNow?.()
         .catch((err) => console.warn('Chronicle Sync | Catching up after switching live sync on failed:', err?.message));
     }
+    // Creature sync reads its switch when sync starts, so switching it on
+    // mid-session starts it here and catches up, instead of waiting for a reload.
+    if (!reconnect && plan.writes.some(([key, value]) => key === 'syncCreatures' && value === true)) {
+      game.modules.get(MODULE_ID)?.api?.syncManager?.startCreatureSync?.()
+        .catch((err) => console.warn('Chronicle Sync | Starting creature sync failed:', err?.message));
+    }
     if (reconnect) {
       const syncManager = game.modules.get(MODULE_ID)?.api?.syncManager;
       const outcome = syncManager?.applyConnection ? await syncManager.applyConnection() : 'reload';
