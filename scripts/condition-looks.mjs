@@ -1,0 +1,190 @@
+/**
+ * Draw Steel conditions shown on the token as what they are: each token
+ * with a looked condition gets one picture, drawn with the 2D canvas
+ * (scripts/_condition-looks-draw.mjs) and shown as a sprite over the
+ * token on the interface layer. The ground part is drawn round the token's
+ * circle, so it reads as lying under the token.
+ *
+ * Every client draws from the actor's statuses, which Draw Steel already
+ * sends, so nothing is written. Only tokens this person can see get a look,
+ * never a secret token. The lasting motion rests after eight seconds
+ * without input and the frame loop stops, as every looping animation in
+ * Chronicle does; Calm and Off hold each look still.
+ */
+
+import { currentMotion } from './motion.mjs';
+import { HALF, R, drawConditions, tokenOffset } from './_condition-looks-draw.mjs';
+import { IDLE_S, awayFrom, conditionFrame, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
+
+/** token id → { token, conds: { k: { t0, tOff, end } }, last: [k], fear, canvas, ctx, sprite } */
+const shown = new Map();
+/** effect id → 'save' while a passed save is removing it, so its statuses break off. */
+const saved = new Map();
+let pace = 1, lt = 0, lastInput = 0, last = 0, ticking = false;
+
+const now = () => performance.now() / 1000;
+
+/** Wire the hooks; call once on init. */
+export function registerConditionLooks() {
+  // The looks are drawn for Draw Steel's conditions and its sources of fear.
+  if (globalThis.game?.system?.id !== 'draw-steel') return;
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) {
+    globalThis.addEventListener?.(ev, () => { lastInput = now(); kick(); }, { passive: true });
+  }
+  Hooks.on('canvasReady', () => safely(() => { clearAll(); for (const t of canvas.tokens?.placeables ?? []) sync(t, { loading: true }); kick(); }));
+  Hooks.on('canvasTearDown', () => safely(clearAll));
+  Hooks.on('updateActiveEffect', (effect, changed) => {
+    if (endingOf(changed) === 'save') saved.set(effect.id, now());
+    later(() => syncActor(effect.target ?? effect.parent, effect));
+  });
+  for (const hook of ['createActiveEffect', 'deleteActiveEffect']) Hooks.on(hook, (effect) => later(() => syncActor(effect.target ?? effect.parent, effect)));
+  Hooks.on('updateActor', (actor) => later(() => syncActor(actor)));
+  Hooks.on('refreshToken', (token) => safely(() => { const s = shown.get(token.id); if (s) place(s); }));
+  Hooks.on('deleteToken', (doc) => safely(() => drop(doc.id)));
+}
+
+function safely(fn) {
+  try { fn(); } catch (err) { console.warn('Chronicle Sync | condition look not shown', err); }
+}
+function later(fn) { globalThis.setTimeout(() => safely(fn), 0); }
+
+function syncActor(actor, effect) {
+  if (!actor?.getActiveTokens || !globalThis.canvas?.ready) return;
+  const end = effect && saved.has(effect.id) ? 'save' : 'time';
+  for (const token of actor.getActiveTokens()) sync(token, { end, effect });
+  if (effect) saved.delete(effect.id);
+  kick();
+}
+
+/** Bring one token's looks in line with its actor's statuses. */
+function sync(token, { loading = false, end = 'time', effect = null } = {}) {
+  const want = lookedStatuses(token.actor?.statuses);
+  let s = shown.get(token.id);
+  if (!s && !want.length) return;
+  if (!s) { s = { token, conds: {}, last: [], fear: {} }; shown.set(token.id, s); }
+  s.token = token;
+  const t = now(), { started, ended } = statusChanges(s.last, want);
+  for (const k of started) s.conds[k] = { t0: loading ? t - 99 : t, tOff: null, end: 'time' };
+  // Only the statuses the saved effect carried break off; others fade.
+  for (const k of ended) if (s.conds[k]) { s.conds[k].tOff = t; s.conds[k].end = effect?.statuses?.has?.(k) ? end : 'time'; }
+  s.last = want;
+}
+
+function drop(id) {
+  const s = shown.get(id);
+  if (!s) return;
+  settle(s);
+  s.sprite?.destroy({ texture: true, baseTexture: true });
+  shown.delete(id);
+}
+function clearAll() { for (const id of [...shown.keys()]) drop(id); }
+
+/** The token's centre as it is drawn now, following a move in progress. */
+function centreOf(token) {
+  return { x: (token.x ?? 0) + (token.w ?? 0) / 2, y: (token.y ?? 0) + (token.h ?? 0) / 2 };
+}
+
+/** The centre of the token that frightened this actor, when it is on this scene. */
+function fearSource(token) {
+  const uuid = token.actor?.system?.statuses?.frightened?.sources?.values?.().next().value;
+  const actor = uuid ? globalThis.fromUuidSync?.(uuid, { strict: false }) : null;
+  const other = actor?.getActiveTokens?.()?.[0];
+  return other ? centreOf(other) : null;
+}
+
+function ensureSprite(s) {
+  const layer = canvas.interface;
+  const S = globalThis.PIXI;
+  if (!layer || !S?.Sprite) return false;
+  const scale = Math.max(s.token.w, s.token.h) / 2 / R;
+  const res = Math.min(2, globalThis.devicePixelRatio || 1);
+  const px = Math.ceil(HALF * 2 * scale * res);
+  if (!s.canvas || s.canvas.width !== px) {
+    s.sprite?.destroy({ texture: true, baseTexture: true });
+    s.canvas = document.createElement('canvas');
+    s.canvas.width = s.canvas.height = px;
+    s.ctx = s.canvas.getContext('2d');
+    s.sprite = new S.Sprite(S.Texture.from(s.canvas));
+    s.sprite.anchor.set(0.5);
+    s.sprite.width = s.sprite.height = HALF * 2 * scale;
+    s.unit = px / (HALF * 2);
+    layer.addChild(s.sprite);
+  }
+  return true;
+}
+
+function place(s, off = { x: 0, y: 0 }) {
+  if (!s.sprite) return;
+  const c = centreOf(s.token);
+  s.sprite.position.set(c.x + off.x, c.y + off.y);
+  s.sprite.visible = !!s.token.visible && !s.token.document?.isSecret;
+}
+
+/** Move the token's picture by the look's offset; Foundry places it again from the token on its next refresh. */
+function shiftMesh(token, off) {
+  const mesh = token.mesh;
+  if (!mesh?.position) return;
+  const c = centreOf(token), scale = Math.max(token.w, token.h) / 2 / R;
+  mesh.position.set(c.x + off.x * scale, c.y + off.y * scale);
+}
+
+function drawOne(s, t, motion) {
+  const frames = [];
+  let fear = null;
+  for (const k of Object.keys(s.conds)) {
+    const st = s.conds[k];
+    if (hasLeft(k, st, t, motion)) { delete s.conds[k]; continue; }
+    const p = conditionFrame(k, st, t, lt, motion, frames.length);
+    if (k === 'frightened') {
+      const dir = swingFear(s.fear, awayFrom(fearSource(s.token), centreOf(s.token)), t, motion);
+      p.ux = dir.ux; p.uy = dir.uy; fear = p;
+    }
+    frames.push(p);
+  }
+  if (!frames.length) { drop(s.token.id); return false; }
+  if (!ensureSprite(s)) return false;
+  const c = s.ctx, u = s.unit;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, s.canvas.width, s.canvas.height);
+  c.setTransform(u, 0, 0, u, HALF * u, HALF * u);
+  drawConditions(c, frames);
+  const tex = s.sprite.texture;
+  if (tex?.source?.update) tex.source.update(); else tex?.baseTexture?.update?.();
+  const off = fear ? tokenOffset(fear) : { x: 0, y: 0 };
+  const scale = Math.max(s.token.w, s.token.h) / 2 / R;
+  place(s, { x: off.x * scale, y: off.y * scale });
+  if (off.x || off.y) { shiftMesh(s.token, off); s.shifted = true; } else settle(s);
+  return frames.some((p) => !p.still && (p.a < 1 || p.l > 0 || pace > 0));
+}
+
+function frame() {
+  const t = now(), dt = Math.min(0.05, t - last); last = t;
+  const motion = currentMotion();
+  pace = nextPace(pace, t - lastInput > IDLE_S, dt);
+  lt += dt * pace;
+  let busy = false;
+  for (const s of [...shown.values()]) {
+    try { busy = drawOne(s, t, motion) || busy; } catch (err) { console.warn('Chronicle Sync | condition look not shown', err); drop(s.token?.id); }
+  }
+  // Keep going while anything arrives, leaves or still moves; otherwise the loop stops until the next input or change.
+  const beats = [...shown.values()].some((s) => Object.values(s.conds).some((st) => t - st.t0 < 1.5 || st.tOff != null));
+  if (!(busy || beats)) stop();
+}
+
+function kick() {
+  if (ticking || !shown.size || !globalThis.canvas?.app?.ticker) return;
+  ticking = true; last = now();
+  canvas.app.ticker.add(frame);
+}
+function stop() {
+  if (!ticking) return;
+  ticking = false;
+  canvas.app?.ticker?.remove(frame);
+  for (const s of shown.values()) settle(s);
+}
+
+/** Give a shifted token back to Foundry, which places its picture from the token again. */
+function settle(s) {
+  if (!s.shifted) return;
+  s.shifted = false;
+  s.token.renderFlags?.set?.({ refreshPosition: true });
+}
