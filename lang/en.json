@@ -2457,7 +2457,7 @@
     },
     "Riding": {
       "Mount": "Mount {mount}",
-      "Dismount": "{rider} climbs down",
+      "Dismount": "Dismount {rider}",
       "NoGM": "A GM needs to be connected to mount or dismount.",
       "No": {
         "same": "A creature can't ride itself.",

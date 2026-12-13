@@ -57,6 +57,7 @@ import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerTokenSizes } from './token-size.mjs';
 import { registerCompanions } from './companions.mjs';
 import { registerRiding } from './riding.mjs';
+import { registerAskerNotices } from './asker-notice.mjs';
 import { registerNegotiationArguments } from './negotiation-argument.mjs';
 import { registerTableView } from './table-view.mjs';
 import { notebookAvailable, openCalendarWindow, registerPlayerNotebook } from './player-notebook.mjs';
@@ -220,6 +221,7 @@ Hooks.once('init', () => {
   try {
     registerCompanions();
     registerRiding();
+    registerAskerNotices();
   } catch (err) {
     console.warn('Chronicle Sync | companions and riding unavailable', err);
   }

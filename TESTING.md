@@ -1139,5 +1139,6 @@ Needs a creature page that players can see, owned by a player whose user is assi
 - [ ] A Tiny companion sits in one square drawn at half size
 - [ ] Move your hero next to the size 2 mount and right-click -> "Mount <mount>"; press it -> your token sits smaller on the mount's top-left square, drawn above the mount
 - [ ] Move the mount -> the rider moves with it, on every client
-- [ ] Right-click the rider or the mount -> "<rider> climbs down" puts the rider on a free square beside the mount at its full size again; dragging the rider off on its own also climbs down
+- [ ] Right-click the rider or the mount -> "Dismount <rider>" puts the rider on a free square beside the mount at its full size again; dragging the rider off on its own also climbs down
+- [ ] As a player, bring out a companion with no free square nearby -> you (not only the GM) see "There is no free square near the hero"
 - [ ] A Medium hero gets no Mount button next to a Medium creature; deleting the mount leaves the rider on the map, no longer riding

@@ -10,6 +10,7 @@
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { sceneGrid } from './_companions.mjs';
+import { tellAsker } from './asker-notice.mjs';
 import { noticeText } from './_escape-html.mjs';
 import {
   RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction,
@@ -62,7 +63,7 @@ async function doMount(scene, rider, mount, user) {
   if (!mayMount(user, rider, mount)) return;
   const ok = canRide(shape(rider), shape(mount), gridOf(scene));
   if (!ok.ok) {
-    if (user.id === game.user.id) ui.notifications?.warn(t(NO_KEY[ok.code] ?? 'No.same', { rider: noticeText(rider.name), mount: noticeText(mount.name) }));
+    tellAsker(user, `CHRONICLE.Riding.${NO_KEY[ok.code] ?? 'No.same'}`, { rider: rider.name, mount: mount.name });
     return;
   }
   const place = mountedPlace(shape(mount), { scaleX: rider.texture?.scaleX, scaleY: rider.texture?.scaleY });

@@ -11,6 +11,7 @@
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { getUserMappings } from './settings.mjs';
 import { noticeText } from './_escape-html.mjs';
+import { tellAsker } from './asker-notice.mjs';
 import { CREATURE_FLAG } from './creature-sync.mjs';
 import { COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid } from './_companions.mjs';
 
@@ -70,7 +71,7 @@ async function handle(data, user) {
   const others = scene.tokens.contents.map((tk) => ({ x: tk.x, y: tk.y, width: tk.width, height: tk.height }));
   const at = companionPlace(hero, { width: proto.width, height: proto.height }, others, sceneGrid(scene.dimensions, scene.grid?.size));
   if (!at) {
-    ui.notifications?.warn(t('NoRoom', { name: noticeText(companion.name) }));
+    tellAsker(user, 'CHRONICLE.Companions.NoRoom', { name: companion.name });
     return;
   }
   const doc = await companion.getTokenDocument({ x: at.x, y: at.y });
