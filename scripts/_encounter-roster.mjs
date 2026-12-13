@@ -311,6 +311,20 @@ export function trackerAdditions(stateRows, inCombat) {
   return add;
 }
 
+/**
+ * The heroes on the scene who are not in the fight yet: tokens whose actor a
+ * player owns, so "Add who's here" brings the party in with the creatures.
+ * A hidden token stays out; the GM hid it for a reason.
+ * @param {Array<{id: string, hidden?: boolean, playerOwned?: boolean}>} tokens
+ * @param {Set<string>} inCombat - token ids already in the tracker
+ * @returns {Array<{tokenId: string, hidden: false}>}
+ */
+export function heroAdditions(tokens, inCombat) {
+  return (tokens || [])
+    .filter((t) => t?.id && t.playerOwned && !t.hidden && !inCombat.has(t.id))
+    .map((t) => ({ tokenId: t.id, hidden: false }));
+}
+
 /** Initiative group letters, in order, for the rows being added. */
 export function groupLetters(additions) {
   return [...new Set(additions.map((a) => a.group).filter(Boolean))].sort();
