@@ -95,6 +95,16 @@ export function fanWidth(n, cardW) {
 }
 
 /**
+ * How far the fan's lowest card reaches below a straight row, for a card
+ * `cardW` wide: its drop plus the outer corner its tilt swings down. The hand
+ * grows by this much so its spot over the hotbar counts the lowest card.
+ */
+export function fanDepth(n, cardW) {
+  return fanSpots(n).reduce((most, s) =>
+    Math.max(most, s.y + Math.ceil(Math.abs(Math.sin((s.r * Math.PI) / 180)) * cardW / 2)), 0);
+}
+
+/**
  * The quiet words under an opened card, as [verb, label key] pairs. A
  * player's come from what Chronicle lets them do; the Director deals.
  * @param {{copy: object, acts: boolean, party: boolean}} card

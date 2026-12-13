@@ -27,7 +27,7 @@ import { cleanScreen } from './_deck-view.mjs';
 import { deckErrorFrom } from './_decks-relay.mjs';
 import { DECKS_CHANGED_HOOK, askDecks } from './decks-relay.mjs';
 import {
-  FAN, SIZES, arrivals, deckLayout, directorView, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+  FAN, SIZES, arrivals, deckLayout, directorView, fanDepth, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from './_card-hand.mjs';
 import { loadVendored, loadVendoredStyles } from './vendor-chronicle.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
@@ -115,8 +115,7 @@ function savePlace(patch) {
 /**
  * Chronicle's card markup, moves and stylesheet, loaded on first use. The
  * stylesheet names Chronicle's own font addresses; the faces the module
- * ships are declared after it so they win, and the two it has no copy of
- * fall back to local fonts rather than asking Foundry for a missing file.
+ * ships are declared after it so they win.
  */
 async function ensureCards() {
   if (markup) return markup;
@@ -129,8 +128,8 @@ async function ensureCards() {
     style.textContent = [
       `@font-face { font-family: 'DK Cinzel'; font-weight: 600; font-display: swap; src: url(${fonts}/Cinzel-600-latin.woff2) format('woff2'); }`,
       `@font-face { font-family: 'DK Oswald'; font-weight: 500 600; font-display: swap; src: url(${fonts}/Oswald-600-latin.woff2) format('woff2'); }`,
-      "@font-face { font-family: 'DK Marcellus'; font-weight: 400; font-display: swap; src: local('Marcellus'), local('Marcellus-Regular'); }",
-      "@font-face { font-family: 'DK Kalam'; font-weight: 700; font-display: swap; src: local('Kalam Bold'), local('Kalam-Bold'); }",
+      `@font-face { font-family: 'DK Marcellus'; font-weight: 400; font-display: swap; src: url(${fonts}/Marcellus-400-latin.woff2) format('woff2'); }`,
+      `@font-face { font-family: 'DK Kalam'; font-weight: 700; font-display: swap; src: url(${fonts}/Kalam-700-latin.woff2) format('woff2'); }`,
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -313,6 +312,9 @@ function render() {
   const room = fanWidth(FAN.most, cardW);
   wid.style.setProperty('--cs-ch-fan', `${Math.max(fanW, room)}px`);
   wid.style.setProperty('--cs-ch-card', `${cardW}px`);
+  const lay = deckLayout(view.piles, chosenDeck);
+  const depth = Math.max(fanDepth(view.fan.length, cardW), lay.mode === 'fan' ? fanDepth(lay.piles.length, cardW) : 0);
+  wid.style.setProperty('--cs-ch-depth', `${depth}px`);
   wid.innerHTML = place.mini
     ? `${miniHtml()}${rail(place)}`
     : `${decksHtml()}<div class="cs-ch-fan">${fanHtml(view.fan)}</div>${rail(place)}`;

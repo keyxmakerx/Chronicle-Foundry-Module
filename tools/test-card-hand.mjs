@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  FAN, MOST_PILES, arrivals, deckLayout, directorView, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+  FAN, MOST_PILES, arrivals, deckLayout, directorView, fanDepth, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from '../scripts/_card-hand.mjs';
 import { cleanHand, cleanScreen } from '../scripts/_deck-view.mjs';
 
@@ -153,6 +153,23 @@ test('two players with the same name keep their own ask words, matched by id', (
     asked: [{ userId: 'u2', player: 'Sam' }] }] });
   const words = pileWords(directorView(s).piles[0]).map((w) => w.verb + (w.heroId || w.userId || ''));
   assert.deepEqual(words, ['draw', 'askh1', 'take-backu2']);
+});
+
+test('the hand grows by how far its lowest card reaches', () => {
+  assert.equal(fanDepth(0, 80), 0);
+  assert.equal(fanDepth(1, 80), 0, 'one card lies straight');
+  const spots = fanSpots(9);
+  assert.ok(fanDepth(9, 80) > Math.max(...spots.map((s) => s.y)), 'the tilt swings the outer corner lower than the drop');
+  assert.ok(fanDepth(12, 80) <= fanDepth(9, 80) + 1, 'a squeezed fan reaches no lower than a full one');
+});
+
+test('the card faces the module declares ship in fonts/ with their licence', () => {
+  const src = readFileSync(new URL('../scripts/card-hand.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /src: local\(/, 'no face falls back to a local font');
+  for (const m of src.matchAll(/\$\{fonts\}\/([\w-]+\.woff2)/g)) {
+    assert.ok(existsSync(new URL(`../fonts/${m[1]}`, import.meta.url)), m[1]);
+    assert.match(readFileSync(new URL(`../fonts/${m[1].split('-')[0]}-OFL.txt`, import.meta.url), 'utf8'), /SIL Open Font License/, m[1]);
+  }
 });
 
 test('the hand starts centred over the hotbar', () => {

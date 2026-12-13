@@ -27,7 +27,7 @@
 
 /* The fan: each card at its spot from the middle out; pointing at one lifts it
    and nudges its neighbours aside. */
-.cs-ch-fan { position: relative; width: var(--cs-ch-fan); height: 200px; pointer-events: none; }
+.cs-ch-fan { position: relative; width: var(--cs-ch-fan); height: calc(200px + var(--cs-ch-depth, 0px)); pointer-events: none; }
 .cs-ch-slot { position: absolute; left: calc(50% - var(--cs-ch-card) / 2); top: 18px; pointer-events: auto; cursor: pointer; border-radius: 10px;
   transform-origin: 50% 160%; transform: translateX(var(--x)) translateY(var(--y)) rotate(var(--r));
   transition: transform 300ms cubic-bezier(.2, .8, .2, 1); outline: none; }
@@ -50,7 +50,7 @@
 
 /* Several decks: their backs fanned to choose from, each named as it lifts.
    The chosen deck lies as a plain pile, with a quiet word back to the others. */
-.cs-ch-decks { position: relative; width: var(--cs-ch-decks); height: 200px; }
+.cs-ch-decks { position: relative; width: var(--cs-ch-decks); height: calc(200px + var(--cs-ch-depth, 0px)); }
 .cs-ch-deck .cs-ch-name { top: calc(100% + 8px); opacity: 0; transition: opacity 160ms ease; }
 .cs-ch-deck:is(:hover, :focus-visible) .cs-ch-name { opacity: 1; }
 .cs-ch-hint { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
