@@ -113,10 +113,10 @@ test('helper: configuredDefaultOwnership clamps garbage to OBSERVER', () => {
 // ---------------------------------------------------------------------
 
 /** Build a JournalSync with an injected api + syncManager. */
-function makeJournalSync({ apiGet, getFoundryUserId } = {}) {
+function makeJournalSync({ apiGet, getFoundryUserId, members = [] } = {}) {
   const js = new JournalSync();
   js._api = { get: apiGet || (async () => null) };
-  js._syncManager = { getFoundryUserId: getFoundryUserId || (() => null) };
+  js._syncManager = { getFoundryUserId: getFoundryUserId || (() => null), getMembers: () => members };
   return js;
 }
 
@@ -422,4 +422,58 @@ test('syncPermissions off: _pushPermissions sends nothing; on (or unset) still p
   await sync._pushPermissions('e1', { default: L.OBSERVER }, false, 'Page');
   assert.equal(puts.length, 1);
   delete settings.syncPermissions;
+});
+
+// ---------------------------------------------------------------------
+// Scribe grants: role "2" covers Scribes and Co-DMs, never Players
+// ---------------------------------------------------------------------
+
+const crew = [
+  { user_id: 'c-scribe', role: 2 },
+  { user_id: 'c-player', role: 1 },
+  { user_id: 'c-old', role: 'scribe' },
+];
+const crewMap = { 'c-scribe': 'f-scribe', 'c-player': 'f-player', 'c-old': 'f-old' };
+
+test('scribe grant: "view" opens the page to matched Scribes only', async () => {
+  resetSettings();
+  const js = makeJournalSync({
+    apiGet: async () => ({ permissions: [{ subject_type: 'role', subject_id: '2', permission: 'view' }] }),
+    getFoundryUserId: (cid) => crewMap[cid] ?? null,
+    members: crew,
+  });
+  const ownership = await js._buildOwnership({ id: 'e1', visibility: 'custom' });
+  assert.deepEqual(ownership, { default: L.NONE, 'f-scribe': L.OBSERVER, 'f-old': L.OBSERVER });
+});
+
+test('scribe grant: "edit" makes matched Scribes owners', async () => {
+  resetSettings();
+  const js = makeJournalSync({
+    apiGet: async () => ({ permissions: [{ subject_type: 'role', subject_id: '2', permission: 'edit' }] }),
+    getFoundryUserId: (cid) => crewMap[cid] ?? null,
+    members: crew,
+  });
+  const ownership = await js._buildOwnership({ id: 'e1', visibility: 'custom' });
+  assert.equal(ownership['f-scribe'], L.OWNER);
+  assert.equal(ownership['f-player'], undefined, 'a Player never gets a Scribe grant');
+});
+
+test('scribe grant: members not read yet → nobody gets it (fail closed)', async () => {
+  resetSettings();
+  const js = makeJournalSync({
+    apiGet: async () => ({ permissions: [{ subject_type: 'role', subject_id: '2', permission: 'edit' }] }),
+    getFoundryUserId: (cid) => crewMap[cid] ?? null,
+  });
+  assert.deepEqual(await js._buildOwnership({ id: 'e1', visibility: 'custom' }), { default: L.NONE });
+});
+
+test('scribe grant never lowers a higher user grant, in either order', async () => {
+  resetSettings();
+  for (const permissions of [
+    [{ subject_type: 'user', subject_id: 'c-scribe', permission: 'edit' }, { subject_type: 'role', subject_id: '2', permission: 'view' }],
+    [{ subject_type: 'role', subject_id: '2', permission: 'view' }, { subject_type: 'user', subject_id: 'c-scribe', permission: 'edit' }],
+  ]) {
+    const js = makeJournalSync({ apiGet: async () => ({ permissions }), getFoundryUserId: (cid) => crewMap[cid] ?? null, members: crew });
+    assert.equal((await js._buildOwnership({ id: 'e1', visibility: 'custom' }))['f-scribe'], L.OWNER);
+  }
 });

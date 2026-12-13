@@ -300,3 +300,12 @@ test('vendored sky files match Chronicle (needs CHRONICLE_DIR)', { skip: !chroni
       `vendor/chronicle/${f} differs from Chronicle's; copy it again from static/js/widgets/`);
   }
 });
+
+test('a dropped globe stays where it was let go, pulled back on screen', () => {
+  const free = { left: 50, top: 0, right: 980, bottom: 720 };
+  assert.deepEqual(SC.freeSpot({ x: 351, y: 262 }, free, 116), { x: 351, y: 262 });
+  const off = SC.freeSpot({ x: 5000, y: -40 }, free, 116);
+  assert.ok(off.x + 116 <= free.right && off.y >= free.top, JSON.stringify(off));
+  assert.equal(SC.freeSpot(null, free, 116), null, 'no saved spot: the corner');
+  assert.equal(SC.freeSpot({ x: null, y: null }, free, 116), null, 'cleared by the arrow keys: the corner');
+});

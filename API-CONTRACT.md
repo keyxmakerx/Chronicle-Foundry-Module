@@ -419,7 +419,10 @@ Sets the page picture (`image_path`) to a media id of this campaign, the `id` th
 Re-verify by: 2027-01-15 (Chronicle `internal/plugins/syncapi/api_handler.go` `UpdateEntityImage`, `internal/plugins/entities/service.go` `CheckImagePath`)
 
 #### GET /entities/:entityId/permissions
-Returns entity permission/visibility settings.
+Returns entity permission/visibility settings: `{visibility, is_private,
+permissions, tag_grants}`. Owner or Co-DM only (403 below). A `role` grant
+covers that role and above: `subject_id` `"1"` reaches Players, Scribes and
+the owner, `"2"` Scribes (Co-DMs included) and the owner, never Players.
 
 #### PUT /entities/:entityId/permissions
 Updates entity permissions. Owner only.
@@ -435,7 +438,13 @@ module pushes only when the body differs from the last one sent for that
 journal, reads the page back afterwards, and never lets a journal's recorded
 version move backwards.
 
-Re-verify by: 2026-12-01 (Chronicle `entities/service.go` `SetEntityPermissions`)
+A `custom` save replaces every grant on the page and a `default` save clears
+them all. So before sending Foundry's sharing the module reads the page's
+grants and sends back the ones Foundry cannot hold (role grants above Player,
+group grants) unchanged, keeping the page `custom` while any remain; if that
+read fails, nothing is sent.
+
+Re-verify by: 2027-01-15 (Chronicle `entities/service.go` `SetEntityPermissions`, `entities/repository.go` `GetEffectivePermission`)
 
 #### POST /entities/:entityId/reveal
 Flips an entity's visibility (NPC reveal). Body is exactly

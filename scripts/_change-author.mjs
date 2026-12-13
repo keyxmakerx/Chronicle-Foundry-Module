@@ -56,18 +56,21 @@ export function ownsCharacter(entity, memberId) {
 
 /**
  * Whether a page's permissions let the member edit it: custom visibility
- * (Chronicle reads grants in no other mode) with their own edit grant, or
- * one for every player or for everyone.
+ * (Chronicle reads grants in no other mode) with their own edit grant, one
+ * for everyone, or one for a role at or below theirs (a Scribe grant covers
+ * Scribes and Co-DMs, never Players).
  * @param {{visibility?: string, permissions?: Array<{subject_type: string, subject_id?: string|number, permission: string}>}} perms
  *   - the `GET /entities/:id/permissions` answer.
  * @param {string|null} memberId
+ * @param {number} [rank] - the member's Chronicle role (1 player, 2 scribe, 3 owner).
  * @returns {boolean}
  */
-export function mayEditPage(perms, memberId) {
+export function mayEditPage(perms, memberId, rank = 1) {
   if (!memberId || perms?.visibility !== 'custom' || !Array.isArray(perms.permissions)) return false;
+  const own = Math.max(1, Number(rank) || 1);
   return perms.permissions.some((g) => g?.permission === 'edit' && (
     g.subject_type === 'public'
-    || (g.subject_type === 'role' && String(g.subject_id) === '1')
+    || (g.subject_type === 'role' && /^[1-3]$/.test(String(g.subject_id)) && Number(g.subject_id) <= own)
     || (g.subject_type === 'user' && String(g.subject_id) === String(memberId))
   ));
 }

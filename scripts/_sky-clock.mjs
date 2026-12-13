@@ -50,6 +50,20 @@ export function nearestCorner(at, free, size) {
   return best;
 }
 
+/**
+ * A spot the person dropped the globe at, kept inside the free screen. Null
+ * when there is none saved, and the globe sits in its corner.
+ * @param {{x?: number, y?: number}|null|undefined} spot
+ */
+export function freeSpot(spot, free, size) {
+  if (!spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.y)) return null;
+  const l = free.left + INSET; const t = free.top + INSET;
+  return {
+    x: Math.round(Math.min(Math.max(spot.x, l), Math.max(l, free.right - size - INSET))),
+    y: Math.round(Math.min(Math.max(spot.y, t), Math.max(t, free.bottom - size - INSET))),
+  };
+}
+
 /** Arrow keys move the globe to the corner that way. */
 export function cornerByKey(corner, key) {
   let v = cornerOf(corner)[0];

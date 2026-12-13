@@ -736,3 +736,22 @@ test('categories that share a name share one folder; an older world\'s twin fold
   await openWorld(world);
   assert.equal(world.game.folders.size, count, 'a reopen makes no folder');
 }));
+
+test('sharing a journal in Foundry keeps the Scribes\' access Chronicle gave the page', () => scenario('fvtt-share-keeps-scribes', async ({ seed, world }) => {
+  const e = await chroniclePage(seed, 'Scribe Ledger');
+  await seed.chronicle.put(`/entities/${e.id}/permissions`, {
+    visibility: 'custom', is_private: true,
+    permissions: [{ subject_type: 'role', subject_id: '2', permission: 'edit' }],
+  });
+  await openWorld(world);
+  await JournalSync_resync(world);
+  const j = byEntity(world, e.id);
+  assert.ok(j, 'journal exists');
+  assert.equal(j.ownership?.default, 0, 'a Scribe grant never opens the page to players');
+  await j.update({ ownership: { default: 2 } });
+  await settle();
+  const perms = await seed.chronicle.get(`/entities/${e.id}/permissions`);
+  assert.equal(perms.visibility, 'custom');
+  const grants = perms.permissions.map((g) => `${g.subject_type}:${g.subject_id}:${g.permission}`).sort();
+  assert.deepEqual(grants, ['role:1:view', 'role:2:edit'], 'players get view and Scribes keep edit');
+}));

@@ -13,6 +13,9 @@
 import { escapeHtml } from './_escape-html.mjs';
 import { fanSpot } from './_widget-rail.mjs';
 
+/** How long after the fan starts out its buttons ignore a press. */
+const RAIL_SETTLE_MS = 200;
+
 const t = (key) => game.i18n.localize(`CHRONICLE.Rail.${key}`);
 
 /**
@@ -25,14 +28,17 @@ const t = (key) => game.i18n.localize(`CHRONICLE.Rail.${key}`);
  * @param {string} [o.shrink] class for shrink; left out when the widget has none
  * @param {string} o.away class for ×
  * @param {string} [o.shrinkLabel] what shrink does on this widget
+ * @param {string} [o.look] class for the "change look" button; left out when the widget has one look
+ * @param {string} [o.lookLabel] what that button says
  */
-export function railHtml({ label, locked, lock, shrink, away, shrinkLabel }) {
+export function railHtml({ label, locked, lock, shrink, away, shrinkLabel, look, lookLabel }) {
   const btn = (cls, icon, text, extra = '') => `<button type="button" class="cs-rail-btn ${cls}"${extra}`
     + ` title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}"><i class="fa-solid ${icon}" aria-hidden="true"></i></button>`;
   const name = game.i18n.format('CHRONICLE.Rail.Label', { name: label });
   return `<div class="cs-rail" role="toolbar" aria-label="${escapeHtml(name)}">`
     + btn(lock, locked ? 'fa-lock' : 'fa-lock-open', t(locked ? 'Unlock' : 'Lock'), ` aria-pressed="${locked ? 'true' : 'false'}"`)
     + (shrink ? btn(shrink, 'fa-minus', shrinkLabel || t('Shrink')) : '')
+    + (look ? btn(look, 'fa-shapes', lookLabel || t('Look'), ' aria-haspopup="menu"') : '')
     + btn(away, 'fa-xmark', t('PutAway'))
     + '</div>';
 }
@@ -65,7 +71,47 @@ export function armRail(host) {
   if (!host || host.dataset.railArmed) { fitRail(host); return; }
   host.dataset.railArmed = '1';
   host.classList.add('cs-rail-host');
-  host.addEventListener('pointerenter', () => fitRail(host));
+  let openedAt = 0;
+  let dropClick = false;
+  host.addEventListener('pointerenter', () => { openedAt = performance.now(); fitRail(host); });
+  // The buttons fly out from over the widget, so a quick grab of the widget
+  // can land on one in flight (the x would put the widget away). A press on a
+  // button that has only just set out goes to the widget under it instead (so
+  // the grab still drags), and the button's click is dropped. Done here rather
+  // than with pointer-events in CSS, which would let the pointer slip off the
+  // widget on its way to a button and fold the fan.
+  let passing = false;
+  let passedTo = null;
+  host.addEventListener('pointerdown', (ev) => {
+    if (passing) return;
+    const btn = ev.target.closest('.cs-rail-btn');
+    dropClick = !!btn && performance.now() - openedAt < RAIL_SETTLE_MS;
+    passedTo = null;
+    if (!dropClick) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    // All the buttons set out from the same spot, so look past the whole fan.
+    const rail = btn.closest('.cs-rail');
+    const was = [...rail.querySelectorAll('.cs-rail-btn')].map((b) => [b, b.style.pointerEvents]);
+    for (const [b] of was) b.style.pointerEvents = 'none';
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    for (const [b, v] of was) b.style.pointerEvents = v;
+    if (!under || !host.contains(under) || under.closest('.cs-rail')) return;
+    passedTo = under;
+    passing = true;
+    try { under.dispatchEvent(new PointerEvent('pointerdown', ev)); } finally { passing = false; }
+  }, true);
+  // The click goes the same way, so the widget sees a whole press: a plain
+  // click still opens it, and the end of a drag still swallows its click.
+  host.addEventListener('click', (ev) => {
+    if (passing || !dropClick) return;
+    dropClick = false;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const to = passedTo;
+    passedTo = null;
+    if (!to?.isConnected) return;
+    passing = true;
+    try { to.dispatchEvent(new MouseEvent('click', ev)); } finally { passing = false; }
+  }, true);
   // Keyboard focus aims it, unless the pointer already has it open (it must not move under the pointer).
   host.addEventListener('focusin', () => { if (!host.matches(':hover')) fitRail(host); });
   // A drag ends with the pointer still on the widget, so aim again from where it landed.
@@ -74,6 +120,7 @@ export function armRail(host) {
   host.addEventListener('pointerdown', (ev) => {
     if (ev.pointerType === 'mouse' || ev.target.closest('.cs-rail')) return;
     fitRail(host);
+    if (!host.classList.contains('cs-rail-on')) openedAt = performance.now();
     host.classList.add('cs-rail-on');
     const off = (e) => {
       if (host.contains(e.target)) return;
