@@ -368,6 +368,8 @@ function openLookMenu(anchor) {
     const pick = ev.target.closest('[data-look]')?.dataset.look;
     if (!pick) return;
     closeLookMenu();
+    // The open month or day panel belongs to the old look's shape.
+    closeMonth();
     if (savedPlace().mini) await setSetting('calendarBarPlace', { ...savedPlace(), mini: false }).catch(() => {});
     if (pick === 'hourglass') hourglassFailed = false;
     await setSetting('calendarLook', pick).catch((err) => console.debug('Chronicle: saving the calendar look failed', err?.message));
@@ -418,8 +420,13 @@ function onDragEnd() {
   wid?.removeEventListener('pointermove', onDragMove);
   if (drag?.moved) {
     savePlace({ x: wid.offsetLeft, y: wid.offsetTop });
-    // The click that ends a drag must not also open or restore anything.
-    wid.addEventListener('click', (e) => e.stopPropagation(), { once: true, capture: true });
+    // The click that ends a drag must not also open or restore anything. Not
+    // every drag ends in a click, so the swallow lapses on its own and can
+    // never eat a later, real click.
+    const swallow = (e) => e.stopPropagation();
+    const w = wid;
+    w.addEventListener('click', swallow, { once: true, capture: true });
+    setTimeout(() => w.removeEventListener('click', swallow, { capture: true }), 0);
   }
   drag = null;
 }

@@ -77,7 +77,8 @@ export function placePatch(key, { fx, fy }, viewport) {
   if (fx === null || fy === null || !viewport?.width) return null;
   const x = Math.round(fx * viewport.width);
   const y = Math.round(fy * viewport.height);
-  if (key === 'calendar') return { x, y, corner: cornerFor(fx, fy), mini: false };
+  // The Sky Clock's free spot (gx/gy) would win over the corner, so it is cleared.
+  if (key === 'calendar') return { x, y, corner: cornerFor(fx, fy), gx: null, gy: null, mini: false };
   if (key === 'ribbon') return { x, y, mini: false };
   if (key === 'jot') return { part: 'tab', pos: { left: x, top: y } };
   return null;

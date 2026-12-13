@@ -170,11 +170,7 @@ body.cs-wd-dragging iframe { pointer-events: none; }
 .cs-rail-host:focus-within > .cs-rail .cs-rail-btn,
 .cs-rail-host.cs-rail-on > .cs-rail .cs-rail-btn {
   visibility: visible; opacity: 1; transform: translate(var(--cs-fan-x, 0), var(--cs-fan-y, 0)) scale(1);
-  transition: opacity 140ms ease calc(var(--cs-fan-n, 0) * 35ms), transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--cs-fan-n, 0) * 35ms), visibility 0s;
-  animation: cs-rail-arm 0s linear 200ms both; }
-/* The buttons fan out from over the widget, so a quick press on the widget
-   (to drag it) would land on one in flight: they take presses only once out. */
-@keyframes cs-rail-arm { from { pointer-events: none; } to { pointer-events: auto; } }
+  transition: opacity 140ms ease calc(var(--cs-fan-n, 0) * 35ms), transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--cs-fan-n, 0) * 35ms), visibility 0s; }
 :is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock) .cs-rail-btn {
   width: 26px; height: 26px; min-width: 0; margin: 0; padding: 0; display: grid; place-items: center;
   border: 1px solid var(--cs-line); border-radius: 50%; background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised);

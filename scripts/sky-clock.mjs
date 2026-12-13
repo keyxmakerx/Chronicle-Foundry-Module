@@ -534,7 +534,13 @@ export class SkyClock {
       this.o.savePlace({ corner: this.corner, gx: this.dropped.x, gy: this.dropped.y });
     }
     // The click that ends a drag or a shake must not also open anything.
-    if (d.shook) this.el.addEventListener('click', (e) => e.stopPropagation(), { once: true, capture: true });
+    if (d.shook) {
+      // Not every drag ends in a click, so the swallow lapses on its own.
+      const swallow = (e) => e.stopPropagation();
+      const el = this.el;
+      el.addEventListener('click', swallow, { once: true, capture: true });
+      setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 0);
+    }
   }
 
   onClick(ev) {
