@@ -47,6 +47,7 @@ import { abilityTextMissing, onlyNamedAbilities } from './_list-ability.mjs';
 import { sendsChangeHere, undoesLinkChangeHere, memberOf, ownsCharacter } from './_change-author.mjs';
 import { ASK, askModel, sameName } from './_player-asks.mjs';
 import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices } from './_player-picks-held.mjs';
+import { tellPlayersHeld } from './picks-held-relay.mjs';
 import { reviewKeysOf, entityWithOnly, ReviewNotices } from './_sheet-review.mjs';
 import { getPlayerAsks, playerName } from './player-asks.mjs';
 import { planLayerEffects, layeredFieldKeys, storedLayers, LAYER_FLAG } from './_layer-effects.mjs';
@@ -2579,7 +2580,7 @@ export class ActorSync {
         await this._noteGrantedSending(actor, fields);
         const answer = await this._putFieldsMerged(entityId, fields, acting, actor);
         const held = heldKeysOf(answer);
-        this._tellHeld(actor, held.filter((h) => !h.forReview));
+        this._tellHeld(actor, held.filter((h) => !h.forReview), players);
         await this._sendForReview(actor, entityId, reviewKeysOf(held), fields, players);
         if (this._aimsAt(actor, entityId)) {
           await this._noteListsSent(actor, fields, held);
@@ -2747,20 +2748,22 @@ export class ActorSync {
   }
 
   /**
-   * Tell the GM which of a player's picks Chronicle did not take, and why.
-   * The change stays in Foundry (sync never undoes a player's item), so
-   * nothing is written back and nothing can loop. Told once per distinct
-   * answer per actor.
+   * Tell the GM, and the players who made the change, which of a player's
+   * picks Chronicle did not take, and why. The change stays in Foundry (sync
+   * never undoes a player's item), so nothing is written back and nothing
+   * can loop. Told once per distinct answer per actor.
    * @param {Actor} actor
    * @param {Array<{key: string, reason: string}>} held
+   * @param {Set<string>|undefined} [players] - Foundry user ids behind the burst.
    * @private
    */
-  _tellHeld(actor, held) {
+  _tellHeld(actor, held, players) {
     if (!this._heldNotices.shouldTell(actor.id, held)) return;
     ui.notifications?.warn(game.i18n.format('CHRONICLE.ActorSync.PlayerPicksHeld', {
       actor: noticeText(actor.name),
       reasons: noticeText(describeHeld(held)),
     }));
+    tellPlayersHeld(actor, held, players);
   }
 
   /**

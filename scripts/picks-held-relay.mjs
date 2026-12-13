@@ -1,0 +1,47 @@
+/**
+ * Chronicle Sync - telling a player Chronicle held their change (every client)
+ *
+ * A player's sheet change goes to Chronicle from the GM's client, so only the
+ * GM's client learns when Chronicle refuses part of it (an ancestry trait set
+ * over its points, an off-list pick). The player's sheet still shows the
+ * change, so the GM's client tells them over the module socket and their
+ * client shows an error that stays until dismissed. The rules for who sends
+ * and who listens are in `_player-picks-held.mjs`.
+ */
+
+import { SOCKET_CHANNEL } from './stash-sync.mjs';
+import { noticeText } from './_escape-html.mjs';
+import { acceptsHeldMessage, heldPlayerMessage } from './_player-picks-held.mjs';
+
+/** Listen for held-change messages. Called once at ready on every client. */
+export function registerPicksHeldSocket() {
+  game.socket.on(SOCKET_CHANNEL, (data, senderId) => {
+    if (!acceptsHeldMessage(data, game.users.get(senderId)?.isGM === true, game.user?.id)) return;
+    const notice = game.i18n.format('CHRONICLE.ActorSync.YourPicksHeld', {
+      actor: noticeText(data.actor),
+      reasons: noticeText(data.reasons),
+    });
+    ui.notifications?.error(notice, { permanent: true });
+  });
+}
+
+/**
+ * GM side: tell the players behind a burst what Chronicle held.
+ * @param {Actor} actor
+ * @param {Array<{key: string, reason: string}>} held
+ * @param {Iterable<string>|undefined} players - Foundry user ids.
+ */
+export function tellPlayersHeld(actor, held, players) {
+  const msg = heldPlayerMessage({
+    actorName: actor?.name,
+    held,
+    players,
+    isGM: (id) => game.users.get(id)?.isGM === true,
+  });
+  if (!msg) return;
+  try {
+    game.socket.emit(SOCKET_CHANNEL, msg, { recipients: msg.toUserIds });
+  } catch (err) {
+    console.warn('Chronicle: could not tell the player their change was not saved', err);
+  }
+}

@@ -2,7 +2,7 @@
 /** What a player's push names and what Chronicle holds back (scripts/_player-picks-held.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices } from '../scripts/_player-picks-held.mjs';
+import { actingMemberOf, heldKeysOf, describeHeld, HeldNotices, heldPlayerMessage, acceptsHeldMessage, PICKS_HELD_MESSAGE } from '../scripts/_player-picks-held.mjs';
 
 const mappings = { m1: 'fp1', m2: 'fp2' };
 const memberFor = (id) => Object.entries(mappings).find(([, f]) => f === id)?.[0] ?? null;
@@ -56,4 +56,42 @@ test('the keys recorded as held for an actor are remembered until a clean push c
   assert.deepEqual([...n.heldKeys('act1')], ['class'], 'a told-again answer replaces the earlier keys');
   n.shouldTell('act1', []);
   assert.deepEqual([...n.heldKeys('act1')], []);
+});
+
+const overBudget = [{ key: 'ancestry_choices_json', reason: 'those choices cost 4 points; Devil has 3' }];
+const gms = new Set(['gm1']);
+const isGM = (id) => gms.has(id);
+
+test('the players behind a held change get a message naming the actor and the reason', () => {
+  const msg = heldPlayerMessage({ actorName: 'Peistos', held: overBudget, players: new Set(['fp1', 'gm1']), isGM });
+  assert.deepEqual(msg, {
+    type: PICKS_HELD_MESSAGE,
+    actor: 'Peistos',
+    reasons: 'those choices cost 4 points; Devil has 3',
+    toUserIds: ['fp1'],
+  });
+});
+
+test('nothing held, a GM-only burst, or no players, sends no message', () => {
+  assert.equal(heldPlayerMessage({ actorName: 'P', held: [], players: new Set(['fp1']), isGM }), null);
+  assert.equal(heldPlayerMessage({ actorName: 'P', held: overBudget, players: new Set(['gm1']), isGM }), null);
+  assert.equal(heldPlayerMessage({ actorName: 'P', held: overBudget, players: undefined, isGM }), null);
+});
+
+test('a player shows the message only from a GM, only when it is addressed to them', () => {
+  const msg = heldPlayerMessage({ actorName: 'Peistos', held: overBudget, players: ['fp1'], isGM });
+  assert.equal(acceptsHeldMessage(msg, true, 'fp1'), true);
+  assert.equal(acceptsHeldMessage(msg, false, 'fp1'), false, 'a player cannot fake one');
+  assert.equal(acceptsHeldMessage(msg, true, 'fp2'), false, 'another player does not see it');
+  assert.equal(acceptsHeldMessage({ ...msg, type: 'other' }, true, 'fp1'), false);
+  assert.equal(acceptsHeldMessage({ ...msg, reasons: '' }, true, 'fp1'), false);
+  assert.equal(acceptsHeldMessage({ ...msg, reasons: 'x'.repeat(601) }, true, 'fp1'), false);
+  assert.equal(acceptsHeldMessage({ ...msg, toUserIds: 'fp1' }, true, 'fp1'), false);
+});
+
+test('a long reason is cut to what a player will accept', () => {
+  const long = [{ key: 'k', reason: 'y'.repeat(900) }];
+  const msg = heldPlayerMessage({ actorName: 'P', held: long, players: ['fp1'], isGM });
+  assert.equal(msg.reasons.length, 600);
+  assert.equal(acceptsHeldMessage(msg, true, 'fp1'), true);
 });

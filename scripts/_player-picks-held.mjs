@@ -6,8 +6,13 @@
  * member. It stores the keys that pass and answers the rest as
  * `held: [{key, reason}]`. A held key is not an error and is never undone in
  * Foundry: the player's item stays, and the GM is told once why Chronicle
- * did not take it.
+ * did not take it. The players behind the change are told too, over the
+ * module socket (picks-held-relay.mjs), since their sheet still shows it.
  */
+
+/** Socket message type: the GM's client tells a player Chronicle held their change. */
+export const PICKS_HELD_MESSAGE = 'picks-held';
+const MAX_NOTICE_TEXT = 600;
 
 /**
  * The Chronicle member a burst of player changes is made for. Only
@@ -52,6 +57,45 @@ export function heldKeysOf(answer) {
  */
 export function describeHeld(held) {
   return held.map((h) => h.reason || `"${h.key}" can't be changed here`).join('; ');
+}
+
+/**
+ * The message the GM's client sends the players behind a held change, or
+ * null when there is no one to tell. GMs are left out: they get their own
+ * notice.
+ * @param {object} p
+ * @param {string} p.actorName
+ * @param {Array<{key: string, reason: string}>} p.held
+ * @param {Iterable<string>|null|undefined} p.players - Foundry user ids.
+ * @param {(userId: string) => boolean} p.isGM
+ * @returns {{type: string, actor: string, reasons: string, toUserIds: string[]}|null}
+ */
+export function heldPlayerMessage({ actorName, held, players, isGM }) {
+  const toUserIds = [...(players ?? [])].filter((id) => typeof id === 'string' && id && !isGM(id));
+  if (!held?.length || !toUserIds.length) return null;
+  return {
+    type: PICKS_HELD_MESSAGE,
+    actor: String(actorName ?? '').slice(0, 200),
+    reasons: describeHeld(held).slice(0, MAX_NOTICE_TEXT),
+    toUserIds,
+  };
+}
+
+/**
+ * Whether a client should show a held-change message it heard. Every client
+ * hears the module socket and a player can emit on it, so only a GM's
+ * message addressed to this user counts.
+ * @param {any} data
+ * @param {boolean} senderIsGM
+ * @param {string} myUserId
+ * @returns {boolean}
+ */
+export function acceptsHeldMessage(data, senderIsGM, myUserId) {
+  return data?.type === PICKS_HELD_MESSAGE
+    && senderIsGM === true
+    && Array.isArray(data.toUserIds) && data.toUserIds.includes(myUserId)
+    && typeof data.actor === 'string'
+    && typeof data.reasons === 'string' && data.reasons.length > 0 && data.reasons.length <= MAX_NOTICE_TEXT;
 }
 
 /**

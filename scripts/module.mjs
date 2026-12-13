@@ -25,6 +25,7 @@ import { StashSync } from './stash-sync.mjs';
 import { registerStashSocket } from './stash-client.mjs';
 import { CraftingSync, registerCraftingSocket } from './crafting-relay.mjs';
 import { LevelUpHoldSync, registerHoldGuard, registerLevelUpHoldSocket } from './level-up-hold.mjs';
+import { registerPicksHeldSocket } from './picks-held-relay.mjs';
 import { registerCraftingButton } from './crafting-button.mjs';
 import { registerRuleCards } from './rule-cards.mjs';
 import { registerSpoilsPrompt } from './spoils-prompt.mjs';
@@ -297,6 +298,12 @@ Hooks.once('ready', async () => {
     registerStashButton();
   } catch (err) {
     console.warn('Chronicle Sync | Stashes unavailable', err);
+  }
+  try {
+    // A player hears when Chronicle didn't take their sheet change.
+    registerPicksHeldSocket();
+  } catch (err) {
+    console.warn('Chronicle Sync | Held-change notices unavailable', err);
   }
   try {
     registerRuleCards();
