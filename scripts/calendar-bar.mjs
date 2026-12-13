@@ -386,13 +386,14 @@ function openLookMenu(anchor) {
 
 let drag = null;
 
+// The hourglass moves by its glass as well as by the dots: a press that
+// travels is a drag, one that doesn't is still a click that opens the day.
 function onDragStart(ev) {
-  if (!ev.target.closest('.ccal-grip') || ev.button !== 0) return;
+  if (!ev.target.closest('.ccal-grip, .ccal-hourglass .ccal-glass') || ev.button !== 0) return;
   // Locked means it stays put.
   if (savedPlace().locked) return;
   const box = wid.getBoundingClientRect();
-  drag = { dx: ev.clientX - box.left, dy: ev.clientY - box.top, x0: ev.clientX, y0: ev.clientY, moved: false };
-  wid.setPointerCapture(ev.pointerId);
+  drag = { dx: ev.clientX - box.left, dy: ev.clientY - box.top, x0: ev.clientX, y0: ev.clientY, moved: false, id: ev.pointerId };
   wid.addEventListener('pointermove', onDragMove);
   wid.addEventListener('pointerup', onDragEnd, { once: true });
   wid.addEventListener('pointercancel', onDragEnd, { once: true });
@@ -402,6 +403,9 @@ function onDragMove(ev) {
   if (!drag) return;
   // A few pixels of wobble is still a click, not a drag.
   if (!drag.moved && Math.abs(ev.clientX - drag.x0) + Math.abs(ev.clientY - drag.y0) < 4) return;
+  // Captured only once it is a drag: capturing on press would send a plain
+  // click to the widget instead of the glass, and the day would not open.
+  if (!drag.moved) wid.setPointerCapture(drag.id);
   drag.moved = true;
   const at = clampPlace({ x: ev.clientX - drag.dx, y: ev.clientY - drag.dy }, wid.getBoundingClientRect(),
     { width: window.innerWidth, height: window.innerHeight });
