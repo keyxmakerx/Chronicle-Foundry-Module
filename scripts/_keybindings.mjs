@@ -18,6 +18,7 @@ export const SHORTCUTS = [
   { action: 'openCalendar', gm: false, connected: true },
   { action: 'toggleHoverArt', gm: false, connected: false },
   { action: 'toggleTrackerRibbon', gm: false, connected: false },
+  { action: 'toggleEdgeWeather', gm: false, connected: false },
 ];
 
 /**

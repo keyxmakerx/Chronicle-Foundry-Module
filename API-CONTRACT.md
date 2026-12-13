@@ -1370,6 +1370,22 @@ with the GM's view; without the echo the module leaves moons, era, events and
 day weather out of the players' snapshot. **Used by:** `CalendarSync.publishPlayerSnapshot`.
 Re-verify by: 2026-11-04 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `readViewer`; lands with Chronicle #1084)
 
+**Weather at one place.** `GET /calendar/weather/place/:entityId` answers today's
+weather where a page is: the region whose climate covers it, or the world's.
+`{"date":"Ches 7","party_here":true,"reading":{…day reading…},"region_id":"…"}`;
+`reading` is absent when there is none, `region_id` for the GM's view only.
+With `?audience=players` it answers as a player sees it, echoing
+`"audience":"players"`: a reading only when the party's weather today is
+that place's (the world counting as one place), and never the zone or lock.
+A day of one of the owner's own kinds of weather carries that kind's extras
+as `reading.extras` (`{"lightning":true,"dark":true}`, each left out when
+off) for every viewer: the module flashes forked lightning for `lightning`
+and deepens the frame for `dark`. A Chronicle from before them sends none.
+404 when the page is not in the campaign, and from a Chronicle without the
+route. **Used by:** `scene-weather.mjs`, which sends players only the
+players' answer, and nothing without the echo.
+Re-verify by: 2027-01-05 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `GetPlaceWeather`, `internal/plugins/calendar/place_weather.go` `PlaceWeatherNow`)
+
 #### POST /calendar/events
 Creates a calendar event. **Used by:** the built-in calendar's Add event (GM), sending `name`, `year`, `month`, `day`, `all_day`, `start_hour`/`start_minute` when timed, and `visibility` (`everyone` or `gm-only`).
 

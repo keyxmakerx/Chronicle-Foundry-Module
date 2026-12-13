@@ -268,6 +268,71 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
   });
 
+  // Each linked scene's weather as players may see it, written by the GM's
+  // client from Chronicle's players-audience place reads. World scope: every
+  // client receives it, so it carries only playersReading's fields.
+  game.settings.register(MODULE_ID, 'sceneWeather', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
+  // The weather round the edge of the view, each person's own: on or off
+  // (the weather icon flips this), how rich it is, how far in it reaches and
+  // whether the icon flashes when the weather changes. Auto quality follows
+  // Foundry's own performance setting.
+  game.settings.register(MODULE_ID, 'edgeWeatherOn', {
+    name: 'CHRONICLE.Settings.EdgeWeatherOn.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeatherOn.Hint',
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
+  game.settings.register(MODULE_ID, 'edgeWeather', {
+    name: 'CHRONICLE.Settings.EdgeWeather.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeather.Hint',
+    scope: 'client',
+    config: true,
+    type: String,
+    choices: {
+      auto: 'CHRONICLE.Settings.EdgeWeather.Auto',
+      high: 'CHRONICLE.Settings.EdgeWeather.High',
+      medium: 'CHRONICLE.Settings.EdgeWeather.Medium',
+      low: 'CHRONICLE.Settings.EdgeWeather.Low',
+    },
+    default: 'auto',
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
+  game.settings.register(MODULE_ID, 'edgeWeatherReach', {
+    name: 'CHRONICLE.Settings.EdgeWeatherReach.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeatherReach.Hint',
+    scope: 'client',
+    config: true,
+    type: String,
+    choices: {
+      thin: 'CHRONICLE.Settings.EdgeWeatherReach.Thin',
+      medium: 'CHRONICLE.Settings.EdgeWeatherReach.Medium',
+      wide: 'CHRONICLE.Settings.EdgeWeatherReach.Wide',
+    },
+    default: 'medium',
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
+  game.settings.register(MODULE_ID, 'edgeWeatherFlash', {
+    name: 'CHRONICLE.Settings.EdgeWeatherFlash.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeatherFlash.Hint',
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
   // The calendar strip is an extra each person turns on; nothing shows by default.
   game.settings.register(MODULE_ID, 'calendarStrip', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarStrip.Name'),

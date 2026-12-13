@@ -287,10 +287,28 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Configure Settings -> Motion -> Calm or Off -> the glass jumps to the new hour with no pour and no turn, and the sky holds still
 - [ ] A browser with WebGL turned off (or hardware acceleration off) -> the Sky Clock shows instead, with a note in the console; nothing is left empty
 - [ ] Watch the browser's task manager with the glass idle for a minute -> it uses little GPU; with the tab hidden it draws nothing
-
 - [ ] Click the hourglass -> a panel opens beside it: the date, the time with weather, season and temperature, the moons, today's moments with their colours, what's coming up, and Month and Open in Chronicle at the foot. GM: −1 h, +1 h and +1 day change Chronicle's time and the panel follows. Escape, the panel's x or a click elsewhere closes it
 - [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it, and Configure Settings -> Calendar look shows the same choice. Arrow keys move through the menu, Escape closes it
 - [ ] A fresh client that never picked a look gets the hourglass
+
+### Edge weather
+Needs a Chronicle with weather by place, a place page with its own climate, and that page synced as a journal.
+- [ ] GM: Scenes sidebar -> right-click a scene -> **Chronicle weather** -> pick the place -> Link -> a toast says the scene now shows the weather at that place. View the scene: on a rainy day in Chronicle, rain slants round the edges of the screen and the middle stays clear; scroll and zoom -> the middle stays clear wherever you look. Broken: rain over the middle, or over the left sidebar or chat
+- [ ] Click, drag a token and measure through the rain at the edge -> everything works as without it; vision and lighting look the same
+- [ ] In Chronicle, move the calendar to a snowy day -> within a couple of seconds the rain stops falling (the last drops land, no new ones start), then snow begins at the top edge. Set a clear day -> the snow thins and the edges clear completely. Broken: the whole frame fading or blinking out at once
+- [ ] Player: with the party marked at that place in Chronicle's calendar, the player sees the same weather. Mark the party somewhere else -> the player's edges clear while the GM still sees the place's weather
+- [ ] Player: Configure Settings -> **Weather quality** -> High, Medium, Low -> each is visibly thinner than the one before. Auto with Foundry's Performance Mode on Low looks like Low. **Weather at the edges** unticked -> the weather ends its own way and nothing shows
+- [ ] A sandstorm day (wind from the west) -> warm haze round the frame, ragged dust clouds rolling across, short wavy streams of grit running left to right; nothing on a slant. Turn it off -> the dust blows on to the right and clears, no sudden cut
+- [ ] Weather window: top right, just left of the sidebar, a small round window with the day's weather moving in it. Click it -> the edges' weather ends and the window gets a coloured ring; click again -> it comes back. The small arrow beside it -> the settings drawer (on/off, quality, reach Thin/Medium/Wide, flash); click outside or Escape closes it. Collapse the sidebar -> the window moves to stay beside it. A scene with no Chronicle weather -> no window
+- [ ] Change the weather in Chronicle -> the window rings once in the weather's colour, a pill names it (and its wind) for a few seconds, and the new weather sweeps through the window. Settings -> Motion -> Calm -> a change leaves a still dot on the window instead; hover it -> the dot goes. Flash unticked -> nothing on a change
+- [ ] Configure Controls -> Chronicle Sync -> **Turn the weather at the edges on or off** -> give it a key -> pressing it on the map flips the weather; typing that key in chat does nothing
+- [ ] Configure Settings -> Motion -> Calm -> the weather looks like Low; Off -> only the tinted edge shows, nothing moves
+- [ ] A thunderstorm on High -> now and then a forked bolt strikes down one side of the view with a double flash, at most every few seconds, never behind the sidebar or the scene controls; on Low or Calm there is no flash or bolt
+- [ ] In Chronicle: Calendar settings -> Your own weather -> a weather -> More -> On Foundry maps -> tick **Lightning** and **Darker light** -> save. On a day of that weather the Foundry edges get bolts and a darker frame; untick them -> neither
+- [ ] A Dungeon Alchemist building: view a covered floor (one with a floor above) -> no weather; view the top floor -> weather. Control a token standing inside a GM-drawn Suppress Weather region -> the weather fades out, and back when it walks out
+- [ ] Cost: in Chrome press F12 -> the three dots -> More tools -> Rendering -> tick Frame Rendering Stats (Foundry's own frame counter does as well). Compare the scene with Foundry's own rain (Scene config -> Weather: Rain, edge weather Off) against edge weather on Low with Foundry's weather off. Low must not cost more frames than Foundry's rain; report both numbers on the edge weather issue
+- [ ] Hide the browser tab for a minute -> the weather uses no GPU while hidden
+
 ### Dashboard
 - [ ] Calendar tab shows Chronicle's calendar name, date (day, month, year) and time
 - [ ] Advance the date in Chronicle -> the tab shows the new date after the next refresh
