@@ -604,7 +604,7 @@ export function installFoundry({ settings = {}, systemId = 'dnd5e' } = {}) {
         api: {
           ApplicationV2: class { render() { return this; } close() {} },
           HandlebarsApplicationMixin: (b) => b,
-          DialogV2: { confirm: async () => world.answerConfirm ?? false, prompt: async () => null, wait: async () => null },
+          DialogV2: { confirm: async () => world.answerConfirm ?? false, prompt: async () => null, wait: async () => world.answerChoice ?? null },
         },
         ux: { TextEditor: { implementation: { enrichHTML: async (s) => s }, cleanHTML: (s) => s } },
       },

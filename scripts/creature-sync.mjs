@@ -1,12 +1,14 @@
 /**
  * Chronicle Sync - Creature sync (Chronicle creature pages to Foundry NPC actors)
  *
- * A creature page becomes an NPC actor in the "Chronicle: Creatures" folder
- * when it is used, and then follows every change to its stat block. Used
- * means a fight places it (`ensureActor`) or the DM pressed "Add to
- * Foundry" on the page (`creature_add` in the change feed, _creature-add.mjs);
- * a page nobody uses makes no actor, so a monster book does not fill the
- * world and an actor the GM deletes stays deleted until it is used again. Chronicle owns the stat block;
+ * Every creature page becomes an NPC actor in the "Chronicle: Creatures"
+ * folder, as characters do: on connect and as soon as a page is written, and
+ * then follows every change to its stat block. A big first batch is asked
+ * about first, and a GM can choose to have actors only for pages a fight
+ * places (`ensureActor`) or the DM sends with "Add to Foundry" (`creature_add`
+ * in the change feed, _creature-add.mjs); _creature-bring-in.mjs decides.
+ * Deleting an actor asks whether to stop bringing that page in; a stopped page
+ * stays out until it is used again. Chronicle owns the stat block;
  * Foundry owns only the fields the system's preset lists in
  * `foundry_pull_fields` (current Stamina and conditions for Draw Steel), and
  * sends those back only for a page whose director turned it on (the page's
@@ -23,7 +25,10 @@
  */
 
 import { flagRemoval } from './_flag-removal.mjs';
-import { getSetting, setSetting, getUserMappings } from './settings.mjs';
+import { getSetting, setSetting, getUserMappings, getSyncExclusions } from './settings.mjs';
+import { asksFirst, bringsAll, pagesToBringIn, withExclusion, BRING_ALL, BRING_USED } from './_creature-bring-in.mjs';
+import { choiceDialog } from './_dialogs.mjs';
+import { escapeHtml } from './_escape-html.mjs';
 import { ADD_TYPE, addRequests, isNewAdd, recordAdd } from './_creature-add.mjs';
 import { FLAG_SCOPE, syncOptions, APPLY_OPTION } from './constants.mjs';
 import { LINK_FLAG } from './npc-presence.mjs';
@@ -58,6 +63,8 @@ const ABILITIES_FLAG = 'creatureAbilities';
 /** The Chronicle owner this client last applied to the actor, to tell a hand-over. */
 const OWNER_FLAG = 'creatureOwnerUserId';
 const STATE_KEY = 'foundry';
+/** Actor flag: brought in on its own while the world was open, not yet opened by a GM. */
+export const NEW_FLAG = 'creatureNew';
 const PULL_DELAY_MS = 750;
 /** Combatants arrive one hook per token; group once the batch has landed. */
 const TURN_DELAY_MS = 300;
@@ -99,6 +106,9 @@ export class CreatureSync {
     this._onUpdateActor = this._handleUpdateActor.bind(this);
     this._onEffect = this._handleEffect.bind(this);
     this._onCreateActor = this._handleCreateActor.bind(this);
+    this._onDeleteActor = this._handleDeleteActor.bind(this);
+    this._onDirectory = this._markNewInDirectory.bind(this);
+    this._onSheet = this._handleSheetOpened.bind(this);
     this._onCombatant = this._handleCombatant.bind(this);
     this._turnTimers = new Map();
     /** Combatants this client already put on their hero's turn, so one the GM takes out stays out. */
@@ -166,6 +176,10 @@ export class CreatureSync {
       this._hooked = true;
       Hooks.on('updateActor', this._onUpdateActor);
       Hooks.on('createActor', this._onCreateActor);
+      Hooks.on('deleteActor', this._onDeleteActor);
+      Hooks.on('renderActorDirectory', this._onDirectory);
+      Hooks.on('renderActorSheet', this._onSheet);
+      Hooks.on('renderActorSheetV2', this._onSheet);
       Hooks.on('createActiveEffect', this._onEffect);
       Hooks.on('deleteActiveEffect', this._onEffect);
       Hooks.on('createCombatant', this._onCombatant);
@@ -190,6 +204,10 @@ export class CreatureSync {
     if (this._hooked) {
       Hooks.off('updateActor', this._onUpdateActor);
       Hooks.off('createActor', this._onCreateActor);
+      Hooks.off('deleteActor', this._onDeleteActor);
+      Hooks.off('renderActorDirectory', this._onDirectory);
+      Hooks.off('renderActorSheet', this._onSheet);
+      Hooks.off('renderActorSheetV2', this._onSheet);
       Hooks.off('createActiveEffect', this._onEffect);
       Hooks.off('deleteActiveEffect', this._onEffect);
       Hooks.off('createCombatant', this._onCombatant);
@@ -250,6 +268,7 @@ export class CreatureSync {
     await this._refreshMatch(entityId);
     if (playsFoundry(this._matches.get(entityId))) return null;
     if (!this._findActor(entityId)) {
+      await this._stopBringing(entityId, false);
       let entity = null;
       try {
         entity = await this._api.get(`/entities/${entityId}`);
@@ -263,10 +282,10 @@ export class CreatureSync {
   }
 
   /**
-   * On connect, brings each creature actor up to date and makes the actors
+   * On connect, brings each creature actor up to date, makes the actors
    * asked for with "Add to Foundry" while the world was closed (feed delta
-   * only: a full rescan cannot see them). A page with no actor otherwise
-   * stays without one until it is used.
+   * only: a full rescan cannot see them), then brings in every page that
+   * has no actor yet, unless the GM chose "only when used".
    * @param {{feed?: {mode: 'delta'|'full', changes?: object[]}}} [opts]
    */
   async onInitialSync(opts) {
@@ -295,7 +314,70 @@ export class CreatureSync {
         if (!(await this._addRequested(entityId, seq))) errors++;
       }
     }
+    errors += await this._bringInAll(walked.entities);
     if (errors) throw new Error(`creature catch-up: ${errors} creature(s) failed`);
+  }
+
+  /**
+   * Make an actor for every listed page that should have one. A batch over
+   * the limit asks the GM once; whatever comes in is announced, so a world
+   * never fills without a word.
+   * @param {object[]} entities - the creature pages Chronicle listed.
+   * @returns {Promise<number>} how many failed.
+   */
+  async _bringInAll(entities) {
+    if (!bringsAll(getSetting('creatureBringIn'))) return 0;
+    const missing = pagesToBringIn({
+      entities,
+      hasActor: (id) => !!this._findActor(id),
+      excluded: getSyncExclusions().excludedEntities,
+      playsFoundry: (id) => playsFoundry(this._matches.get(id)),
+    });
+    if (!missing.length) return 0;
+    if (asksFirst(missing.length, getSetting('creatureBringInAsked'))) {
+      const n = missing.length;
+      const answer = await choiceDialog({
+        title: game.i18n.format('CHRONICLE.Creatures.ManyTitle', { n }),
+        content: `<p>${escapeHtml(game.i18n.format('CHRONICLE.Creatures.ManyAsk', { n }))}</p>`,
+        buttons: [
+          { action: BRING_ALL, label: game.i18n.localize('CHRONICLE.Creatures.ManyAll'), default: true },
+          { action: BRING_USED, label: game.i18n.localize('CHRONICLE.Creatures.ManyUsed') },
+        ],
+      });
+      // Closing the dialog decides nothing; it asks again next connect.
+      if (!answer) return 0;
+      await setSetting('creatureBringIn', answer.action);
+      await setSetting('creatureBringInAsked', true);
+      if (answer.action !== BRING_ALL || !this._active) return 0;
+    }
+    let errors = 0;
+    const made = [];
+    for (const e of missing) {
+      if (!(await this._upsert(e))) errors++;
+      else if (this._findActor(e.id)) made.push(e);
+    }
+    this._announce(made);
+    return errors;
+  }
+
+  /** One notice for what came in, named when it is one creature. */
+  _announce(made) {
+    if (!made.length) return;
+    const text = made.length === 1
+      ? game.i18n.format('CHRONICLE.Creatures.BroughtInOne', { name: made[0].name ?? this._findActor(made[0].id)?.name ?? '' })
+      : game.i18n.format('CHRONICLE.Creatures.BroughtIn', { n: made.length });
+    ui.notifications?.info(text);
+  }
+
+  /**
+   * Add a page to the stop list or take it out. Using a stopped page (a
+   * fight, "Add to Foundry") takes it out, so it follows again.
+   * @param {string} entityId
+   * @param {boolean} stop
+   */
+  async _stopBringing(entityId, stop) {
+    const next = withExclusion(getSyncExclusions(), entityId, stop);
+    if (next) await setSetting('syncExclusions', JSON.stringify(next));
   }
 
   /**
@@ -310,6 +392,7 @@ export class CreatureSync {
     if (!isNewAdd(handled, entityId, seq)) return true;
     await this._refreshMatch(entityId);
     if (!playsFoundry(this._matches.get(entityId)) && !this._findActor(entityId)) {
+      await this._stopBringing(entityId, false);
       if (!(await this._upsert({ id: entityId }))) return false;
     }
     const next = recordAdd(handled, entityId, seq);
@@ -343,10 +426,12 @@ export class CreatureSync {
     }
     if (entity.entity_type_id && entity.entity_type_id !== this._typeId) return;
     if (!entity.entity_type_id && entity.type_slug !== this._defs.preset_slug) return;
-    // Only a page already in Foundry follows the edit; a new page waits until it is used.
-    if (!this._findActor(entity.id)) return;
+    // A page with no actor comes in now, unless the GM stopped it or chose
+    // "only when used"; it is marked new until a GM opens it.
+    const bring = !this._findActor(entity.id);
+    if (bring && (!bringsAll(getSetting('creatureBringIn')) || getSyncExclusions().excludedEntities?.includes(entity.id))) return;
     await this._refreshMatch(entity.id);
-    await this._upsert(entity, { create: false });
+    await this._upsert(entity, { create: bring, markNew: bring });
   }
 
   _findActor(entityId) {
@@ -377,21 +462,21 @@ export class CreatureSync {
   /**
    * Create or update the actor for one creature page.
    * @param {object} entity
-   * @param {{create?: boolean}} [opts] - create false only updates an actor
+   * @param {{create?: boolean, markNew?: boolean}} [opts] - create false only updates an actor
    *   that exists; a page without one is left alone.
    * @returns {Promise<boolean>} false when it failed.
    */
-  _upsert(entity, { create = true } = {}) {
+  _upsert(entity, { create = true, markNew = false } = {}) {
     // Overlapping events for one page (created then updated) run in turn, so
     // the second sees the first's actor instead of making another.
     const prev = this._inFlight.get(entity.id) ?? Promise.resolve();
-    const run = prev.then(() => this._upsertNow(entity, create));
+    const run = prev.then(() => this._upsertNow(entity, create, markNew));
     this._inFlight.set(entity.id, run);
     run.finally(() => { if (this._inFlight.get(entity.id) === run) this._inFlight.delete(entity.id); });
     return run;
   }
 
-  async _upsertNow(entity, create = true) {
+  async _upsertNow(entity, create = true, markNew = false) {
     // Foundry's own monster is this creature; an actor made earlier, before
     // the DM chose, is left as it is.
     if (playsFoundry(this._matches.get(entity.id))) return true;
@@ -433,6 +518,7 @@ export class CreatureSync {
             [CREATURE_FLAG]: entity.id,
             [LINK_FLAG]: entity.id,
             [VERSION_FLAG]: entity.updated_at ?? null,
+            ...(markNew ? { [NEW_FLAG]: true } : {}),
           },
         };
         if (page.owner_user_id) data.flags[FLAG_SCOPE][OWNER_FLAG] = String(page.owner_user_id);
@@ -442,6 +528,8 @@ export class CreatureSync {
         const created = await Actor.create(data, syncOptions({ [APPLY_OPTION]: true }));
         if (created) await this._applyOwner(created, page, { previous: null });
         if (abilities && created) await this._applyAbilities(created, entity, abilities);
+        // One live arrival is named; a connect batch is counted by its caller.
+        if (created && markNew) this._announce([entity]);
         return true;
       }
 
@@ -779,6 +867,63 @@ export class CreatureSync {
     if (!entityId) return;
     if (!game.actors.find((a) => a.id !== actor.id && a.getFlag(FLAG_SCOPE, CREATURE_FLAG) === entityId)) return;
     await actor.update(flagRemoval(FLAG_SCOPE, CREATURE_FLAG, VERSION_FLAG), syncOptions({ [APPLY_OPTION]: true }));
+  }
+
+  /**
+   * The GM deleted a creature's actor here. The page stays in Chronicle; the
+   * GM says whether it comes back on the next connect or stays out until a
+   * fight or "Add to Foundry" uses it. Only the client that deleted it asks.
+   */
+  async _handleDeleteActor(actor, options, userId) {
+    // Any GM who deletes one is asked, not only the GM whose client syncs.
+    if (!this._defs || !game.user?.isGM || options?.[APPLY_OPTION] || userId !== game.user.id) return;
+    if (!getSetting('syncCreatures')) return;
+    const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
+    if (!entityId || this._findActor(entityId) || !bringsAll(getSetting('creatureBringIn'))) return;
+    this._known.delete(entityId);
+    const name = actor.name ?? '';
+    const answer = await choiceDialog({
+      title: game.i18n.format('CHRONICLE.Creatures.DeletedTitle', { name }),
+      content: `<p>${escapeHtml(game.i18n.format('CHRONICLE.Creatures.DeletedAsk', { name }))}</p>`,
+      buttons: [
+        { action: 'stop', label: game.i18n.localize('CHRONICLE.Creatures.DeletedStop'), default: true },
+        { action: 'keep', label: game.i18n.localize('CHRONICLE.Creatures.DeletedKeep') },
+      ],
+    });
+    // Closing the dialog stops it too: sync never brings back what the GM
+    // deleted without being told to.
+    if (answer?.action !== 'keep') await this._stopBringing(entityId, true);
+  }
+
+  /** A "new" mark beside each creature brought in since a GM last opened it. */
+  _markNewInDirectory(_app, html) {
+    try {
+      const root = html instanceof HTMLElement ? html : html?.[0];
+      if (!root?.querySelectorAll || !game.user?.isGM) return;
+      for (const actor of game.actors.filter((a) => a.getFlag(FLAG_SCOPE, NEW_FLAG))) {
+        const row = root.querySelector(`[data-entry-id="${actor.id}"], [data-document-id="${actor.id}"]`);
+        if (!row || row.querySelector('.cs-creature-new')) continue;
+        const mark = document.createElement('span');
+        mark.className = 'cs-creature-new';
+        mark.textContent = game.i18n.localize('CHRONICLE.Creatures.New');
+        mark.title = game.i18n.localize('CHRONICLE.Creatures.NewTitle');
+        (row.querySelector('.entry-name, .document-name') ?? row).append(mark);
+      }
+    } catch (err) {
+      log.debug('Creature sync: could not mark new creatures in the Actors tab', err);
+    }
+  }
+
+  /** Opening a new creature's sheet takes its "new" mark off. */
+  async _handleSheetOpened(sheet) {
+    const actor = sheet?.actor ?? sheet?.document;
+    if (!this._active || !actor?.getFlag?.(FLAG_SCOPE, NEW_FLAG)) return;
+    try {
+      await actor.update(flagRemoval(FLAG_SCOPE, NEW_FLAG), syncOptions({ [APPLY_OPTION]: true }));
+      ui.actors?.render?.();
+    } catch (err) {
+      log.debug('Creature sync: could not clear the new mark', err);
+    }
   }
 
   _handleUpdateActor(actor, change, options) {

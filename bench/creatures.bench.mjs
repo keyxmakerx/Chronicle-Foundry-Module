@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
  * Creature sync, both sides real (the system's creature fields are the
- * bench stand-in in world.mjs). A page reaches Foundry when it is used: a
- * fight places it or the DM presses "Add to Foundry". Chronicle owns the stat
+ * bench stand-in in world.mjs). Every creature page comes into Foundry on
+ * its own, unless the GM chose "only when used" (a fight places it or the DM
+ * presses "Add to Foundry") or stopped the page by deleting its actor.
+ * Chronicle owns the stat
  * block; Foundry owns only the pull fields, and sends them back only for a
  * page that allows it, which no bench page can (no system is enabled), or
  * for a player's companion, which sends back unless the director said no.
@@ -13,6 +15,7 @@ import { openWorld, closeWorld, settle, recordRequests, waitFor } from './world.
 import { FLAG, writes, scenario } from './scenario.mjs';
 
 const ON = { syncCreatures: true };
+const ONLY_USED = { syncCreatures: true, creatureBringIn: 'used' };
 const MODULES = { modules: ['creatures'] };
 const actorFor = (world, id) => world.game.actors.find((a) => a.getFlag(FLAG, 'creatureEntityId') === id);
 const creatureSyncOf = (world) => world.syncManager._modules.find((m) => m.constructor.name === 'CreatureSync');
@@ -41,13 +44,14 @@ async function chronicleCreature(seed, name, fields) {
   return e;
 }
 
-test('a new creature page makes no actor until "Add to Foundry"; then one NPC actor in the creatures folder follows its edits', () => scenario('chr-creature-live', async ({ seed, world }) => {
+test('a new creature page comes in on its own, marked new and announced; one NPC actor in the creatures folder follows its edits', () => scenario('chr-creature-live', async ({ seed, world }) => {
   await openWorld(world, MODULES);
   const e = await chronicleCreature(seed, 'Skrix Webrider', { challenge_rating: '4', hp: 90 });
-  await settle();
-  assert.ok(!actorFor(world, e.id), 'an unused page makes no actor');
-  await seed.addToFoundry(e.id);
   await waitFor(() => actorFor(world, e.id)?.system?.cr === '4', 10000, 'actor created');
+  await settle();
+  assert.equal(actorFor(world, e.id).getFlag(FLAG, 'creatureNew'), true, 'marked new until a GM opens it');
+  assert.ok(world.log.notifications.info.some((m) => m.includes('CHRONICLE.Creatures.BroughtInOne')), 'the GM is told it came in');
+  await seed.addToFoundry(e.id);
   await settle();
   const actors = world.game.actors.filter((a) => a.name === 'Skrix Webrider');
   assert.equal(actors.length, 1);
@@ -60,6 +64,61 @@ test('a new creature page makes no actor until "Add to Foundry"; then one NPC ac
   await seed.chronicle.put(`/entities/${e.id}`, { name: 'Skrix the Bold' });
   await waitFor(() => actorFor(world, e.id)?.name === 'Skrix the Bold' && actorFor(world, e.id)?.system?.cr === '5', 10000, 'edits applied');
   assert.equal(actorFor(world, e.id).system.hp, 90, 'an untouched current Stamina is not rewritten');
+}, { settings: ON }));
+
+test('"only when used" keeps a new page out until "Add to Foundry"', () => scenario('chr-creature-only-used', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const e = await chronicleCreature(seed, 'Dust Imp', { challenge_rating: '1', hp: 10 });
+  await settle();
+  assert.ok(!actorFor(world, e.id), 'an unused page makes no actor');
+  await closeWorld(world);
+  await openWorld(world, MODULES);
+  assert.ok(!actorFor(world, e.id), 'nor does a reopen');
+  await added(seed, world, e);
+  assert.equal(actorFor(world, e.id).getFlag(FLAG, 'creatureNew'), undefined, 'a page the DM sent is not marked new');
+}, { settings: ONLY_USED }));
+
+test('pages written while Foundry was closed come in on open with one notice; a reopen writes nothing', () => scenario('chr-creature-bring-in', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  await closeWorld(world);
+  const a = await chronicleCreature(seed, 'Sand Hound', { challenge_rating: '1' });
+  const b = await chronicleCreature(seed, 'Salt Crab', { challenge_rating: '2' });
+  const notes = world.log.notifications.info.length;
+  await openWorld(world, MODULES);
+  assert.ok(actorFor(world, a.id) && actorFor(world, b.id), 'both came in');
+  assert.equal(actorFor(world, a.id).folder?.name, 'CHRONICLE.Creatures.Folder');
+  assert.deepEqual(world.log.notifications.info.slice(notes).filter((m) => m.startsWith('CHRONICLE.Creatures.BroughtIn')), ['CHRONICLE.Creatures.BroughtIn {"n":2}'], 'one notice for the batch');
+  await closeWorld(world);
+  const before = world.log.writes.length;
+  await openWorld(world, MODULES);
+  assert.deepEqual(world.log.writes.slice(before).filter((w) => w.type === 'Actor').map((w) => w.op), [], 'reopen made nothing');
+}, { settings: ON }));
+
+test('deleting a creature asks: stopped stays out until used, kept comes back on open; the page stays in Chronicle', () => scenario('fvtt-creature-delete', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const stop = await chronicleCreature(seed, 'Glass Adder', { challenge_rating: '1' });
+  const keep = await chronicleCreature(seed, 'Carrion Kite', { challenge_rating: '1' });
+  await waitFor(() => actorFor(world, stop.id) && actorFor(world, keep.id), 10000, 'both came in');
+  await settle();
+  world.answerChoice = { action: 'stop' };
+  await actorFor(world, stop.id).delete();
+  await settle();
+  world.answerChoice = { action: 'keep' };
+  await actorFor(world, keep.id).delete();
+  await settle();
+  delete world.answerChoice;
+  assert.ok((await seed.chronicle.get(`/entities/${stop.id}`))?.id, 'the page is not deleted');
+
+  await seed.chronicle.put(`/entities/${stop.id}/fields`, { fields_data: { challenge_rating: '2' } });
+  await settle();
+  assert.ok(!actorFor(world, stop.id), 'an edit does not bring a stopped page back');
+  await closeWorld(world);
+  await openWorld(world, MODULES);
+  assert.ok(!actorFor(world, stop.id), 'nor does a reopen');
+  assert.ok(actorFor(world, keep.id), 'the kept one came back');
+
+  await added(seed, world, stop);
+  assert.ok(!JSON.parse(world.game.settings.get('chronicle-sync', 'syncExclusions')).excludedEntities.includes(stop.id), '"Add to Foundry" takes it off the stop list');
 }, { settings: ON }));
 
 test('a Foundry Stamina change stays in Foundry while the page does not allow sending back', () => scenario('fvtt-creature-edit', async ({ seed, world }) => {
@@ -184,7 +243,7 @@ test('under another system no ability items are made', () => scenario('chr-creat
   assert.equal(abilities(actorFor(world, e.id)).length, 0);
 }, { settings: ON }));
 
-test('"Add to Foundry" pressed while the world was closed makes the actor on open; an actor the GM then deletes stays deleted until used again', () => scenario('chr-creature-add-offline', async ({ seed, world }) => {
+test('under "only when used", "Add to Foundry" pressed while the world was closed makes the actor on open; an actor the GM then deletes stays deleted until used again', () => scenario('chr-creature-add-offline', async ({ seed, world }) => {
   await openWorld(world, MODULES);
   await settle();
   await closeWorld(world);
@@ -206,4 +265,4 @@ test('"Add to Foundry" pressed while the world was closed makes the actor on ope
   // A fight places it: the actor is made again.
   const placed = await creatureSyncOf(world).ensureActor(e.id);
   assert.equal(placed?.getFlag(FLAG, 'creatureEntityId'), e.id, 'a fight makes it again');
-}, { settings: ON }));
+}, { settings: ONLY_USED }));

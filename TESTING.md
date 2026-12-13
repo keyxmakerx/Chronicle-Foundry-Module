@@ -654,9 +654,12 @@ that reads each field's `foundry_path` from the matched Chronicle system's manif
 
 ## Creature Sync (Draw Steel creature pages → NPC actors)
 
-Needs Draw Steel in both Chronicle and Foundry, and Creatures switched on in
-Chronicle Sync → Settings, under What syncs.
-- [ ] A creature page made in Chronicle appears as one NPC actor in the "Chronicle: Creatures" folder, with level, organization, role, keywords, EV, size, Stamina, speed, stability, characteristics and free strike filled in
+Needs Draw Steel in both Chronicle and Foundry. Creatures is on by default
+under Draw Steel (Chronicle Sync → Settings, under What syncs).
+- [ ] On connect, every creature page in Chronicle is an NPC actor in the "Chronicle: Creatures" folder, and one notice says how many came in. Broken: the folder is missing or a page has no actor
+- [ ] A creature page made in Chronicle while the world is open appears within a few seconds as one NPC actor, with a green **new** beside its name and a notice naming it; opening its sheet takes **new** away. It has level, organization, role, keywords, EV, size, Stamina, speed, stability, characteristics and free strike filled in
+- [ ] Delete one of those actors: a box asks whether to stop bringing it in. **Stop bringing it in** keeps it out after a reload (the page stays in Chronicle); **Bring it back next time** brings it back on the next reload. "Add to Foundry" on a stopped page brings it back
+- [ ] In a world with more than 40 creature pages not yet in Foundry, the first connect asks **Bring them all in** or **Only when used in a fight** before making any. With the second, a new page makes no actor until a fight or "Add to Foundry" uses it; turning Creatures off and on asks again
 - [ ] Editing the page in Chronicle updates the actor; editing the stat block on the actor sheet is not sent to Chronicle
 - [ ] A keyword Foundry doesn't know, or the Swarm organization, is left blank rather than guessed
 - [ ] Damage and conditions on the token stay in Foundry until the page allows sending them back; then they show on the page
