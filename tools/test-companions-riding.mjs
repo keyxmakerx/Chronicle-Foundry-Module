@@ -12,7 +12,7 @@ import {
   COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid,
 } from '../scripts/_companions.mjs';
 import {
-  canRide, dismountPlace, followPlace, footScale, mountedPlace, rideReaction, RIDER_SCALE, sizeRank, touching,
+  canRide, dismountPlace, followPlace, footScale, mayMount, mountedPlace, rideReaction, RIDER_SCALE, sizeRank, touching,
 } from '../scripts/_riding.mjs';
 
 const grid = { size: 100, originX: 0, originY: 0 };
@@ -90,6 +90,9 @@ test('the rider sits on the mount and follows it by its offset', () => {
   });
   assert.deepEqual(footScale(place.flag), { scaleX: 0.5, scaleY: 0.5 }, 'its own scale comes back on foot');
   assert.deepEqual(footScale(null), { scaleX: 1, scaleY: 1 });
+  // Its size changed while it rode: the size now decides, a mirror is kept.
+  assert.deepEqual(footScale(place.flag, { value: 1, letter: 'M' }), { scaleX: 1, scaleY: 1 });
+  assert.deepEqual(footScale({ scaleX: -1, scaleY: 1 }, { value: 1, letter: 'T' }), { scaleX: -0.5, scaleY: 0.5 });
   assert.ok(RIDER_SCALE < 1);
   assert.deepEqual(followPlace({ x: 800, y: 500 }, place.flag), { x: 800, y: 500 });
   assert.deepEqual(followPlace({ x: 800, y: 500 }, { mount: 'g', dx: 100, dy: 0 }), { x: 900, y: 500 });
@@ -132,4 +135,15 @@ test('the scene grid reads padding and keeps placing inside the scene', () => {
   assert.ok(spot.x >= 250 && spot.x <= 250 + 400 && spot.y >= 150 && spot.y <= 150 + 200);
   assert.equal((spot.x - 250) % 100, 0, 'on the grid');
   assert.deepEqual(sceneGrid(undefined, 50).size, 50);
+});
+
+test('who may climb onto a mount', () => {
+  const player = { ownsRider: true, ownsMount: false, mountHidden: false, mountFriendly: true };
+  assert.equal(mayMount(player), true, 'own rider onto a friendly mount');
+  assert.equal(mayMount({ ...player, mountFriendly: false, ownsMount: true }), true, 'own rider onto own mount');
+  assert.equal(mayMount({ ...player, mountHidden: true }), false, 'hidden mount');
+  assert.equal(mayMount({ ...player, mountHidden: true, ownsMount: true }), false, 'hidden even if owned');
+  assert.equal(mayMount({ ...player, mountFriendly: false }), false, 'hostile mount');
+  assert.equal(mayMount({ ...player, ownsRider: false }), false, 'rider not theirs');
+  assert.equal(mayMount({ isGM: true, mountHidden: true }), true, 'a GM always');
 });

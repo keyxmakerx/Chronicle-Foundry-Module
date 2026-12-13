@@ -12,7 +12,7 @@ import { flagRemoval } from './_flag-removal.mjs';
 import { sceneGrid } from './_companions.mjs';
 import { noticeText } from './_escape-html.mjs';
 import {
-  RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mountedPlace, rideReaction,
+  RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction,
 } from './_riding.mjs';
 
 const CHANNEL = `module.${MODULE_ID}`;
@@ -47,17 +47,15 @@ function shape(tokenDoc) {
   };
 }
 
-/**
- * Whether a user may climb this rider onto this mount: a GM always; a player
- * who owns the rider, onto a mount they own or one friendly to the party.
- */
+/** Whether a user may climb this rider onto this mount (rules in `_riding.mjs`). */
 function mayMount(user, rider, mount) {
-  if (user.isGM) return true;
-  if (!rider.actor?.testUserPermission(user, 'OWNER')) return false;
-  // A hidden token is the GM's secret: no button may name it.
-  if (mount.hidden) return false;
-  const friendly = mount.disposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY;
-  return friendly || !!mount.actor?.testUserPermission(user, 'OWNER');
+  return mayMountBy({
+    isGM: user.isGM,
+    ownsRider: !!rider.actor?.testUserPermission(user, 'OWNER'),
+    ownsMount: !!mount.actor?.testUserPermission(user, 'OWNER'),
+    mountHidden: !!mount.hidden,
+    mountFriendly: mount.disposition === CONST.TOKEN_DISPOSITIONS.FRIENDLY,
+  });
 }
 
 async function doMount(scene, rider, mount, user) {
@@ -82,7 +80,7 @@ async function doDismount(scene, rider, user) {
   if (!flag) return;
   if (!user.isGM && !rider.actor?.testUserPermission(user, 'OWNER')) return;
   const mount = scene.tokens.get(flag.mount);
-  const update = onFoot(flag);
+  const update = onFoot(rider);
   if (mount) {
     const tokens = scene.tokens.contents.map(shape);
     const at = dismountPlace(shape(mount), shape(rider), tokens, gridOf(scene));
@@ -112,8 +110,8 @@ function request(data) {
 }
 
 /** The update that puts a rider back on foot where it stands. */
-function onFoot(flag) {
-  const foot = footScale(flag);
+function onFoot(rider) {
+  const foot = footScale(ridingOf(rider), rider.actor?.system?.combat?.size);
   return { ...flagRemoval(FLAG_SCOPE, RIDING_FLAG), 'texture.scaleX': foot.scaleX, 'texture.scaleY': foot.scaleY };
 }
 
@@ -125,7 +123,7 @@ async function onUpdateToken(doc, change, options) {
   if (!moved || !scene) return;
   const tokens = scene.tokens.contents.map((tk) => ({ id: tk.id, x: tk.x, y: tk.y, flag: ridingOf(tk) }));
   const plan = rideReaction({ id: doc.id, x: doc.x, y: doc.y, flag: ridingOf(doc) }, { moved, follow: !!options?.[RIDE_FOLLOW_OPTION] }, tokens);
-  if (plan.dismount) await doc.update(onFoot(ridingOf(doc)), syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
+  if (plan.dismount) await doc.update(onFoot(doc), syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
   const updates = plan.riders.map((id) => {
     const rider = scene.tokens.get(id);
     return { _id: id, ...followPlace(doc, ridingOf(rider)) };
@@ -137,7 +135,7 @@ async function onUpdateToken(doc, change, options) {
 async function onDeleteToken(doc) {
   if (!isActiveGM() || !doc.parent) return;
   const riders = doc.parent.tokens.filter((tk) => ridingOf(tk)?.mount === doc.id);
-  for (const rider of riders) await rider.update(onFoot(ridingOf(rider)), syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
+  for (const rider of riders) await rider.update(onFoot(rider), syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
 }
 
 function hudButton(col, tag, { icon, label, tooltip, active, onClick }) {

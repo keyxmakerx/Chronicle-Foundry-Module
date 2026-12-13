@@ -5,7 +5,7 @@
  * offset, so following a move never needs the mount's old position.
  */
 
-import { sizeKey } from './_token-size.mjs';
+import { sizeKey, tokenLook } from './_token-size.mjs';
 import { layoutItems, occupiedCells, pointToCell, cellToPoint } from './_encounter-roster.mjs';
 
 /** Token flag on the rider: `{mount: tokenId, dx, dy, scaleX, scaleY}`; offsets in scene pixels, scales as before mounting. */
@@ -81,9 +81,34 @@ export function mountedPlace(mount, rider = {}) {
   };
 }
 
-/** The rider's picture scale once it is back on foot. */
-export function footScale(flag) {
-  return { scaleX: Number(flag?.scaleX) || 1, scaleY: Number(flag?.scaleY) || 1 };
+/**
+ * The rider's picture scale once it is back on foot. Its size now decides,
+ * as token sizing would (its size may have changed while it rode); the
+ * scale kept at mounting stands in when it has no size, and gives the sign
+ * of a mirrored picture.
+ * @param {object|null} flag - the riding flag
+ * @param {{value?: number, letter?: string}} [size] - the rider's size now
+ */
+export function footScale(flag, size) {
+  const sx = Number(flag?.scaleX) || 1;
+  const sy = Number(flag?.scaleY) || 1;
+  const key = sizeKey(size);
+  if (!key) return { scaleX: sx, scaleY: sy };
+  const scale = tokenLook(key).scale;
+  return { scaleX: Math.sign(sx) * scale, scaleY: Math.sign(sy) * scale };
+}
+
+/**
+ * Whether a user may climb a rider onto a mount: a GM always; a player who
+ * owns the rider, onto a mount that isn't hidden and is either theirs or
+ * friendly to the party.
+ */
+export function mayMount({ isGM, ownsRider, ownsMount, mountHidden, mountFriendly }) {
+  if (isGM === true) return true;
+  if (ownsRider !== true) return false;
+  // A hidden token is the GM's secret: no button may name it.
+  if (mountHidden) return false;
+  return mountFriendly === true || ownsMount === true;
 }
 
 /** The rider's place after its mount moved to (x, y). */
