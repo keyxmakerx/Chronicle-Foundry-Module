@@ -360,6 +360,7 @@
       "Lock": "Lock in place",
       "Unlock": "Unlock to move",
       "Shrink": "Make it smaller",
+      "Look": "Change how it looks",
       "PutAway": "Put away (the Widgets drawer brings it back)"
     },
     "CalendarBar": {
@@ -370,6 +371,20 @@
       "ForwardHour": "Forward one hour",
       "Drag": "Drag to move",
       "Shrink": "Shrink to a small globe",
+      "Look": "Change the calendar's look",
+      "LookMenu": "Calendar look",
+      "InfoLabel": "Today in Chronicle's calendar",
+      "InfoOpen": "Show today's details",
+      "InfoTime": "Time",
+      "InfoBackHour": "−1 h",
+      "InfoForwardHour": "+1 h",
+      "InfoForwardDay": "+1 day",
+      "InfoMoments": "Today's moments, in the glass",
+      "InfoNoMoments": "No timed events today.",
+      "InfoNext": "Coming up",
+      "InfoMonth": "Month",
+      "InfoOpenFull": "Open in Chronicle",
+      "InfoClose": "Close",
       "HourglassLabel": "{date}, {time}.",
       "HourglassMoments": "Today: {list}.",
       "PutAwayDone": "Calendar put away. The Widgets drawer in the Chronicle tools puts it back.",
@@ -389,9 +404,41 @@
       "EventAdded": "Added \"{name}\" to Chronicle's calendar.",
       "AddRefused": "Chronicle didn't take the event. Check the date and your key's role."
     },
+    "WeatherIcon": {
+      "Title": "Weather settings",
+      "Where": "Today on {scene}, as your calendar shows it",
+      "NoWeather": "No weather today",
+      "On": "Weather at the edges",
+      "Quality": "Quality",
+      "QualityAuto": "Auto follows Foundry's own performance setting.",
+      "QualityCalm": "Calm motion keeps it at Low.",
+      "Reach": "How far in it reaches",
+      "Flash": "Flash when the weather changes",
+      "FlashFull": "Once, softly, never a strobe.",
+      "FlashCalm": "With Calm motion, a still dot instead.",
+      "WindowLabel": "{weather}: weather at the edges",
+      "WindowOn": "{weather}. Weather at the edges is on: click to turn it off.",
+      "WindowOff": "{weather}. Weather at the edges is off: click to turn it on.",
+      "WindFrom": "{wind} from the {from}",
+      "Wind": { "breeze": "a breeze", "wind": "wind", "gale": "a gale" },
+      "Dir": { "N": "north", "NE": "north-east", "E": "east", "SE": "south-east", "S": "south", "SW": "south-west", "W": "west", "NW": "north-west" }
+    },
+    "EdgeWeather": {
+      "Menu": "Chronicle weather",
+      "Title": "Chronicle weather for {scene}",
+      "Intro": "Pick the Chronicle place this scene shows. Its weather for the calendar's day appears round the edges of everyone's view and changes when the day does. Players see it only on days their own calendar shows that weather.",
+      "Place": "Place",
+      "NoPages": "No Chronicle pages are synced into this world yet. Sync your journals first, then link a place.",
+      "Link": "Link",
+      "Unlink": "Unlink",
+      "Linked": "{scene} now shows the weather at {place}.",
+      "Unlinked": "{scene} no longer shows Chronicle weather.",
+      "NoRoute": "This Chronicle can't send weather by place yet. Update Chronicle to show it on maps."
+    },
     "SkyClock": {
       "RailLabel": "Calendar",
       "Shrink": "Make it smaller",
+      "Look": "Change the calendar's look",
       "MiniLabel": "{date}. Click to make it bigger.",
       "GmLabel": "{date}. Click to change Chronicle's time; drag to move.",
       "CradleLabel": "Change Chronicle's time",
@@ -474,6 +521,29 @@
         "Full": "Full",
         "Calm": "Calm",
         "Off": "Off"
+      },
+      "EdgeWeatherOn": {
+        "Name": "Weather at the edges",
+        "Hint": "Show the Chronicle weather round the edge of a map linked to a Chronicle place. The weather icon turns it on and off too. Just for you."
+      },
+      "EdgeWeather": {
+        "Name": "Weather quality",
+        "Hint": "How rich the weather at the edges is. Auto follows Foundry's own performance setting; Calm motion keeps it at Low. Just for you.",
+        "Auto": "Auto (match Foundry's performance setting)",
+        "High": "High",
+        "Medium": "Medium",
+        "Low": "Low"
+      },
+      "EdgeWeatherReach": {
+        "Name": "How far in the weather reaches",
+        "Hint": "How much of the edge of your view the weather covers. The middle always stays clear. Just for you.",
+        "Thin": "Thin",
+        "Medium": "Medium",
+        "Wide": "Wide"
+      },
+      "EdgeWeatherFlash": {
+        "Name": "Flash when the weather changes",
+        "Hint": "The weather icon flashes once, softly, when the day's weather changes. With Calm motion it shows a still dot instead. Just for you."
       },
       "CalendarTemperatureUnit": {
         "Name": "Calendar temperature unit",
@@ -1233,6 +1303,10 @@
       "ToggleTrackerRibbon": {
         "Name": "Show or hide the tracker ribbon",
         "Hint": "Switches the slim bar of trackers. Just for you."
+      },
+      "ToggleEdgeWeather": {
+        "Name": "Turn the weather at the edges on or off",
+        "Hint": "The Chronicle weather round the edge of a linked map. Just for you."
       },
       "QuickRoll": {
         "Name": "Quick roll a table",
