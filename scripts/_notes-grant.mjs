@@ -4,8 +4,9 @@
  * jot notes are about.
  *
  * The notes grant is a player's own token, made when they press Allow in
- * Chronicle. It reads and writes only that player's notes in one campaign,
- * so it is never the GM's sync key and never stored world-scoped.
+ * Chronicle. It acts as that player, at their live role, in one campaign: their
+ * notes and jots, the calendar, and their screen (for a Director, what the DM
+ * Screen does). So it is never the GM's sync key and never stored world-scoped.
  */
 
 /** Chronicle's notes grant tokens all start with this. */

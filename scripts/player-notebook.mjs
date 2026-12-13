@@ -126,6 +126,9 @@ export function connect(ctx) {
   });
 }
 
+/** How long a loaded screen frame may take to say it is ready. */
+export const SCREEN_READY_MS = 6000;
+
 /**
  * One frame of Chronicle's notes pages. It hands the frame the token when
  * the frame says it is ready, and offers a Reconnect button when Chronicle
@@ -162,6 +165,7 @@ export class FrameHost {
   }
 
   destroy() {
+    clearTimeout(this._readyTimer);
     window.removeEventListener('message', this._onMessage);
     this.container.replaceChildren();
     this.frame = null;
@@ -192,6 +196,19 @@ export class FrameHost {
   _showFrame() {
     const frame = document.createElement('iframe');
     frame.className = 'chronicle-notes-frame';
+    this.ready = false;
+    clearTimeout(this._readyTimer);
+    if (this.mode === 'screen') {
+      // A Chronicle older than the screen page answers its address with a 404,
+      // which a frame can't read; a page that loads and never says it is ready
+      // is that, so say Chronicle needs updating rather than leave it blank.
+      frame.addEventListener('load', () => {
+        clearTimeout(this._readyTimer);
+        this._readyTimer = setTimeout(() => {
+          if (!this.ready && this.frame === frame) this._showMessage(t('ScreenNeedsUpdate'), false);
+        }, SCREEN_READY_MS);
+      });
+    }
     frame.src = embedUrl(this.ctx.apiUrl, this.ctx.campaignId, this.mode);
     frame.title = t({ jots: 'JotsTitle', calendar: 'CalendarTitle', screen: 'ScreenTitle' }[this.mode] || 'Title');
     this.container.replaceChildren(frame);
@@ -232,6 +249,8 @@ export class FrameHost {
     // The GM may have changed the member matching since the window opened.
     this.ctx = chronicle() || this.ctx;
     if (d.type === 'chronicle:embed-ready') {
+      this.ready = true;
+      clearTimeout(this._readyTimer);
       const grant = storedGrant(this.ctx);
       if (!grant) return this._showMessage(this._notConnected(), true);
       this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId });

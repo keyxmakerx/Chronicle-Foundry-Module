@@ -97,3 +97,13 @@ test('every new string is in lang/en.json', async () => {
   assert.ok(lang.Notebook.ScreenTitle && lang.Notebook.ScreenNotConnected);
   assert.ok(lang.SceneControl.Screen && lang.SceneControl.TableTools);
 });
+
+test('a screen frame that never says ready says Chronicle needs updating, not a blank frame', async () => {
+  const src = await read('scripts/player-notebook.mjs');
+  assert.match(src, /export const SCREEN_READY_MS = \d+;/);
+  assert.match(src, /if \(this\.mode === 'screen'\) \{[\s\S]*?frame\.addEventListener\('load'/);
+  assert.match(src, /if \(!this\.ready && this\.frame === frame\) this\._showMessage\(t\('ScreenNeedsUpdate'\), false\);/);
+  assert.match(src, /chronicle:embed-ready'\) \{\n\s+this\.ready = true;\n\s+clearTimeout\(this\._readyTimer\);/);
+  const lang = JSON.parse(await read('lang/en.json'));
+  assert.match(lang.CHRONICLE.Notebook.ScreenNeedsUpdate, /Chronicle needs updating/);
+});

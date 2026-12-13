@@ -2102,6 +2102,7 @@ the other's origin (Chronicle's, taken from `apiUrl`) before acting.
 | Notebook frame | `/embed/campaigns/:id/notes/journal` | The player's Journal. |
 | Jot frame | `/embed/campaigns/:id/notes/jots` | Jot notes for the page in view. |
 | Calendar frame | `/embed/campaigns/:id/notes/calendar` | The campaign's default calendar, Chronicle's own page, as this player sees it (same grant; the frame reads `/api/notes-app/campaigns/:id/calendars/…`). An older Chronicle answers 404. |
+| Screen frame | `/embed/campaigns/:id/screen` | Chronicle's own screen: the DM Screen for a Director, the players' screen for a player, chosen by Chronicle from the grant holder's live role (same grant; the frame reads `/api/notes-app/campaigns/:id/screen/embed`, `/dm-screen…`, `/player-screen…`, `/player-groups`). A Chronicle without it answers 404; the module then says Chronicle needs updating. Re-verify by: 2026-12-27 (Chronicle `internal/widgets/notes/routes.go`, `internal/plugins/dmscreen/app_routes.go`) |
 
 The module keeps a grant only when `campaignId` matches and the GM has matched
 the returned `userId` to this Foundry login (Chronicle Sync → Settings → Players); an unmatched or
