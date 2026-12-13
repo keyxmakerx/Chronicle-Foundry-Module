@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ASK_ABOVE, BRING_ALL, BRING_USED, asksFirst, bringsAll, pagesToBringIn, withExclusion,
+  ASK_ABOVE, BRING_ALL, BRING_USED, asksFirst, bringsAll, creatureTypeId, pagesToBringIn, withExclusion,
 } from '../scripts/_creature-bring-in.mjs';
 
 test('every page comes in unless the GM chose "only when used"', () => {
@@ -42,4 +42,17 @@ test('stopping and bringing back a page edits only its own entry', () => {
   assert.equal(withExclusion(start, 'y', false), null, 'not stopped');
   assert.deepEqual(withExclusion(null, 'y', true), { excludedTypes: [], excludedEntities: ['y'] });
   assert.equal(withExclusion(start, '', true), null);
+});
+
+test('the creature category is found the way Chronicle finds it', () => {
+  const preset = { id: 1, slug: 'drawsteel-creature', preset_category: 'creature' };
+  const own = { id: 2, slug: 'creature' };
+  const monster = { id: 3, slug: 'dnd-monster' };
+  assert.equal(creatureTypeId([own, preset], 'drawsteel-creature'), 1, 'the preset first');
+  assert.equal(creatureTypeId([own, { ...preset, slug: 'renamed' }], 'drawsteel-creature'), 1, 'then a preset category');
+  assert.equal(creatureTypeId([{ id: 9, slug: 'place' }, own], 'drawsteel-creature'), 2, 'a campaign\'s own Creature category');
+  assert.equal(creatureTypeId([monster], 'drawsteel-creature'), 3);
+  assert.equal(creatureTypeId([{ ...own, enabled: false }], 'drawsteel-creature'), null, 'a switched-off category is not used');
+  assert.equal(creatureTypeId([{ id: 4, slug: 'creatures' }], 'drawsteel-creature'), null, 'Chronicle does not count it either');
+  assert.equal(creatureTypeId(null), null);
 });

@@ -26,7 +26,7 @@
 
 import { flagRemoval } from './_flag-removal.mjs';
 import { getSetting, setSetting, getUserMappings, getSyncExclusions } from './settings.mjs';
-import { asksFirst, bringsAll, pagesToBringIn, withExclusion, BRING_ALL, BRING_USED } from './_creature-bring-in.mjs';
+import { asksFirst, bringsAll, creatureTypeId, pagesToBringIn, withExclusion, BRING_ALL, BRING_USED } from './_creature-bring-in.mjs';
 import { choiceDialog } from './_dialogs.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { ADD_TYPE, addRequests, isNewAdd, recordAdd } from './_creature-add.mjs';
@@ -176,16 +176,14 @@ export class CreatureSync {
     try {
       const result = await api.get('/entity-types');
       const types = result?.data || result || [];
-      const enabled = types.filter((t) => t.enabled !== false);
-      const match = enabled.find((t) => t.slug === this._defs.preset_slug)
-        || enabled.find((t) => t.preset_category === 'creature');
-      this._typeId = match?.id ?? null;
+      this._typeId = creatureTypeId(types, this._defs.preset_slug);
+      this._typeSlug = types.find((t) => t?.id === this._typeId)?.slug ?? null;
     } catch (err) {
       log.warn('Creature sync: could not read page types', err);
     }
     if (!this._typeId) {
       this._defs = null;
-      this._syncManager?.logActivity?.('warning', `Creatures: the campaign has no enabled "${defs.preset_slug}" or creature category, so creatures are not brought in`);
+      this._syncManager?.logActivity?.('warning', `Creatures: the campaign has no enabled creature category ("${defs.preset_slug}", one made from a creature preset, "creature" or "…-monster"), so creatures are not brought in`);
       return;
     }
     if (!isAnsweringGM(game.user, game.users?.activeGM)) {
@@ -469,7 +467,7 @@ export class CreatureSync {
       return;
     }
     if (entity.entity_type_id && entity.entity_type_id !== this._typeId) return;
-    if (!entity.entity_type_id && entity.type_slug !== this._defs.preset_slug) return;
+    if (!entity.entity_type_id && entity.type_slug !== this._typeSlug) return;
     // A page with no actor comes in now, unless the GM stopped it or chose
     // "only when used"; it is marked new until a GM opens it.
     const bring = !this._findActor(entity.id);

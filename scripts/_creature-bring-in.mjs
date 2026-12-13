@@ -67,3 +67,21 @@ export function withExclusion(exclusions, entityId, stop) {
     excludedEntities: stop ? [...list, entityId] : list.filter((id) => id !== entityId),
   };
 }
+
+/**
+ * The campaign's creature category, matched the way Chronicle tells a
+ * creature page (entities' isCreatureType): the system's creature preset by
+ * slug, then any category made from a creature preset, then a category whose
+ * slug is "creature" or ends in "-monster". A campaign that made its
+ * Creatures category before installing the system has only the last.
+ * @param {Array<{id?: number, slug?: string, preset_category?: string, enabled?: boolean}>} types
+ * @param {string} [presetSlug]
+ * @returns {number|null}
+ */
+export function creatureTypeId(types, presetSlug) {
+  const enabled = (Array.isArray(types) ? types : []).filter((t) => t && t.enabled !== false);
+  const match = (presetSlug && enabled.find((t) => t.slug === presetSlug))
+    || enabled.find((t) => t.preset_category === 'creature')
+    || enabled.find((t) => t.slug === 'creature' || String(t.slug ?? '').endsWith('-monster'));
+  return match?.id ?? null;
+}

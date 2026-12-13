@@ -136,6 +136,17 @@ test('switching Sync Creatures on mid-session starts it without a reload and bri
   assert.ok(actorFor(world, e.id), 'on: the page came in');
 }, { settings: { syncCreatures: false } }));
 
+test('a campaign\'s own "creature" category is used when the system names another preset', () => scenario('chr-creature-own-category', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const cs = creatureSyncOf(world);
+  const load = cs._loadDefs.bind(cs);
+  cs._loadDefs = async (api) => ({ ...(await load(api)), preset_slug: 'drawsteel-creature' });
+  await cs.init(world.syncManager.api);
+  assert.ok(cs.canMakeActors, 'creature sync runs');
+  const e = await chronicleCreature(seed, 'Dry-country Stalker', { challenge_rating: '1' });
+  await waitFor(() => actorFor(world, e.id), 10000, 'the page came in');
+}, { settings: ON }));
+
 test('a Foundry Stamina change stays in Foundry while the page does not allow sending back', () => scenario('fvtt-creature-edit', async ({ seed, world }) => {
   await openWorld(world, MODULES);
   const e = await chronicleCreature(seed, 'Goblin Sniper', { challenge_rating: '1', hp: 15 });
