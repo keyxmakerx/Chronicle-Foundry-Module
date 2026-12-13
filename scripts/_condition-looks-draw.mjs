@@ -4,6 +4,8 @@
  * bleeding, drawn stars for dazed, a clock for slowed, iron chains for
  * restrained, and for frightened a shadow stretched away from the source of
  * the fear with a shiver. Signed as "Your mix" on the condition looks card.
+ * Weakened drains the token's colour (tokenDrain) with grey motes falling
+ * off it, the option Key Maker picked on the restrained and weakened card.
  *
  * Everything is drawn in a token of radius R (34) round (x, y); the caller
  * scales the context to the real token. Time comes only from the frame
@@ -19,6 +21,7 @@ export const LOOK_COLOURS = {
   slowed: '#6cc4ee',
   restrained: '#c89150',
   frightened: '#a08cf0',
+  weakened: '#9aa3c4',
 };
 
 export const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
@@ -207,7 +210,26 @@ export const LOOKS = {
       g2.addColorStop(0, LOOK_COLOURS.frightened); g2.addColorStop(1, 'rgba(160,140,240,0)'); c.strokeStyle = g2;
       c.beginPath(); c.moveTo(-p.ux * R, -p.uy * R); c.lineTo(-p.ux * R * 2.8, -p.uy * R * 2.8); c.stroke(); c.restore();
     } },
+  weakened: { arrive: 1, leave: 0.9,
+    // The drain itself is on the token's picture (tokenDrain); here grey motes drift down off it like strength leaking away.
+    over(c, p) {
+      if (p.still) return;
+      const R0 = rng(77), k = p.l > 0 ? 1 - p.l : eo(p.a);
+      for (let i = 0; i < 14; i++) {
+        const u = (p.lt * 0.22 + R0()) % 1, a = R0() * Math.PI - Math.PI, rr = 2 + R0() * 2.5;
+        const x = Math.cos(a) * R * (0.5 + R0() * 0.45), y = R * 0.1 + u * R * 1.4, al = 0.7 * Math.sin(u * Math.PI) * k;
+        const g = c.createRadialGradient(x, y, 0, x, y, rr);
+        g.addColorStop(0, rgba('#b9bdc9', al)); g.addColorStop(1, rgba('#b9bdc9', 0));
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
+      }
+    } },
 };
+
+/** How drained a weakened token is, 0..1: it fades in on arrival and back out as it leaves, by a save or by time. */
+export function tokenDrain(p) {
+  if (!p || p.k !== 'weakened') return 0;
+  return (p.l > 0 ? 1 - p.l : eo(p.a)) * p.alpha;
+}
 
 /** How far the token itself moves this frame: frightened recoils on arrival and shivers now and then. */
 export function tokenOffset(p) {
