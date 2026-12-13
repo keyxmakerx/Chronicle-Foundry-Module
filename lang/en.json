@@ -1749,7 +1749,10 @@
       "DrawFromDirector": "Draw from {deck} to look at it first",
       "DrawFor": "Draw from {deck} for",
       "DealTo": "Deal to",
-      "BackToHand": "Back to hand"
+      "BackToHand": "Back to hand",
+      "ChooseDeck": "Choose a deck to draw from",
+      "ChooseThis": "Draw from {deck}",
+      "OtherDecks": "Other decks"
     },
     "TrackerRibbon": {
       "Label": "Trackers",

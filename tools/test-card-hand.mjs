@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  FAN, MOST_PILES, arrivals, directorView, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+  FAN, MOST_PILES, arrivals, deckLayout, directorView, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from '../scripts/_card-hand.mjs';
 import { cleanHand, cleanScreen } from '../scripts/_deck-view.mjs';
 
@@ -109,6 +109,17 @@ test('only cards that were not there before travel in', () => {
   assert.deepEqual(arrivals(new Set(['c1', 'c4']), fan), ['c2']);
 });
 
+test('one deck is a plain pile; several are fanned until one is chosen', () => {
+  const a = { deckId: 'd1' };
+  const b = { deckId: 'd2' };
+  assert.deepEqual(deckLayout([], null), { mode: 'none' });
+  assert.deepEqual(deckLayout([a], null), { mode: 'pile', pile: a, others: false });
+  assert.deepEqual(deckLayout([a], 'd9'), { mode: 'pile', pile: a, others: false });
+  assert.deepEqual(deckLayout([a, b], null), { mode: 'fan', piles: [a, b] });
+  assert.deepEqual(deckLayout([a, b], 'd2'), { mode: 'pile', pile: b, others: true });
+  assert.deepEqual(deckLayout([a, b], 'gone'), { mode: 'fan', piles: [a, b] }, 'a deck no longer offered is forgotten');
+});
+
 test('the hand starts centred over the hotbar', () => {
   assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }, 700), { x: 400, y: 488 });
   assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }), { x: 400, y: 518 });
@@ -130,7 +141,8 @@ test('wiring: the rail, Chronicle\'s own cards and moves, nothing saved in Found
   assert.match(settings, /register\(MODULE_ID, 'cardHand', \{[\s\S]*?scope: 'client'[\s\S]*?onChange: \(\) => Hooks\.callAll\('chronicleCardHandChanged'\)/);
   assert.match(read('scripts/module.mjs'), /registerCardHand\(\(\) => syncManager\?\.api \?\? null\)/);
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE;
-  for (const k of ['Label', 'Fold', 'Grow', 'FaceDown', 'CardOf', 'DrawFrom', 'DrawFromDirector', 'DrawFor', 'DealTo', 'BackToHand']) {
+  assert.match(src, /deckLayout\(view\.piles, chosenDeck\)/);
+  for (const k of ['Label', 'Fold', 'Grow', 'FaceDown', 'CardOf', 'DrawFrom', 'DrawFromDirector', 'DrawFor', 'DealTo', 'BackToHand', 'ChooseDeck', 'ChooseThis', 'OtherDecks']) {
     assert.ok(lang.CardHand[k], k);
   }
   for (const k of ['TurnOver', 'Play', 'AskToPlay', 'Show', 'PutBack', 'OnTable', 'Refused', 'MoveFailed']) assert.ok(lang.Decks[k], k);

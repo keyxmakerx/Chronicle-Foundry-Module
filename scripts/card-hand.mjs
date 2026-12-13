@@ -27,7 +27,7 @@ import { cleanScreen } from './_deck-view.mjs';
 import { deckErrorFrom } from './_decks-relay.mjs';
 import { DECKS_CHANGED_HOOK, askDecks } from './decks-relay.mjs';
 import {
-  FAN, SIZES, arrivals, directorView, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+  FAN, SIZES, arrivals, deckLayout, directorView, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from './_card-hand.mjs';
 import { loadVendored, loadVendoredStyles } from './vendor-chronicle.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
@@ -66,6 +66,8 @@ let view = null;
 let seen = null;
 /** The pile a card was just drawn from, so it travels in from there. */
 let drawnFrom = null;
+/** The deck chosen from a fan of several, drawn from as a plain pile. */
+let chosenDeck = null;
 let seq = 0;
 let timer = null;
 let busy = 0;
@@ -210,6 +212,30 @@ function pileHtml(p) {
     + `<span class="cs-ch-name" aria-hidden="true">${esc(p.name)}</span></div>`;
 }
 
+/** Several decks fanned as their backs, to choose one to draw from. */
+function deckFanHtml(piles) {
+  const spots = fanSpots(piles.length);
+  return `<div class="cs-ch-decks" role="group" aria-label="${esc(t('ChooseDeck'))}" style="--cs-ch-decks:${fanWidth(piles.length, Math.round(CARD_W * SCALE))}px">`
+    + piles.map((p, i) => {
+      const d = deckOf(p.deckId);
+      const label = t('ChooseThis', { deck: p.name });
+      return `<div class="cs-ch-slot cs-ch-deck" role="button" tabindex="0" data-ch-choose="${esc(p.deckId)}"`
+        + ` style="--x:${spots[i].x}px;--y:${spots[i].y}px;--r:${spots[i].r}deg;z-index:${i + 1}" aria-label="${esc(label)}" title="${esc(label)}">`
+        + `<span class="cs-ch-scale" aria-hidden="true">${markup.card(d.look, { up: false }, { size: SIZES.fan, deckName: d.name })}</span>`
+        + `<span class="cs-ch-name" aria-hidden="true">${esc(p.name)}</span></div>`;
+    }).join('')
+    + `<span class="cs-ch-hint" aria-hidden="true">${esc(t('ChooseDeck'))}</span></div>`;
+}
+
+function decksHtml() {
+  const lay = deckLayout(view.piles, chosenDeck);
+  if (lay.mode === 'none') return '';
+  if (lay.mode === 'fan') return deckFanHtml(lay.piles);
+  const back = lay.others
+    ? `<button type="button" class="cs-ch-others" data-ch="others">${esc(t('OtherDecks'))}</button>` : '';
+  return `<div class="cs-ch-piles">${pileHtml(lay.pile)}${back}</div>`;
+}
+
 function fanHtml(fan) {
   const spots = fanSpots(fan.length);
   return fan.map((c, i) => `<div class="cs-ch-slot" role="button" tabindex="0" data-ch-card="${esc(c.copy.id)}"`
@@ -263,9 +289,7 @@ function render() {
   wid.style.setProperty('--cs-ch-card', `${cardW}px`);
   wid.innerHTML = place.mini
     ? `${miniHtml()}${rail(place)}`
-    : `<div class="cs-ch-piles">${view.piles.map(pileHtml).join('')}</div>`
-      + `<div class="cs-ch-fan">${fanHtml(view.fan)}</div>${rail(place)}`;
-  if (!view.piles.length) wid.querySelector('.cs-ch-piles')?.remove();
+    : `${decksHtml()}<div class="cs-ch-fan">${fanHtml(view.fan)}</div>${rail(place)}`;
   wid.style.setProperty('--cs-ch-gap', `${PILE_GAP}px`);
   applyPlace();
   armRail(wid);
@@ -494,6 +518,14 @@ function activate(target) {
   if (target.closest('.cs-ch-shrink')) { closeOpen(); savePlace({ mini: true }); return; }
   if (target.closest('.cs-ch-away')) { closeOpen(); putAwayWidget('cards'); return; }
   if (target.closest('[data-ch="grow"]')) { savePlace({ mini: false }); return; }
+  if (target.closest('[data-ch="others"]')) { chosenDeck = null; render(); return; }
+  const chooseEl = target.closest('[data-ch-choose]');
+  if (chooseEl) {
+    chosenDeck = chooseEl.dataset.chChoose;
+    render();
+    wid?.querySelector(`[data-ch-pile="${CSS.escape(chosenDeck)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const pileEl = target.closest('[data-ch-pile]');
   if (pileEl) {
     const pile = view?.piles.find((p) => p.deckId === pileEl.dataset.chPile);
@@ -512,7 +544,7 @@ function onClick(ev) {
 
 function onKey(ev) {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
-  if (!ev.target.matches('[data-ch-card], [data-ch-pile], [data-ch="grow"]')) return;
+  if (!ev.target.matches('[data-ch-card], [data-ch-pile], [data-ch-choose], [data-ch="grow"]')) return;
   ev.preventDefault();
   if (!busy) activate(ev.target);
 }

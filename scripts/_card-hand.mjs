@@ -123,3 +123,18 @@ export function handSpot(box, viewport, hotbarTop = null) {
   const bottom = Number.isFinite(hotbarTop) ? hotbarTop : viewport.height - 70;
   return { x: Math.round((viewport.width - box.width) / 2), y: Math.round(bottom - box.height - 12) };
 }
+
+/**
+ * How the decks to draw from lie: one deck is a plain pile; several are
+ * fanned to choose from, and the chosen one is then a plain pile with a way
+ * back to the others. A chosen deck that is no longer offered is forgotten.
+ * @param {{deckId: string}[]} piles
+ * @param {string|null} chosen
+ * @returns {{mode: 'none'}|{mode: 'pile', pile: object, others: boolean}|{mode: 'fan', piles: object[]}}
+ */
+export function deckLayout(piles, chosen) {
+  if (!piles?.length) return { mode: 'none' };
+  if (piles.length === 1) return { mode: 'pile', pile: piles[0], others: false };
+  const pick = chosen ? piles.find((p) => p.deckId === chosen) : null;
+  return pick ? { mode: 'pile', pile: pick, others: true } : { mode: 'fan', piles };
+}
