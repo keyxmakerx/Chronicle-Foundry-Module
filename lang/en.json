@@ -2616,6 +2616,16 @@
       "SaveFailed": "Chronicle settings weren't saved: {message}",
       "ReloadForCampaign": "Campaign changed. Reload Foundry to switch to it."
     },
+    "ConditionLooks": {
+      "Restrained": {
+        "Name": "Restrained look",
+        "Hint": "How restrained shows on a token when what restrained it doesn't say. A net, rope or web throws the net, earth or stone raises the rocks, and iron or chains bring the manacles, whatever is chosen here.",
+        "manacles": "Iron manacles",
+        "stone": "Stone shackles",
+        "net": "A soft net",
+        "lines": "Plain lines"
+      }
+    },
     "ThrownDice": {
       "Mode": {
         "Name": "Thrown dice",

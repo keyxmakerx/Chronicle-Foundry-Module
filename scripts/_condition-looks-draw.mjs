@@ -1,8 +1,8 @@
 /**
  * How a Draw Steel condition looks on a token, drawn with the 2D canvas so
  * it runs on every client and needs no Foundry: a real cut and blood for
- * bleeding, drawn stars for dazed, a clock for slowed, iron chains for
- * restrained, and for frightened a shadow stretched away from the source of
+ * bleeding, drawn stars for dazed, a clock for slowed, one of four looks for
+ * restrained (_restrained-looks.mjs), and for frightened a shadow stretched away from the source of
  * the fear with a shiver. Signed as "Your mix" on the condition looks card.
  * Weakened drains the token's colour (tokenDrain) with grey motes falling
  * off it, the option Key Maker picked on the restrained and weakened card.
@@ -11,6 +11,8 @@
  * scales the context to the real token. Time comes only from the frame
  * (`t`, `age`, `lt`), so a held frame stays held and a test can step it.
  */
+
+import { drawRestrained } from './_restrained-looks.mjs';
 
 export const R = 34;
 
@@ -48,25 +50,6 @@ function star4(c, x, y, s, rot) {
   c.save(); c.translate(x, y); c.rotate(rot || 0); c.beginPath();
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? s * 0.32 : s; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
   c.closePath(); c.fill(); c.restore();
-}
-
-/** One iron link: face-on links are rings, edge-on links short bars, so the chain reads as interlocked. */
-function ironLink(c, x, y, ang, len, wid, edge) {
-  c.save(); c.translate(x, y); c.rotate(ang);
-  const gr = c.createLinearGradient(0, -wid, 0, wid);
-  gr.addColorStop(0, '#d9d2c6'); gr.addColorStop(0.35, '#8a8378'); gr.addColorStop(0.7, '#3c3832'); gr.addColorStop(1, '#1d1b18');
-  c.save(); c.translate(1.6, 2.4); c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = edge ? 4 : 3.4;
-  c.beginPath(); if (edge) { c.moveTo(-len / 2 + 2, 0); c.lineTo(len / 2 - 2, 0); } else c.ellipse(0, 0, len / 2, wid / 2, 0, 0, 7);
-  c.stroke(); c.restore();
-  if (edge) {
-    c.fillStyle = gr; c.beginPath(); c.roundRect(-len / 2, -2.2, len, 4.4, 2.2); c.fill();
-    c.strokeStyle = 'rgba(255,250,240,.75)'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-len / 2 + 2.5, -1); c.lineTo(len / 2 - 2.5, -1); c.stroke();
-  } else {
-    c.strokeStyle = '#191714'; c.lineWidth = 4.2; c.beginPath(); c.ellipse(0, 0, len / 2, wid / 2, 0, 0, 7); c.stroke();
-    c.strokeStyle = gr; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, len / 2, wid / 2, 0, 0, 7); c.stroke();
-    c.strokeStyle = 'rgba(255,250,240,.85)'; c.lineWidth = 0.9; c.beginPath(); c.ellipse(0, 0, len / 2 - 0.4, wid / 2 - 0.4, 0, Math.PI * 1.08, Math.PI * 1.62); c.stroke();
-  }
-  c.restore();
 }
 
 /** The cut: a thin dark slash with a bruised lip, tapered both ends, and runs of blood creeping down. */
@@ -174,23 +157,8 @@ export const LOOKS = {
         c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, R + 26 - k * 20, 0, 7); c.stroke();
       }
     } },
-  restrained: { arrive: 0.8, leave: 0.8,
-    over(c, p) {
-      const brk = p.end === 'save' ? eo(p.l) : 0, slack = p.end === 'time' ? eio(p.l) : 0;
-      const len = R * 2 + 22, n = 9, squeeze = p.still ? 0 : Math.max(0, Math.sin(p.lt * 1.4));
-      for (const ang of [-0.62, 0.62]) {
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        for (let i = 0; i < n; i++) {
-          const u = (i + 0.5) / n - 0.5;
-          // The chain draws on from both ends towards the middle.
-          if (p.a < 1 && 1 - Math.abs(u) * 2 > p.a * 1.25) continue;
-          const side = u < 0 ? -1 : 1, d = u * len * (1 - squeeze * 0.02);
-          const x = ca * d + side * ca * brk * 30, y = sa * d + side * sa * brk * 30 + slack * 14 + brk * brk * 24;
-          c.save(); c.globalAlpha *= (1 - brk) * (1 - slack);
-          ironLink(c, x, y, ang + brk * side * 2, 13, 8, i % 2 === 1); c.restore();
-        }
-      }
-    } },
+  restrained: { arrive: 1, leave: 0.9,
+    over(c, p) { drawRestrained(c, p, R, LOOK_COLOURS.restrained); } },
   frightened: { arrive: 0.8, leave: 0.7,
     ground(c, p) {
       const k = p.l > 0 ? (p.end === 'save' ? 1 - eo(p.l) : 1 - p.l) : eo(p.a);

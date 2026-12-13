@@ -13,7 +13,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { LOOKS, LOOK_COLOURS, drawConditions, tokenDrain, tokenOffset } from '../scripts/_condition-looks-draw.mjs';
-import { LOOK_ORDER, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from '../scripts/_condition-looks.mjs';
+import { RESTRAINED_VARIANTS } from '../scripts/_restrained-looks.mjs';
+import { LOOK_ORDER, awayFrom, conditionFrame, drainMatrix, endingOf, restrainedVariant, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from '../scripts/_condition-looks.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -167,4 +168,27 @@ test('the drain filter comes off when weakened leaves or the look is dropped', (
   assert.match(src, /try \{ drain\(s, 0\); \} catch[^\n]*\n  s\.sprite\?\.destroy/);
   assert.match(src, /mesh\.filters = list; return;/);
   assert.match(src, /if \(s\.drainK && s\.token\.visible && !s\.token\.document\?\.isSecret\) drain\(s, s\.drainK\)/, 'a refresh puts the grey back');
+});
+
+test('restrained follows what restrained the token, else the world\'s choice', () => {
+  assert.deepEqual(RESTRAINED_VARIANTS, ['manacles', 'stone', 'net', 'lines']);
+  assert.equal(restrainedVariant(['Restrained', 'Throw Net']), 'net');
+  assert.equal(restrainedVariant(['Restrained', 'Lasso']), 'net');
+  assert.equal(restrainedVariant(['Restrained', 'Earthen Grip']), 'stone');
+  assert.equal(restrainedVariant(['Restrained', 'Chain Lash']), 'manacles');
+  assert.equal(restrainedVariant(['Restrained', 'Grab'], 'lines'), 'lines');
+  assert.equal(restrainedVariant([undefined, null], 'stone'), 'stone');
+  assert.equal(restrainedVariant(['Cornet'], 'lines'), 'lines', 'a word that only contains "net" is not a net');
+});
+
+test('every restrained look draws at every beat and both endings', () => {
+  for (const variant of RESTRAINED_VARIANTS) {
+    for (const motion of ['full', 'off']) {
+      for (const [tOff, t, end] of [[null, 0.2, 'time'], [null, 30, 'time'], [30, 30.4, 'save'], [30, 30.4, 'time']]) {
+        const c = fakeContext();
+        drawConditions(c, [{ ...conditionFrame('restrained', { t0: 0, tOff, end }, t, t, motion), variant, mem: {} }]);
+        assert.ok(c.calls.length > 5, `${variant}/${motion}/${t}/${end}`);
+      }
+    }
+  }
 });

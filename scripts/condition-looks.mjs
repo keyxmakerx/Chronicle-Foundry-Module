@@ -13,9 +13,11 @@
  * Chronicle does; Calm and Off hold each look still.
  */
 
+import { MODULE_ID } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
 import { HALF, R, drawConditions, tokenDrain, tokenOffset } from './_condition-looks-draw.mjs';
-import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
+import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, restrainedVariant, statusChanges, swingFear } from './_condition-looks.mjs';
+import { RESTRAINED_VARIANTS } from './_restrained-looks.mjs';
 
 /** token id → { token, conds: { k: { t0, tOff, end } }, last: [k], fear, canvas, ctx, sprite } */
 const shown = new Map();
@@ -24,11 +26,30 @@ const saved = new Map();
 let pace = 1, lt = 0, lastInput = 0, last = 0, ticking = false;
 
 const now = () => performance.now() / 1000;
+const RESTRAINED_SETTING = 'restrainedLook';
+
+/** The restrained look for this actor: from the effect that restrained it and the ability it came from, else the world's choice. */
+function restrainedLookOf(actor) {
+  let fallback = 'manacles';
+  try { fallback = game.settings.get(MODULE_ID, RESTRAINED_SETTING) || fallback; } catch { /* not registered yet */ }
+  const eff = [...(actor?.appliedEffects ?? actor?.effects ?? [])].find((e) => e.statuses?.has?.('restrained') && !e.disabled);
+  const origin = eff?.origin ? globalThis.fromUuidSync?.(eff.origin, { strict: false }) : null;
+  return restrainedVariant([eff?.name, origin?.name], fallback);
+}
 
 /** Wire the hooks; call once on init. */
 export function registerConditionLooks() {
   // The looks are drawn for Draw Steel's conditions and its sources of fear.
   if (globalThis.game?.system?.id !== 'draw-steel') return;
+  game.settings.register(MODULE_ID, RESTRAINED_SETTING, {
+    name: 'CHRONICLE.ConditionLooks.Restrained.Name',
+    hint: 'CHRONICLE.ConditionLooks.Restrained.Hint',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: 'manacles',
+    choices: Object.fromEntries(RESTRAINED_VARIANTS.map((v) => [v, `CHRONICLE.ConditionLooks.Restrained.${v}`])),
+  });
   for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) {
     globalThis.addEventListener?.(ev, () => { lastInput = now(); kick(); }, { passive: true });
   }
@@ -75,7 +96,7 @@ function sync(token, { loading = false, end = 'time', effect = null } = {}) {
   if (!s) { s = { token, conds: {}, last: [], fear: {} }; shown.set(token.id, s); }
   s.token = token;
   const t = now(), { started, ended } = statusChanges(s.last, want);
-  for (const k of started) s.conds[k] = { t0: loading ? t - 99 : t, tOff: null, end: 'time' };
+  for (const k of started) s.conds[k] = { t0: loading ? t - 99 : t, tOff: null, end: 'time', variant: k === 'restrained' ? restrainedLookOf(token.actor) : undefined };
   // Only the statuses the saved effect carried break off; others fade.
   for (const k of ended) if (s.conds[k]) { s.conds[k].tOff = t; s.conds[k].end = effect?.statuses?.has?.(k) ? end : 'time'; }
   s.last = want;
@@ -175,6 +196,7 @@ function drawOne(s, t, motion) {
       p.ux = dir.ux; p.uy = dir.uy; fear = p;
     }
     if (k === 'weakened') weak = p;
+    if (st.variant) p.variant = st.variant;
     frames.push(p);
   }
   if (!frames.length) { drop(s.token.id); return false; }
