@@ -1331,7 +1331,13 @@
       "Satchel": "Open my Satchel",
       "Calendar": "Open the Chronicle calendar",
       "DiceMat": "Open the dice mat",
-      "Widgets": "Widgets drawer"
+      "Widgets": "Widgets drawer",
+      "Linked": "Chronicle Sync: what's linked (pages, characters, maps, shops, calendar)",
+      "Problems": "Chronicle Sync: problems",
+      "Settings": "Chronicle Sync: settings",
+      "SyncGroup": "Chronicle Sync",
+      "DirectorGroup": "Director",
+      "PlayerGroup": "Chronicle"
     },
     "Widgets": {
       "Title": "Widgets",

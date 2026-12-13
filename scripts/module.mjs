@@ -571,10 +571,10 @@ async function _runtimeValidateDescriptor() {
 }
 
 /**
- * Add the Chronicle group to Foundry's scene controls toolbar: the Sync
- * Dashboard, the DM Screen and Table tools for GMs, the Satchel, Calendar and
- * Dice mat for everyone once the world is connected to Chronicle, and the
- * players' screen for players.
+ * Add Chronicle's groups to Foundry's scene controls: for a GM, Chronicle Sync
+ * (the dashboard's sections) and Director (the DM Screen, Table tools and the
+ * on-table tools); for a player, one Chronicle group with their screen and the
+ * on-table tools.
  */
 Hooks.on('getSceneControlButtons', (controls) => {
   // openDashboard() recreates the dashboard when a prior close left the
@@ -584,7 +584,10 @@ Hooks.on('getSceneControlButtons', (controls) => {
     notebook: notebookAvailable(),
     link: linkToolWanted(),
     run: {
-      dashboard: openDashboard,
+      dashboard: () => { openDashboard('overview'); },
+      linked: () => { openDashboard('linked'); },
+      problems: () => { openDashboard('problems'); },
+      settings: () => { openDashboard('settings'); },
       dmScreen: () => { openScreenWindow(); },
       screen: () => { openScreenWindow(); },
       tableTools: () => { openDMScreen(() => syncManager?.api ?? null); },
@@ -604,6 +607,12 @@ Hooks.on('getSceneControlButtons', (controls) => {
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
       widgets: game.i18n.localize('CHRONICLE.SceneControl.Widgets'),
       link: game.i18n.localize('CHRONICLE.PlayerLink.Tool'),
+      linked: game.i18n.localize('CHRONICLE.SceneControl.Linked'),
+      problems: game.i18n.localize('CHRONICLE.SceneControl.Problems'),
+      settings: game.i18n.localize('CHRONICLE.SceneControl.Settings'),
+      syncGroup: game.i18n.localize('CHRONICLE.SceneControl.SyncGroup'),
+      directorGroup: game.i18n.localize('CHRONICLE.SceneControl.DirectorGroup'),
+      playerGroup: game.i18n.localize('CHRONICLE.SceneControl.PlayerGroup'),
     },
   });
 });

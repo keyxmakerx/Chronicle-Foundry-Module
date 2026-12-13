@@ -46,13 +46,13 @@ test('a remembered window place keeps only sane numbers', () => {
 
 const run = { dashboard() {}, dmScreen() {}, tableTools() {}, screen() {}, satchel() {} };
 const titles = { dashboard: 'D', dmScreen: 'GM Screen', tableTools: 'Table tools', screen: 'Screen', satchel: 'S' };
-const toolNames = (obj) => Object.keys(obj['chronicle-sync']?.tools ?? {}).filter((n) => n !== IDLE_TOOL);
+const toolNames = (obj) => Object.values(obj).flatMap((g) => Object.keys(g.tools)).filter((n) => n !== IDLE_TOOL);
 
 test('GMs get the screen and Table tools; players get their screen and never Table tools', () => {
   const gm = {};
   addChronicleControls(gm, { isGM: true, notebook: true, run, titles });
   assert.deepEqual(toolNames(gm), ['dashboard', 'dm-screen', 'table-tools', 'satchel']);
-  assert.equal(gm['chronicle-sync'].tools['table-tools'].title, 'Table tools');
+  assert.equal(gm['chronicle-director'].tools['table-tools'].title, 'Table tools');
   const player = {};
   addChronicleControls(player, { isGM: false, notebook: true, run, titles });
   assert.deepEqual(toolNames(player), ['screen', 'satchel']);

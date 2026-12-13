@@ -780,7 +780,8 @@ Every user. Needs a Chronicle that serves its framable screen page (`/embed/camp
 - [ ] A player who never pressed Allow opens the tab: "Your Chronicle screen isn't connected..." and **Connect to Chronicle**; pressing it opens Chronicle's Allow window, and Allow shows the players' screen filling the tab with no border or padding around it
 - [ ] The GM opens the tab: Chronicle's DM Screen, the same as on the website, filling the tab
 - [ ] A player who already connected the notebook goes straight to the screen, with no second Allow
-- [ ] The GM's Chronicle group: the d20 **Open the GM Screen** opens Chronicle's DM Screen in its own window, the page edge to edge under Foundry's slim title bar only. A player's group has **Open the players' screen** doing the same with their screen
+- [ ] As GM, the scene controls show two Chronicle groups under Foundry's own: **Chronicle Sync** (rotate arrows: Open Chronicle Sync, Linked, Problems, Settings, each opening the dashboard on that section) and **Director** (d20: GM Screen, Table tools, Widgets drawer, Calendar, Dice mat, Satchel). As a player there is one **Chronicle** group (open book: players' screen first, then Widgets drawer, Calendar, Dice mat, Satchel) and neither GM group
+- [ ] The Director group: the d20 **Open the GM Screen** opens Chronicle's DM Screen in its own window, the page edge to edge under Foundry's slim title bar only. A player's group has **Open the players' screen** doing the same with their screen
 - [ ] Move and resize that window, close it, reload Foundry, open it again: same place and size. Another player's browser keeps its own
 - [ ] Right-click the sidebar's d20 tab (Foundry's pop out): the same edge-to-edge window opens, not a second framed box
 - [ ] Disconnect the app in Chronicle, then use the screen: it says Chronicle no longer accepts the connection and offers Connect again
@@ -790,7 +791,7 @@ Every user. Needs a Chronicle that serves its framable screen page (`/embed/camp
 
 GM only. The module's older GM screen, kept for the tabs that act on Foundry's scenes and tokens. Needs a Chronicle that serves its DM Screen (Chronicle's own name for it).
 
-- [ ] The scene controls' Chronicle group has a **Table tools** button (a rook) for the GM; a player's group has no Table tools button
+- [ ] The Director group has a **Table tools** button (a rook) for the GM; a player's Chronicle group has no Table tools button
 - [ ] Click it: a d20 rolls out of the button, lands on 20 and the screen unfolds into three leaves (The world, The party, Rules and reveals); a click or Escape skips the opening
 - [ ] The world leaf shows In session / Downtime; pressing the other one asks first, **Cancel** leaves it, confirming switches it and a notice says how many waiting requests went through
 - [ ] The party leaf lists each hero on one line; a row expands for detail, with a green dot after "Played by" when that player is on Chronicle now
@@ -1063,7 +1064,7 @@ The Chronicle Sync window is a left rail of four sections: Overview, Linked
 Player reports and History panes) and Settings (at the foot, set apart).
 
 ### Access
-- [ ] Open the Chronicle group in the scene controls: no button in it looks pressed, and only its buttons appear (no blank slot). Press Chronicle Sync → dashboard opens; press it again after closing → opens again. Click Tokens, then back to the Chronicle group → nothing opens on its own
+- [ ] Open each Chronicle group in the scene controls (Chronicle Sync, Director; a player's Chronicle): no button in it looks pressed, and only its buttons appear (no blank slot). Press Chronicle Sync → dashboard opens; press it again after closing → opens again. Click Tokens, then back to the Chronicle group → nothing opens on its own
 - [ ] Click the sidebar status indicator (when connected) or the Chronicle Sync button in the scene controls → dashboard opens (GM only); right-click on the indicator opens it even when disconnected; clicking while disconnected tries to reconnect
 - [ ] With URL, key or campaign ID missing, the window shows "Set up Chronicle in this world", the five steps with Connect current, and one **Connect line** field with the cursor in it; no rail, no tabs, no Save or Test connection button
 - [ ] Paste a connect line (Chronicle: your campaign → Manage → Foundry → Connection) → after a moment "Chronicle answers", "Key accepted", "Campaign found" and the game system line tick by themselves and **Connect and continue** turns on. A wrong key shows a cross with what to do, and the button stays off. Typing "hello" shows "That is not a connect line", and the line is never shown back
