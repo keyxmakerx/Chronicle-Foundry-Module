@@ -167,4 +167,5 @@ test('wiring: rolls go through the system so the montage tag reaches the message
   assert.doesNotMatch(src, /if \(next\) afterTurn\(/);
   assert.match(src, /M\.turnIds\(s\)\.includes\(data\.actorId\)/);
   assert.match(src, /if \(!Number\.isInteger\(version\)\) throw/);
+  assert.match(src, /if \(!Number\.isInteger\(version\)\) throw/);
 });
