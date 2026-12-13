@@ -124,8 +124,8 @@ export function drainMatrix(k) {
  */
 export function restrainedVariant(names, fallback = 'manacles') {
   const text = (Array.isArray(names) ? names : [names]).filter((n) => typeof n === 'string').join(' ').toLowerCase();
-  if (/\b(net|nets|netted|rope|ropes|lasso|snare|web|webs|webbing|bola|tangle)/.test(text)) return 'net';
-  if (/\b(stone|stones|earth|earthen|rock|rocks|boulder|mud|petrif|entomb)/.test(text)) return 'stone';
-  if (/\b(iron|chain|chains|shackle|shackles|manacle|manacles|fetter|cuff)/.test(text)) return 'manacles';
+  if (/\b(nets?|netted|ropes?|lasso|snares?|webs?|webbing|bolas?|tangle)\b/.test(text)) return 'net';
+  if (/\b(stones?|earth|earthen|rocks?|boulders?|mud)\b|\b(petrif|entomb)/.test(text)) return 'stone';
+  if (/\b(iron|chains?|shackles?|manacles?|fetters?|cuffs?)\b/.test(text)) return 'manacles';
   return fallback;
 }

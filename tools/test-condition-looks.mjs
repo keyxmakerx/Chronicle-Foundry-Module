@@ -179,6 +179,8 @@ test('restrained follows what restrained the token, else the world\'s choice', (
   assert.equal(restrainedVariant(['Restrained', 'Grab'], 'lines'), 'lines');
   assert.equal(restrainedVariant([undefined, null], 'stone'), 'stone');
   assert.equal(restrainedVariant(['Cornet'], 'lines'), 'lines', 'a word that only contains "net" is not a net');
+  for (const name of ['Nether Grasp', 'Network Lock', 'Rocket Punch', 'Mudslide', 'Ironclad']) assert.equal(restrainedVariant([name], 'lines'), 'lines', name);
+  assert.equal(restrainedVariant(['Petrifying Gaze']), 'stone');
 });
 
 test('every restrained look draws at every beat and both endings', () => {
