@@ -40,9 +40,13 @@ export function playerFan(h) {
  */
 export function playerPiles(h) {
   if (!h) return [];
-  return h.draws.filter((d) => d.canDraw && d.heroes.length).map((d) => ({
-    deckId: d.deckId, name: h.decks[d.deckId]?.name ?? '…', pile: d.pile, heroes: d.heroes, look: h.decks[d.deckId]?.look ?? null,
-  }));
+  return h.draws.filter((d) => d.canDraw && d.heroes.length).map((d) => {
+    const ask = (h.asks ?? []).find((a) => a.deckId === d.deckId) ?? null;
+    return {
+      deckId: d.deckId, name: h.decks[d.deckId]?.name ?? '…', pile: d.pile, heroes: d.heroes, look: h.decks[d.deckId]?.look ?? null,
+      askedFor: ask && d.heroes.some((x) => x.id === ask.heroId) ? ask.heroId : '',
+    };
+  });
 }
 
 /** At most this many of the Director's decks lie on the table as piles. */
@@ -57,7 +61,9 @@ export const MOST_PILES = 6;
 export function directorView(s) {
   if (!s) return { piles: [], fan: [], heroes: [] };
   const picked = s.decks.filter((d) => d.picked);
-  const piles = (picked.length ? picked : s.decks).slice(0, MOST_PILES).map((d) => ({ deckId: d.id, name: d.name, pile: d.pile, heroes: [], look: d.look }));
+  const piles = (picked.length ? picked : s.decks).slice(0, MOST_PILES).map((d) => ({
+    deckId: d.id, name: d.name, pile: d.pile, heroes: [], look: d.look, askable: d.askable ?? [], asked: d.asked ?? [],
+  }));
   const fan = s.decks.flatMap((d) => d.drawn.map((c) => ({
     copy: { id: c.id, deckId: d.id, faceUp: true, waiting: false, open: false, askFirst: false, face: c.face },
     deckId: d.id, who: '', acts: true, party: false,
@@ -86,6 +92,16 @@ export function fanWidth(n, cardW) {
   const spots = fanSpots(n);
   if (!spots.length) return 0;
   return spots[spots.length - 1].x - spots[0].x + cardW;
+}
+
+/**
+ * How far the fan's lowest card reaches below a straight row, for a card
+ * `cardW` wide: its drop plus the outer corner its tilt swings down. The hand
+ * grows by this much so its spot over the hotbar counts the lowest card.
+ */
+export function fanDepth(n, cardW) {
+  return fanSpots(n).reduce((most, s) =>
+    Math.max(most, s.y + Math.ceil(Math.abs(Math.sin((s.r * Math.PI) / 180)) * cardW / 2)), 0);
 }
 
 /**
@@ -137,4 +153,33 @@ export function deckLayout(piles, chosen) {
   if (piles.length === 1) return { mode: 'pile', pile: piles[0], others: false };
   const pick = chosen ? piles.find((p) => p.deckId === chosen) : null;
   return pick ? { mode: 'pile', pile: pick, others: true } : { mode: 'fan', piles };
+}
+
+/**
+ * The first ask to draw this client has not popped up yet, or null. Only an
+ * ask on a deck the player may draw from now pops up.
+ * @param {{deckId: string, heroId: string, key: string}[]} asks
+ * @param {Set<string>} seen
+ * @param {{deckId: string}[]} piles
+ */
+export function freshAsk(asks, seen, piles) {
+  return (asks ?? []).find((a) => !seen.has(a.key) && piles.some((p) => p.deckId === a.deckId)) ?? null;
+}
+
+/**
+ * The Director's words on a pile: draw a card to look at first, ask a hero's
+ * player to draw, or take an open ask back.
+ * @returns {{verb: 'draw'|'ask'|'take-back', heroId?: string, userId?: string, hero?: string, player?: string}[]}
+ */
+export function pileWords(pile) {
+  // Match an open ask to its player by id; a Chronicle that sends no id on
+  // askable entries leaves only the name, which two players may share.
+  const ids = new Set((pile?.asked ?? []).map((a) => a.userId));
+  const names = new Set((pile?.asked ?? []).map((a) => a.player));
+  const isAsked = (a) => (a.userId ? ids.has(a.userId) : Boolean(a.player) && names.has(a.player));
+  return [
+    { verb: 'draw' },
+    ...(pile?.askable ?? []).filter((a) => !isAsked(a)).map((a) => ({ verb: 'ask', heroId: a.heroId, hero: a.hero, player: a.player })),
+    ...(pile?.asked ?? []).map((a) => ({ verb: 'take-back', userId: a.userId, player: a.player })),
+  ];
 }

@@ -506,7 +506,7 @@
       },
       "CardHand": {
         "Name": "Cards on the table",
-        "Hint": "Show your cards from Chronicle's card decks fanned above the hotbar, with the decks you may draw from beside them. It shows only when you hold a card or may draw."
+        "Hint": "Show your cards from Chronicle's card decks fanned above the hotbar, with the decks you may draw from beside them. It shows only when you hold a card or may draw. Card pictures show in Chronicle only, not here."
       },
       "TrackerRibbon": {
         "Name": "Show the tracker ribbon",
@@ -1748,7 +1748,14 @@
       "FaceDown": "Face-down card from {deck}, turn it over",
       "CardOf": "{name}, held by {who}",
       "DrawFrom": "Draw a card from {deck}",
-      "DrawFromDirector": "Draw from {deck} to look at it first",
+      "DeckWords": "{deck}: draw, or ask a player to draw",
+      "DrawToLook": "Draw to look at it first",
+      "AskToDraw": "Ask {player} to draw for {hero}",
+      "TakeBackAsk": "Take back the ask to {player}",
+      "AskedPile": "Your Director asks you to draw from {deck}",
+      "AskedTitle": "Your Director asks you to draw from {deck}",
+      "DrawForHero": "Draw for {hero}",
+      "Later": "Later",
       "DrawFor": "Draw from {deck} for",
       "DealTo": "Deal to",
       "BackToHand": "Back to hand",
