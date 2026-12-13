@@ -62,7 +62,7 @@ the default at `NONE`.
 | Role ID | Meaning |
 |---------|---------|
 | `"1"` | Player |
-| `"2"` | Scribe (no Foundry equivalent; the default level covers it) |
+| `"2"` | Scribe and above (Co-DMs are Scribes). Foundry has no such role, so the grant's level goes on each matched member whose Chronicle role is Scribe or Owner, never on the default; members not yet read get nothing. Kept unchanged when Foundry's sharing is sent back |
 
 ## System Matching
 

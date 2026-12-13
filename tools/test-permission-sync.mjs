@@ -107,7 +107,7 @@ test('push: a GM owner entry is never sent, mapped or not', () => {
 
   // A journal only its GM owns stays default visibility, with nothing to warn about.
   const alone = js._buildPermissionGrants({ default: L.NONE, 'fu-gm-unlinked': L.OWNER }, true, reverse, isGM);
-  assert.deepEqual(alone, { permissions: [], unmapped: [], hasUserGrants: false });
+  assert.deepEqual(alone, { permissions: [], unmapped: [], hasUserGrants: false, custom: false });
 });
 
 test('push: NONE-level per-user entries are ignored (no access → no grant)', () => {
@@ -292,4 +292,69 @@ test('rows: every row offers all Foundry users plus the unmap option', () => {
   assert.equal(rows[0].options.length, 3);
   assert.ok(rows[0].options.some((o) => o.id === 'fu-1'));
   assert.ok(rows[0].options.some((o) => o.id === 'fu-2'));
+});
+
+// =====================================================================
+// Pushing Foundry's sharing keeps the grants Foundry cannot hold
+// =====================================================================
+
+test('push: kept Scribe and group grants go back unchanged and keep the page custom', () => {
+  const js = makeJS({});
+  const kept = [
+    { subject_type: 'role', subject_id: '2', permission: 'edit' },
+    { subject_type: 'group', subject_id: 7, permission: 'view' },
+  ];
+  const { permissions, hasUserGrants, custom } = js._buildPermissionGrants({ default: L.NONE }, true, () => null, () => false, { kept });
+  assert.equal(hasUserGrants, false);
+  assert.equal(custom, true, 'default visibility would wipe the kept grants');
+  assert.deepEqual(permissions, [
+    { subject_type: 'role', subject_id: '2', permission: 'edit' },
+    { subject_type: 'group', subject_id: '7', permission: 'view' },
+  ]);
+});
+
+test('push: a Scribe\'s level that the kept Scribe grant explains is not a share of their own', () => {
+  const js = makeJS({});
+  const reverse = (fid) => ({ 'f-scribe': 'c-scribe', 'f-player': 'c-player' })[fid] ?? null;
+  const kept = [{ subject_type: 'role', subject_id: '2', permission: 'view' }];
+  const scribes = new Set(['c-scribe']);
+  const same = js._buildPermissionGrants({ default: L.NONE, 'f-scribe': L.OBSERVER }, true, reverse, () => false, { kept, scribes });
+  assert.equal(same.hasUserGrants, false);
+  const raised = js._buildPermissionGrants({ default: L.NONE, 'f-scribe': L.OWNER, 'f-player': L.OBSERVER }, true, reverse, () => false, { kept, scribes });
+  assert.deepEqual(raised.permissions.filter((g) => g.subject_type === 'user'), [
+    { subject_type: 'user', subject_id: 'c-scribe', permission: 'edit' },
+    { subject_type: 'user', subject_id: 'c-player', permission: 'view' },
+  ]);
+});
+
+test('_pushPermissions: reads Chronicle first and sends the Scribe grant back', async () => {
+  const puts = [];
+  const js = new JournalSync();
+  js._syncManager = { getChronicleUserId: (fid) => (fid === 'f-player' ? 'c-player' : null), getMembers: () => [], logActivity: () => {} };
+  js._api = {
+    get: async () => ({ visibility: 'custom', permissions: [
+      { subject_type: 'role', subject_id: '2', permission: 'edit' },
+      { subject_type: 'role', subject_id: '1', permission: 'view' },
+      { subject_type: 'user', subject_id: 'c-gone', permission: 'view' },
+    ] }),
+    put: async (path, body) => { puts.push(body); },
+  };
+  await js._pushPermissions('e1', { default: L.NONE, 'f-player': L.OBSERVER }, true, 'Page');
+  assert.equal(puts.length, 1);
+  assert.equal(puts[0].visibility, 'custom');
+  assert.deepEqual(puts[0].permissions, [
+    { subject_type: 'user', subject_id: 'c-player', permission: 'view' },
+    { subject_type: 'role', subject_id: '2', permission: 'edit' },
+  ], 'Foundry decides players and users; the Scribe grant is kept');
+});
+
+test('_pushPermissions: Chronicle\'s sharing unreadable → nothing sent', async () => {
+  const puts = [];
+  const logged = [];
+  const js = new JournalSync();
+  js._syncManager = { getChronicleUserId: () => null, getMembers: () => [], logActivity: (type, msg) => logged.push({ type, msg }) };
+  js._api = { get: async () => { throw new Error('offline'); }, put: async (p, b) => { puts.push(b); } };
+  await js._pushPermissions('e1', { default: L.OBSERVER }, false, 'Page');
+  assert.equal(puts.length, 0);
+  assert.ok(logged.some((l) => l.type === 'error' && /Scribe/.test(l.msg)));
 });
