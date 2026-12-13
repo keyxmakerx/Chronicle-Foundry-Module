@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import {
   cellToPoint, combatantHiddenUpdates, compendiumFallback, expandRows, groupLetters, hiddenTokenIds, layoutItems, occupiedCells,
   parseEncounter, pickCombat, placedTokenIds, placeHidden, pointToCell, resolveActor, rosterState,
-  rowKey, startRows, tokenRef, trackerAdditions, trackerBadge, madeFromPage,
+  rowKey, startRows, tokenRef, trackerAdditions, trackerBadge, madeFromPage, heroAdditions,
 } from '../scripts/_encounter-roster.mjs';
 
 const wire = {
@@ -216,4 +216,16 @@ test('a row with a page can get its actor from the page, unless it plays Foundry
     ['nothing', undefined, false],
   ];
   for (const [name, row, want] of cases) assert.equal(madeFromPage(row), want, name);
+});
+
+test('"Add who\'s here" brings in the visible heroes on the scene who are not in the fight yet', () => {
+  const got = heroAdditions([
+    { id: 'orrin', playerOwned: true },
+    { id: 'tyne', playerOwned: true, hidden: true },
+    { id: 'jade', playerOwned: true },
+    { id: 'stalker', playerOwned: false },
+    { id: '', playerOwned: true },
+  ], new Set(['jade']));
+  assert.deepEqual(got, [{ tokenId: 'orrin', hidden: false }]);
+  assert.deepEqual(heroAdditions(null, new Set()), []);
 });
