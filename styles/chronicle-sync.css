@@ -2579,6 +2579,17 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
   pointer-events: none;
 }
 .chronicle-hover-art[hidden] { display: none; }
+.chronicle-hover-art .cs-hover-name {
+  display: block;
+  max-width: min(280px, 40vw);
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--cs-text);
+  overflow-wrap: anywhere;
+}
+.chronicle-hover-art .cs-hover-name[hidden] { display: none; }
 .chronicle-hover-art img {
   display: block;
   max-width: min(280px, 40vw);
@@ -2610,6 +2621,8 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 .cs-hover-card .cs-hc-body { display: grid; gap: 6px; min-width: 180px; padding: 2px 4px 2px 0; }
 /* Room for five characteristic names in full. */
 .cs-hover-card .cs-hc-body:has(.cs-hc-chars) { min-width: 270px; }
+/* And a card wide enough to hold that body beside the picture. */
+.chronicle-hover-art.cs-hover-card:has(.cs-hc-chars) { max-width: min(480px, 90vw); }
 .cs-hover-card .cs-hc-name { font-size: 15px; font-weight: 700; }
 .cs-hover-card .cs-hc-sub { color: var(--cs-text-muted); }
 .cs-hover-card .cs-hc-state { justify-self: start; padding: 1px 8px; border-radius: 999px; background: rgba(var(--cs-warn-rgb), 0.18); color: var(--cs-text); font-weight: 600; }
