@@ -77,7 +77,11 @@ test('targets become the system\'s target types, keeping words it has no type fo
     ['Self and each ally in the area', 'selfAlly', null, ''],
     ['Self or one ally', 'selfOrAlly', 1, ''],
     ['One creature or object per minion', 'creatureObject', 1, 'One creature or object per minion'],
-    ['The triggering creature', 'special', null, 'The triggering creature'],
+    ['The triggering creature', 'creature', 1, 'The triggering creature'],
+    ['The triggering creature or object', 'creatureObject', 1, 'The triggering creature or object'],
+    ['Self and three allies', 'selfAlly', 3, 'Self and three allies'],
+    ['Each enemy', 'enemy', null, ''],
+    ['Self or one creature', 'selfOrCreature', 1, ''],
     ['One war dog', 'special', null, 'One war dog'],
   ];
   for (const [text, type, value, custom] of cases) {
@@ -96,7 +100,8 @@ test('a tier splits into damage, conditions with potency, forced movement and ot
   assert.deepEqual(parseTier('6 damage; {@movement push} 2, prone').map((c) => c.kind), ['damage', 'forced', 'applied']);
   assert.deepEqual(parseTier('R < 2 dazed and slowed (save ends)').map((c) => c.condition), ['dazed', 'slowed']);
   assert.deepEqual(parseTier('A < 1 2 damage; the target gains 1 rage'), [
-    { kind: 'other', text: 'A < 1 2 damage' }, { kind: 'other', text: 'the target gains 1 rage' },
+    { kind: 'damage', value: '2', types: [], potency: { characteristic: 'agility', value: '1' } },
+    { kind: 'other', text: 'the target gains 1 rage' },
   ]);
   // A damage type or condition the system doesn't list stays text.
   assert.equal(parseTier('3 void damage')[0].kind, 'other');
@@ -249,4 +254,40 @@ test('keywordList reads a list or comma text and drops blanks', () => {
   assert.deepEqual(keywordList(''), []);
   assert.deepEqual(keywordList(null), []);
   assert.deepEqual(keywordList(7), []);
+});
+
+test('more of the book\'s wording becomes effects the system can apply', () => {
+  const kinds = (t) => parseTier(t).map((c) => c.kind);
+  assert.deepEqual(parseTier('weakened (save-ends)')[0], { kind: 'applied', condition: 'weakened', end: 'save', potency: null, display: 'weakened (save ends)' });
+  assert.deepEqual(parseTier('M < 2 the target is slowed (save ends)')[0].condition, 'slowed');
+  assert.deepEqual(kinds('4 damage, 3 psychic damage'), ['damage', 'damage']);
+  assert.deepEqual(kinds('3 damage, vertical push 2'), ['damage', 'forced']);
+  assert.deepEqual(kinds('M < 3 4 poison damage, weakened (save ends)'), ['damage', 'applied']);
+  assert.deepEqual(parseTier('5 corruption or fire damage')[0].types, ['corruption', 'fire']);
+  assert.deepEqual(parseTier('4 cold, fire, lightning, or sonic damage')[0].types, ['cold', 'fire', 'lightning', 'sonic']);
+  // A hero's potency by strength, and a characteristic added to forced movement.
+  assert.deepEqual(parseTier('I < STRONG, dazed (save ends)')[0].potency, { characteristic: 'intuition', value: '@potency.strong' });
+  assert.deepEqual(parseTier('M < WEAK prone')[0].condition, 'prone');
+  assert.equal(parseTier('Slide 2 + R')[0].distance, '2 + @R');
+  // Wording that is not a plain condition stays text.
+  assert.deepEqual(kinds("R < 2 prone and can't stand (save ends)"), ['other']);
+  assert.equal(parseTier('3 void damage')[0].kind, 'other');
+});
+
+test('a second or potency-gated damage gets its own effect, and tiers without potency say none', () => {
+  const effects = Object.values(powerEffects(['4 damage', '6 damage; A < 1 3 acid damage', '8 damage, 4 psychic damage']));
+  const damage = effects.filter((e) => e.type === 'damage');
+  assert.equal(damage.length, 2);
+  assert.deepEqual(['tier1', 'tier2', 'tier3'].map((t) => damage[1].damage[t].value), ['0', '3', '4']);
+  assert.deepEqual(damage[1].damage.tier2.potency, { value: '1', characteristic: 'agility' });
+  assert.deepEqual(damage[1].damage.tier3.potency, { value: '@potency.strong', characteristic: 'none' });
+  assert.notEqual(damage[0]._id, damage[1]._id);
+});
+
+test('a Malice cost in the name becomes the ability\'s cost, and leaves the name', () => {
+  const item = abilityItem({ name: 'Noxious Bubble (2 Malice)', type: 'action', distance: 'Ranged 5', target: 'One creature' }, { key: 'k', hash: 'h', flagScope: SCOPE });
+  assert.equal(item.name, 'Noxious Bubble');
+  assert.equal(item.system.resource, 2);
+  const free = abilityItem({ name: 'Bite', type: 'signature' }, { key: 'k', hash: 'h', flagScope: SCOPE });
+  assert.equal('resource' in free.system, false);
 });

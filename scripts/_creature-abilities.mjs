@@ -19,7 +19,7 @@
 import { escapeHtml } from './_escape-html.mjs';
 
 /** Bump when the conversion changes, so existing actors are rebuilt once. */
-export const CONVERTER_VERSION = 1;
+export const CONVERTER_VERSION = 2;
 
 /**
  * Bump when only a creature's conversion changes, so creature actors are
@@ -38,6 +38,10 @@ const CONDITIONS = ['bleeding', 'dazed', 'frightened', 'grabbed', 'prone', 'rest
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const TIERS = ['tier1', 'tier2', 'tier3'];
 const POTENCY_DEFAULTS = ['@potency.weak', '@potency.average', '@potency.strong'];
+// Heroes' abilities name their potency by strength ("I < STRONG"); the system
+// works the number out from the hero's own potency.
+const POTENCY_WORDS = { weak: '@potency.weak', average: '@potency.average', strong: '@potency.strong' };
+const ROLL_KEYS = { M: '@M', A: '@A', R: '@R', I: '@I', P: '@P' };
 
 // Chronicle's ability type → the system's action type and category.
 const TYPES = {
@@ -103,8 +107,17 @@ export function parseTarget(text) {
   if ((m = t.match(/^(?:each|all) (creatures?|enemy|enemies|ally|allies) in (?:the )?area$/))) {
     return out(m[1].startsWith('creature') ? 'creature' : m[1].startsWith('enem') ? 'enemy' : 'ally');
   }
-  if (t === 'self and each ally in the area') return out('selfAlly');
+  if (t === 'self and each ally in the area' || t === 'self and each ally') return out('selfAlly');
   if (t === 'self or one ally') return out('selfOrAlly', 1);
+  if (t === 'self or one creature') return out('selfOrCreature', 1);
+  // A trigger's target, or a count the fields can't hold, keeps its own words
+  // as the label while the type still lets the system pick a legal target.
+  if ((m = t.match(/^(?:the )?triggering (creature|enemy|ally)( or object)?$/))) {
+    const base = m[1] === 'creature' ? (m[2] ? 'creatureObject' : 'creature') : m[1] === 'enemy' ? 'enemy' : 'ally';
+    return { type: base, value: 1, custom: raw };
+  }
+  if ((m = t.match(/^self and (one|two|three|four|five|six|\d+) all(?:y|ies)$/))) return { type: 'selfAlly', value: count(m[1]), custom: raw };
+  if ((m = t.match(/^each (enemy|ally|creature)$/))) return out(m[1]);
   return out('special', null, raw);
 }
 
@@ -116,39 +129,49 @@ export function parseTier(text, known = {}) {
   const damageTypes = known.damageTypes ?? DAMAGE_TYPES;
   const conditions = known.conditions ?? CONDITIONS;
   const clauses = [];
-  // "push 2, prone" is two results; a comma inside other wording is left alone.
+  // "push 2, prone" and "4 damage, 3 psychic damage" are two results; a comma
+  // inside other wording ("4 cold, fire, or sonic damage") is left alone.
   const parts = String(text ?? '').split(';').flatMap((part) => {
     const pieces = part.split(',');
-    const simple = /^\s*(?:vertical )?(?:\{@movement )?(?:push|pull|slide)\}? \d+\s*$|^\s*(?:\{@condition )?\w+\}?\s*$/i;
+    const simple = /^\s*(?:vertical )?(?:\{@movement )?(?:push|pull|slide)\}? \d+\s*$|^\s*(?:\{@condition )?\w+\}?\s*$|^\s*(?:[MARIP] ?< ?-?\d+ )?\d+(?: \+ @chr)? (?:\w+ )?damage\s*$|^\s*(?:\{@condition )?\w+\}?(?: \((?:\{@duration )?[\w |-]+\}?\))?\s*$/i;
     return pieces.length > 1 && pieces.every((p) => simple.test(p)) ? pieces : [part];
   });
   for (const part of parts) {
-    const clause = plainText(part);
+    const clause = plainText(part).replace(/\bsave-ends\b/gi, 'save ends').replace(/[.]$/, '');
     if (!clause) continue;
-    // "3 + @chr" is a hero's damage: the system adds the characteristic rolled.
-    let m = clause.match(/^(\d+(?: \+ @chr)?)(?: (\w+))? damage$/i);
-    if (m && (!m[2] || damageTypes.includes(m[2].toLowerCase()))) {
-      clauses.push({ kind: 'damage', value: m[1], types: m[2] ? [m[2].toLowerCase()] : [] });
-      continue;
-    }
     let potency = null;
     let rest = clause;
-    if ((m = clause.match(/^([MARIP]) ?< ?(-?\d+) (.+)$/))) {
-      potency = { characteristic: CHARACTERISTICS[m[1]], value: m[2] };
+    let m = clause.match(/^([MARIP]) ?< ?(-?\d+|weak|average|strong),? (.+)$/i);
+    if (m) {
+      const v = m[2].toLowerCase();
+      potency = { characteristic: CHARACTERISTICS[m[1].toUpperCase()], value: POTENCY_WORDS[v] ?? v };
       rest = m[3];
     }
+    // "3 + @chr fire damage" is a hero's: the system adds the characteristic
+    // rolled. "4 corruption or fire damage" offers either type.
+    if ((m = rest.match(/^(\d+(?: \+ @chr)?)(?: ((?:\w+, )*\w+,? or \w+|\w+))? damage$/i))) {
+      const types = m[2] ? m[2].split(/,? or |, /).map((x) => x.toLowerCase()) : [];
+      if (types.every((x) => damageTypes.includes(x))) {
+        clauses.push({ kind: 'damage', value: m[1], types, ...(potency ? { potency } : {}) });
+        continue;
+      }
+    }
+    // "the target is slowed (save ends)" says the same as "slowed (save ends)".
+    const said = rest.replace(/^(?:the target is|each target is|the target and the [\w ]+ are|they are|is) /i, '');
     // "dazed and slowed (save ends)" is two conditions sharing one ending.
-    if ((m = rest.match(/^(\w+)(?: and (\w+))?(?: \((save ends|eot|end of turn)\))?$/i))
+    if ((m = said.match(/^(\w+)(?: and (\w+))?(?: \((save ends|eot|end of turn)\))?$/i))
       && [m[1], m[2]].filter(Boolean).every((c) => conditions.includes(c.toLowerCase()))) {
       const end = !m[3] ? '' : /save/i.test(m[3]) ? 'save' : 'turn';
       const tail = m[3] ? ` (${m[3]})` : '';
       for (const c of [m[1], m[2]].filter(Boolean)) {
-        clauses.push({ kind: 'applied', condition: c.toLowerCase(), end, potency, display: `${potency ? '{{potency}} ' : ''}${c}${tail}` });
+        clauses.push({ kind: 'applied', condition: c.toLowerCase(), end, potency, display: `${potency ? '{{potency}} ' : ''}${c.toLowerCase()}${tail}` });
       }
       continue;
     }
-    if ((m = rest.match(/^(vertical )?(push|pull|slide) (\d+)$/i))) {
-      clauses.push({ kind: 'forced', movement: m[2].toLowerCase(), distance: m[3], vertical: !!m[1], potency });
+    // "Slide 2 + R": the hero's characteristic joins the distance.
+    if ((m = rest.match(/^(vertical )?(push|pull|slide) (\d+)(?: \+ ([MARIP]))?$/i))) {
+      const distance = m[4] ? `${m[3]} + ${ROLL_KEYS[m[4].toUpperCase()]}` : m[3];
+      clauses.push({ kind: 'forced', movement: m[2].toLowerCase(), distance, vertical: !!m[1], potency });
       continue;
     }
     clauses.push({ kind: 'other', text: clause });
@@ -191,16 +214,20 @@ export function powerEffects(tierTexts, known = {}) {
   const effects = {};
   let sort = 0;
   const other = [[], [], []];
+  // One damage effect per place in the tier: a second damage clause ("3
+  // psychic damage" after "4 damage", or a potency-gated one) gets its own.
   const damage = tiers.map((cl) => cl.filter((c) => c.kind === 'damage'));
-  if (damage.some((d) => d.length)) {
-    const id = effectId('chrdamage');
+  const slots = Math.max(0, ...damage.map((d) => d.length));
+  for (let k = 0; k < slots; k++) {
+    const id = effectId(k ? `chrdamage${k + 1}` : 'chrdamage');
+    const gated = damage.some((d) => d[k]?.potency);
     effects[id] = { _id: id, type: 'damage', name: '', img: null, sort: sort++, damage: {} };
     TIERS.forEach((t, n) => {
-      const [first, ...extra] = damage[n];
-      for (const x of extra) other[n].push(`${x.value}${x.types.length ? ` ${x.types[0]}` : ''} damage`);
-      effects[id].damage[t] = {
-        value: first ? first.value : '0', types: first ? first.types : [], ignoredImmunities: [], potency: tierPotency(null, n),
-      };
+      const c = damage[n][k];
+      // A tier without potency says "none" outright, or the system would
+      // carry the previous tier's characteristic into it.
+      const potency = gated ? (c?.potency ? { value: c.potency.value, characteristic: c.potency.characteristic } : { value: POTENCY_DEFAULTS[n], characteristic: 'none' }) : tierPotency(null, n);
+      effects[id].damage[t] = { value: c ? c.value : '0', types: c ? c.types : [], ignoredImmunities: [], potency };
     });
   }
   for (const k of keep) {
@@ -229,7 +256,7 @@ export function powerEffects(tierTexts, known = {}) {
     for (const c of cl) {
       if (c.kind === 'other') other[n].push(c.text);
       else if (c.kind === 'applied' && !keep.has(`applied:${c.condition}`)) other[n].push(c.display.replace('{{potency}}', potencyText(c.potency)));
-      else if (c.kind === 'forced' && !keep.has(`forced:${c.movement}`)) other[n].push(`${potencyText(c.potency)}${c.vertical ? 'vertical ' : ''}${c.movement} ${c.distance}`.trim());
+      else if (c.kind === 'forced' && !keep.has(`forced:${c.movement}`)) other[n].push(`${potencyText(c.potency)}${c.vertical ? 'vertical ' : ''}${c.movement} ${c.distance.replace(/@/g, '')}`.trim());
     }
   });
   if (other.some((o) => o.length)) {
@@ -243,7 +270,8 @@ export function powerEffects(tierTexts, known = {}) {
 function potencyText(potency) {
   if (!potency) return '';
   const letter = Object.keys(CHARACTERISTICS).find((k) => CHARACTERISTICS[k] === potency.characteristic);
-  return `${letter} < ${potency.value} `;
+  const word = Object.keys(POTENCY_WORDS).find((k) => POTENCY_WORDS[k] === potency.value);
+  return `${letter} < ${word ? word.toUpperCase() : potency.value} `;
 }
 
 /**
@@ -308,14 +336,19 @@ export function abilityItem(ability, { villain = false, known = {}, key, hash, f
   if (effectText) {
     special.after00000000000 = { _id: 'after00000000000', type: 'base', before: false, name: '', img: null, sort: 1, description: `<p>${escapeHtml(effectText)}</p>` };
   }
+  // A monster's Malice cost lives in its name ("Noxious Bubble (2 Malice)");
+  // as the ability's resource the system charges it when the ability is used.
+  const costMatch = String(ability.name || '').match(/^(.*\S)\s*\((\d+) Malice\)$/i);
+  const malice = costMatch ? Number(costMatch[2]) : null;
   return {
-    name: String(ability.name || 'Ability'),
+    name: costMatch ? costMatch[1] : String(ability.name || 'Ability'),
     type: 'ability',
     system: {
       type,
       category,
       keywords,
       trigger: plainText(ability.trigger),
+      ...(malice > 0 ? { resource: malice } : {}),
       distance,
       target: parseTarget(ability.target),
       power: {
