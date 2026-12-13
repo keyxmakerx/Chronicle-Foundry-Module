@@ -1,0 +1,89 @@
+/* Chronicle's Combat tab (Draw Steel). Colours come from tokens.css so it
+   follows Foundry's light and dark themes. */
+.cs-fight { display: flex; flex-direction: column; min-height: 100%; color: var(--cs-text); font-size: 13px; }
+.cs-fight button { width: auto; line-height: 1.2; margin: 0; }
+.cs-fhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 8px; border-bottom: 1px solid var(--cs-line); }
+.cs-fhead b { display: block; font-size: 14px; }
+.cs-fhead small { display: block; font-size: 11.5px; color: var(--cs-text-muted); margin-top: 1px; }
+.cs-fmuted { color: var(--cs-text-muted); font-size: 12px; }
+.cs-fpad { padding: 12px; margin: 0; }
+.cs-ftab { font: 600 10.5px/1.2 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: var(--cs-text-muted); padding: 2px 2px 4px; border-bottom: 1px solid var(--cs-line); margin-bottom: 4px; }
+
+/* Words and buttons: a quiet word, a plain button, and the one go button. */
+.cs-fquiet { border: 0; background: none; color: var(--cs-accent); font-size: 12px; padding: 2px 4px; cursor: pointer; flex: none; }
+.cs-fquiet:hover, .cs-fquiet:focus-visible { text-decoration: underline; }
+.cs-fbtn { border: 1px solid var(--cs-line); background: var(--cs-surface); color: var(--cs-text); border-radius: 8px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.cs-fbtn.go { background: var(--cs-accent); border-color: var(--cs-accent); color: var(--cs-on-accent); }
+.cs-fbtn.go:hover { background: var(--cs-accent-strong); }
+.cs-fbtn.wide { width: 100%; padding: 9px 12px; font-size: 14px; }
+.cs-fbtn:disabled { opacity: .45; cursor: default; }
+
+/* Between fights. */
+.cs-fidle { padding: 14px 12px; display: grid; gap: 10px; align-content: start; }
+.cs-fidle p { margin: 0; }
+
+/* The band: whose pick it is, or who is acting. */
+.cs-fband { margin: 6px 6px 0; padding: 8px 10px; border-left: 3px solid var(--cs-accent); background: var(--cs-surface); border-radius: 0 8px 8px 0; display: grid; gap: 6px; }
+.cs-fwho { font-size: 13px; color: var(--cs-text-2); }
+.cs-fwho b { font-size: 14px; color: var(--cs-text); margin-right: 6px; }
+.cs-fnext { font-size: 12.5px; }
+.cs-facts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cs-fscore { font-size: 12px; color: var(--cs-text-muted); }
+.cs-fnote { font-size: 12px; padding: 4px 8px; border-radius: 6px; background: var(--cs-accent-soft); }
+.cs-fgain { font-size: 12px; color: var(--cs-accent); }
+.cs-fchecks { display: grid; gap: 3px; font-size: 12px; }
+.cs-fchecks .ok::before { content: "✓"; color: var(--cs-ok); margin-right: 6px; font-weight: 700; }
+.cs-fchecks .no { color: var(--cs-text-muted); }
+.cs-fchecks .no::before { content: "•"; margin: 0 8px 0 2px; }
+.cs-fswitch { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.cs-ffoot { margin-top: auto; padding: 10px 12px; border-top: 1px solid var(--cs-line); display: flex; justify-content: flex-end; }
+
+/* Go next, offered when a hero's turn ends. */
+.cs-fgonext { margin: 6px 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--cs-accent-soft); border: 1px solid var(--cs-accent); display: grid; gap: 6px; animation: cs-fin 240ms cubic-bezier(.2, .9, .25, 1); }
+.cs-fgo { display: flex; align-items: center; gap: 8px; }
+.cs-fgo > span { flex: 1; display: grid; font-size: 12.5px; }
+.cs-fgo small { font-size: 11px; color: var(--cs-text-muted); }
+
+/* The two sides. */
+.cs-flist { flex: 1; padding: 6px 8px 10px; display: grid; gap: 10px; align-content: start; }
+.cs-fside { display: grid; gap: 4px; border-left: 2px solid transparent; padding-left: 6px; }
+.cs-fside.heroes { border-left-color: var(--cs-ok); }
+.cs-fside.foes { border-left-color: var(--cs-bad); }
+.cs-fcard { position: relative; display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; background: var(--cs-surface-2); transition: opacity 200ms, box-shadow 200ms, transform 200ms; }
+.cs-fcard[draggable="true"] { cursor: grab; }
+.cs-fcard.is-dragging { opacity: .4; }
+.cs-fcard.drop-above { box-shadow: 0 -2px 0 var(--cs-accent); }
+.cs-fgrip { position: absolute; left: 1px; top: 50%; width: 4px; height: 14px; transform: translateY(-50%); background: radial-gradient(circle, var(--cs-text-muted) 1px, transparent 1.5px) 0 0 / 4px 4px; opacity: .5; }
+.cs-fface { width: 34px; height: 34px; border-radius: 50%; flex: none; object-fit: cover; border: 0; }
+.cs-fface.sm { width: 30px; height: 30px; }
+.cs-fmain { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.cs-fname { display: flex; align-items: baseline; gap: 6px; justify-content: space-between; }
+.cs-fname > b, .cs-fname > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-fhp { margin-left: auto; font-size: 12px; color: var(--cs-text-2); font-variant-numeric: tabular-nums; }
+.cs-fhand { font-size: 12px; }
+.cs-fcard.is-acting, .cs-fgroup.is-acting { box-shadow: 0 0 0 2px var(--cs-accent); }
+.cs-fcard.is-done, .cs-fgroup.is-done { opacity: .5; }
+.cs-fst { font-size: 11.5px; color: var(--cs-text-muted); flex: none; }
+.cs-fst.on { color: var(--cs-accent); font-weight: 600; }
+.cs-fbar { position: relative; display: block; height: 4px; border-radius: 2px; background: rgba(127, 127, 127, .25); }
+.cs-fbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--cs-ok); transition: width 400ms cubic-bezier(.2, .9, .25, 1); }
+.cs-fbar.is-winded i { background: var(--cs-bad); }
+.cs-fbar .half { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--cs-text-muted); opacity: .6; }
+.cs-fsheet { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: var(--cs-text-muted); }
+.cs-fsheet b { color: var(--cs-text); font-variant-numeric: tabular-nums; }
+.cs-fsheet .main b { color: var(--cs-accent); }
+.cs-fadj { border: 0; background: none; padding: 0 3px; margin: 0; color: var(--cs-text-muted); font-size: 12px; cursor: pointer; opacity: 0; transition: opacity 150ms; }
+.cs-fcard:hover .cs-fadj, .cs-fadj:focus-visible { opacity: 1; }
+.cs-fconds { font-size: 11.5px; color: var(--cs-text-2); }
+.cs-fgroup { border-radius: 10px; background: var(--cs-surface-2); padding-bottom: 4px; transition: opacity 200ms, box-shadow 200ms; }
+.cs-fgroup.is-hidden { opacity: .6; }
+.cs-fghead { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 7px 10px 4px; }
+.cs-fghead b { white-space: nowrap; }
+.cs-frow { display: grid; gap: 2px; padding: 3px 10px; font-size: 12.5px; }
+.cs-fplanned .dms-search { width: 100%; }
+
+@keyframes cs-fin { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cs-fgonext { animation: none; }
+  .cs-fcard, .cs-fbar i { transition: none; }
+}

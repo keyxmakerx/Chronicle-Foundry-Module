@@ -1,0 +1,134 @@
+/**
+ * Chronicle Sync - the Combat tab's markup (pure)
+ *
+ * Builds the fight tab from a plain view model so it can be tested without
+ * Foundry: the header, the band saying whose pick it is, one card per hero
+ * with their sheet's live numbers, and one card per Director group. Every
+ * word from a document is escaped here. `t(key, data)` is the translator.
+ */
+
+import { escapeHtml } from './_escape-html.mjs';
+
+const esc = (v) => escapeHtml(String(v ?? ''));
+
+/** A Stamina bar; winded (half or less) shows in its own colour. */
+export function staminaBar(value, max) {
+  const m = Math.max(1, Number(max) || 1);
+  const v = Number(value) || 0;
+  const f = Math.max(0, Math.min(1, v / m));
+  const winded = v > 0 && v <= Math.floor(m / 2);
+  return `<span class="cs-fbar${winded ? ' is-winded' : ''}"><i style="width:${Math.round(f * 100)}%"></i><em class="half"></em></span>`;
+}
+
+/** The hero's sheet numbers, with − and + on the two a player changes mid-fight. */
+export function sheetLine(h, t) {
+  const s = h.sheet;
+  if (!s) return '';
+  const adj = (k) => (h.mine
+    ? `<button type="button" class="cs-fadj" data-fight="adjust" data-id="${esc(h.id)}" data-k="${k}" data-d="-1" aria-label="${esc(t('OneLess'))}">−</button>`
+      + `<button type="button" class="cs-fadj" data-fight="adjust" data-id="${esc(h.id)}" data-k="${k}" data-d="1" aria-label="${esc(t('OneMore'))}">+</button>`
+    : '');
+  return `<div class="cs-fsheet">`
+    + `<span class="r main" data-explain="resource"><b>${esc(s.res)}</b> ${esc(s.resLabel)}${adj('res')}</span>`
+    + `<span class="r" data-explain="surges"><b>${esc(s.surges)}</b> ${esc(t(s.surges === 1 ? 'Surge' : 'Surges'))}${adj('surges')}</span>`
+    + `<span class="r" data-explain="recoveries"><b>${esc(s.rec)}/${esc(s.recMax)}</b> ${esc(t('Recoveries'))}</span>`
+    + `<span class="r" data-explain="victories"><b>${esc(s.vic)}</b> ${esc(t('Victories'))}</span>`
+    + `</div>`;
+}
+
+/** What sits at the right of a card: Acting, Done, or the button to start. */
+function stateCell(c, t) {
+  if (c.state === 'acting') return `<span class="cs-fst on">${esc(t('Acting'))}</span>`;
+  if (c.state === 'done') return `<span class="cs-fst">${esc(t('Done'))}</span>`;
+  if (c.canGo) return `<button type="button" class="cs-fquiet" data-fight="start" data-id="${esc(c.id)}">${esc(t('Go'))}</button>`;
+  if (c.canOverride) return `<button type="button" class="cs-fquiet" data-fight="start" data-id="${esc(c.id)}" data-out="1" title="${esc(t('StartNowHint'))}">${esc(t('StartNow'))}</button>`;
+  return `<span class="cs-fst">${esc(t('Ready'))}</span>`;
+}
+
+function heroCard(h, t, canDrag) {
+  const cls = ['cs-fcard', h.state === 'acting' ? 'is-acting' : '', h.state === 'done' ? 'is-done' : ''].filter(Boolean).join(' ');
+  const hand = h.hand ? `<span class="cs-fhand" title="${esc(t('HandUp'))}" aria-label="${esc(t('HandUp'))}">✋</span>` : '';
+  const stamina = h.stamina
+    ? `<span class="cs-fhp" data-explain="stamina"><b>${esc(h.stamina.value)}</b>/${esc(h.stamina.max)}</span>` : '';
+  const bar = h.stamina ? staminaBar(h.stamina.value, h.stamina.max) : '';
+  return `<div class="${cls}" data-unit="${esc(h.id)}" data-side="heroes"${canDrag ? ' draggable="true"' : ''}>`
+    + (canDrag ? '<span class="cs-fgrip" aria-hidden="true"></span>' : '')
+    + `<img class="cs-fface" src="${esc(h.img)}" alt="">`
+    + `<div class="cs-fmain"><div class="cs-fname"><b>${esc(h.name)}</b>${hand}${stamina}</div>${bar}${sheetLine(h, t)}`
+    + (h.conditions ? `<div class="cs-fconds">${esc(h.conditions)}</div>` : '')
+    + `</div>${stateCell(h, t)}</div>`;
+}
+
+function foeCard(g, t, gm) {
+  const cls = ['cs-fgroup', g.state === 'acting' ? 'is-acting' : '', g.state === 'done' ? 'is-done' : '', g.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
+  const rows = g.members.map((m) => `<div class="cs-frow"><span class="cs-fname"><span>${esc(m.name)}</span>`
+    + (gm && m.max ? `<span class="cs-fhp"><b>${esc(m.value)}</b>/${esc(m.max)}</span>` : '')
+    + `</span>${gm && m.max ? staminaBar(m.value, m.max) : ''}</div>`).join('');
+  const head = `<div class="cs-fghead"><b>${esc(g.name)}</b>${g.hidden ? `<span class="cs-fmuted">${esc(t('HiddenNotInTurns'))}</span>` : stateCell(g, t)}</div>`;
+  return `<div class="${cls}" data-unit="${esc(g.id)}" data-side="foes">${head}${rows}</div>`;
+}
+
+/** The band: whose pick it is, who is acting, or that the round is over. */
+export function bandHtml(v, t) {
+  const notes = (v.notes ?? []).map((n) => `<div class="cs-fnote">${esc(n)}</div>`).join('');
+  if (v.acting) {
+    const a = v.acting;
+    return `<div class="cs-fband">${notes}<div class="cs-fwho"><b>${esc(a.name)}</b><span>${esc(t(a.mine && !v.gm ? 'YourTurn' : 'TakingTurn'))}</span></div>`
+      + (a.gainLine ? `<div class="cs-fgain">${esc(a.gainLine)}</div>` : '')
+      + (a.canEnd ? `<div><button type="button" class="cs-fbtn" data-fight="end">${esc(t('EndTurn'))}</button></div>` : '')
+      + `</div>`;
+  }
+  if (v.roundOver) {
+    return `<div class="cs-fband"><div class="cs-fwho"><b>${esc(t('EveryoneActed'))}</b></div>`
+      + (v.gm ? `<div><button type="button" class="cs-fbtn go" data-fight="round">${esc(t('StartRound', { n: v.round + 1 }))}</button></div>`
+        : `<span class="cs-fmuted">${esc(t('NextRoundWhenReady', { n: v.round + 1 }))}</span>`)
+      + `</div>`;
+  }
+  const heroesPick = v.pick === 'heroes';
+  const title = t('RoundPick', { n: v.round, pick: t(heroesPick ? 'HeroesPick' : (v.gm ? 'YourPick' : 'DirectorsPick')) });
+  let body = '';
+  if (heroesPick) {
+    const next = v.next ? v.heroes.find((h) => h.id === v.next) : null;
+    body += `<span class="cs-fmuted">${esc(t(v.gm ? 'PlayersChoosing' : 'YourSideChooses'))}</span>`;
+    if (next) body += `<div class="cs-fnext">${esc(t('NextInOrder', { name: next.name }))}</div>`;
+    const actions = [];
+    if (next && (v.gm || next.mine)) actions.push(`<button type="button" class="cs-fbtn go" data-fight="start" data-id="${esc(next.id)}">${esc(t('StartName', { name: next.name }))}</button>`);
+    const mineReady = v.heroes.filter((h) => h.mine && h.state === 'ready' && !v.gm);
+    for (const h of mineReady) actions.push(`<button type="button" class="cs-fquiet" data-fight="hand" data-id="${esc(h.id)}">${esc(t(h.hand ? 'LowerHand' : 'RaiseHand'))}</button>`);
+    if (actions.length) body += `<div class="cs-facts">${actions.join('')}</div>`;
+  } else if (v.gm) {
+    body += `<span class="cs-fmuted">${esc(t('ChooseYours'))}</span>`;
+  } else {
+    body += `<span class="cs-fmuted">${esc(t('DirectorChoosing'))}</span>`;
+  }
+  return `<div class="cs-fband">${notes}<div class="cs-fwho"><b>${esc(title)}</b></div>${body}${scoreLine(v, t)}</div>`;
+}
+
+/** Hero tokens for everyone, and Malice for the Director. */
+export function scoreLine(v, t) {
+  const parts = [];
+  if (v.tokens != null) parts.push(`<span data-explain="tokens">${esc(t('HeroTokens', { n: v.tokens }))}</span>`);
+  if (v.gm && v.malice != null) parts.push(`<span data-explain="malice">${esc(t('Malice', { n: v.malice }))}</span>`);
+  return parts.length ? `<div class="cs-fscore">${parts.join(' · ')}</div>` : '';
+}
+
+/** Heroes who may take their turn now that another hero's has ended. */
+export function goNextHtml(v, t) {
+  const list = v.goNext ?? [];
+  if (!list.length) return '';
+  return `<div class="cs-fgonext">${list.map((g) => `<span class="cs-fgo"><img class="cs-fface sm" src="${esc(g.img)}" alt="">`
+    + `<span><b>${esc(t('CanGoNext', { name: g.name }))}</b><small>${esc(g.why)}</small></span>`
+    + `<button type="button" class="cs-fbtn go" data-fight="gonext" data-id="${esc(g.id)}">${esc(t('GoNext'))}</button></span>`).join('')}</div>`;
+}
+
+/** The whole live fight. */
+export function liveHtml(v, t) {
+  const head = `<header class="cs-fhead"><div><b>${esc(v.title)}</b><small>${esc(t('Round', { n: v.round }))}</small></div>`
+    + (v.gm ? `<button type="button" class="cs-fquiet" data-fight="endfight">${esc(t('EndFight'))}</button>` : '')
+    + `</header>`;
+  const heroes = v.heroes.map((h) => heroCard(h, t, v.gm || h.mine)).join('');
+  const foes = v.foes.map((g) => foeCard(g, t, v.gm)).join('');
+  return `${head}${bandHtml(v, t)}${goNextHtml(v, t)}`
+    + `<div class="cs-flist"><section class="cs-fside heroes"><div class="cs-ftab">${esc(t('Heroes'))}</div>${heroes}</section>`
+    + `<section class="cs-fside foes"><div class="cs-ftab">${esc(t('Director'))}</div>${foes}</section></div>`;
+}

@@ -1,0 +1,625 @@
+/**
+ * Chronicle Sync - Chronicle's own Combat tab (Draw Steel)
+ *
+ * Takes over Foundry's Combat tab under Draw Steel, after the system has put
+ * its own tracker there: between fights it offers a sudden fight, the fights
+ * planned in Chronicle (the Encounters pane) and practice; before round 1 it
+ * settles who goes first; in the fight it is the whole tab. Turns follow the
+ * rules in _fight-turns.mjs and run through the system's own turn steps (a
+ * turn starts when a combatant's initiative drops, which is where the system
+ * pays the heroic resource), so nothing here adds resource itself.
+ *
+ * Players' writes to the fight go to the answering GM over the module socket
+ * and are checked there against who owns what; the record of the fight
+ * (who went first, the agreed order, raised hands) is a flag on the Combat.
+ * The world setting `fightTab` hands the tab back to the system.
+ */
+
+import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
+import { SOCKET_CHANNEL } from './stash-sync.mjs';
+import { isAnsweringGM } from './_stash-relay.mjs';
+import { log } from './logger.mjs';
+import {
+  afterStart, armedNow, interjects, moveInOrder, newRound, nextUp, normalFight, pickSide,
+  roundOver, sideOf, toggleHand,
+} from './_fight-turns.mjs';
+import { liveHtml } from './_fight-view.mjs';
+import { escapeHtml } from './_escape-html.mjs';
+import { EncountersPane } from './encounters.mjs';
+
+const FIGHT_FLAG = 'fight';
+const MSG_ASK = 'fight:ask';
+const DS = 'draw-steel';
+
+const t = (key, data) => (data
+  ? game.i18n.format(`CHRONICLE.Fight.${key}`, data)
+  : game.i18n.localize(`CHRONICLE.Fight.${key}`));
+
+/** Is Chronicle running the Combat tab in this world? */
+export function fightTabOn() {
+  if (game.system?.id !== DS) return false;
+  try {
+    return game.settings.get(MODULE_ID, 'fightTab') !== false && game.combats?.isDefaultInitiativeMode !== false;
+  } catch {
+    return false;
+  }
+}
+
+// ---- Reading the fight -----------------------------------------------------
+
+function fightOf(combat) {
+  return normalFight(combat?.getFlag?.(FLAG_SCOPE, FIGHT_FLAG));
+}
+
+/** The first non-GM owner of an actor counts it as player-owned. */
+function playerOwned(actor) {
+  return !!actor && game.users.some((u) => !u.isGM && actor.testUserPermission?.(u, 'OWNER'));
+}
+
+/**
+ * Each turn-taker once: a combatant group (a squad, or a hero and companion)
+ * acts as one; anything else acts on its own.
+ */
+function unitsOf(combat) {
+  const out = [];
+  const seenGroups = new Set();
+  for (const c of combat.combatants) {
+    const group = c.group ?? null;
+    if (group) {
+      if (seenGroups.has(group.id)) continue;
+      seenGroups.add(group.id);
+      const members = group.members ? [...group.members] : combat.combatants.filter((x) => x.group?.id === group.id);
+      const lead = members.find((m) => m.actor?.type === 'hero') ?? members[0];
+      out.push({
+        id: group.id, kind: 'group', doc: group, members, lead,
+        side: sideOfCombatant(lead),
+        left: Math.max(0, Number(group.initiative) || 0), max: 1,
+        hidden: members.every((m) => m.hidden),
+      });
+      continue;
+    }
+    out.push({
+      id: c.id, kind: 'combatant', doc: c, members: [c], lead: c,
+      side: sideOfCombatant(c),
+      left: Math.max(0, Number(c.initiative) || 0),
+      max: Math.max(1, Number(c.actor?.system?.combat?.turns) || 1),
+      hidden: !!c.hidden,
+    });
+  }
+  return out;
+}
+
+function sideOfCombatant(c) {
+  const actor = c?.actor;
+  const friendly = (c?.token?.disposition ?? actor?.prototypeToken?.disposition) === CONST.TOKEN_DISPOSITIONS.FRIENDLY;
+  return sideOf({ type: actor?.type, friendly, playerOwned: playerOwned(actor) });
+}
+
+/** The units that count for turns: hidden ones have not joined yet. */
+function turnEntries(units) {
+  return units.filter((u) => !u.hidden).map((u) => ({ id: u.id, side: u.side, left: u.left, max: u.max }));
+}
+
+function actingUnit(combat, units) {
+  const cur = combat.combatant;
+  if (!cur || combat.turn == null) return null;
+  return units.find((u) => u.members.includes(cur)) ?? null;
+}
+
+function ownsUnit(user, unit) {
+  if (!user || !unit) return false;
+  if (user.isGM) return true;
+  return unit.side === 'heroes' && unit.members.some((m) => m.actor?.testUserPermission?.(user, 'OWNER'));
+}
+
+/** The first triggered ability on the actor that lets it go when a turn ends. */
+function interjectAbility(actor) {
+  for (const item of actor?.items ?? []) {
+    if (item.type !== 'ability') continue;
+    if (interjects({ type: item.system?.type, trigger: item.system?.trigger })) return item;
+  }
+  return null;
+}
+
+/** Heroes who may go straight after the hero whose turn just ended. */
+function goNextList(combat, units, fight) {
+  if (actingUnit(combat, units)) return [];
+  const ended = fight.taken[fight.taken.length - 1];
+  const endedUnit = units.find((u) => u.id === ended);
+  if (!endedUnit || endedUnit.side !== 'heroes') return [];
+  const out = [];
+  for (const u of units) {
+    if (u.id === ended || u.side !== 'heroes' || u.left <= 0 || u.hidden) continue;
+    const ability = interjectAbility(u.lead?.actor);
+    if (ability) out.push({ unit: u, ability });
+  }
+  return out;
+}
+
+// ---- The view model ----------------------------------------------------------
+
+function heroSheet(actor) {
+  const s = actor?.system;
+  if (actor?.type !== 'hero' || !s?.hero) return null;
+  return {
+    res: s.hero.primary?.value ?? 0,
+    resLabel: s.hero.primary?.label || t('Resource'),
+    surges: s.hero.surges ?? 0,
+    rec: s.recoveries?.value ?? 0,
+    recMax: s.recoveries?.max ?? 0,
+    vic: s.hero.victories ?? 0,
+  };
+}
+
+function stamina(actor) {
+  const st = actor?.system?.stamina;
+  return st && Number.isFinite(Number(st.max)) ? { value: st.value ?? 0, max: st.max } : null;
+}
+
+function conditionWords(actor) {
+  const names = [];
+  for (const id of actor?.statuses ?? []) {
+    const cond = CONFIG.statusEffects?.find?.((s) => s.id === id);
+    if (cond?.name) names.push(game.i18n.localize(cond.name));
+  }
+  return names.join(', ');
+}
+
+function buildView(combat) {
+  const user = game.user;
+  const gm = !!user?.isGM;
+  const fight = fightOf(combat);
+  const units = unitsOf(combat);
+  const entries = turnEntries(units);
+  const acting = actingUnit(combat, units);
+  const pick = acting ? null : pickSide(entries, fight);
+  const next = acting ? null : nextUp(entries, fight);
+  const over = !acting && roundOver(entries);
+
+  const stateOf = (u) => {
+    if (acting?.id === u.id) return 'acting';
+    if (u.left <= 0) return 'done';
+    return 'ready';
+  };
+  const heroOrder = [...fight.order.heroes, ...units.filter((u) => u.side === 'heroes').map((u) => u.id)];
+  const heroUnits = units.filter((u) => u.side === 'heroes' && (gm || !u.hidden))
+    .sort((a, b) => heroOrder.indexOf(a.id) - heroOrder.indexOf(b.id));
+
+  const heroes = heroUnits.map((u) => {
+    const actor = u.lead?.actor;
+    const mine = ownsUnit(user, u);
+    const state = stateOf(u);
+    const canPick = !acting && state === 'ready' && pick === 'heroes';
+    return {
+      id: u.id,
+      name: u.kind === 'group' ? (u.doc.name || u.lead?.name) : (u.lead?.name ?? ''),
+      img: u.lead?.img || actor?.img || '',
+      mine,
+      hand: fight.hands.includes(u.id),
+      stamina: mine ? stamina(actor) : null,
+      sheet: heroSheet(actor) ? { ...heroSheet(actor) } : null,
+      conditions: conditionWords(actor),
+      state,
+      canGo: mine && canPick,
+      canOverride: gm && !acting && state === 'ready' && !canPick,
+    };
+  });
+  for (const h of heroes) if (!h.mine && h.sheet) h.sheet = null;
+
+  const foes = units.filter((u) => u.side === 'foes' && (gm || !u.hidden)).map((u) => ({
+    id: u.id,
+    name: u.kind === 'group' ? (u.doc.name || u.lead?.name || '') : (u.lead?.name ?? ''),
+    hidden: u.hidden,
+    state: stateOf(u),
+    canGo: gm && !acting && stateOf(u) === 'ready' && pick === 'foes',
+    canOverride: gm && !acting && stateOf(u) === 'ready' && pick !== 'foes',
+    members: u.members.filter((m) => !m.defeated).map((m) => ({
+      name: m.name, value: m.actor?.system?.stamina?.value ?? 0, max: m.actor?.system?.stamina?.max ?? 0,
+    })),
+  }));
+
+  const goNext = goNextList(combat, units, fight)
+    .filter(({ unit }) => ownsUnit(user, unit))
+    .map(({ unit, ability }) => ({ id: unit.id, name: unit.lead?.name ?? '', img: unit.lead?.img ?? '', why: ability.name }));
+
+  const notes = [];
+  if (fight.practice) notes.push(t('PracticeNote'));
+
+  return {
+    gm,
+    title: combat.name || t('Fight'),
+    round: combat.round,
+    pick,
+    next,
+    roundOver: over,
+    acting: acting ? {
+      id: acting.id,
+      name: acting.kind === 'group' ? (acting.doc.name || acting.lead?.name) : acting.lead?.name,
+      mine: ownsUnit(user, acting),
+      canEnd: ownsUnit(user, acting),
+    } : null,
+    heroes,
+    foes,
+    goNext,
+    notes,
+    tokens: game.actors?.heroTokens?.value ?? null,
+    malice: game.actors?.malice?.value ?? null,
+  };
+}
+
+// ---- Writing the fight (answering GM only) ---------------------------------------
+
+async function setFight(combat, fight) {
+  await combat.setFlag(FLAG_SCOPE, FIGHT_FLAG, fight);
+}
+
+/** Start a unit's turn through the system's own step: its initiative drops by one. */
+async function startTurn(combat, unitId, { outOfTurn = false } = {}) {
+  const units = unitsOf(combat);
+  const u = units.find((x) => x.id === unitId);
+  if (!u || u.left <= 0) return;
+  if (u.kind === 'group') {
+    const first = u.members.find((m) => Number(m.initiative) > 0) ?? u.members[0];
+    const turn = combat.turns.findIndex((c) => c === first);
+    await u.doc.update({ initiative: u.left - 1 });
+    if (turn >= 0) await combat.update({ turn }, { direction: 1 });
+  } else {
+    await u.doc.update({ initiative: u.left - 1 });
+    const turn = combat.turns.findIndex((c) => c === u.doc);
+    if (turn >= 0) await combat.update({ turn }, { direction: 1 });
+  }
+  await setFight(combat, afterStart(fightOf(combat), unitId, { outOfTurn }));
+}
+
+async function endTurn(combat) {
+  const units = unitsOf(combat);
+  const was = actingUnit(combat, units);
+  await combat.endTurn();
+  if (!was) return;
+  const fresh = unitsOf(combat);
+  const armed = armedNow(turnEntries(fresh), fightOf(combat), was.id);
+  if (armed) await startTurn(combat, armed, { outOfTurn: true });
+}
+
+async function nextRound(combat) {
+  await combat.nextRound();
+  await setFight(combat, newRound(fightOf(combat)));
+}
+
+/** Can this user start this unit now? The GM always can. */
+function mayStart(user, combat, unitId) {
+  if (user?.isGM) return true;
+  const units = unitsOf(combat);
+  const u = units.find((x) => x.id === unitId);
+  if (!u || !ownsUnit(user, u) || u.left <= 0 || actingUnit(combat, units)) return false;
+  const fight = fightOf(combat);
+  if (pickSide(turnEntries(units), fight) === 'heroes' && u.side === 'heroes') return 'pick';
+  return goNextList(combat, units, fight).some((g) => g.unit.id === unitId) ? 'out' : false;
+}
+
+/** Carry out one ask, after checking who sent it. */
+async function answer(ask, user) {
+  const combat = game.combats.get(ask.combatId);
+  if (!combat || !user) return;
+  const units = unitsOf(combat);
+  const unit = units.find((u) => u.id === ask.id);
+  switch (ask.op) {
+    case 'start': {
+      const ok = mayStart(user, combat, ask.id);
+      if (!ok) return;
+      await startTurn(combat, ask.id, { outOfTurn: ok === 'out' || !!ask.out });
+      return;
+    }
+    case 'gonext': {
+      if (mayStart(user, combat, ask.id) !== 'out' && !user.isGM) return;
+      await startTurn(combat, ask.id, { outOfTurn: true });
+      return;
+    }
+    case 'end': {
+      const acting = actingUnit(combat, units);
+      if (!acting || !ownsUnit(user, acting)) return;
+      await endTurn(combat);
+      return;
+    }
+    case 'hand': {
+      if (!unit || !ownsUnit(user, unit)) return;
+      const f = fightOf(combat);
+      await setFight(combat, { ...f, hands: toggleHand(f.hands, unit.id) });
+      return;
+    }
+    case 'order': {
+      if (!unit || unit.side !== 'heroes' || !ownsUnit(user, unit)) return;
+      const f = fightOf(combat);
+      const ids = units.filter((u) => u.side === 'heroes').map((u) => u.id);
+      const base = [...f.order.heroes.filter((x) => ids.includes(x)), ...ids.filter((x) => !f.order.heroes.includes(x))];
+      const before = ids.includes(ask.before) ? ask.before : null;
+      await setFight(combat, { ...f, order: { ...f.order, heroes: moveInOrder(base, unit.id, before) } });
+      return;
+    }
+    case 'round':
+      if (user.isGM) await nextRound(combat);
+      return;
+    default:
+  }
+}
+
+/** Ask the answering GM to do something to the fight; the GM's own asks run here. */
+async function ask(combat, op, data = {}) {
+  const msg = { type: MSG_ASK, combatId: combat.id, op, ...data };
+  if (isAnsweringGM(game.user, game.users?.activeGM)) {
+    try { await answer(msg, game.user); } catch (err) { log.warn('Fight: could not carry that out', err); ui.notifications?.error(t('Failed')); }
+    return;
+  }
+  if (!game.users?.activeGM) { ui.notifications?.warn(t('NoGM')); return; }
+  game.socket.emit(SOCKET_CHANNEL, msg);
+}
+
+/** Listen for players' asks. Called once at ready on every client. */
+export function registerFightSocket() {
+  if (game.system?.id !== DS) return;
+  game.socket.on(SOCKET_CHANNEL, (data, senderId) => {
+    if (data?.type !== MSG_ASK || typeof data.op !== 'string' || typeof data.combatId !== 'string') return;
+    if (!isAnsweringGM(game.user, game.users?.activeGM)) return;
+    const user = game.users.get(senderId);
+    answer(data, user).catch((err) => log.warn('Fight: could not carry out a player ask', err));
+  });
+  // The tab shows sheet numbers, Malice and hero tokens: redraw when those move.
+  const redraw = foundry.utils.debounce(() => { if (fightTabOn()) ui.combat?.render(); }, 80);
+  Hooks.on('updateActor', (actor) => { if (game.combat?.combatants?.some((c) => c.actor === actor)) redraw(); });
+  Hooks.on('updateSetting', (setting) => { if ([`${DS}.malice`, `${DS}.heroTokens`].includes(setting?.key)) redraw(); });
+  Hooks.on('createActiveEffect', redraw);
+  Hooks.on('deleteActiveEffect', redraw);
+}
+
+// ---- Between fights and before round 1 -----------------------------------------
+
+/** Everyone in sight on the current scene joins a fight that starts now. */
+async function suddenFight() {
+  const scene = canvas?.scene;
+  if (!scene) return;
+  const tokens = scene.tokens.filter((d) => !d.hidden && d.actor);
+  if (!tokens.length) { ui.notifications?.warn(t('NobodyInSight')); return; }
+  const combat = await getDocumentClass('Combat').create({ scene: scene.id, active: true });
+  await combat.createEmbeddedDocuments('Combatant', tokens.map((d) => ({ tokenId: d.id, sceneId: scene.id, actorId: d.actorId, hidden: false })));
+}
+
+/** Who goes first: a d10 to chat, heroes on the party's threshold or higher. */
+async function rollFirst(combat) {
+  const roll = await new Roll('1d10').evaluate();
+  const heroes = combat.combatants.filter((c) => c.actor?.type === 'hero').map((c) => c.actor);
+  const threshold = heroes.reduce((n, a) => Math.min(n, Number(a.system?.combat?.initiativeThreshold) || 10), heroes.length ? 10 : 6);
+  const first = roll.total >= threshold ? 'heroes' : 'foes';
+  await roll.toMessage({ flavor: t(first === 'heroes' ? 'RolledHeroes' : 'RolledDirector') });
+  await setFight(combat, { ...fightOf(combat), first });
+}
+
+/** What a practice fight puts back when it ends. */
+function practiceSnapshot(combat) {
+  const actors = {};
+  for (const c of combat.combatants) {
+    const a = c.actor;
+    if (!a || actors[a.uuid]) continue;
+    const s = a.system ?? {};
+    actors[a.uuid] = {
+      stamina: s.stamina?.value ?? null,
+      temporary: s.stamina?.temporary ?? null,
+      recoveries: s.recoveries?.value ?? null,
+      resource: s.hero?.primary?.value ?? null,
+      surges: s.hero?.surges ?? null,
+    };
+  }
+  return { actors, tokens: game.actors?.heroTokens?.value ?? null, malice: game.actors?.malice?.value ?? null };
+}
+
+async function restorePractice(snap) {
+  for (const [uuid, v] of Object.entries(snap?.actors ?? {})) {
+    const a = await fromUuid(uuid);
+    if (!a) continue;
+    const update = {};
+    if (v.stamina != null) update['system.stamina.value'] = v.stamina;
+    if (v.temporary != null) update['system.stamina.temporary'] = v.temporary;
+    if (v.recoveries != null) update['system.recoveries.value'] = v.recoveries;
+    if (v.resource != null) update['system.hero.primary.value'] = v.resource;
+    if (v.surges != null) update['system.hero.surges'] = v.surges;
+    if (Object.keys(update).length) await a.update(update);
+    // Conditions gained in practice go too.
+    const gained = a.effects.filter((e) => e.getFlag?.(FLAG_SCOPE, 'practice')).map((e) => e.id);
+    if (gained.length) await a.deleteEmbeddedDocuments('ActiveEffect', gained);
+  }
+  if (snap?.tokens != null) await game.settings.set(DS, 'heroTokens', { value: snap.tokens });
+  if (snap?.malice != null) await game.settings.set(DS, 'malice', { value: snap.malice });
+}
+
+async function endFight(combat) {
+  const practice = fightOf(combat).practice;
+  const ok = await foundry.applications.api.DialogV2.confirm({
+    window: { title: t(practice ? 'EndPractice' : 'EndFight') },
+    content: `<p>${escapeHtml(t(practice ? 'EndPracticeAsk' : 'EndFightAsk'))}</p>`,
+  });
+  if (!ok) return;
+  if (practice) await restorePractice(practice);
+  await combat.delete();
+  if (practice) ui.notifications?.info(t('PracticeOver'));
+}
+
+function prepHtml(combat) {
+  const f = fightOf(combat);
+  const units = unitsOf(combat);
+  const heroes = units.filter((u) => u.side === 'heroes').length;
+  const foes = units.filter((u) => u.side === 'foes');
+  const shown = foes.filter((u) => !u.hidden).length;
+  const firstWords = f.first ? t(f.first === 'heroes' ? 'HeroesFirst' : 'DirectorFirst') : t('NotDecided');
+  return `<header class="cs-fhead"><div><b>${escapeHtml(combat.name || t('Fight'))}</b><small>${escapeHtml(t(f.practice ? 'PracticeSub' : 'BeforeRound1'))}</small></div>`
+    + `<button type="button" class="cs-fquiet" data-fight="endfight">${escapeHtml(t('Cancel'))}</button></header>`
+    + `<div class="cs-fband"><div class="cs-fchecks">`
+    + `<div class="ok">${escapeHtml(t('HeroesIn', { n: heroes }))}</div>`
+    + `<div class="ok">${escapeHtml(t('FoesIn', { n: foes.length, shown }))}</div>`
+    + `<div class="${f.first ? 'ok' : 'no'}">${escapeHtml(t('WhoFirst', { who: firstWords }))}</div></div>`
+    + `<div class="cs-facts"><button type="button" class="cs-fbtn" data-fight="rollfirst">${escapeHtml(t('RollFirst'))}</button>`
+    + `<button type="button" class="cs-fquiet" data-fight="first" data-side="heroes">${escapeHtml(t('HeroesFirst'))}</button>`
+    + `<button type="button" class="cs-fquiet" data-fight="first" data-side="foes">${escapeHtml(t('DirectorFirst'))}</button></div>`
+    + `<label class="cs-fswitch"><input type="checkbox" data-fight="practice"${f.practice ? ' checked' : ''}> ${escapeHtml(t('PracticeSwitch'))}</label>`
+    + `</div><div class="cs-ffoot"><button type="button" class="cs-fbtn go" data-fight="begin"${f.first ? '' : ' disabled'}>${escapeHtml(t('Begin'))}</button></div>`;
+}
+
+// ---- The tab --------------------------------------------------------------------
+
+/** Draw the tab's body into `root` for the tab's viewed combat. */
+function draw(app, root) {
+  const combat = app.viewed;
+  const gm = !!game.user?.isGM;
+  app._csEncounters?.destroy?.();
+  app._csEncounters = null;
+  if (!combat) {
+    if (!gm) { root.innerHTML = `<header class="cs-fhead"><div><b>${escapeHtml(t('Combat'))}</b></div></header><p class="cs-fmuted cs-fpad">${escapeHtml(t('NoFight'))}</p>`; return; }
+    root.innerHTML = `<header class="cs-fhead"><div><b>${escapeHtml(t('Combat'))}</b></div></header>`
+      + `<div class="cs-fidle"><button type="button" class="cs-fbtn go wide" data-fight="sudden">${escapeHtml(t('SuddenFight'))}</button>`
+      + `<p class="cs-fmuted">${escapeHtml(t('SuddenHint'))}</p><div class="cs-ftab">${escapeHtml(t('Planned'))}</div>`
+      // The Encounters pane brings its own look from the DM Screen's styles.
+      + `<div class="cs-fplanned chronicle-dm-screen"><div class="dms" data-fight-planned></div></div></div>`;
+    const pane = new EncountersPane(app._csGetApi ?? (() => null));
+    pane.mount(root.querySelector('[data-fight-planned]'));
+    app._csEncounters = pane;
+    return;
+  }
+  if (!combat.started) {
+    root.innerHTML = gm ? prepHtml(combat)
+      : `<header class="cs-fhead"><div><b>${escapeHtml(combat.name || t('Fight'))}</b></div></header><p class="cs-fmuted cs-fpad">${escapeHtml(t('AboutToStart'))}</p>`;
+    return;
+  }
+  root.innerHTML = liveHtml(buildView(combat), t);
+}
+
+async function onClick(app, ev) {
+  const b = ev.target.closest?.('[data-fight]');
+  if (!b || b.disabled || b.tagName === 'INPUT') return;
+  const op = b.dataset.fight;
+  const combat = app.viewed;
+  try {
+    switch (op) {
+      case 'sudden': await suddenFight(); break;
+      case 'rollfirst': if (combat) await rollFirst(combat); break;
+      case 'first': if (combat) await setFight(combat, { ...fightOf(combat), first: b.dataset.side }); break;
+      case 'begin': if (combat && fightOf(combat).first) await combat.startCombat(); break;
+      case 'endfight': if (combat) await endFight(combat); break;
+      case 'adjust': await adjust(combat, b.dataset.id, b.dataset.k, Number(b.dataset.d)); break;
+      case 'start': case 'gonext': case 'end': case 'hand': case 'round':
+        if (combat) await ask(combat, op, { id: b.dataset.id, out: b.dataset.out === '1' });
+        break;
+      default:
+    }
+  } catch (err) {
+    log.warn('Fight: a click failed', err);
+    ui.notifications?.error(t('Failed'));
+  }
+}
+
+/** − and + on a hero's own numbers write straight to their sheet, which they own. */
+async function adjust(combat, unitId, key, d) {
+  if (!combat || !Number.isFinite(d)) return;
+  const u = unitsOf(combat).find((x) => x.id === unitId);
+  const actor = u?.lead?.actor;
+  if (!actor?.isOwner || actor.type !== 'hero') return;
+  if (key === 'res') {
+    // The system's own path keeps the class minimum and its veto hook.
+    await actor.system.updateResource?.(d);
+  } else if (key === 'surges') {
+    await actor.update({ 'system.hero.surges': Math.max(0, (actor.system.hero.surges ?? 0) + d) });
+  }
+}
+
+async function onChange(app, ev) {
+  const box = ev.target.closest?.('input[data-fight="practice"]');
+  const combat = app.viewed;
+  if (!box || !combat || !game.user?.isGM) return;
+  const f = fightOf(combat);
+  await setFight(combat, { ...f, practice: box.checked ? practiceSnapshot(combat) : null });
+}
+
+function wireDrag(app, root) {
+  let dragging = null;
+  root.addEventListener('dragstart', (ev) => {
+    const card = ev.target.closest?.('.cs-fcard[draggable="true"]');
+    if (!card) return;
+    dragging = card.dataset.unit;
+    card.classList.add('is-dragging');
+    ev.dataTransfer?.setData('text/plain', dragging);
+  });
+  root.addEventListener('dragend', (ev) => {
+    ev.target.closest?.('.cs-fcard')?.classList.remove('is-dragging');
+    root.querySelectorAll('.drop-above').forEach((n) => n.classList.remove('drop-above'));
+    dragging = null;
+  });
+  root.addEventListener('dragover', (ev) => {
+    const card = ev.target.closest?.('.cs-fcard[data-side="heroes"]');
+    if (!dragging || !card) return;
+    ev.preventDefault();
+    root.querySelectorAll('.drop-above').forEach((n) => n.classList.remove('drop-above'));
+    if (card.dataset.unit !== dragging) card.classList.add('drop-above');
+  });
+  root.addEventListener('drop', (ev) => {
+    const card = ev.target.closest?.('.cs-fcard[data-side="heroes"]');
+    if (!dragging || !card || !app.viewed) return;
+    ev.preventDefault();
+    const id = dragging;
+    dragging = null;
+    if (card.dataset.unit !== id) ask(app.viewed, 'order', { id, before: card.dataset.unit });
+  });
+}
+
+/**
+ * Put Chronicle's tab in place of the system's. Called at init, after the
+ * Draw Steel system has registered its tracker.
+ * @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi
+ */
+export function registerFightTab(getApi) {
+  if (game.system?.id !== DS) return;
+  game.settings.register(MODULE_ID, 'fightTab', {
+    name: 'CHRONICLE.Fight.SettingName',
+    hint: 'CHRONICLE.Fight.SettingHint',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true,
+  });
+  const Base = CONFIG.ui.combat;
+  if (!Base) return;
+  class ChronicleFightTab extends Base {
+    static PARTS = {
+      ...Base.PARTS,
+      chronicle: { template: `modules/${MODULE_ID}/templates/fight-tab.hbs`, scrollable: [''] },
+    };
+
+    _configureRenderParts(options) {
+      const parts = super._configureRenderParts(options);
+      if (!fightTabOn()) {
+        delete parts.chronicle;
+        return parts;
+      }
+      return { chronicle: { ...this.constructor.PARTS.chronicle } };
+    }
+
+    async _onRender(context, options) {
+      await super._onRender(context, options);
+      if (!fightTabOn()) return;
+      const root = this.element.querySelector('.cs-fight');
+      if (!root) return;
+      this._csGetApi = getApi;
+      draw(this, root);
+      if (!root.dataset.wired) {
+        root.dataset.wired = '1';
+        root.addEventListener('click', (ev) => onClick(this, ev));
+        root.addEventListener('change', (ev) => onChange(this, ev));
+        wireDrag(this, root);
+      }
+    }
+
+    _onClose(options) {
+      this._csEncounters?.destroy?.();
+      this._csEncounters = null;
+      super._onClose?.(options);
+    }
+  }
+  CONFIG.ui.combat = ChronicleFightTab;
+}
