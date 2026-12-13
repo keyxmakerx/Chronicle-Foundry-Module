@@ -1,120 +1,112 @@
 /**
- * Pure builder for the Chronicle group in Foundry's scene controls.
+ * Pure builder for Chronicle's groups in Foundry's scene controls.
  *
- * GMs get Chronicle Sync and the DM Screen; the Satchel, the Calendar and the Dice mat
- * are for every user once the world is connected to Chronicle. The GM tools must
- * never reach a player: tools/test-scene-controls.mjs pins that.
+ * A GM gets two groups: Chronicle Sync, which only keeps the connection (the
+ * dashboard's sections), and Director, which holds what a game is run with
+ * (the DM Screen, Table tools and the on-table tools). A player gets one
+ * Chronicle group with their own screen and the on-table tools. The GM groups
+ * must never reach a player: tools/test-scene-controls.mjs pins that.
  */
 
+/** Group keys, so other code and the stylesheet can find them. */
+export const SYNC_GROUP = 'chronicle-sync';
+export const DIRECTOR_GROUP = 'chronicle-director';
+export const PLAYER_GROUP = 'chronicle';
+
+const tool = (name, title, icon, fn) => ({ name, title, icon, button: true, run: fn });
+
 /**
- * Add the Chronicle group to `controls` (a v12 array or a v13+ keyed
- * object). Does nothing when the user gets no tools.
+ * Add Chronicle's groups to `controls` (a v12 array or a v13+ keyed object).
+ * A group with no tools is left out.
  *
  * @param {Array|object} controls - getSceneControlButtons' argument
  * @param {object} opts
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
- * @param {{dashboard: Function, dmScreen: Function, satchel: Function, calendar?: Function, diceMat?: Function, widgets?: Function, link?: Function}} opts.run
- * @param {{dashboard: string, dmScreen: string, satchel: string, calendar?: string, diceMat?: string, widgets?: string, link?: string}} opts.titles - localized
+ * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
+ * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
  */
 export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
-  const tools = [];
-  if (isGM) {
-    tools.push({
-      name: 'dashboard',
-      title: titles.dashboard,
-      icon: 'fa-solid fa-rotate',
-      button: true,
-      run: run.dashboard,
-    }, {
-      // The DM Screen's opening rolls its die out of this button.
-      name: 'dm-screen',
-      title: titles.dmScreen,
-      icon: 'fa-solid fa-dice-d20',
-      button: true,
-      run: run.dmScreen,
-    });
-  }
+  // The on-table tools work only once the world is connected to Chronicle.
+  // Order follows the signed layout: widgets drawer, calendar, dice mat, then
+  // the rule search.
+  const table = [];
   if (notebook) {
-    tools.push({
-      name: 'satchel',
-      title: titles.satchel,
-      icon: 'fa-solid fa-briefcase',
-      button: true,
-      run: run.satchel,
-    });
-    if (run.calendar) {
-      tools.push({
-        name: 'calendar',
-        title: titles.calendar,
-        icon: 'fa-solid fa-calendar-days',
-        button: true,
-        run: run.calendar,
-      });
-    }
-    if (run.diceMat) {
-      tools.push({
-        name: 'dice-mat',
-        title: titles.diceMat,
-        icon: 'fa-solid fa-dice',
-        button: true,
-        run: run.diceMat,
-      });
-    }
     if (run.widgets) {
-      // The widgets drawer: each person puts the calendar, ribbon and jot tab
-      // on the scene, or away, for themselves.
-      tools.push({
-        name: 'widgets',
-        title: titles.widgets,
-        icon: 'fa-solid fa-table-cells-large',
-        button: true,
-        run: run.widgets,
-      });
+      // The widgets drawer: each person puts the calendar, ribbon, jot tab and
+      // cards on the scene, or away, for themselves.
+      table.push(tool('widgets', titles.widgets, 'fa-solid fa-table-cells-large', run.widgets));
     }
-    if (link && !isGM && run.link) {
-      tools.push({
-        name: 'link',
-        title: titles.link,
-        icon: 'fa-solid fa-link',
-        button: true,
-        run: run.link,
-      });
-    }
+    if (run.calendar) table.push(tool('calendar', titles.calendar, 'fa-solid fa-calendar-days', run.calendar));
+    if (run.diceMat) table.push(tool('dice-mat', titles.diceMat, 'fa-solid fa-dice', run.diceMat));
+    if (run.findRule) table.push(tool('find-rule', titles.findRule, 'fa-solid fa-magnifying-glass', run.findRule));
   }
-  if (!tools.length) return;
 
-  const icon = isGM ? 'fa-solid fa-rotate' : 'fa-solid fa-briefcase';
+  if (isGM) {
+    const sync = [tool('dashboard', titles.dashboard, 'fa-solid fa-rotate', run.dashboard)];
+    if (run.syncNow) sync.push(tool('sync-now', titles.syncNow, 'fa-solid fa-arrows-rotate', run.syncNow));
+    if (run.problems) sync.push(tool('problems', titles.problems, 'fa-solid fa-triangle-exclamation', run.problems));
+    if (run.settings) sync.push(tool('settings', titles.settings, 'fa-solid fa-gear', run.settings));
+    addGroup(controls, SYNC_GROUP, titles.syncGroup ?? 'Chronicle Sync', 'fa-solid fa-rotate', sync);
+
+    // Chronicle's own DM Screen page (chronicle-screen.mjs), the fight on it,
+    // then the Foundry-only tools it can't hold, because they act on this
+    // world's scenes and tokens.
+    const director = [tool('dm-screen', titles.dmScreen, 'fa-solid fa-book-open', run.dmScreen)];
+    if (notebook && run.encounters) director.push(tool('encounters', titles.encounters, 'fa-solid fa-khanda', run.encounters));
+    if (run.tableTools) director.push(tool('table-tools', titles.tableTools, 'fa-solid fa-chess-rook', run.tableTools));
+    addGroup(controls, DIRECTOR_GROUP, titles.directorGroup ?? 'Director', 'fa-solid fa-dice-d20', [...director, ...table]);
+    return;
+  }
+
+  const player = [];
+  if (notebook && run.screen) player.push(tool('screen', titles.screen, 'fa-solid fa-book-open', run.screen));
+  if (notebook) player.push(tool('satchel', titles.satchel, 'fa-solid fa-briefcase', run.satchel));
+  player.push(...table);
+  if (notebook && link && run.link) player.push(tool('link', titles.link, 'fa-solid fa-link', run.link));
+  addGroup(controls, PLAYER_GROUP, titles.playerGroup ?? 'Chronicle', 'fa-solid fa-book-open', player);
+}
+
+/**
+ * Add one group, in the shape this Foundry version expects.
+ * @param {Array|object} controls
+ * @param {string} name
+ * @param {string} title
+ * @param {string} icon
+ * @param {Array<{name: string, title: string, icon: string, button: boolean, run: Function}>} tools
+ */
+function addGroup(controls, name, title, icon, tools) {
+  if (!tools.length) return;
   // v13: controls and tools are keyed objects with onChange callback.
   // v12: controls and tools are arrays with onClick callback.
   if (Array.isArray(controls)) {
     controls.push({
-      name: 'chronicle-sync',
-      title: 'Chronicle Sync',
+      name,
+      title,
       icon,
       layer: 'controls',
       visible: true,
-      tools: tools.map(({ run: fn, ...tool }) => ({ ...tool, onClick: fn })),
+      tools: tools.map(({ run: fn, ...t }) => ({ ...t, onClick: fn })),
     });
-  } else {
-    // v13+ requires an activeTool, and the active tool is drawn pressed and
-    // never fires on a press of its own button: "a toggle or button cannot be
-    // an active tool" (foundryvtt/foundryvtt#12904). A hidden selectable
-    // placeholder holds that slot, so every real button works and Foundry's
-    // group-switch and re-render calls land on a tool that does nothing.
-    controls['chronicle-sync'] = {
-      name: 'chronicle-sync',
-      title: 'Chronicle Sync',
-      icon,
-      visible: true,
-      activeTool: IDLE_TOOL,
-      tools: {
-        [IDLE_TOOL]: { name: IDLE_TOOL, title: 'Chronicle Sync', icon, order: -1, visible: true, onChange: () => {} },
-        ...Object.fromEntries(tools.map(({ run: fn, ...tool }, i) => [tool.name, { ...tool, order: i, onChange: pressedOnly(fn) }])),
-      },
-    };
+    return;
   }
+  // v13+ requires an activeTool, and the active tool is drawn pressed and
+  // never fires on a press of its own button: "a toggle or button cannot be
+  // an active tool" (foundryvtt/foundryvtt#12904). A hidden selectable
+  // placeholder holds that slot, so every real button works and Foundry's
+  // group-switch and re-render calls land on a tool that does nothing.
+  controls[name] = {
+    name,
+    title,
+    icon,
+    visible: true,
+    activeTool: IDLE_TOOL,
+    tools: {
+      [IDLE_TOOL]: { name: IDLE_TOOL, title, icon, order: -1, visible: true, onChange: () => {} },
+      ...Object.fromEntries(tools.map(({ run: fn, ...t }, i) => [t.name, { ...t, order: i, onChange: pressedOnly(fn) }])),
+    },
+  };
 }
 
 /**

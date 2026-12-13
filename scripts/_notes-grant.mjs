@@ -4,8 +4,9 @@
  * jot notes are about.
  *
  * The notes grant is a player's own token, made when they press Allow in
- * Chronicle. It reads and writes only that player's notes in one campaign,
- * so it is never the GM's sync key and never stored world-scoped.
+ * Chronicle. It acts as that player, at their live role, in one campaign: their
+ * notes and jots, the calendar, and their screen (for a Director, what the DM
+ * Screen does). So it is never the GM's sync key and never stored world-scoped.
  */
 
 /** Chronicle's notes grant tokens all start with this. */
@@ -41,9 +42,19 @@ export function allowUrl(apiUrl, campaignId, origin) {
     + `?origin=${encodeURIComponent(origin)}`;
 }
 
-/** The frame page for the notebook ('journal') or the jot notes ('jots'). */
+/** The frame modes; anything else would make up an address Chronicle doesn't serve. */
+export const FRAME_MODES = Object.freeze(['journal', 'jots', 'calendar', 'screen']);
+
+/**
+ * The frame page for the notebook ('journal'), the jot notes ('jots'), the
+ * calendar or the screen. The screen sits outside /notes because Chronicle
+ * decides from the grant's user whether it is the DM Screen or the players'.
+ * @returns {string} '' for an unknown mode
+ */
 export function embedUrl(apiUrl, campaignId, mode) {
-  return `${base(apiUrl)}/embed/campaigns/${encodeURIComponent(campaignId)}/notes/${mode}`;
+  if (!FRAME_MODES.includes(mode)) return '';
+  const campaign = `${base(apiUrl)}/embed/campaigns/${encodeURIComponent(campaignId)}`;
+  return mode === 'screen' ? `${campaign}/screen` : `${campaign}/notes/${mode}`;
 }
 
 /**

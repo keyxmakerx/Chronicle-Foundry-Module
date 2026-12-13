@@ -94,7 +94,7 @@ test('the GM\'s table becomes a layout: on or off, and where each sits now', () 
 test('the Widgets tool is offered to every connected user, only when wired', () => {
   const run = { dashboard() {}, dmScreen() {}, satchel() {}, widgets() {} };
   const titles = { dashboard: 'a', dmScreen: 'b', satchel: 'c', widgets: 'Widgets drawer' };
-  const names = (c) => Object.keys(c['chronicle-sync']?.tools ?? {}).filter((n) => n !== IDLE_TOOL);
+  const names = (c) => Object.values(c).flatMap((g) => Object.keys(g.tools)).filter((n) => n !== IDLE_TOOL);
   for (const isGM of [true, false]) {
     const c = {};
     addChronicleControls(c, { isGM, notebook: true, run, titles });

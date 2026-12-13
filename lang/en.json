@@ -1296,7 +1296,7 @@
       },
       "OpenDMScreen": {
         "Name": "Open the GM Screen",
-        "Hint": "GM only. Works once the world is connected to Chronicle."
+        "Hint": "GM only. Opens Chronicle's DM Screen in its own window. Works once the world is connected to Chronicle."
       },
       "OpenSatchel": {
         "Name": "Open my Satchel",
@@ -1321,15 +1321,29 @@
       "ToggleHoverArt": {
         "Name": "Show or hide token art on hover",
         "Hint": "Switches the picture that appears when you rest the cursor on a token. Just for you."
+      },
+      "FindRule": {
+        "Name": "Find a rule",
+        "Hint": "Opens the Chronicle screen on its Rules card with the cursor in the rule search. Ignored while you are typing in a field, and while the GM's tracker ribbon uses \"/\" for quick roll."
       }
     },
     "SceneControl": {
       "Dashboard": "Open Chronicle Sync",
-      "DMScreen": "Open the GM Screen",
+      "SyncNow": "Sync everything now",
+      "DMScreen": "Open the DM Screen",
+      "Encounters": "Encounters: open the Fight card on the DM Screen",
+      "Screen": "Open the players' screen",
+      "TableTools": "Table tools: encounters, cast, party, tables, trackers, waiting and cards",
       "Satchel": "Open my Satchel",
       "Calendar": "Open the Chronicle calendar",
       "DiceMat": "Open the dice mat",
-      "Widgets": "Widgets drawer"
+      "Widgets": "Widgets drawer",
+      "FindRule": "Find a rule (/)",
+      "Problems": "Chronicle Sync: problems",
+      "Settings": "Chronicle Sync: settings",
+      "SyncGroup": "Chronicle Sync",
+      "DirectorGroup": "Director",
+      "PlayerGroup": "Chronicle"
     },
     "Widgets": {
       "Title": "Widgets",
@@ -1609,7 +1623,7 @@
       }
     },
     "DMScreen": {
-      "Title": "GM Screen",
+      "Title": "Table tools",
       "WorldEmptyTitle": "No world state yet",
       "WorldEmpty": "Add a calendar or turn on the Armory to see the world's date and game state here.",
       "Skip": "Click anywhere to skip",
@@ -2122,10 +2136,20 @@
         "AnswerFailed": "Chronicle couldn't record that answer. It may already have been answered; the card will update."
       }
     },
+    "Screen": {
+      "Title": "Chronicle screen",
+      "TabTooltip": "Chronicle",
+      "TabTitleGM": "DM Screen",
+      "TabTitlePlayer": "Players' screen",
+      "PopOut": "Pop out to a window"
+    },
     "Notebook": {
       "Title": "Notebook",
       "JotsTitle": "Jot notes",
       "CalendarTitle": "Calendar",
+      "ScreenTitle": "Chronicle screen",
+      "ScreenNotConnected": "Your Chronicle screen isn't connected to Foundry yet. Connect once and Chronicle will ask you to press Allow.",
+      "ScreenNeedsUpdate": "Chronicle needs updating for this. The screen comes with a newer Chronicle; once the site is updated, close this and open it again.",
       "TabHint": "Click to open or close. Drag to move.",
       "DragToMove": "Drag to move",
       "Close": "Close jot notes",

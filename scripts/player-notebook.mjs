@@ -37,7 +37,8 @@ import {
 } from './_jot-placement.mjs';
 import { armRail, railHtml } from './widget-rail.mjs';
 import { openSatchel } from './satchel.mjs';
-import { calendarWindowSize } from './_calendar-window.mjs';
+import { calendarWindowSize, windowPlace } from './_calendar-window.mjs';
+import { foundryIsDark } from './_screen-tab.mjs';
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -52,7 +53,7 @@ let calendarWindow = null;
 let jotHost = null;
 
 /** The world's Chronicle details, or null when the GM hasn't set them. */
-function chronicle() {
+export function chronicle() {
   const apiUrl = getSetting('apiUrl');
   const campaignId = getSetting('campaignId');
   const apiOrigin = chronicleOrigin(apiUrl);
@@ -71,7 +72,7 @@ export function notebookAvailable() {
   return !!chronicle();
 }
 
-function storedGrant(ctx) {
+export function storedGrant(ctx) {
   return usableGrant(getSetting('notesGrants'), ctx);
 }
 
@@ -86,7 +87,7 @@ async function storeGrant(ctx, grant) {
  * only allow in response to one.
  * @returns {Promise<{token: string}|null>}
  */
-function connect(ctx) {
+export function connect(ctx) {
   const have = storedGrant(ctx);
   if (have) return Promise.resolve(have);
 
@@ -126,6 +127,9 @@ function connect(ctx) {
   });
 }
 
+/** How long a loaded screen frame may take to say it is ready. */
+export const SCREEN_READY_MS = 6000;
+
 /**
  * One frame of Chronicle's notes pages. It hands the frame the token when
  * the frame says it is ready, and offers a Reconnect button when Chronicle
@@ -133,7 +137,7 @@ function connect(ctx) {
  */
 export class FrameHost {
   /**
-   * @param {'journal'|'jots'|'calendar'} mode
+   * @param {'journal'|'jots'|'calendar'|'screen'} mode
    * @param {HTMLElement} container
    */
   constructor(mode, container) {
@@ -145,19 +149,32 @@ export class FrameHost {
     this.noteId = '';
     this.jotTarget = null;
     this.jotKey = '';
+    this.card = null;
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
+    if (mode === 'screen') {
+      // The screen follows the theme of the Foundry box it sits in, and
+      // changes when the interface theme does.
+      this._theme = new MutationObserver(() => this._postTheme());
+      this._theme.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
   }
 
   /** Show the frame if this player is connected, otherwise the Connect button. */
   start() {
     this.ctx = chronicle();
     if (!this.ctx) return this._showMessage(t('NotSetUp'), false);
-    if (!storedGrant(this.ctx)) return this._showMessage(t('NotConnected'), true);
+    if (!storedGrant(this.ctx)) return this._showMessage(this._notConnected(), true);
     this._showFrame();
   }
 
+  _notConnected() {
+    return t(this.mode === 'screen' ? 'ScreenNotConnected' : 'NotConnected');
+  }
+
   destroy() {
+    clearTimeout(this._readyTimer);
+    this._theme?.disconnect();
     window.removeEventListener('message', this._onMessage);
     this.container.replaceChildren();
     this.frame = null;
@@ -179,6 +196,28 @@ export class FrameHost {
     this._post({ type: 'chronicle:jots-page', entityId });
   }
 
+  /**
+   * Open one card on the screen (screen only), such as the Fight or Rules
+   * card; focus 'search' puts the cursor in the card's search. Kept until
+   * the frame is ready, then sent after the token.
+   */
+  openSection(section, focus = '') {
+    this.card = { section, focus };
+    if (this.ready) this._postCard();
+  }
+
+  _postCard() {
+    // Without a frame (the Connect message is up) the card waits for the next one.
+    if (!this.card || !this.frame) return;
+    this._post({ type: 'chronicle:screen-open', section: this.card.section, focus: this.card.focus || undefined });
+    this.card = null;
+  }
+
+  _postTheme() {
+    if (this.mode !== 'screen' || !this.ready) return;
+    this._post({ type: 'chronicle:theme', dark: foundryIsDark(this.container) });
+  }
+
   /** Show one note (notebook only). */
   openNote(noteId) {
     this.noteId = noteId;
@@ -188,8 +227,21 @@ export class FrameHost {
   _showFrame() {
     const frame = document.createElement('iframe');
     frame.className = 'chronicle-notes-frame';
+    this.ready = false;
+    clearTimeout(this._readyTimer);
+    if (this.mode === 'screen') {
+      // A Chronicle older than the screen page answers its address with a 404,
+      // which a frame can't read; a page that loads and never says it is ready
+      // is that, so say Chronicle needs updating rather than leave it blank.
+      frame.addEventListener('load', () => {
+        clearTimeout(this._readyTimer);
+        this._readyTimer = setTimeout(() => {
+          if (!this.ready && this.frame === frame) this._showMessage(t('ScreenNeedsUpdate'), false);
+        }, SCREEN_READY_MS);
+      });
+    }
     frame.src = embedUrl(this.ctx.apiUrl, this.ctx.campaignId, this.mode);
-    frame.title = t({ jots: 'JotsTitle', calendar: 'CalendarTitle' }[this.mode] || 'Title');
+    frame.title = t({ jots: 'JotsTitle', calendar: 'CalendarTitle', screen: 'ScreenTitle' }[this.mode] || 'Title');
     this.container.replaceChildren(frame);
     this.frame = frame;
   }
@@ -228,11 +280,15 @@ export class FrameHost {
     // The GM may have changed the member matching since the window opened.
     this.ctx = chronicle() || this.ctx;
     if (d.type === 'chronicle:embed-ready') {
+      this.ready = true;
+      clearTimeout(this._readyTimer);
       const grant = storedGrant(this.ctx);
-      if (!grant) return this._showMessage(t('NotConnected'), true);
+      if (!grant) return this._showMessage(this._notConnected(), true);
       this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId });
       if (this.noteId) this._post({ type: 'chronicle:open-note', noteId: this.noteId });
       if (this.jotTarget) this._post({ type: 'chronicle:jot-target', ...this.jotTarget });
+      this._postTheme();
+      this._postCard();
     } else if (d.type === 'chronicle:grant-rejected') {
       storeGrant(this.ctx, null).catch(() => {});
       this._showMessage(t('Rejected'), true);
@@ -296,15 +352,7 @@ class CalendarWindow extends ApplicationV2 {
 
 /** The player's last window size and place, kept only when it is sane. */
 function savedWindowPlace() {
-  const p = getSetting('calendarWindowPlace');
-  if (!p || typeof p !== 'object') return {};
-  const out = {};
-  for (const k of ['left', 'top', 'width', 'height']) {
-    if (Number.isFinite(p[k]) && p[k] >= 0) out[k] = Math.round(p[k]);
-  }
-  if (out.width < 320) delete out.width;
-  if (out.height < 280) delete out.height;
-  return out;
+  return windowPlace(getSetting('calendarWindowPlace'));
 }
 
 /**

@@ -2104,6 +2104,7 @@ the other's origin (Chronicle's, taken from `apiUrl`) before acting.
 | Notebook frame | `/embed/campaigns/:id/notes/journal` | The player's Journal. |
 | Jot frame | `/embed/campaigns/:id/notes/jots` | Jot notes for the page in view. |
 | Calendar frame | `/embed/campaigns/:id/notes/calendar` | The campaign's default calendar, Chronicle's own page, as this player sees it (same grant; the frame reads `/api/notes-app/campaigns/:id/calendars/…`). An older Chronicle answers 404. |
+| Screen frame | `/embed/campaigns/:id/screen` | Chronicle's own screen: the DM Screen for a Director, the players' screen for a player, chosen by Chronicle from the grant holder's live role (same grant; the frame reads `/api/notes-app/campaigns/:id/screen/embed`, `/dm-screen…`, `/player-screen…`, `/player-groups`). A Chronicle without it answers 404; the module then says Chronicle needs updating. Re-verify by: 2026-12-27 (Chronicle `internal/widgets/notes/routes.go`, `internal/plugins/dmscreen/app_routes.go`) |
 
 The module keeps a grant only when `campaignId` matches and the GM has matched
 the returned `userId` to this Foundry login (Chronicle Sync → Settings → Players); an unmatched or
@@ -2113,9 +2114,15 @@ module answers `chronicle:notes-token` with the token and current `entityId`),
 with `noteId`. Module to frame: `chronicle:notes-token`, `chronicle:jots-page`
 with `entityId`, `chronicle:jot-target` with `entityId` and `source`
 (`sheet`, `token`, `scene`, `hero`, or both empty: where the jot window's
-writing line files a new jot; an older Chronicle ignores it), `chronicle:open-note`.
+writing line files a new jot; an older Chronicle ignores it), `chronicle:open-note`;
+to the screen frame only, after the token: `chronicle:theme` with `dark` (a
+boolean: the theme of the Foundry tab or window the frame sits in; sent again
+when Foundry's theme changes) and `chronicle:screen-open` with `section` (a card
+id such as `fight` or `rules`, `^[a-z-]{1,32}$`) and optional `focus: "search"`
+(the cursor goes to that card's search). A Chronicle without them ignores them;
+until `chronicle:theme` arrives the frame is dark.
 
-Re-verify by: 2027-01-05 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `allow_app.templ`, `static/js/notes_embed.js`, `static/js/widgets/jot_capture.js`, `internal/plugins/calendar/routes.go` `RegisterAppRoutes`)
+Re-verify by: 2027-01-05 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `static/js/notes_embed.js` for the screen messages, `allow_app.templ`, `static/js/notes_embed.js`, `static/js/widgets/jot_capture.js`, `internal/plugins/calendar/routes.go` `RegisterAppRoutes`)
 
 ---
 

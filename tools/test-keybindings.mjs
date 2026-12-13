@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { registerQuickRollKey, registerShortcuts, SHORTCUTS } from '../scripts/_keybindings.mjs';
+import { registerFindRuleKey, registerQuickRollKey, registerShortcuts, SHORTCUTS } from '../scripts/_keybindings.mjs';
 
 const en = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8'));
 const lookup = (key) => key.split('.').reduce((o, p) => o?.[p], en);
@@ -54,7 +54,7 @@ function quickRoll({ shown = true, gm = true, open = false, focus = { tagName: '
   return { bound, opened: () => opened };
 }
 
-test('quick roll is the one key bound by default (Slash), GM only, with names in en.json', () => {
+test('quick roll is bound to Slash by default, GM only, with names in en.json', () => {
   const { bound } = quickRoll();
   assert.equal(bound.action, 'quickRoll');
   assert.deepEqual(bound.opts.editable, [{ key: 'Slash', modifiers: [] }]);
@@ -85,4 +85,39 @@ test('while not connected, Chronicle-only shortcuts let the key through', () => 
   assert.equal(calls.find((c) => c.action === 'openSatchel').opts.onDown(), false);
   assert.equal(calls.find((c) => c.action === 'openDashboard').opts.onDown(), true);
   assert.deepEqual(opened, ['openDashboard']);
+});
+
+function findRule({ connected = true, shown = false, gm = false, open = false, focus = null } = {}) {
+  let bound = null;
+  let opened = 0;
+  registerFindRuleKey({ register: (ns, action, opts) => { bound = { ns, action, opts }; } }, 'chronicle-sync', {
+    connected: () => connected, state: () => ({ shown, gm, open }), open: () => { opened++; }, focused: () => focus,
+  });
+  return { bound, opened: () => opened };
+}
+
+test('Find a rule is "/" for everyone, with names in en.json', () => {
+  const { bound } = findRule();
+  assert.equal(bound.action, 'findRule');
+  assert.deepEqual(bound.opts.editable, [{ key: 'Slash', modifiers: [] }]);
+  assert.equal(bound.opts.restricted, false);
+  assert.equal(typeof lookup(bound.opts.name), 'string');
+  assert.equal(typeof lookup(bound.opts.hint), 'string');
+});
+
+test('Find a rule leaves "/" to text fields, to quick roll on the GM\'s ribbon, and to an unconnected world', () => {
+  const free = findRule();
+  assert.equal(free.bound.opts.onDown(), true);
+  assert.equal(free.opened(), 1);
+  for (const blocked of [
+    findRule({ connected: false }),
+    findRule({ focus: { tagName: 'INPUT', type: 'text' } }),
+    findRule({ focus: { tagName: 'DIV', isContentEditable: true } }),
+    findRule({ shown: true, gm: true }),
+  ]) {
+    assert.equal(blocked.bound.opts.onDown(), false);
+    assert.equal(blocked.opened(), 0);
+  }
+  // A GM whose ribbon is hidden, or whose quick roll is already open, gets the rules.
+  assert.equal(findRule({ gm: true }).bound.opts.onDown(), true);
 });
