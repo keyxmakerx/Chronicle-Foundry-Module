@@ -288,6 +288,19 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] A browser with WebGL turned off (or hardware acceleration off) -> the Sky Clock shows instead, with a note in the console; nothing is left empty
 - [ ] Watch the browser's task manager with the glass idle for a minute -> it uses little GPU; with the tab hidden it draws nothing
 
+### Edge weather
+Needs a Chronicle with weather by place, a place page with its own climate, and that page synced as a journal.
+- [ ] GM: Scenes sidebar -> right-click a scene -> **Chronicle weather** -> pick the place -> Link -> a toast says the scene now shows the weather at that place. View the scene: on a rainy day in Chronicle, rain slants round the edges of the screen and the middle stays clear; scroll and zoom -> the middle stays clear wherever you look. Broken: rain over the middle, or over the left sidebar or chat
+- [ ] Click, drag a token and measure through the rain at the edge -> everything works as without it; vision and lighting look the same
+- [ ] In Chronicle, move the calendar to a snowy day -> within a couple of seconds the rain fades into snow. Set a clear day -> the edges clear completely
+- [ ] Player: with the party marked at that place in Chronicle's calendar, the player sees the same weather. Mark the party somewhere else -> the player's edges clear while the GM still sees the place's weather
+- [ ] Player: Configure Settings -> **Weather at the edges** -> High, Medium, Low, Off -> each is visibly thinner than the one before; Off shows nothing. Auto with Foundry's Performance Mode on Low looks like Low
+- [ ] Configure Settings -> Motion -> Calm -> the weather looks like Low; Off -> only the tinted edge shows, nothing moves
+- [ ] A thunderstorm on High -> the edges flash now and then, a double flash at most every few seconds; on Low or Calm there is no flash
+- [ ] A Dungeon Alchemist building: view a covered floor (one with a floor above) -> no weather; view the top floor -> weather. Control a token standing inside a GM-drawn Suppress Weather region -> the weather fades out, and back when it walks out
+- [ ] Cost: in Chrome press F12 -> the three dots -> More tools -> Rendering -> tick Frame Rendering Stats (Foundry's own frame counter does as well). Compare the scene with Foundry's own rain (Scene config -> Weather: Rain, edge weather Off) against edge weather on Low with Foundry's weather off. Low must not cost more frames than Foundry's rain; report both numbers on the edge weather issue
+- [ ] Hide the browser tab for a minute -> the weather uses no GPU while hidden
+
 ### Dashboard
 - [ ] Calendar tab shows Chronicle's calendar name, date (day, month, year) and time
 - [ ] Advance the date in Chronicle -> the tab shows the new date after the next refresh

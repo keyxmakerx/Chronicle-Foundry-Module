@@ -1,0 +1,259 @@
+/**
+ * Pure rules for edge weather: which quality a person gets, what a Chronicle
+ * weather recipe (`SkyLooks.resolve`) draws in the frame around the view,
+ * which part of a reading players may be sent, and whether a roof covers the
+ * point the weather follows. No Foundry or DOM access, so
+ * `tools/test-edge-weather.mjs` runs it in Node.
+ */
+
+/** How each quality draws. Density scales every count; scale is the canvas resolution against CSS pixels. */
+export const QUALITY = Object.freeze({
+  high: Object.freeze({ density: 1, scale: 1, fps: 60, rainLayers: 3, fog: true, motes: true, flashes: true }),
+  medium: Object.freeze({ density: 0.5, scale: 0.75, fps: 30, rainLayers: 2, fog: true, motes: true, flashes: true }),
+  low: Object.freeze({ density: 0.25, scale: 0.5, fps: 20, rainLayers: 1, fog: false, motes: false, flashes: false }),
+});
+
+/** The client setting's choices; 'auto' follows Foundry's own performance mode. */
+export const QUALITY_CHOICES = Object.freeze(['auto', 'high', 'medium', 'low', 'off']);
+
+const ORDER = ['off', 'low', 'medium', 'high'];
+
+/**
+ * The quality Foundry's performance mode asks for (`core.performanceMode`,
+ * CONST.CANVAS_PERFORMANCE_MODES: 0 Low, 1 Medium, 2 High, 3 Maximum).
+ * Unknown values take Medium rather than guess high on a weak machine.
+ * @param {number} mode
+ * @returns {'low'|'medium'|'high'}
+ */
+export function qualityFromPerformance(mode) {
+  const m = Number(mode);
+  if (m === 0) return 'low';
+  if (m >= 2) return 'high';
+  return 'medium';
+}
+
+/**
+ * The quality to draw at. Off draws nothing; 'still' paints the tint alone,
+ * with nothing moving (the module's motion setting at Off). Calm motion never
+ * draws above Low.
+ * @param {string} choice - one of QUALITY_CHOICES
+ * @param {number} perfMode - core.performanceMode
+ * @param {'full'|'calm'|'off'} motion
+ * @returns {'off'|'still'|'low'|'medium'|'high'}
+ */
+export function effectiveQuality(choice, perfMode, motion) {
+  const picked = choice === 'auto' || !QUALITY_CHOICES.includes(choice) ? qualityFromPerformance(perfMode) : choice;
+  if (picked === 'off') return 'off';
+  if (motion === 'off') return 'still';
+  if (motion === 'calm' && ORDER.indexOf(picked) > ORDER.indexOf('low')) return 'low';
+  return picked;
+}
+
+const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+const HEX = /^#?([0-9a-f]{6})$/i;
+
+/** '#rrggbb' as [r, g, b], or null. */
+export function hexRgb(hex) {
+  const m = HEX.exec(String(hex ?? ''));
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/**
+ * Sideways drift per unit of fall, from the reading's wind. Chronicle gives
+ * the direction the wind comes from, so it blows toward the opposite side;
+ * north is up the screen. Stronger wind slants harder, within a sane range.
+ * @param {object|null} reading
+ * @param {number} [slant] - the recipe's own slant (a gale drives rain sideways)
+ * @returns {number}
+ */
+export function windDrift(reading, slant = 0) {
+  const w = reading?.wind;
+  const deg = Number(w?.direction_degrees);
+  const kph = Number(w?.speed_kph);
+  const strength = Number.isFinite(kph) ? Math.min(1, kph / 60) : 0.3;
+  const toward = Number.isFinite(deg) ? ((deg + 180) % 360) * Math.PI / 180 : Math.PI / 2;
+  const dx = Math.sin(toward) * (0.1 + 0.5 * strength) * (1 + Math.min(2, Number(slant) || 0) * 0.4);
+  return Math.max(-0.9, Math.min(0.9, dx));
+}
+
+/** Counts are for a 1920×1080 view at High; drawEdge scales them by the view's area. */
+const REF = { rain: 900, snow: 520, hail: 200, fog: 8, motesCap: 90 };
+
+/**
+ * What a recipe draws in the frame. Empty (nothing drawn at all) for a clear
+ * day. Counts are at High for the reference view; the quality's density
+ * scales them, and Low drops fog banks, motes and flashes.
+ * @param {object|null} R - SkyLooks.resolve recipe
+ * @param {object|null} reading - the day's reading (wind)
+ * @param {'still'|'low'|'medium'|'high'} quality
+ * @returns {{empty:boolean, tint:{rgb:number[], a:number}|null, drift:number, rain:object[], snow:object|null,
+ *   hail:object|null, fog:object[], motes:object[], flash:number}}
+ */
+export function edgePlan(R, reading, quality) {
+  const Q = QUALITY[quality] || QUALITY.low;
+  const plan = { empty: true, tint: null, drift: 0, rain: [], snow: null, hail: null, fog: [], motes: [], flash: 0 };
+  if (!R) return plan;
+  const rain = Math.max(0, Math.min(1.6, R.rain || 0));
+  const snow = Math.max(0, Math.min(1.6, R.snow || 0));
+  const hail = clamp01(R.hail);
+  const fog = clamp01(R.fog);
+  const dark = clamp01(R.dark);
+  const sky = Array.isArray(R.sky) ? hexRgb(R.sky[0]) : null;
+  const skyK = Array.isArray(R.sky) ? clamp01(R.sky[1]) : 0;
+  // The frame's colour: the weather's own sky colour, darkened by its gloom.
+  const tintA = Math.min(0.5, skyK * 0.6 + dark * 0.3 + fog * 0.15);
+  if (sky && tintA > 0.02) {
+    const k = 1 - dark * 0.55;
+    plan.tint = { rgb: sky.map((c) => Math.round(c * k)), a: +tintA.toFixed(3) };
+  }
+  plan.drift = windDrift(reading, R.slant);
+  if (quality === 'still') {
+    plan.empty = !plan.tint;
+    return plan;
+  }
+  const rainRgb = hexRgb(R.rainTint?.[0]) || [214, 228, 242];
+  if (rain > 0.02) {
+    // Three depths, far to near: slower, shorter and fainter far away.
+    const depths = [
+      { v: 900, len: 18, w: 1, a: 0.28, share: 0.5 },
+      { v: 1200, len: 28, w: 1.4, a: 0.42, share: 0.33 },
+      { v: 1600, len: 44, w: 2.2, a: 0.55, share: 0.17 },
+    ].slice(3 - Q.rainLayers);
+    const heavy = 1 + clamp01(R.heavy) * 0.6;
+    const total = REF.rain * rain * Q.density;
+    const shares = depths.reduce((n, d) => n + d.share, 0);
+    for (const d of depths) {
+      plan.rain.push({
+        n: Math.round(total * d.share / shares),
+        v: d.v, len: d.len * heavy, w: d.w * heavy, a: +(d.a * Math.min(1, 0.6 + 0.4 * rain)).toFixed(3), rgb: rainRgb,
+      });
+    }
+  }
+  if (snow > 0.02) plan.snow = { n: Math.round(REF.snow * snow * Q.density), v: 55, size: 2.2, a: 0.8 };
+  if (hail > 0.02) plan.hail = { n: Math.round(REF.hail * hail * Q.density), v: 1400, size: 1.8, a: 0.85 };
+  if (Q.fog) {
+    // Banks only for real fog: the light haze rain and cloud carry is in the tint already.
+    if (fog > 0.3) {
+      // Thick air takes the colour of what thickens it: blowing sand or smog, not grey fog.
+      const dusty = (Array.isArray(R.air) ? R.air : []).find((a) => (a?.t === 'sand' || a?.t === 'haze') && hexRgb(a.c));
+      const fogRgb = hexRgb(R.fogTint?.[0]) || (dusty && hexRgb(dusty.c)) || [215, 220, 226];
+      plan.fog.push({ n: Math.max(2, Math.round(REF.fog * Q.density * fog)), rgb: fogRgb, a: +(0.45 * fog).toFixed(3), r: 230, v: 28 * (R.drift || 1) });
+    }
+    for (const b of Array.isArray(R.air) ? R.air : []) {
+      if (b?.t !== 'blob' || !(b.k > 0.15)) continue;
+      const rgb = hexRgb(b.c);
+      if (rgb) plan.fog.push({ n: Math.max(1, Math.round(REF.fog * Q.density * 0.5)), rgb, a: +(0.3 * clamp01(b.k)).toFixed(3), r: 180, v: 22 });
+    }
+  }
+  if (Q.motes) {
+    let budget = Math.round(REF.motesCap * Q.density * 2);
+    for (const p of Array.isArray(R.parts) ? R.parts : []) {
+      const rgb = hexRgb(p?.c);
+      if (!rgb || budget <= 0) continue;
+      const n = Math.min(budget, Math.round((Number(p.n) || 0) * Q.density * 2));
+      if (n <= 0) continue;
+      budget -= n;
+      const s = Array.isArray(p.s) ? p.s : [1.5, 2.5];
+      const v = Array.isArray(p.v) ? p.v : [0, 10];
+      plan.motes.push({ n, rgb, a: clamp01(p.a ?? 0.9), size: [s[0] * 1.3, s[1] * 1.3], vx: Number(v[0]) || 0, vy: Number(v[1]) || 0, wob: Number(p.wob) || 0, glow: (p.e || 0) > 0.4 });
+    }
+  }
+  if (Q.flashes) plan.flash = clamp01(Math.max(R.flash?.lightning || 0, (R.storm || 0) > 0.6 ? R.storm : 0));
+  plan.empty = !plan.tint && !plan.rain.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length;
+  return plan;
+}
+
+/**
+ * How far a point sits from the middle of the view, 0 at the centre and 1 at
+ * the middle of each edge (corners go past 1). The CSS mask shows nothing
+ * inside CLEAR_INNER, so particles there are not drawn at all.
+ */
+export function edgeDistance(x, y, w, h) {
+  const nx = (x - w / 2) / (w / 2);
+  const ny = (y - h / 2) / (h / 2);
+  return Math.sqrt(nx * nx + ny * ny);
+}
+
+/** Inside this edgeDistance the view is clear; the frame fades in to full by 1. */
+export const CLEAR_INNER = 0.55;
+
+/** The mask that keeps the middle clear; the compositor applies it, so it costs no drawing. */
+export const EDGE_MASK = `radial-gradient(ellipse farthest-side at 50% 50%, transparent ${CLEAR_INNER * 100}%, rgba(0,0,0,.45) 78%, #000 100%)`;
+
+/**
+ * A gate that lets lightning flash at most `maxPerSecond` times in any
+ * second, whatever the schedule asks.
+ * @param {number} [maxPerSecond=3]
+ * @returns {(nowMs:number) => boolean}
+ */
+export function flashLimiter(maxPerSecond = 3) {
+  const times = [];
+  return (now) => {
+    while (times.length && now - times[0] >= 1000) times.shift();
+    if (times.length >= maxPerSecond) return false;
+    times.push(now);
+    return true;
+  };
+}
+
+/**
+ * The next lightning after `now`: a strike every 4 to 12 seconds (sooner in
+ * a fiercer storm), each a double flash 120 ms apart. `rand` is 0..1.
+ * @returns {number[]} flash times in ms
+ */
+export function nextStrike(now, storm, rand) {
+  const gap = (12 - 8 * clamp01(storm)) * 1000 * (0.35 + 0.65 * clamp01(rand)) + 4000 * (1 - clamp01(storm));
+  const at = Math.round(now + Math.max(4000, gap));
+  return [at, at + 120];
+}
+
+/**
+ * The part of a reading players are sent. Only what the edge layer draws
+ * from: never the zone, the lock or the Director's notes.
+ * @param {object|null} r
+ * @returns {object|null}
+ */
+export function playersReading(r) {
+  if (!r || typeof r !== 'object') return null;
+  const str = (v) => (typeof v === 'string' && v ? v.slice(0, 80) : undefined);
+  const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : undefined);
+  const out = {
+    preset_id: str(r.preset_id), preset_label: str(r.preset_label), icon: str(r.icon), color: str(r.color),
+  };
+  if (r.precipitation && typeof r.precipitation === 'object') {
+    out.precipitation = { type: str(r.precipitation.type), intensity: num(r.precipitation.intensity) };
+  }
+  if (r.wind && typeof r.wind === 'object') {
+    out.wind = { direction_degrees: num(r.wind.direction_degrees), speed_kph: num(r.wind.speed_kph) };
+  }
+  return JSON.parse(JSON.stringify(out));
+}
+
+/**
+ * Whether a roof covers the point the weather follows: it is inside an
+ * enabled suppressWeather region on the level being viewed. A region bound
+ * to no level counts on every level. Regions are plain stand-ins:
+ * {levels: string[], behaviors: [{type, disabled}], contains(point): boolean}.
+ * @param {object[]} regions
+ * @param {{x:number, y:number, elevation?:number}|null} point
+ * @param {string|null} levelId
+ * @returns {boolean}
+ */
+export function coveredAt(regions, point, levelId) {
+  if (!point || !Array.isArray(regions)) return false;
+  for (const r of regions) {
+    const suppresses = (r?.behaviors || []).some((b) => b?.type === 'suppressWeather' && !b.disabled);
+    if (!suppresses) continue;
+    const levels = r.levels || [];
+    // A floor's own roof counts only when this build says which floor is viewed.
+    if (levels.length && (!levelId || !levels.includes(levelId))) continue;
+    try {
+      if (r.contains(point)) return true;
+    } catch {
+      // A region whose shape can't be tested covers nothing.
+    }
+  }
+  return false;
+}

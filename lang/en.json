@@ -389,6 +389,18 @@
       "EventAdded": "Added \"{name}\" to Chronicle's calendar.",
       "AddRefused": "Chronicle didn't take the event. Check the date and your key's role."
     },
+    "EdgeWeather": {
+      "Menu": "Chronicle weather",
+      "Title": "Chronicle weather for {scene}",
+      "Intro": "Pick the Chronicle place this scene shows. Its weather for the calendar's day appears round the edges of everyone's view and changes when the day does. Players see it only on days their own calendar shows that weather.",
+      "Place": "Place",
+      "NoPages": "No Chronicle pages are synced into this world yet. Sync your journals first, then link a place.",
+      "Link": "Link",
+      "Unlink": "Unlink",
+      "Linked": "{scene} now shows the weather at {place}.",
+      "Unlinked": "{scene} no longer shows Chronicle weather.",
+      "NoRoute": "This Chronicle can't send weather by place yet. Update Chronicle to show it on maps."
+    },
     "SkyClock": {
       "RailLabel": "Calendar",
       "Shrink": "Make it smaller",
@@ -473,6 +485,15 @@
         "Hint": "Full, Calm or Off for Chronicle's windows. Just for you.",
         "Full": "Full",
         "Calm": "Calm",
+        "Off": "Off"
+      },
+      "EdgeWeather": {
+        "Name": "Weather at the edges",
+        "Hint": "How rich the Chronicle weather round the edge of the map is. Auto follows Foundry's own performance setting. Just for you.",
+        "Auto": "Auto (match Foundry's performance setting)",
+        "High": "High",
+        "Medium": "Medium",
+        "Low": "Low",
         "Off": "Off"
       },
       "CalendarTemperatureUnit": {

@@ -268,6 +268,36 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
   });
 
+  // Each linked scene's weather as players may see it, written by the GM's
+  // client from Chronicle's players-audience place reads. World scope: every
+  // client receives it, so it carries only playersReading's fields.
+  game.settings.register(MODULE_ID, 'sceneWeather', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
+  // How rich the weather round the edge of the view is, each person's own;
+  // Auto follows Foundry's own performance setting.
+  game.settings.register(MODULE_ID, 'edgeWeather', {
+    name: 'CHRONICLE.Settings.EdgeWeather.Name',
+    hint: 'CHRONICLE.Settings.EdgeWeather.Hint',
+    scope: 'client',
+    config: true,
+    type: String,
+    choices: {
+      auto: 'CHRONICLE.Settings.EdgeWeather.Auto',
+      high: 'CHRONICLE.Settings.EdgeWeather.High',
+      medium: 'CHRONICLE.Settings.EdgeWeather.Medium',
+      low: 'CHRONICLE.Settings.EdgeWeather.Low',
+      off: 'CHRONICLE.Settings.EdgeWeather.Off',
+    },
+    default: 'auto',
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
   // The calendar strip is an extra each person turns on; nothing shows by default.
   game.settings.register(MODULE_ID, 'calendarStrip', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarStrip.Name'),
