@@ -39,6 +39,9 @@ import { MapViewerSheet } from './map-viewer.mjs';
 import { openDMScreen } from './dm-screen.mjs';
 import { initEncounterHooks } from './encounters.mjs';
 import { registerFightSocket, registerFightTab } from './fight-tab.mjs';
+import { registerTurnRibbon } from './turn-ribbon.mjs';
+import { registerExplain } from './fight-explain.mjs';
+import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
 import { registerFinishHero } from './finish-hero.mjs';
 import { registerPlayerLink, openLinkWindow, linkToolWanted } from './player-link.mjs';
@@ -318,6 +321,9 @@ Hooks.once('ready', async () => {
   try {
     // Players' turn asks reach the GM; every client redraws on sheet changes.
     registerFightSocket();
+    registerTurnRibbon();
+    registerExplain();
+    registerFlourish();
   } catch (err) {
     console.warn('Chronicle Sync | Combat tab asks unavailable', err);
   }

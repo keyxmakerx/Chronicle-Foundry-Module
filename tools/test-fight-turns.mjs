@@ -122,3 +122,14 @@ test('a stored record with junk in it is made safe', () => {
   const f = normalFight({ first: 'villains', order: { heroes: ['a', 3, null] }, hands: 'x', armed: { id: 1 } });
   assert.deepEqual(f, { first: null, order: { heroes: ['a'], foes: [] }, hands: [], taken: [], extra: [], armed: null, practice: null });
 });
+
+test('the ribbon shows turns taken, the one now, then the rest', async () => {
+  const { ribbonOrder } = await import('../scripts/_fight-turns.mjs');
+  const list = party();
+  list[0].left = 0; list[3].left = 0;
+  const fight = { first: 'heroes', taken: ['tyne', 'A'], order: { heroes: ['tyne', 'orrin', 'jade'] } };
+  assert.deepEqual(ribbonOrder(list, fight, 'A'), [
+    { id: 'tyne', when: 'done' }, { id: 'A', when: 'now' },
+    { id: 'orrin', when: 'next' }, { id: 'B', when: 'later' }, { id: 'jade', when: 'later' },
+  ]);
+});

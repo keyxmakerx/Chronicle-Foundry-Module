@@ -186,3 +186,21 @@ export function newRound(fight) {
   const f = normalFight(fight);
   return { ...f, hands: [], taken: [], extra: [], armed: null };
 }
+
+/**
+ * The round as the turn ribbon shows it: the turns already taken, the one
+ * being taken now, then the rest as the rules would run them.
+ * @returns {{id: string, when: 'done'|'now'|'next'|'later'}[]}
+ */
+export function ribbonOrder(entries, fight, actingId = null) {
+  const f = normalFight(fight);
+  const ids = new Set(entries.map((e) => e.id));
+  const taken = f.taken.filter((id) => ids.has(id));
+  if (actingId && taken[taken.length - 1] === actingId) taken.pop();
+  const rest = upcoming(entries, f);
+  return [
+    ...taken.map((id) => ({ id, when: 'done' })),
+    ...(actingId ? [{ id: actingId, when: 'now' }] : []),
+    ...rest.map((id, i) => ({ id, when: i === 0 ? 'next' : 'later' })),
+  ];
+}

@@ -124,8 +124,9 @@ export function goNextHtml(v, t) {
 /** The whole live fight. */
 export function liveHtml(v, t) {
   const head = `<header class="cs-fhead"><div><b>${esc(v.title)}</b><small>${esc(t('Round', { n: v.round }))}</small></div>`
-    + (v.gm ? `<button type="button" class="cs-fquiet" data-fight="endfight">${esc(t('EndFight'))}</button>` : '')
-    + `</header>`;
+    + `<span class="cs-fheadacts"><button type="button" class="cs-fq" data-fight="explain" title="${esc(t('ExplainHint'))}" aria-label="${esc(t('ExplainHint'))}">?</button>`
+    + (v.gm ? `<button type="button" class="cs-fquiet" data-fight="endfight">${esc(t(v.practice ? 'EndPractice' : 'EndFight'))}</button>` : '')
+    + `</span></header>`;
   const heroes = v.heroes.map((h) => heroCard(h, t, v.gm || h.mine)).join('');
   const foes = v.foes.map((g) => foeCard(g, t, v.gm)).join('');
   return `${head}${bandHtml(v, t)}${goNextHtml(v, t)}`

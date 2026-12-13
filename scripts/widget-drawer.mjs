@@ -14,6 +14,7 @@
  * The rules are in _widget-drawer.mjs; nothing here holds Chronicle data.
  */
 
+import { fightTabOn } from './fight-tab.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { getSetting, setSetting } from './settings.mjs';
 import { currentMotion } from './motion.mjs';
@@ -42,9 +43,10 @@ const ELEMENTS = {
   ribbon: () => document.getElementById('chronicle-tracker-ribbon'),
   jot: () => document.getElementById('chronicle-jot-dock'),
   cards: () => document.getElementById('chronicle-card-hand'),
+  turns: () => document.getElementById('chronicle-turn-ribbon'),
 };
 
-const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen', cards: 'layer-group' };
+const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen', cards: 'layer-group', turns: 'people-arrows' };
 
 /** @type {HTMLElement|null} */
 let drawer = null;
@@ -63,6 +65,7 @@ function isOn(key) {
 function offered(key) {
   if (key === 'jot') return notebookAvailable();
   if (key === 'calendar') return !!getSetting('syncEnabled') && !!getSetting('syncCalendar');
+  if (key === 'turns') return fightTabOn();
   return true;
 }
 

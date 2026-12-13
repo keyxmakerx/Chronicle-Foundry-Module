@@ -26,6 +26,7 @@ import {
 import { liveHtml } from './_fight-view.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { EncountersPane } from './encounters.mjs';
+import { toggleExplain } from './fight-explain.mjs';
 
 const FIGHT_FLAG = 'fight';
 const MSG_ASK = 'fight:ask';
@@ -47,7 +48,7 @@ export function fightTabOn() {
 
 // ---- Reading the fight -----------------------------------------------------
 
-function fightOf(combat) {
+export function fightOf(combat) {
   return normalFight(combat?.getFlag?.(FLAG_SCOPE, FIGHT_FLAG));
 }
 
@@ -60,7 +61,7 @@ function playerOwned(actor) {
  * Each turn-taker once: a combatant group (a squad, or a hero and companion)
  * acts as one; anything else acts on its own.
  */
-function unitsOf(combat) {
+export function unitsOf(combat) {
   const out = [];
   const seenGroups = new Set();
   for (const c of combat.combatants) {
@@ -96,24 +97,24 @@ function sideOfCombatant(c) {
 }
 
 /** The units that count for turns: hidden ones have not joined yet. */
-function turnEntries(units) {
+export function turnEntries(units) {
   return units.filter((u) => !u.hidden).map((u) => ({ id: u.id, side: u.side, left: u.left, max: u.max }));
 }
 
-function actingUnit(combat, units) {
+export function actingUnit(combat, units) {
   const cur = combat.combatant;
   if (!cur || combat.turn == null) return null;
   return units.find((u) => u.members.includes(cur)) ?? null;
 }
 
-function ownsUnit(user, unit) {
+export function ownsUnit(user, unit) {
   if (!user || !unit) return false;
   if (user.isGM) return true;
   return unit.side === 'heroes' && unit.members.some((m) => m.actor?.testUserPermission?.(user, 'OWNER'));
 }
 
 /** The first triggered ability on the actor that lets it go when a turn ends. */
-function interjectAbility(actor) {
+export function interjectAbility(actor) {
   for (const item of actor?.items ?? []) {
     if (item.type !== 'ability') continue;
     if (interjects({ type: item.system?.type, trigger: item.system?.trigger })) return item;
@@ -165,7 +166,7 @@ function conditionWords(actor) {
   return names.join(', ');
 }
 
-function buildView(combat) {
+export function buildView(combat) {
   const user = game.user;
   const gm = !!user?.isGM;
   const fight = fightOf(combat);
@@ -225,8 +226,17 @@ function buildView(combat) {
   const notes = [];
   if (fight.practice) notes.push(t('PracticeNote'));
 
+  if (fight.armed) {
+    const armedUnit = units.find((u) => u.id === fight.armed.id);
+    const after = units.find((u) => u.id === fight.armed.after);
+    if (armedUnit && after && (gm || ownsUnit(user, armedUnit))) {
+      notes.push(t('ArmedNote', { name: armedUnit.lead?.name ?? '', after: after.lead?.name ?? '' }));
+    }
+  }
+
   return {
     gm,
+    practice: !!fight.practice,
     title: combat.name || t('Fight'),
     round: combat.round,
     pick,
@@ -336,6 +346,21 @@ async function answer(ask, user) {
       await setFight(combat, { ...f, order: { ...f.order, heroes: moveInOrder(base, unit.id, before) } });
       return;
     }
+    case 'arm': {
+      // Set ahead: go straight after a named hero, with an ability that allows it.
+      const after = units.find((u) => u.id === ask.after);
+      if (!unit || !ownsUnit(user, unit) || unit.side !== 'heroes' || !interjectAbility(unit.lead?.actor)) return;
+      if (!after || after.id === unit.id || after.side !== 'heroes') return;
+      await setFight(combat, { ...fightOf(combat), armed: { id: unit.id, after: after.id } });
+      return;
+    }
+    case 'disarm': {
+      const f = fightOf(combat);
+      const armedUnit = units.find((u) => u.id === f.armed?.id);
+      if (!f.armed || !ownsUnit(user, armedUnit)) return;
+      await setFight(combat, { ...f, armed: null });
+      return;
+    }
     case 'round':
       if (user.isGM) await nextRound(combat);
       return;
@@ -344,7 +369,7 @@ async function answer(ask, user) {
 }
 
 /** Ask the answering GM to do something to the fight; the GM's own asks run here. */
-async function ask(combat, op, data = {}) {
+export async function ask(combat, op, data = {}) {
   const msg = { type: MSG_ASK, combatId: combat.id, op, ...data };
   if (isAnsweringGM(game.user, game.users?.activeGM)) {
     try { await answer(msg, game.user); } catch (err) { log.warn('Fight: could not carry that out', err); ui.notifications?.error(t('Failed')); }
@@ -498,6 +523,7 @@ async function onClick(app, ev) {
   try {
     switch (op) {
       case 'sudden': await suddenFight(); break;
+      case 'explain': toggleExplain(); break;
       case 'rollfirst': if (combat) await rollFirst(combat); break;
       case 'first': if (combat) await setFight(combat, { ...fightOf(combat), first: b.dataset.side }); break;
       case 'begin': if (combat && fightOf(combat).first) await combat.startCombat(); break;
@@ -515,7 +541,7 @@ async function onClick(app, ev) {
 }
 
 /** − and + on a hero's own numbers write straight to their sheet, which they own. */
-async function adjust(combat, unitId, key, d) {
+export async function adjust(combat, unitId, key, d) {
   if (!combat || !Number.isFinite(d)) return;
   const u = unitsOf(combat).find((x) => x.id === unitId);
   const actor = u?.lead?.actor;
