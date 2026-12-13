@@ -885,7 +885,7 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] Turn ribbon: faces in order (done, now, next); the hidden monster, if the GM starts it, shows to players as "Someone unseen" with no picture. Quick bar: **Hero token: 2 surges** asks first; **Lower hand** / **Raise hand** moves the face
 - [ ] `?` then click a Recoveries number, a condition, and an ability on the sheet -> a card only you see; **Show the table** posts it to everyone; an item with a secret block shows no secret to players
 - [ ] A hero's turn start plays the class flourish at the token; Motion Calm plays a ring, Off nothing
-- [ ] Practice: tick **Practice fight**, Begin, take damage, spend a Recovery, gain a condition and change Malice -> **End practice** puts Stamina, Recoveries, resource, surges, Victories, conditions, Malice and hero tokens back, with no Victories dialog
+- [ ] Practice: tick **Practice fight**, Begin, take damage, spend a Recovery, gain a condition and change Malice -> **End practice** puts Stamina, Recoveries, resource, surges, Victories, conditions, Malice and hero tokens back, with no Victories dialog; the hero's Chronicle page never showed the practice damage. Ending it from a second GM's browser refuses and says why
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
 
 ## Character claims

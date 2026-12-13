@@ -22,6 +22,7 @@ import { ConflictError } from './api-client.mjs';
 import { conflictEvent } from './_history-report.mjs';
 import { createGenericAdapter, buildChronicleFields } from './adapters/generic-adapter.mjs';
 import { FLAG_SCOPE, syncOptions, APPLY_OPTION } from './constants.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { flagRemoval, keyRemoval } from './_flag-removal.mjs';
 import { touchesLinkFlags } from './_set-aside.mjs';
 import { grantClaim } from './_claim-grant.mjs';
@@ -2296,6 +2297,8 @@ export class ActorSync {
     if (!sendsChangeHere(userId)) return;
     if (!this._isCharacterActor(actor)) return;
     if (!this._adapter) return;
+    // A practice fight's damage and spending are put back when it ends.
+    if (inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE)) return;
 
     const entityId = actor.getFlag(FLAG_SCOPE, 'entityId');
     if (!entityId) return;

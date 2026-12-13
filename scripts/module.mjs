@@ -38,7 +38,7 @@ import { SyncDashboard } from './sync-dashboard.mjs';
 import { MapViewerSheet } from './map-viewer.mjs';
 import { openDMScreen } from './dm-screen.mjs';
 import { initEncounterHooks } from './encounters.mjs';
-import { registerFightSocket, registerFightTab } from './fight-tab.mjs';
+import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.mjs';
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
@@ -322,8 +322,11 @@ Hooks.once('ready', async () => {
     // Players' turn asks reach the GM; every client redraws on sheet changes.
     registerFightSocket();
     registerTurnRibbon();
-    registerExplain();
-    registerFlourish();
+    // With Chronicle's Combat tab off, the world carries none of its listeners.
+    if (fightTabOn()) {
+      registerExplain();
+      registerFlourish();
+    }
   } catch (err) {
     console.warn('Chronicle Sync | Combat tab asks unavailable', err);
   }

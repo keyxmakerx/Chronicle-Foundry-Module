@@ -353,7 +353,7 @@ function onDragEnd() {
 
 /** Mount the ribbon's listeners. Every user calls this at ready. */
 export function registerTurnRibbon() {
-  if (game.system?.id !== 'draw-steel') return;
+  if (!fightTabOn()) return;
   const redraw = foundry.utils.debounce(renderTurnRibbon, 60);
   for (const hook of ['createCombat', 'updateCombat', 'deleteCombat', 'combatStart', 'createCombatant', 'updateCombatant',
     'deleteCombatant', 'updateCombatantGroup', 'canvasReady', 'updateActor']) {

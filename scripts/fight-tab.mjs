@@ -19,7 +19,7 @@
  * replaced, and the ribbon and flourishes stay away too.
  */
 
-import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
+import { APPLY_OPTION, FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { SOCKET_CHANNEL } from './stash-sync.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { log } from './logger.mjs';
@@ -338,6 +338,7 @@ function answerInTurn(ask, user) {
 
 /** Carry out one ask, after checking who sent it. */
 async function answer(ask, user) {
+  if (!fightTabOn()) return;
   const combat = game.combats.get(ask.combatId);
   if (!combat || !user) return;
   const units = unitsOf(combat);
@@ -412,7 +413,8 @@ export async function ask(combat, op, data = {}) {
 
 /** Listen for players' asks. Called once at ready on every client. */
 export function registerFightSocket() {
-  if (game.system?.id !== DS) return;
+  // With the tab off, nothing listens: no player ask can reach the fight.
+  if (!fightTabOn()) return;
   game.socket.on(SOCKET_CHANNEL, (data, senderId) => {
     if (data?.type !== MSG_ASK || typeof data.op !== 'string' || typeof data.combatId !== 'string') return;
     if (!isAnsweringGM(game.user, game.users?.activeGM)) return;
@@ -497,11 +499,12 @@ async function restorePractice(snap) {
     if (v.resource != null) update['system.hero.primary.value'] = v.resource;
     if (v.surges != null) update['system.hero.surges'] = v.surges;
     if (v.victories != null) update['system.hero.victories'] = v.victories;
-    if (Object.keys(update).length) await a.update(update);
+    // Back to what Chronicle already has, so nothing is pushed.
+    if (Object.keys(update).length) await a.update(update, syncOptions({ [APPLY_OPTION]: true }));
     // Conditions and other effects gained in practice go too.
     if (Array.isArray(v.effects)) {
       const gained = a.effects.filter((e) => !v.effects.includes(e.id)).map((e) => e.id);
-      if (gained.length) await a.deleteEmbeddedDocuments('ActiveEffect', gained);
+      if (gained.length) await a.deleteEmbeddedDocuments('ActiveEffect', gained, syncOptions({ [APPLY_OPTION]: true }));
     }
   }
   if (snap?.tokens != null) await game.settings.set(DS, 'heroTokens', { value: snap.tokens });
@@ -518,15 +521,19 @@ async function beginFight(combat) {
 
 async function endFight(combat) {
   const practice = fightOf(combat).practice && combat.started;
+  // Only the browser that began a practice holds what to put back; ending
+  // it anywhere else would leave the sheets as the practice left them.
+  if (practice && !snapshots()[combat.id]) {
+    ui.notifications?.warn(t('PracticeNoSnapshot'), { permanent: true });
+    return;
+  }
   const ok = await foundry.applications.api.DialogV2.confirm({
     window: { title: t(practice ? 'EndPractice' : 'EndFight') },
     content: `<p>${escapeHtml(t(practice ? 'EndPracticeAsk' : 'EndFightAsk'))}</p>`,
   });
   if (!ok) return;
   if (practice) {
-    const snap = snapshots()[combat.id];
-    if (snap) await restorePractice(snap);
-    else ui.notifications?.warn(t('PracticeNoSnapshot'));
+    await restorePractice(snapshots()[combat.id]);
     // Back to before round 1, so deleting it is not the end of an encounter:
     // the system then resets no Malice and asks for no Victories.
     await combat.update({ round: 0, turn: null });
