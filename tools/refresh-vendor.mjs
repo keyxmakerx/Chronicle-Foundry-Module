@@ -48,6 +48,9 @@ export const SOURCES = [
   ['maps', 'internal/plugins/maps/static/js/map_pin_looks.js'],
   // Chronicle's thrown 3D dice: the engine, its sets and crits, and the mat's 3D stage.
   ...DICE_ENGINE_SOURCES.map(([target, source]) => ['dice', source, target]),
+  // Card decks on the table: Chronicle's card markup, its moves and its stylesheet.
+  ...['deck_card_markup.js', 'deck_cards.js'].map((f) => ['decks', `internal/plugins/decks/static/js/${f}`]),
+  ['decks', 'static/css/decks_card.css'],
 ];
 
 /** A copy's path in vendor/chronicle/. */

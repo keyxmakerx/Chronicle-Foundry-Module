@@ -398,6 +398,26 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
   });
 
+  // The hand of cards on the table; it shows only when there is a card or a deck to draw from.
+  game.settings.register(MODULE_ID, 'cardHand', {
+    name: game.i18n.localize('CHRONICLE.Settings.CardHand.Name'),
+    hint: game.i18n.localize('CHRONICLE.Settings.CardHand.Hint'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleCardHandChanged'),
+  });
+
+  // Where this person put the hand and whether it is folded into a pile.
+  game.settings.register(MODULE_ID, 'cardHandPlace', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleCardHandChanged'),
+  });
+
   // How this person's calendar looks: the strip, the Sky Clock globe, or the hourglass.
   game.settings.register(MODULE_ID, 'calendarLook', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),

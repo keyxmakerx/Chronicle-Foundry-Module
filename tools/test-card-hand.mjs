@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+/**
+ * The hand of cards on the table: which cards sit in the fan and which decks
+ * are piles, where each card sits, the words under an opened card (a put
+ * back only where the deck allows it), which cards are new, the wiring, and
+ * that the vendored card scripts and stylesheet are Chronicle's own.
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import {
+  FAN, MOST_PILES, arrivals, deckLayout, directorView, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+} from '../scripts/_card-hand.mjs';
+import { cleanHand, cleanScreen } from '../scripts/_deck-view.mjs';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const VENDOR = new URL('../vendor/chronicle/', import.meta.url).pathname;
+
+// Chronicle's card markup, its moves and its stylesheet, as Chronicle has them.
+const DECK_FILES = [
+  'internal/plugins/decks/static/js/deck_card_markup.js',
+  'internal/plugins/decks/static/js/deck_cards.js',
+  'static/css/decks_card.css',
+];
+
+const HAND = cleanHand({
+  decks: {
+    d1: { name: 'Fate', discard: true, look: { shape: 'tall' } },
+    d2: { name: 'Omens', look: { shape: 'small' } },
+  },
+  mine: [
+    { heroId: 'h1', name: 'Mira', acts: true, hand: [
+      { deckId: 'd1', copy: { id: 'c1', deckId: 'd1', faceUp: false, face: { name: 'Leaked' } } },
+      { deckId: 'd2', copy: { id: 'c2', deckId: 'd2', faceUp: true, face: { name: 'Second Wind' } } },
+    ], play: [{ deckId: 'd1', copy: { id: 'c3', deckId: 'd1', faceUp: true, face: { name: 'In play' } } }] },
+  ],
+  party: [{ deckId: 'd2', hand: [{ id: 'c4', faceUp: true, face: { name: 'Rally' } }], used: [] }],
+  draws: [
+    { deckId: 'd1', pile: 7, canDraw: true, heroes: [{ id: 'h1', name: 'Mira' }, { id: 'h2', name: 'Tam' }] },
+    { deckId: 'd2', pile: 3, canDraw: false, heroes: [{ id: 'h1', name: 'Mira' }] },
+  ],
+});
+
+test('a player\'s fan is their heroes\' hands and the party\'s, not the cards in play', () => {
+  const fan = playerFan(HAND);
+  assert.deepEqual(fan.map((c) => c.copy.id), ['c1', 'c2', 'c4']);
+  assert.equal(fan[0].copy.face, null, 'a face-down card still carries nothing');
+  assert.equal(fan[0].who, 'Mira');
+  assert.equal(fan[2].party, true);
+  assert.equal(fan[2].deckId, 'd2', 'a party card takes its deck from the party hand');
+  assert.deepEqual(playerFan(null), []);
+});
+
+test('only the decks a player may draw from now are piles, with the deck\'s look', () => {
+  const piles = playerPiles(HAND);
+  assert.equal(piles.length, 1);
+  assert.equal(piles[0].deckId, 'd1');
+  assert.equal(piles[0].name, 'Fate');
+  assert.equal(piles[0].look.shape, 'tall');
+  assert.deepEqual(piles[0].heroes.map((h) => h.id), ['h1', 'h2']);
+});
+
+test('the Director\'s piles are the picked decks, and drawn cards wait in the fan', () => {
+  const screen = cleanScreen({
+    decks: [
+      { id: 'd1', name: 'Omens', pile: 9, picked: true, look: { shape: 'tall' }, drawn: [{ copyId: 'c1', face: { name: 'The Tide' } }] },
+      { id: 'd2', name: 'Arcana', pile: 4, drawn: [{ copyId: 'c2', face: { name: 'The Sun' } }] },
+    ],
+    heroes: [{ id: 'h1', name: 'Mira' }],
+  });
+  const v = directorView(screen);
+  assert.deepEqual(v.piles.map((p) => p.deckId), ['d1']);
+  assert.deepEqual(v.fan.map((c) => [c.copy.id, c.deckId]), [['c1', 'd1'], ['c2', 'd2']]);
+  assert.equal(v.fan[0].copy.faceUp, true);
+  assert.deepEqual(v.heroes, [{ id: 'h1', name: 'Mira' }]);
+  const many = cleanScreen({ decks: Array.from({ length: 9 }, (_, i) => ({ id: `d${i}`, name: `D${i}` })) });
+  assert.equal(directorView(many).piles.length, MOST_PILES, 'with none picked, the first few decks');
+});
+
+test('the fan spreads from the middle and keeps its width past nine cards', () => {
+  assert.deepEqual(fanSpots(0), []);
+  assert.deepEqual(fanSpots(1), [{ x: 0, y: 0, r: 0 }]);
+  const three = fanSpots(3);
+  assert.deepEqual(three.map((s) => s.x), [-FAN.gap, 0, FAN.gap]);
+  assert.equal(three[0].y, three[2].y);
+  assert.ok(three[0].r < 0 && three[2].r > 0);
+  assert.equal(fanWidth(20, 106), fanWidth(FAN.most, 106));
+  assert.equal(fanWidth(1, 106), 106);
+});
+
+test('the words under an opened card: a put back only where the deck allows it', () => {
+  const [down, up] = playerFan(HAND);
+  assert.deepEqual(openWords(up, { director: false }).map((w) => w.verb), ['play', 'show']);
+  assert.deepEqual(openWords(up, { director: false, discard: true }).map((w) => w.verb), ['play', 'show', 'discard']);
+  assert.equal(openWords(up, { director: false, discard: true }).at(-1).key, 'PutBack');
+  assert.deepEqual(openWords(down, { director: false }).map((w) => w.verb), ['turn']);
+  const ask = { ...up, copy: { ...up.copy, askFirst: true } };
+  assert.equal(openWords(ask, { director: false })[0].key, 'AskToPlay');
+  const dm = openWords(up, { director: true, heroes: [{ id: 'h1', name: 'Mira' }] });
+  assert.deepEqual(dm.map((w) => w.verb), ['deal-hero', 'deal-table', 'put-back']);
+  assert.equal(dm[0].heroId, 'h1');
+});
+
+test('only cards that were not there before travel in', () => {
+  const fan = playerFan(HAND);
+  assert.deepEqual(arrivals(null, fan), [], 'the first look moves nothing');
+  assert.deepEqual(arrivals(new Set(['c1', 'c4']), fan), ['c2']);
+});
+
+test('one deck is a plain pile; several are fanned until one is chosen', () => {
+  const a = { deckId: 'd1' };
+  const b = { deckId: 'd2' };
+  assert.deepEqual(deckLayout([], null), { mode: 'none' });
+  assert.deepEqual(deckLayout([a], null), { mode: 'pile', pile: a, others: false });
+  assert.deepEqual(deckLayout([a], 'd9'), { mode: 'pile', pile: a, others: false });
+  assert.deepEqual(deckLayout([a, b], null), { mode: 'fan', piles: [a, b] });
+  assert.deepEqual(deckLayout([a, b], 'd2'), { mode: 'pile', pile: b, others: true });
+  assert.deepEqual(deckLayout([a, b], 'gone'), { mode: 'fan', piles: [a, b] }, 'a deck no longer offered is forgotten');
+});
+
+test('the hand starts centred over the hotbar', () => {
+  assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }, 700), { x: 400, y: 488 });
+  assert.deepEqual(handSpot({ width: 400, height: 200 }, { width: 1200, height: 800 }), { x: 400, y: 518 });
+});
+
+test('wiring: the rail, Chronicle\'s own cards and moves, nothing saved in Foundry', () => {
+  const src = read('scripts/card-hand.mjs');
+  assert.match(src, /railHtml\(\{[\s\S]*?lock: 'cs-ch-lock'[\s\S]*?shrink:[\s\S]*?away: 'cs-ch-away'/);
+  assert.match(src, /putAwayWidget\('cards'\)/);
+  assert.match(src, /loadVendored\(\['deck_card_markup\.js', 'deck_cards\.js'\]\)/);
+  assert.match(src, /loadVendoredStyles\(\['decks_card\.css'\]\)/);
+  assert.match(src, /DeckCards\.move\(card, 'draw'/);
+  assert.match(src, /DeckCards\.turnOver\(el, loadFace\)/);
+  assert.match(src, /askDecks\(\{ op: 'hand' \}\)/);
+  assert.match(src, /api\.get\('\/decks\/screen'\)/);
+  assert.doesNotMatch(src, /\.(update|create|setFlag)\(/, 'nothing is written to a Foundry document');
+  assert.ok(read('module.json').includes('"styles/card-hand.css"'));
+  const settings = read('scripts/settings.mjs');
+  assert.match(settings, /register\(MODULE_ID, 'cardHand', \{[\s\S]*?scope: 'client'[\s\S]*?onChange: \(\) => Hooks\.callAll\('chronicleCardHandChanged'\)/);
+  assert.match(read('scripts/module.mjs'), /registerCardHand\(\(\) => syncManager\?\.api \?\? null\)/);
+  const lang = JSON.parse(read('lang/en.json')).CHRONICLE;
+  assert.match(src, /deckLayout\(view\.piles, chosenDeck\)/);
+  for (const k of ['Label', 'Fold', 'Grow', 'FaceDown', 'CardOf', 'DrawFrom', 'DrawFromDirector', 'DrawFor', 'DealTo', 'BackToHand', 'ChooseDeck', 'ChooseThis', 'OtherDecks']) {
+    assert.ok(lang.CardHand[k], k);
+  }
+  for (const k of ['TurnOver', 'Play', 'AskToPlay', 'Show', 'PutBack', 'OnTable', 'Refused', 'MoveFailed']) assert.ok(lang.Decks[k], k);
+});
+
+test('Chronicle\'s card motion follows the person\'s motion setting', () => {
+  const motion = read('scripts/motion.mjs');
+  assert.match(motion, /if \(lv === 'full'\) delete root\.dataset\.motion;\s*else root\.dataset\.motion = lv;/);
+});
+
+const chronicleDir = process.env.CHRONICLE_DIR;
+// Only an unset CHRONICLE_DIR skips: a moved source must fail, not go unchecked.
+test('vendored card scripts and stylesheet match Chronicle (needs CHRONICLE_DIR)', { skip: !chronicleDir && 'CHRONICLE_DIR not set' }, () => {
+  for (const src of DECK_FILES) {
+    const theirs = join(resolve(chronicleDir), src);
+    assert.ok(existsSync(theirs), `Chronicle has no ${src}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
+    const file = src.split('/').pop();
+    assert.equal(readFileSync(join(VENDOR, file), 'utf8'), readFileSync(theirs, 'utf8'),
+      `vendor/chronicle/${file} differs from Chronicle's; copy it again with tools/refresh-vendor.mjs`);
+  }
+});

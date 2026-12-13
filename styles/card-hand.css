@@ -1,0 +1,87 @@
+/* The hand of cards on the table (scripts/card-hand.mjs): Chronicle's own
+   cards (vendor/chronicle/decks_card.css) with no panel behind them, fanned
+   above the hotbar, the decks to draw from as piles beside the fan, and an
+   opened card big over the table with quiet words under it. */
+
+/* Chronicle's page tokens the card stylesheet reads, in its dark theme,
+   since the cards lie on the map rather than on a Chronicle page. */
+:is(#chronicle-card-hand, #chronicle-card-open) {
+  --color-bg-secondary: #1f2937; --color-border: #374151; --color-text-primary: #f9fafb; --color-text-body: #d1d5db;
+  --color-text-secondary: #c4c9d2; --color-text-muted: #a8afbb; --color-accent: #6366f1; --color-accent-hover: #4f46e5;
+  --elev-resting: 0 1px 2px rgba(0, 0, 0, .4); --shape-r-panel: 10px; --dur-standard: 200ms;
+  --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  color: var(--color-text-body); font-family: system-ui, sans-serif;
+}
+
+/* The host is only as tall as a card and lets the map be clicked between cards. */
+#chronicle-card-hand { position: fixed; z-index: 60; display: flex; align-items: flex-end; gap: var(--cs-ch-gap, 18px);
+  pointer-events: none; touch-action: none; }
+#chronicle-card-hand > :not(.cs-ch-fan) { pointer-events: auto; }
+#chronicle-card-hand.is-dragging { cursor: grabbing; }
+#chronicle-card-hand.is-dragging .cs-ch-slot { transition: none; }
+#chronicle-card-hand .cs-rail { pointer-events: auto; }
+
+.cs-ch-scale { display: block; transform: scale(1.15); transform-origin: 0 0; }
+:is(.cs-ch-slot, .cs-ch-layer) .dk-wrap { pointer-events: none; }
+:is(.cs-ch-slot, .cs-ch-layer, .cs-ch-held) .dk-card { box-shadow: 0 10px 22px -6px rgba(0, 0, 0, .7), 0 2px 5px rgba(0, 0, 0, .5); }
+
+/* The fan: each card at its spot from the middle out; pointing at one lifts it
+   and nudges its neighbours aside. */
+.cs-ch-fan { position: relative; width: var(--cs-ch-fan); height: 200px; pointer-events: none; }
+.cs-ch-slot { position: absolute; left: calc(50% - var(--cs-ch-card) / 2); top: 18px; pointer-events: auto; cursor: pointer; border-radius: 10px;
+  transform-origin: 50% 160%; transform: translateX(var(--x)) translateY(var(--y)) rotate(var(--r));
+  transition: transform 300ms cubic-bezier(.2, .8, .2, 1); outline: none; }
+.cs-ch-slot:is(:hover, :focus-visible) { transform: translateX(var(--x)) translateY(-40px) rotate(0deg) scale(1.14); z-index: 20 !important; transition-duration: 220ms; }
+.cs-ch-slot:focus-visible .dk-card { outline: 2px solid #f0e3c4; outline-offset: 3px; }
+.cs-ch-slot:is(:hover, :focus-visible) ~ .cs-ch-slot { transform: translateX(calc(var(--x) + 22px)) translateY(var(--y)) rotate(var(--r)); }
+.cs-ch-slot:has(~ .cs-ch-slot:is(:hover, :focus-visible)) { transform: translateX(calc(var(--x) - 22px)) translateY(var(--y)) rotate(var(--r)); }
+
+/* A pile: a few backs stacked, the count on its corner, the deck's name under it. */
+.cs-ch-piles { display: flex; gap: var(--cs-ch-gap, 18px); padding-bottom: 26px; }
+.cs-ch-pile { position: relative; width: var(--cs-ch-card); height: 182px; cursor: pointer; border-radius: 10px; outline: none; }
+.cs-ch-pile:focus-visible { outline: 2px solid #f0e3c4; outline-offset: 4px; }
+.cs-ch-layer { position: absolute; left: 0; top: 0; transform: translate(calc(var(--k) * -2px), calc(var(--k) * -2px)); transition: transform 220ms cubic-bezier(.2, .8, .2, 1); }
+.cs-ch-pile:is(:hover, :focus-visible) .cs-ch-layer.is-top { transform: translateY(-6px); }
+.cs-ch-count { position: absolute; z-index: 5; right: -8px; bottom: 6px; padding: 3px 8px; border-radius: 999px; background: #1f2937;
+  border: 1px solid #374151; color: #f9fafb; font: 700 11px/1.2 system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); pointer-events: none; }
+.cs-ch-name { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font: 600 11px/1.2 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #f4ecdc; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+#chronicle-card-hand.is-locked :is(.cs-ch-slot, .cs-ch-pile) { cursor: pointer; }
+
+/* Several decks: their backs fanned to choose from, each named as it lifts.
+   The chosen deck lies as a plain pile, with a quiet word back to the others. */
+.cs-ch-decks { position: relative; width: var(--cs-ch-decks); height: 200px; }
+.cs-ch-deck .cs-ch-name { top: calc(100% + 8px); opacity: 0; transition: opacity 160ms ease; }
+.cs-ch-deck:is(:hover, :focus-visible) .cs-ch-name { opacity: 1; }
+.cs-ch-hint { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font: 500 10px/1.3 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #d8cfbf; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.cs-ch-piles { position: relative; }
+.cs-ch-others { all: unset; position: absolute; left: 50%; top: -22px; transform: translateX(-50%); white-space: nowrap; cursor: pointer;
+  padding: 2px 0; border-bottom: 1px solid transparent; font: 600 10px/1.3 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  color: #f4ecdc; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.cs-ch-others:hover { border-bottom-color: #f4ecdc; }
+.cs-ch-others:focus-visible { outline: 2px solid #f0e3c4; outline-offset: 2px; }
+
+/* A move that did not go through: one quiet line over the hand. */
+.cs-ch-err { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); margin: 0; max-width: 420px; text-align: center;
+  font: 600 12px/1.35 system-ui, sans-serif; color: #fde68a; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+
+/* An opened card: card and words float over the table, nothing behind them. */
+#chronicle-card-open { position: fixed; inset: 0; z-index: 70; display: grid; place-items: start center; padding-top: 64px; }
+.cs-ch-held { display: flex; flex-direction: column; align-items: center; gap: 14px; opacity: 0; transform: scale(1.18); transform-origin: 50% 0;
+  transition: opacity 160ms ease, transform 240ms cubic-bezier(.16, 1, .3, 1); }
+#chronicle-card-open.is-on .cs-ch-held { opacity: 1; transform: scale(1.24); }
+.cs-ch-quiet { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 6px 14px; max-width: 560px; }
+.cs-ch-quiet button { all: unset; cursor: pointer; padding: 2px 0; border-bottom: 1px solid transparent; font: 600 10px/1.3 system-ui, sans-serif;
+  letter-spacing: .12em; text-transform: uppercase; color: #f4ecdc; text-shadow: 0 1px 2px #000, 0 0 6px #000, 0 0 12px rgba(0, 0, 0, .8); }
+.cs-ch-quiet button:hover { border-bottom-color: #f4ecdc; }
+.cs-ch-quiet button:focus-visible { outline: 2px solid #f0e3c4; outline-offset: 2px; }
+.cs-ch-sep { color: #c9c2b5; font-size: 10px; text-shadow: 0 1px 2px #000; }
+.cs-ch-lbl { color: #d8cfbf; font: 500 10px/1.3 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+
+/* Calm: nothing travels or grows, changes fade. Off: everything is simply there. */
+html[data-cs-motion="calm"] :is(.cs-ch-slot, .cs-ch-layer) { transition: opacity 200ms ease; }
+html[data-cs-motion="calm"] .cs-ch-slot:is(:hover, :focus-visible) { transform: translateX(var(--x)) translateY(-40px) rotate(0deg); }
+html[data-cs-motion="calm"] .cs-ch-held { transform: scale(1.24); }
+html[data-cs-motion="off"] :is(.cs-ch-slot, .cs-ch-layer, .cs-ch-held) { transition: none; }
+@media (prefers-reduced-motion: reduce) { :is(.cs-ch-slot, .cs-ch-layer, .cs-ch-held) { transition: none; } }

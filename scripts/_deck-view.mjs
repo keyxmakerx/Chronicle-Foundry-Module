@@ -60,6 +60,24 @@ function cleanKinds(v) {
 }
 
 /**
+ * A deck's look, as Chronicle's card markup reads it: short strings only.
+ * Chronicle's own markup turns each key into a class through its lookup
+ * tables, so an unknown value draws as the list's first, never as itself.
+ */
+export function cleanLook(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const b = r.back && typeof r.back === 'object' ? r.back : {};
+  const k = (v) => str(v, 24);
+  return {
+    shape: k(r.shape), border: k(r.border), turn: k(r.turn), window: k(r.window), name: k(r.name),
+    lettering: k(r.lettering), corner: k(r.corner), marker: k(r.marker), finish: k(r.finish),
+    back: { pattern: k(b.pattern), colour: k(b.colour), words: str(b.words, 60), sign: k(b.sign) },
+    kinds: list(r.kinds).slice(0, 12).map((x) => ({ key: str(x?.key, 32), name: str(x?.name, 24), colour: k(x?.colour), sign: k(x?.sign) }))
+      .filter((x) => x.key && x.name),
+  };
+}
+
+/**
  * The hand view, for the player it was read as.
  * @param {any} body
  */
@@ -68,7 +86,7 @@ export function cleanHand(body) {
   const raw = body?.decks && typeof body.decks === 'object' ? body.decks : {};
   for (const [k, d] of Object.entries(raw).slice(0, LIST_CAP)) {
     if (!id(k)) continue;
-    decks[k] = { name: str(d?.name).trim() || '…', kinds: cleanKinds(d?.kinds) };
+    decks[k] = { name: str(d?.name).trim() || '…', kinds: cleanKinds(d?.kinds), look: cleanLook(d?.look), discard: d?.discard === true };
   }
   const heroes = (v) => list(v).map((h) => ({ id: id(h?.id), name: str(h?.name).trim() })).filter((h) => h.id && h.name);
   return {
@@ -108,7 +126,7 @@ export function handSize(h) {
 /** The Director's decks. */
 export function cleanScreen(body) {
   const decks = list(body?.decks).filter((d) => id(d?.id)).map((d) => ({
-    id: d.id, name: str(d.name).trim() || '…', kind: str(d.kind, 16), kinds: cleanKinds(d.kinds),
+    id: d.id, name: str(d.name).trim() || '…', kind: str(d.kind, 16), kinds: cleanKinds(d.kinds), look: cleanLook(d.look),
     pile: count(d.pile) ?? 0, picked: d.picked === true,
     drawn: list(d.drawn).map((s) => {
       const face = cleanFace(s?.face);
@@ -120,15 +138,15 @@ export function cleanScreen(body) {
 }
 
 /**
- * The moves a player is offered on a card. Throwing a card away is left to
- * Chronicle, because the hand view does not say which decks allow it; and a
- * card in the party's hand cannot be shown, since the whole party holds it.
+ * The moves a player is offered on a card. A card in the party's hand cannot
+ * be shown, since the whole party holds it. Putting a card back is offered
+ * only where the deck allows it (`discard`), and Chronicle checks it again.
  */
-export function playerMoves(copy, { acts, inHand, party = false }) {
+export function playerMoves(copy, { acts, inHand, party = false, discard = false }) {
   if (!acts || !copy) return [];
   if (!copy.faceUp) return inHand ? ['turn'] : [];
   if (!inHand || copy.waiting) return [];
-  return !copy.open && !party ? ['play', 'show'] : ['play'];
+  return [...(!copy.open && !party ? ['play', 'show'] : ['play']), ...(discard ? ['discard'] : [])];
 }
 
 /**

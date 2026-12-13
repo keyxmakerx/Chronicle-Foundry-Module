@@ -95,4 +95,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "dice/crits/shatter.js": { engine: "dice", source: "static/js/dice/crits/shatter.js", digest: "4a2148e5ba36" },
   "dice/crits/starfall.js": { engine: "dice", source: "static/js/dice/crits/starfall.js", digest: "99e9d020cf2f" },
   "dice/crits/storm.js": { engine: "dice", source: "static/js/dice/crits/storm.js", digest: "e5acb4178a90" },
+  "deck_card_markup.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_card_markup.js", digest: "beab998cd712" },
+  "deck_cards.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_cards.js", digest: "8e5592648ca7" },
+  "decks_card.css": { engine: "decks", source: "static/css/decks_card.css", digest: "14f0c306b8a2" },
 });

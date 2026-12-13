@@ -16,8 +16,8 @@ import { IDLE_TOOL, addChronicleControls } from '../scripts/_scene-controls.mjs'
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const VP = { width: 1000, height: 500 };
 
-test('the drawer holds the calendar, the ribbon and the jot tab, each with its own setting', () => {
-  assert.deepEqual(WIDGETS.map((w) => w.key), ['calendar', 'ribbon', 'jot']);
+test('the drawer holds the calendar, the ribbon, the jot tab and the cards, each with its own setting', () => {
+  assert.deepEqual(WIDGETS.map((w) => w.key), ['calendar', 'ribbon', 'jot', 'cards']);
   const settings = read('scripts/settings.mjs');
   for (const w of WIDGETS) {
     assert.match(settings, new RegExp(`register\\(MODULE_ID, '${w.setting}'`), w.setting);
@@ -64,6 +64,7 @@ test('the jot tab is placed through its own placement record', () => {
 
 test('no point means no move: the widget keeps its own spot', () => {
   assert.equal(placePatch('ribbon', { fx: null, fy: null }, VP), null);
+  assert.deepEqual(placePatch('cards', { fx: 0.5, fy: 0.7 }, VP), { x: 500, y: 350, mini: false });
   assert.equal(placePatch('unknown', { fx: 0.5, fy: 0.5 }, VP), null);
 });
 

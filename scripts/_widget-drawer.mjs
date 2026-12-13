@@ -14,6 +14,7 @@ export const WIDGETS = Object.freeze([
   Object.freeze({ key: 'calendar', setting: 'calendarStrip', place: 'calendarBarPlace' }),
   Object.freeze({ key: 'ribbon', setting: 'trackerRibbon', place: 'trackerRibbonPlace' }),
   Object.freeze({ key: 'jot', setting: 'jotTab', place: 'jotPlacement' }),
+  Object.freeze({ key: 'cards', setting: 'cardHand', place: 'cardHandPlace' }),
 ]);
 
 const KEYS = WIDGETS.map((w) => w.key);
@@ -79,7 +80,7 @@ export function placePatch(key, { fx, fy }, viewport) {
   const y = Math.round(fy * viewport.height);
   // The Sky Clock's free spot (gx/gy) would win over the corner, so it is cleared.
   if (key === 'calendar') return { x, y, corner: cornerFor(fx, fy), gx: null, gy: null, mini: false };
-  if (key === 'ribbon') return { x, y, mini: false };
+  if (key === 'ribbon' || key === 'cards') return { x, y, mini: false };
   if (key === 'jot') return { part: 'tab', pos: { left: x, top: y } };
   return null;
 }

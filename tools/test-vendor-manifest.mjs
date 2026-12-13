@@ -78,6 +78,9 @@ function freshnessPairs() {
   for (const [file, source] of DICE_ENGINE_SOURCES) pairs.set(file, source);
   assert.match(read('tools/test-pin-finish.mjs'), /'internal', 'plugins', 'maps', 'static', 'js', 'map_pin_looks\.js'/);
   pairs.set('map_pin_looks.js', 'internal/plugins/maps/static/js/map_pin_looks.js');
+  const decks = read('tools/test-card-hand.mjs').match(/const DECK_FILES = \[([^\]]*)\]/);
+  assert.ok(decks, 'test-card-hand.mjs keeps its DECK_FILES list');
+  for (const [, src] of decks[1].matchAll(/'([\w./]+)'/g)) pairs.set(src.split('/').pop(), src);
   return pairs;
 }
 
@@ -87,9 +90,9 @@ test('the freshness tests compare exactly the manifest\'s files, from the same s
   for (const [file, source] of pairs) assert.equal(VENDOR_MANIFEST[file].source, source, file);
 });
 
-test('engines are the seven the version check names', () => {
+test('engines are the eight the version check names', () => {
   const engines = new Set(Object.values(VENDOR_MANIFEST).map((e) => e.engine));
-  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'dice', 'effects', 'maps', 'shop', 'sky']);
+  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'decks', 'dice', 'effects', 'maps', 'shop', 'sky']);
 });
 
 const FRESHNESS_TESTS = {
@@ -100,6 +103,7 @@ const FRESHNESS_TESTS = {
   crafting: 'tools/test-craft-relay.mjs',
   dice: 'tools/test-dice-mat.mjs',
   maps: 'tools/test-pin-finish.mjs',
+  decks: 'tools/test-card-hand.mjs',
 };
 
 // True when the Chronicle comparison itself was skipped. Node 20 also

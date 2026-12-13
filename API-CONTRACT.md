@@ -2050,20 +2050,20 @@ only; `?user=<chronicleUserId>` runs a read or a move as that member, under the
 decks plugin's own rules for them. Every route answers 404 while Card decks is
 off for the campaign.
 
-**Used by:** `scripts/dm-cards.mjs` (GM, as the key's user), `scripts/decks-relay.mjs`
-(GM client, for a player's ask, with `?user=` of the sender's own member).
+**Used by:** `scripts/dm-cards.mjs` and `scripts/card-hand.mjs` (GM, as the key's user),
+`scripts/decks-relay.mjs` (GM client, for a player's ask, with `?user=` of the sender's own member).
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/decks/hand[?user=]` | `{"decks":{id:{name, kind?, kinds:[{key, name, colour}]}}, "mine":[{heroId, name, acts, hand:[{deckId, copy}], play:[…]}], "party":[{deckId, pile, hand, used}], "table":[{deckId, cards:[{copyId, face}]}], "others":[{heroId, heroName, deckId, count, faces}], "draws":[{deckId, pile, kinds, drawsLeft, canDraw, invited, heroes:[{id, name}]}]}`. A `copy` is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down copy has only the first four. `face` is `{cardId, name, kindKey, words, picture, corner, rare, when?}`; the module draws name, kind, words, corner, rare and when, and drops the picture. |
-| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, pile, drawn:[{copyId, face}], picked}], "heroes":[{id, name}], "total"}`. `?user=` is refused (400). |
+| GET | `/decks/hand[?user=]` | `{"decks":{id:{name, kind?, kinds:[{key, name, colour}], look, discard}}, "mine":[{heroId, name, acts, hand:[{deckId, copy}], play:[…]}], "party":[{deckId, pile, hand, used}], "table":[{deckId, cards:[{copyId, face}]}], "others":[{heroId, heroName, deckId, count, faces}], "draws":[{deckId, pile, kinds, drawsLeft, canDraw, invited, heroes:[{id, name}]}]}`. A `copy` is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down copy has only the first four. `face` is `{cardId, name, kindKey, words, picture, corner, rare, when?}`; the module draws name, kind, words, corner, rare and when, and drops the picture. A deck's `look` is its card look as Chronicle's card markup reads it (`{shape, border, turn, window, name, lettering, corner, marker, finish, back:{pattern, colour, picture, words, sign}, kinds:[{key, name, colour, sign}]}`); `discard` is true when this player may put a card from it back. |
+| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked}], "heroes":[{id, name}], "total"}`. `?user=` is refused (400). |
 | POST | `/decks/:deckID/draw[?user=]` | Body `{count}` for the Director (1 to 5, to the shown spot), `{heroId}` for a player (one card into that hero's hand; count ignored). Answers `{"copyIds":[…]}`. 409 with Chronicle's sentence when nothing is left, no draws are left or five are already shown. |
-| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | As a player: `turn`, `show`, `play`, `discard` (the module offers the first three; Chronicle allows a discard only where the deck does); as a Director also `deal` (`{to: "hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404. Answers `{"copyIds":[copyID]}`; 409 or 422 carries Chronicle's sentence, which the module shows under the card. An ask-first card played by a player waits for the Director and shows as an ask in the Waiting tab. |
+| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | As a player: `turn`, `show`, `play`, `discard` (the module offers a discard, as "Put back", only on a deck whose `discard` is true, and Chronicle checks it again); as a Director also `deal` (`{to: "hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404. Answers `{"copyIds":[copyID]}`; 409 or 422 carries Chronicle's sentence, which the module shows under the card. An ask-first card played by a player waits for the Director and shows as an ask in the Waiting tab. |
 
 A played card's effect on a hero is applied by Chronicle; the change reaches
 the hero's actor through the normal actor sync, not through these routes.
 
-Re-verify by: 2027-01-04 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/hand.go` `HandView`, `screen.go` `ScreenView`; built alongside this module)
+Re-verify by: 2027-01-13 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/hand.go` `HandView`, `screen.go` `ScreenView`; `look` and `discard` need Chronicle PR #3195 deployed)
 
 ### Homebrew asks
 

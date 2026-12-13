@@ -61,6 +61,7 @@ import { openSatchel } from './satchel.mjs';
 import { addChronicleControls } from './_scene-controls.mjs';
 import { registerQuickRollKey, registerShortcuts } from './_keybindings.mjs';
 import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbon } from './tracker-ribbon.mjs';
+import { registerCardHand } from './card-hand.mjs';
 import { registerMotion } from './motion.mjs';
 import { registerHitFeel } from './hit-feel.mjs';
 import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs';
@@ -380,6 +381,12 @@ Hooks.once('ready', async () => {
     registerTrackerRibbon(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
+  }
+  try {
+    // The hand of cards on the table, with the decks to draw from.
+    registerCardHand(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | Card hand unavailable', err);
   }
   try {
     // The widgets drawer, and the GM's default layouts players start from.

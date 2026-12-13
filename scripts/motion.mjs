@@ -30,7 +30,13 @@ export function currentMotion() {
 
 /** Put the level where the CSS reads it. */
 export function applyMotion(level) {
-  document.documentElement.dataset.csMotion = motionLevel(level);
+  const lv = motionLevel(level);
+  const root = document.documentElement;
+  root.dataset.csMotion = lv;
+  // Chronicle's own scripts and stylesheets in vendor/ read html[data-motion],
+  // which Chronicle sets only when motion is cut down.
+  if (lv === 'full') delete root.dataset.motion;
+  else root.dataset.motion = lv;
 }
 
 /** Wire the opening move; call once on init. */
