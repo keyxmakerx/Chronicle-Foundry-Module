@@ -14,6 +14,8 @@ import { noticeText } from './_escape-html.mjs';
 import { PlayerHeldPacer, acceptsHeldMessage, heldPlayerMessage } from './_player-picks-held.mjs';
 
 const pacer = new PlayerHeldPacer();
+/** Player side: the toast showing for each refusal, by actor and reason. */
+const shown = new Map();
 
 /** Listen for held-change messages. Called once at ready on every client. */
 export function registerPicksHeldSocket() {
@@ -23,7 +25,14 @@ export function registerPicksHeldSocket() {
       actor: noticeText(data.actor),
       reasons: noticeText(data.reasons),
     });
-    ui.notifications?.error(notice, { permanent: true });
+    // The same refusal again replaces its toast rather than stacking a copy.
+    const key = JSON.stringify([data.actor, data.reasons]);
+    const prev = shown.get(key);
+    try {
+      if (prev && ui.notifications?.has?.(prev)) ui.notifications.remove(prev);
+    } catch { /* an old toast left up is harmless */ }
+    const note = ui.notifications?.error(notice, { permanent: true });
+    if (note) shown.set(key, note);
   });
 }
 
