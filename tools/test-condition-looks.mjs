@@ -164,6 +164,7 @@ test('the drain matrix leaves colours alone at 0 and greys and dims them at 1', 
 
 test('the drain filter comes off when weakened leaves or the look is dropped', () => {
   const src = readFileSync(resolve(ROOT, 'scripts/condition-looks.mjs'), 'utf8');
-  assert.match(src, /drain\(s, 0\);\n  s\.sprite\?\.destroy/);
-  assert.match(src, /mesh\.filters = list\.length \? list : null/);
+  assert.match(src, /try \{ drain\(s, 0\); \} catch[^\n]*\n  s\.sprite\?\.destroy/);
+  assert.match(src, /mesh\.filters = list; return;/);
+  assert.match(src, /if \(s\.drainK && s\.token\.visible && !s\.token\.document\?\.isSecret\) drain\(s, s\.drainK\)/, 'a refresh puts the grey back');
 });

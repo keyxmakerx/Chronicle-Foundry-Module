@@ -47,6 +47,9 @@ export function registerConditionLooks() {
     s.applied = { x: 0, y: 0 };
     if (s.off && (s.off.x || s.off.y)) shiftMesh(s, s.off);
     place(s, s.spriteOff);
+    // A token that comes back into view, or a rebuilt picture, needs its grey again.
+    if (s.drainK && s.token.visible && !s.token.document?.isSecret) drain(s, s.drainK);
+    kick();
   }));
   Hooks.on('deleteToken', (doc) => safely(() => drop(doc.id)));
 }
@@ -82,7 +85,7 @@ function drop(id) {
   const s = shown.get(id);
   if (!s) return;
   settle(s);
-  drain(s, 0);
+  try { drain(s, 0); } catch { /* the picture is already gone */ }
   s.sprite?.destroy({ texture: true, baseTexture: true });
   shown.delete(id);
 }
@@ -148,10 +151,11 @@ function shiftMesh(s, off) {
 
 /** Grey the token's own picture by k (0..1); at 0 the filter comes off so the token is exactly as Foundry drew it. */
 function drain(s, k) {
+  s.drainK = k;
   const mesh = s.token?.mesh;
   if (!mesh) return;
   const list = (mesh.filters ?? []).filter((f) => f !== s.drainFilter);
-  if (k <= 0.001) { if (s.drainFilter && mesh.filters?.includes(s.drainFilter)) mesh.filters = list.length ? list : null; return; }
+  if (k <= 0.001) { if (s.drainFilter && mesh.filters?.includes(s.drainFilter)) mesh.filters = list; return; }
   const CMF = globalThis.PIXI?.ColorMatrixFilter ?? globalThis.PIXI?.filters?.ColorMatrixFilter;
   if (!CMF) return;
   s.drainFilter ??= new CMF();
@@ -176,7 +180,7 @@ function drawOne(s, t, motion) {
   if (!frames.length) { drop(s.token.id); return false; }
   if (!ensureSprite(s)) return false;
   // A token this person can't see is neither drawn nor uploaded.
-  if (!s.token.visible || s.token.document?.isSecret) { s.sprite.visible = false; drain(s, 0); return false; }
+  if (!s.token.visible || s.token.document?.isSecret) { s.sprite.visible = false; const k = s.drainK; drain(s, 0); s.drainK = k; return false; }
   const c = s.ctx, u = s.unit;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, s.canvas.width, s.canvas.height);
   c.setTransform(u, 0, 0, u, HALF * u, HALF * u);
