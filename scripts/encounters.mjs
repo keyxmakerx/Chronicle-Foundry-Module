@@ -30,7 +30,7 @@ import {
 import {
   ENCOUNTER_TOKEN_FLAG, cellToPoint, combatantHiddenUpdates, expandRows, groupLetters, hiddenTokenIds,
   layoutItems, occupiedCells, parseEncounter, pickCombat, placedTokenIds, placeHidden, pointToCell,
-  compendiumFallback, madeFromPage, resolveActor, rosterState, startRows, tokenRef, trackerAdditions, trackerBadge,
+  compendiumFallback, heroAdditions, madeFromPage, resolveActor, rosterState, startRows, tokenRef, trackerAdditions, trackerBadge,
 } from './_encounter-roster.mjs';
 import { bringInMonster, compendiumMonsters } from './monster-report.mjs';
 import { rowAsPlayed, unwrapMatches } from './_creature-matches.mjs';
@@ -725,7 +725,10 @@ export class EncountersPane {
     }
     const have = new Set(combat ? combat.combatants.map((cb) => cb.tokenId) : []);
     const add = trackerAdditions(state, have);
-    if (!add.length) {
+    const heroes = heroAdditions(scene.tokens.contents.map((d) => ({
+      id: d.id, hidden: !!d.hidden, playerOwned: !!d.actor?.hasPlayerOwner,
+    })), have);
+    if (!add.length && !heroes.length) {
       this._notice = state.some((r) => r.state !== 'out') ? t('Tracker.AlreadyIn') : t('Tracker.Nobody');
       this._drawFight();
       return;
@@ -740,9 +743,13 @@ export class EncountersPane {
       if (groupIds.has(a.group)) row.group = groupIds.get(a.group);
       return row;
     });
+    for (const h of heroes) {
+      data.push({ tokenId: h.tokenId, sceneId: scene.id, actorId: scene.tokens.get(h.tokenId)?.actorId, hidden: false });
+    }
     await combat.createEmbeddedDocuments('Combatant', data);
     const pending = state.filter((r) => r.state === 'out').length;
-    this._notice = pending ? f('Tracker.AddedPending', { n: add.length, m: pending }) : f('Tracker.Added', { n: add.length });
+    const n = add.length + heroes.length;
+    this._notice = pending ? f('Tracker.AddedPending', { n, m: pending }) : f('Tracker.Added', { n });
     this._drawFight();
   }
 
