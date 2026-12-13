@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 import {
   CLEAR_INNER, EDGE_MASK, QUALITY, REACH, changeSignal, coveredAt, edgeDistance, edgeMask, edgePlan, effectiveQuality,
   flashLimiter, nextStrike, playersReading, qualityFromPerformance, reachInner, weatherKey, windDrift,
-  hexRgb,
+  frostOf, hexRgb,
 } from '../scripts/_edge-weather.mjs';
-import { boltPath, drawEdge, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
+import { boltPath, drawEdge, FROST_S, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor/chronicle');
@@ -358,4 +358,38 @@ test('sand never slants: every grit stream ends level with where it began', () =
   drawEdge(g, P, 3, W, H, 1, 0);
   assert.ok(ends.length > 50);
   for (const [[x0, y0], [x1, y1]] of ends) assert.ok(Math.abs(y1 - y0) < 1e-9 || Math.abs(x1 - x0) < 1e-9, 'level along the wind');
+});
+
+test('cold weather lays frost on the frame; warm and wet weather never does', () => {
+  for (const id of ['hard-frost', 'blizzard', 'ice-storm', 'bitter-cold']) assert.ok(edgePlan(recipe(id), null, 'high').frost?.n > 0, `${id} frosts`);
+  for (const id of ['monsoon', 'sandstorm', 'thunderstorm', 'clear']) assert.equal(edgePlan(recipe(id), null, 'high').frost, null, `${id} has no frost`);
+  assert.equal(edgePlan(recipe('hard-frost'), null, 'low').frost, null, 'Low leaves frost out, as it does fog');
+  assert.equal(edgePlan(recipe('hard-frost'), null, 'high').empty, false, 'a still, frosty day is not empty');
+  assert.ok(frostOf(recipe('hard-frost')) > frostOf(recipe('flurries')), 'hard frost is heavier than a few flurries');
+  assert.equal(frostOf(null), 0);
+});
+
+test('frost creeps in over FROST_S and thaws as the cold goes', () => {
+  globalThis.OffscreenCanvas ??= class { constructor() {} getContext() { return { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }; } };
+  const W = 1600;
+  const H = 900;
+  const P = preparePlan(edgePlan(recipe('hard-frost'), null, 'high'), W, H);
+  const cover = (t, life) => {
+    let a = 0;
+    let sum = 0;
+    const { g } = recorder(W, H);
+    Object.defineProperty(g, 'globalAlpha', { set(v) { a = v; } });
+    g.drawImage = (_i, _x, _y, w) => { sum += a * w; };
+    drawEdge(g, P, t, W, H, 1, 0, [], life);
+    return sum;
+  };
+  const steady = cover(30, null);
+  assert.ok(steady > 0, 'frost draws');
+  const start = { on: true, at: 10 };
+  assert.ok(cover(10.5, start) < steady * 0.1, 'it starts as a trace');
+  assert.ok(cover(10 + FROST_S / 2, start) < steady * 0.8, 'and is still growing halfway');
+  assert.ok(Math.abs(cover(10 + FROST_S, start) - steady) < 1e-6, 'and is full after FROST_S');
+  const stop = { on: false, at: 10 };
+  assert.ok(cover(10 + LIFE_S / 2, stop) < steady * 0.6, 'it thaws when the cold stops');
+  assert.ok(cover(10 + LIFE_S, stop) < 1e-6, 'and is gone at the end');
 });
