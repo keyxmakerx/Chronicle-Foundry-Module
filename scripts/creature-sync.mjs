@@ -165,6 +165,10 @@ export class CreatureSync {
     const defs = await this._loadDefs(api);
     if (!defs?.fields?.some((f) => f.foundry_path) || !defs.foundry_actor_type) {
       log.debug('Creature sync: this system has no creature fields for Foundry');
+      // Said in the GM's sync log, since the Encounters tab can only say "Not in Foundry yet".
+      this._syncManager?.logActivity?.('warning', !defs
+        ? `Creatures: Chronicle sent no creature fields for system "${getSetting('detectedSystem') || 'none'}", so creatures are not brought in`
+        : 'Creatures: the system\'s creature fields map nothing to Foundry, so creatures are not brought in');
       return;
     }
     this._defs = defs;
@@ -179,7 +183,16 @@ export class CreatureSync {
     } catch (err) {
       log.warn('Creature sync: could not read page types', err);
     }
-    if (!this._typeId) { this._defs = null; return; }
+    if (!this._typeId) {
+      this._defs = null;
+      this._syncManager?.logActivity?.('warning', `Creatures: the campaign has no enabled "${defs.preset_slug}" or creature category, so creatures are not brought in`);
+      return;
+    }
+    if (!isAnsweringGM(game.user, game.users?.activeGM)) {
+      this._syncManager?.logActivity?.('warning', `Creatures: ${game.users?.activeGM?.name ?? 'another GM'} is the active GM, so their browser brings creatures in, not this one`);
+    } else {
+      this._syncManager?.logActivity?.('connect', 'Creatures: creature sync is on');
+    }
 
     if (!this._hooked) {
       this._hooked = true;
