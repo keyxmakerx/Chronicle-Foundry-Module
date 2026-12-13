@@ -15,10 +15,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DICE_ENGINE_SOURCES, chronicleThrowFlag, cleanLook, cleanMode, drawSteelCrits, engineUrls, groupsFromRolls,
-  readLooks, rememberLook, tableFor, withCrits,
+  DICE_ENGINE_SOURCES, cleanLook, cleanMode, drawSteelCrits, engineUrls, groupsFromRolls,
+  readLooks, rememberLook, tableFor,
 } from '../scripts/_dice-engine.mjs';
-import { buildChatData } from '../scripts/_roll-relay.mjs';
+import { buildChatData, buildRollData, chronicleThrowFlag } from '../scripts/_roll-relay.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -51,6 +51,7 @@ test('every engine file keeps Chronicle\'s folders, so its relative imports reso
 test('a stored mode falls back to Chronicle\'s dice', () => {
   assert.equal(cleanMode('dice-so-nice'), 'dice-so-nice');
   assert.equal(cleanMode('nonsense'), 'chronicle');
+  assert.equal(cleanMode('off'), 'chronicle');
   assert.equal(cleanMode(undefined), 'chronicle');
 });
 
@@ -95,8 +96,19 @@ test('a relayed Chronicle roll carries its roller\'s dice and the server\'s crit
   assert.deepEqual(chronicleThrowFlag(payload), { look: { set: 'opal', colour: 'fire', succ: 'phoenix', fail: 'grasp' }, crits: ['succ', 'succ'] });
   const data = buildChatData(payload, {});
   assert.deepEqual(data.flags['chronicle-sync'].roll.throw.crits, ['succ', 'succ']);
-  const groups = withCrits([{ label: '', dice: [{ sides: 10, value: 9 }, { sides: 10, value: 10 }] }], ['succ']);
-  assert.deepEqual(groups[0].dice.map((d) => d.crit), ['succ', 'none']);
+  const groups = groupsFromRolls([buildRollData(payload)], chronicleThrowFlag(payload).crits);
+  assert.deepEqual(groups[0].dice.map((d) => d.crit), ['succ', 'succ']);
+});
+
+test('a die Chronicle\'s engine can\'t throw never shifts the crits onto another die', () => {
+  const payload = {
+    id: 'r2', total: 22, dice: [{ sides: 3, value: 2 }, { sides: 20, value: 20, crit: 'succ' }, { sides: 6, value: 9 }, { sides: 6, value: 1 }],
+  };
+  const flag = chronicleThrowFlag(payload);
+  // The d6 showing 9 is dropped before the chat roll is built, so it has no verdict either.
+  assert.deepEqual(flag.crits, ['', 'succ', '']);
+  const groups = groupsFromRolls([buildRollData(payload)], flag.crits);
+  assert.deepEqual(groups.flatMap((g) => g.dice.map((d) => [d.sides, d.crit])), [[20, 'succ'], [6, 'none']]);
 });
 
 test('a look keeps only plain ids, so a bad value means the default, never a bad import', () => {

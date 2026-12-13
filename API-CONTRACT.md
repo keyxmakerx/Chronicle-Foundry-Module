@@ -734,9 +734,14 @@ Envelope `{type, campaignId, resourceId: <roll id>, payload}`, payload:
   "dice": [{"sides": 10, "value": 7}, {"sides": 10, "value": 9}], "modifier": 2,
   "total": 18, "outcome": "Tier 3", "why": "", "from": "",
   "mode": "public|gm|blind|self", "hidden": true, "characterId": "<hero page id, optional>",
-  "rollerDice": {"set": "<dice set slug>", "colour": "#rrggbb"},
+  "rollerDice": {"set": "<dice set slug>", "colour": "<colour id>", "critSucc": "<crit id>", "critFail": "<crit id>", "own": true},
   "createdAt": "<RFC3339>" }
 ```
+
+Each die may carry `"crit": "succ"|"fail"`, Chronicle's verdict under the
+campaign's game system (Draw Steel: both d10 on a natural 19 or 20); the module
+throws the roll with those crits and the `rollerDice` look. Re-verify by:
+2027-01-15 (Chronicle `internal/plugins/rolls/model.go` `Die`, `DiceLook`).
 
 Chronicle filters the audience: the module's socket gets public, gm and blind
 rolls in full, and self rolls only when the key's owner made them. `hidden`

@@ -56,7 +56,7 @@ export function engineUrls(base) {
 }
 
 /** The ways a player can have dice shown in Foundry. */
-export const DICE_MODES = Object.freeze(['chronicle', 'dice-so-nice', 'off']);
+export const DICE_MODES = Object.freeze(['chronicle', 'dice-so-nice']);
 
 /** A stored mode, or Chronicle's dice when it is anything else. */
 export function cleanMode(v) {
@@ -86,37 +86,37 @@ export function hasLook(l) {
 }
 
 /**
- * The look and crits a relayed Chronicle roll carries on its chat message:
- * the roller's settled dice and the server's verdict per die, so every
- * client throws what Chronicle threw.
- * @param {object} payload - a Chronicle roll that passed judgeIncoming
- */
-export function chronicleThrowFlag(payload) {
-  const crits = (Array.isArray(payload?.dice) ? payload.dice : [])
-    .slice(0, MAX_DICE)
-    .map((d) => (d?.crit === 'succ' || d?.crit === 'fail' ? d.crit : ''));
-  return { look: cleanLook(payload?.rollerDice), crits };
-}
-
-/**
  * The dice of a chat message's rolls (plain Roll data, as `roll.toJSON()`
  * gives), one group per die term, in Chronicle's shape: `{ sides, value,
  * counts }`, where counts marks a die that is kept (advantage's higher
  * die). A d100 is thrown as its tens and units dice, as Chronicle does.
  * Terms Chronicle has no die for are left out; null when nothing is left.
+ * With `crits` (one verdict per die result, in order, as chronicleThrowFlag
+ * gives), each die carries its own, so a die left out never shifts the rest;
+ * without, dice carry none and dice.js applies its rule.
  * @param {object[]} rolls
+ * @param {string[]} [crits]
  */
-export function groupsFromRolls(rolls) {
+export function groupsFromRolls(rolls, crits) {
   const groups = [];
   let n = 0;
+  let k = 0;
+  const critOf = (i) => {
+    if (!Array.isArray(crits)) return {};
+    const c = crits[i];
+    return { crit: c === 'succ' || c === 'fail' ? c : 'none' };
+  };
   for (const roll of Array.isArray(rolls) ? rolls : []) {
     for (const term of Array.isArray(roll?.terms) ? roll.terms : []) {
       if (groups.length >= MAX_GROUPS) break;
       const faces = Number(term?.faces);
       const results = Array.isArray(term?.results) ? term.results : [];
+      const at = k;
+      k += results.length;
       if (!results.length || (!SIDES.includes(faces) && faces !== 100)) continue;
       const dice = [];
-      for (const r of results) {
+      for (const [j, r] of results.entries()) {
+        const c = critOf(at + j);
         const v = Number(r?.result);
         if (n >= MAX_DICE || !Number.isInteger(v) || v < 1 || v > faces) continue;
         const counts = r.active !== false && !r.discarded;
@@ -124,10 +124,10 @@ export function groupsFromRolls(rolls) {
           // 100 shows as 00 on the tens die and 0 on the units die.
           const tens = v === 100 ? 0 : Math.floor(v / 10) * 10;
           const units = v % 10 === 0 ? 10 : v % 10;
-          dice.push({ sides: 10, tens: true, value: tens, counts }, { sides: 10, value: units, counts });
+          dice.push({ sides: 10, tens: true, value: tens, counts, ...c }, { sides: 10, value: units, counts, ...c });
           n += 2;
         } else {
-          dice.push({ sides: faces, value: v, counts });
+          dice.push({ sides: faces, value: v, counts, ...c });
           n++;
         }
       }
@@ -135,21 +135,6 @@ export function groupsFromRolls(rolls) {
     }
   }
   return groups.length ? groups : null;
-}
-
-/**
- * Lays a relayed roll's per-die crits onto its groups, in order. A die with
- * no verdict says 'none', so dice.js plays only what Chronicle decided.
- */
-export function withCrits(groups, crits) {
-  let i = 0;
-  return groups.map((g) => ({
-    ...g,
-    dice: g.dice.map((d) => {
-      const c = crits?.[i++];
-      return { ...d, crit: c === 'succ' || c === 'fail' ? c : 'none' };
-    }),
-  }));
 }
 
 /**

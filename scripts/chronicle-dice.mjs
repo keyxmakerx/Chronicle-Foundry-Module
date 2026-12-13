@@ -26,7 +26,7 @@ import { readLook } from './_rune-dice.mjs';
 import { rollFlag } from './_roll-relay.mjs';
 import {
   DICE_MODES, SRC_ELEMENT_ID, cleanMode, drawSteelCrits, engineUrls, groupsFromRolls, readLooks,
-  rememberLook, tableFor, withCrits,
+  rememberLook, tableFor,
 } from './_dice-engine.mjs';
 
 export const MODE_SETTING = 'diceMode';
@@ -134,12 +134,14 @@ function throwsHere(message) {
 
 /** The dice look and crits a message is thrown with. */
 function throwPlan(message) {
-  const groups = groupsFromRolls(message.rolls.map((r) => r.toJSON?.() ?? r));
+  const rolls = message.rolls.map((r) => r.toJSON?.() ?? r);
   const crits = !!setting(CRITS_SETTING, true);
   const flag = rollFlag(message);
   if (flag?.origin === 'chronicle' && flag.throw) {
-    return { groups: withCrits(groups, flag.throw.crits), table: tableFor(flag.throw.look, { crits }), rule: undefined };
+    const verdicts = Array.isArray(flag.throw.crits) ? flag.throw.crits : [];
+    return { groups: groupsFromRolls(rolls, verdicts), table: tableFor(flag.throw.look, { crits }), rule: undefined };
   }
+  const groups = groupsFromRolls(rolls);
   const own = readLooks(setting(LOOKS_SETTING, '{}'))[message.author?.id];
   const look = own ?? readLook(setting(LOOK_SETTING, ''));
   const rule = game.system?.id === 'draw-steel' ? drawSteelCrits : undefined;

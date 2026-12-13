@@ -12,7 +12,7 @@
  * never sent to Chronicle.
  */
 
-import { chronicleThrowFlag } from './_dice-engine.mjs';
+import { cleanLook } from './_dice-engine.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 
@@ -49,12 +49,27 @@ export function judgeIncoming(payload) {
 
 /** The payload's dice that are well-formed; anything else is dropped. */
 export function cleanDice(dice) {
+  return keptDice(dice).map((d) => ({ sides: d.sides, value: d.value }));
+}
+
+/** The dice cleanDice keeps, as sent, in order; the chat roll's results are these. */
+function keptDice(dice) {
   if (!Array.isArray(dice)) return [];
   return dice
     .filter((d) => d && isInt(d.sides) && isInt(d.value)
       && d.sides >= MIN_SIDES && d.sides <= MAX_SIDES && d.value >= 1 && d.value <= d.sides)
-    .slice(0, MAX_DICE)
-    .map((d) => ({ sides: d.sides, value: d.value }));
+    .slice(0, MAX_DICE);
+}
+
+/**
+ * The look and crits a relayed Chronicle roll carries on its chat message:
+ * the roller's settled dice and the server's verdict for each die the chat
+ * roll holds, in the same order, so every client throws what Chronicle threw.
+ * @param {object} payload - a Chronicle roll that passed judgeIncoming
+ */
+export function chronicleThrowFlag(payload) {
+  const crits = keptDice(payload?.dice).map((d) => (d.crit === 'succ' || d.crit === 'fail' ? d.crit : ''));
+  return { look: cleanLook(payload?.rollerDice), crits };
 }
 
 /**
