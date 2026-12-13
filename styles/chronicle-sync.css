@@ -2563,12 +2563,33 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 .chronicle-screen-window.cs-borderless { border: 0; }
 .chronicle-screen-window.cs-borderless .window-header { min-height: 0; padding-block: 2px; border-bottom: 0; font-size: 12px; }
 .chronicle-screen-window.cs-borderless .window-content { padding: 0; border: 0; background: transparent; }
+.application.chronicle-screen-window .window-content { display: flex; overflow: hidden; }
+.application.chronicle-screen-window .chronicle-notes-host { flex: 1 1 auto; min-height: 0; height: auto; }
+/* The screen follows Foundry's theme (chronicle:theme), so its frame's
+   backdrop does too, rather than the dark of the other frames. */
+.chronicle-screen-window .chronicle-notes-frame,
+.chronicle-screen-tab .chronicle-notes-frame { background: var(--cs-surface); }
 
 /* Chronicle sidebar tab: the screen page fills the tab. Display is set only
    while active, so Foundry's own rule still hides the tab when it isn't. */
 .chronicle-screen-tab { padding: 0; overflow: hidden; background: var(--cs-surface); color: var(--cs-text); }
 .chronicle-screen-tab.active { display: flex; flex-direction: column; height: 100%; }
 .chronicle-screen-tab > .chronicle-notes-host { flex: 1 1 auto; min-height: 0; }
+/* Its slim title row: whose screen it is, and the pop-out. */
+.chronicle-screen-tab-head {
+  display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--cs-line);
+}
+.chronicle-screen-tab-head h2 {
+  flex: 1 1 auto; margin: 0; border: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--cs-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chronicle-screen-tab-popout {
+  flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; line-height: 1;
+  background: none; border: 1px solid transparent; border-radius: 6px; color: var(--cs-text-2); box-shadow: none; cursor: pointer;
+}
+.chronicle-screen-tab-popout:hover,
+.chronicle-screen-tab-popout:focus-visible { border-color: var(--cs-line); color: var(--cs-text); outline: none; }
 
 /* Token art on hover: the actor's full picture beside the cursor, in a frame.
    It never takes the pointer, so it can't steal the hover from the token

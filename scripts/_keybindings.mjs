@@ -1,10 +1,11 @@
 /**
  * Keyboard shortcuts for Chronicle's windows. They ship with no keys bound:
  * each person picks their own under Configure Controls, so the module never
- * takes a key another module or the user already relies on.
+ * takes a key another module or the user already relies on. The exceptions
+ * are "/" for quick roll and Find a rule, which guard themselves below.
  */
 
-import { shouldOpenQuickRoll } from './_tracker-ribbon.mjs';
+import { shouldOpenQuickRoll, isTypingTarget } from './_tracker-ribbon.mjs';
 
 /**
  * The shortcuts, in the order Configure Controls lists them. `gm` ones are
@@ -48,8 +49,8 @@ export function registerShortcuts(keybindings, namespace, { run, connected }) {
 }
 
 /**
- * "/" opens the ribbon's quick roll. It is the one key Chronicle binds by
- * default, so it guards itself: Foundry already holds keybindings back while
+ * "/" opens the ribbon's quick roll. It is one of the two keys Chronicle
+ * binds by default (Find a rule is the other), so it guards itself: Foundry already holds keybindings back while
  * a text field has focus, and this checks again, so a "/" typed into chat or
  * a sheet is never taken. It does nothing unless `open` says the ribbon is
  * shown, and then lets the key through.
@@ -70,6 +71,35 @@ export function registerQuickRollKey(keybindings, namespace, { state, open, focu
       // The decision is the same whatever key the person rebinds this to.
       if (!shouldOpenQuickRoll({ key: '/' }, { ...state(), target: focused() })) return false;
       return open() === true;
+    },
+  });
+}
+
+/**
+ * "/" also opens Find a rule: the screen with its Rules card and the cursor
+ * in the rule search. It never takes the key while a text field has focus,
+ * nor when the GM's ribbon is showing, where "/" is quick roll's, and it
+ * does nothing until the world is connected to Chronicle.
+ * @param {object} keybindings - game.keybindings
+ * @param {string} namespace - the module id
+ * @param {object} p
+ * @param {() => boolean} p.connected - whether the world reaches Chronicle now
+ * @param {() => {shown: boolean, gm: boolean, open: boolean}} p.state - what the ribbon is doing
+ * @param {() => void} p.open - opens the screen on its Rules card
+ * @param {() => object|null} [p.focused] - the element that has focus
+ */
+export function registerFindRuleKey(keybindings, namespace, { connected, state, open, focused = () => globalThis.document?.activeElement ?? null }) {
+  keybindings.register(namespace, 'findRule', {
+    name: 'CHRONICLE.Keybindings.FindRule.Name',
+    hint: 'CHRONICLE.Keybindings.FindRule.Hint',
+    editable: [{ key: 'Slash', modifiers: [] }],
+    restricted: false,
+    onDown: () => {
+      const target = focused();
+      if (!connected() || isTypingTarget(target)) return false;
+      if (shouldOpenQuickRoll({ key: '/' }, { ...state(), target })) return false;
+      open();
+      return true;
     },
   });
 }

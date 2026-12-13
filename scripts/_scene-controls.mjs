@@ -24,11 +24,13 @@ const tool = (name, title, icon, fn) => ({ name, title, icon, button: true, run:
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
- * @param {{dashboard: Function, linked?: Function, problems?: Function, settings?: Function, dmScreen: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, widgets?: Function, link?: Function}} opts.run
- * @param {{dashboard: string, linked?: string, problems?: string, settings?: string, dmScreen: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
+ * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
+ * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
  */
 export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
   // The on-table tools work only once the world is connected to Chronicle.
+  // Order follows the signed layout: widgets drawer, calendar, dice mat, then
+  // the rule search.
   const table = [];
   if (notebook) {
     if (run.widgets) {
@@ -38,27 +40,29 @@ export function addChronicleControls(controls, { isGM, notebook, link = false, r
     }
     if (run.calendar) table.push(tool('calendar', titles.calendar, 'fa-solid fa-calendar-days', run.calendar));
     if (run.diceMat) table.push(tool('dice-mat', titles.diceMat, 'fa-solid fa-dice', run.diceMat));
-    table.push(tool('satchel', titles.satchel, 'fa-solid fa-briefcase', run.satchel));
+    if (run.findRule) table.push(tool('find-rule', titles.findRule, 'fa-solid fa-magnifying-glass', run.findRule));
   }
 
   if (isGM) {
     const sync = [tool('dashboard', titles.dashboard, 'fa-solid fa-rotate', run.dashboard)];
-    if (run.linked) sync.push(tool('linked', titles.linked, 'fa-solid fa-link', run.linked));
+    if (run.syncNow) sync.push(tool('sync-now', titles.syncNow, 'fa-solid fa-arrows-rotate', run.syncNow));
     if (run.problems) sync.push(tool('problems', titles.problems, 'fa-solid fa-triangle-exclamation', run.problems));
     if (run.settings) sync.push(tool('settings', titles.settings, 'fa-solid fa-gear', run.settings));
     addGroup(controls, SYNC_GROUP, titles.syncGroup ?? 'Chronicle Sync', 'fa-solid fa-rotate', sync);
 
-    // Chronicle's own DM Screen page (chronicle-screen.mjs), then the
-    // Foundry-only tools it can't hold, because they act on this world's
-    // scenes and tokens.
-    const director = [tool('dm-screen', titles.dmScreen, 'fa-solid fa-dice-d20', run.dmScreen)];
+    // Chronicle's own DM Screen page (chronicle-screen.mjs), the fight on it,
+    // then the Foundry-only tools it can't hold, because they act on this
+    // world's scenes and tokens.
+    const director = [tool('dm-screen', titles.dmScreen, 'fa-solid fa-book-open', run.dmScreen)];
+    if (notebook && run.encounters) director.push(tool('encounters', titles.encounters, 'fa-solid fa-khanda', run.encounters));
     if (run.tableTools) director.push(tool('table-tools', titles.tableTools, 'fa-solid fa-chess-rook', run.tableTools));
     addGroup(controls, DIRECTOR_GROUP, titles.directorGroup ?? 'Director', 'fa-solid fa-dice-d20', [...director, ...table]);
     return;
   }
 
   const player = [];
-  if (notebook && run.screen) player.push(tool('screen', titles.screen, 'fa-solid fa-dice-d20', run.screen));
+  if (notebook && run.screen) player.push(tool('screen', titles.screen, 'fa-solid fa-book-open', run.screen));
+  if (notebook) player.push(tool('satchel', titles.satchel, 'fa-solid fa-briefcase', run.satchel));
   player.push(...table);
   if (notebook && link && run.link) player.push(tool('link', titles.link, 'fa-solid fa-link', run.link));
   addGroup(controls, PLAYER_GROUP, titles.playerGroup ?? 'Chronicle', 'fa-solid fa-book-open', player);

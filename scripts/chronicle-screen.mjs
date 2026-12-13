@@ -16,6 +16,7 @@
 import { setSetting, getSetting } from './settings.mjs';
 import { chronicle, connect, FrameHost, storedGrant } from './player-notebook.mjs';
 import { calendarWindowSize, windowPlace } from './_calendar-window.mjs';
+import { tabsWithScreen } from './_screen-tab.mjs';
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -26,6 +27,22 @@ export const SCREEN_TAB = 'chronicleScreen';
 
 /** @type {ScreenWindow|null} */
 let screenWindow = null;
+
+/**
+ * A card asked for before the screen's frame existed (the tab or window is
+ * still being made); the next frame to start takes it.
+ * @type {{section: string, focus: string}|null}
+ */
+let pendingCard = null;
+
+/** Start a screen frame, handing it any card that was asked for. */
+function startHost(host) {
+  host.start();
+  if (pendingCard) {
+    host.openSection(pendingCard.section, pendingCard.focus);
+    pendingCard = null;
+  }
+}
 
 /**
  * The screen in its own window. Only Foundry's slim title bar sits above the
@@ -58,7 +75,7 @@ class ScreenWindow extends ApplicationV2 {
     box.className = 'chronicle-notes-host';
     content.replaceChildren(box);
     this.host = new FrameHost('screen', box);
-    this.host.start();
+    startHost(this.host);
   }
 
   /** @override */
@@ -76,20 +93,54 @@ class ScreenWindow extends ApplicationV2 {
  * or a key, which the Allow window needs. Resolves true when it is showing.
  * @returns {Promise<boolean>}
  */
-export async function openScreenWindow() {
+export async function openScreenWindow(card = null) {
+  if (!(await readyToShow())) return false;
+  if (screenWindow?.rendered) {
+    screenWindow.bringToFront?.();
+    if (card?.section) screenWindow.host?.openSection(card.section, card.focus ?? '');
+  } else {
+    if (card?.section) pendingCard = { section: card.section, focus: card.focus ?? '' };
+    screenWindow = new ScreenWindow();
+    await screenWindow.render({ force: true });
+  }
+  return true;
+}
+
+/** True once this player can see the screen, connecting first if needed. */
+async function readyToShow() {
   const ctx = chronicle();
   if (!ctx) {
     ui.notifications.warn(game.i18n.localize('CHRONICLE.Notebook.NotSetUp'));
     return false;
   }
-  if (!storedGrant(ctx) && !(await connect(ctx))) return false;
-  if (screenWindow?.rendered) {
-    screenWindow.bringToFront?.();
-  } else {
-    screenWindow = new ScreenWindow();
-    await screenWindow.render({ force: true });
+  return Boolean(storedGrant(ctx) || (await connect(ctx)));
+}
+
+/**
+ * Open the screen where the signed layout puts it: the Chronicle tab of the
+ * right-hand sidebar, expanding the sidebar if it is folded away. Where
+ * there is no such tab (v12, or the tab failed to register) the window opens
+ * instead. Called from a click or a key, which the Allow window needs.
+ *
+ * @param {{section?: string, focus?: string}} [card] - a card to open on the
+ *   screen (the Fight or Rules card), and 'search' to put the cursor in its search
+ * @returns {Promise<boolean>} whether the screen is showing
+ */
+export async function openScreenTab(card = null) {
+  const tab = globalThis.ui?.[SCREEN_TAB];
+  const sidebar = globalThis.ui?.sidebar;
+  if (!tab || typeof sidebar?.changeTab !== 'function') return openScreenWindow(card);
+  if (!(await readyToShow())) return false;
+  try {
+    if (sidebar.expanded === false) sidebar.expand?.();
+    if (card?.section) pendingCard = { section: card.section, focus: card.focus ?? '' };
+    sidebar.changeTab(SCREEN_TAB, 'primary');
+    tab._start?.();
+    return true;
+  } catch (err) {
+    console.warn('Chronicle Sync | The Chronicle tab could not be opened; using the window', err);
+    return openScreenWindow(card);
   }
-  return true;
 }
 
 /**
@@ -112,9 +163,22 @@ function makeScreenTab(Base) {
     /** @override The frame is made once; Foundry re-renders tabs freely. */
     _replaceHTML(_result, content) {
       if (this._box) return;
+      // A slim title row: whose screen this is, and a pop-out to the window.
+      const head = document.createElement('header');
+      head.className = 'chronicle-screen-tab-head';
+      const title = document.createElement('h2');
+      title.textContent = t(game.user?.isGM ? 'TabTitleGM' : 'TabTitlePlayer');
+      const pop = document.createElement('button');
+      pop.type = 'button';
+      pop.className = 'chronicle-screen-tab-popout';
+      pop.dataset.tooltip = t('PopOut');
+      pop.setAttribute('aria-label', t('PopOut'));
+      pop.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square" inert></i>';
+      pop.addEventListener('click', () => { openScreenWindow(); });
+      head.append(title, pop);
       const box = document.createElement('div');
       box.className = 'chronicle-notes-host';
-      content.replaceChildren(box);
+      content.replaceChildren(head, box);
       this._box = box;
     }
 
@@ -132,9 +196,16 @@ function makeScreenTab(Base) {
 
     _start() {
       if (!this._box) return;
+      if (this.host?.frame) {
+        // Already showing: a card asked for now goes straight to it.
+        if (pendingCard) {
+          this.host.openSection(pendingCard.section, pendingCard.focus);
+          pendingCard = null;
+        }
+        return;
+      }
       if (!this.host) this.host = new FrameHost('screen', this._box);
-      else if (this.host.frame) return;
-      this.host.start();
+      startHost(this.host);
     }
 
     /**
@@ -169,7 +240,8 @@ export function registerScreenTab() {
   if (!sidebar?.Sidebar?.TABS || !sidebar.AbstractSidebarTab || !globalThis.CONFIG?.ui) return false;
   try {
     CONFIG.ui[SCREEN_TAB] = makeScreenTab(sidebar.AbstractSidebarTab);
-    sidebar.Sidebar.TABS[SCREEN_TAB] = { icon: 'fa-solid fa-dice-d20', tooltip: 'CHRONICLE.Screen.TabTooltip' };
+    sidebar.Sidebar.TABS = tabsWithScreen(sidebar.Sidebar.TABS, SCREEN_TAB,
+      { icon: 'fa-solid fa-book-open', tooltip: 'CHRONICLE.Screen.TabTooltip' });
     return true;
   } catch (err) {
     // A missing tab must never stop the module loading; the window still works.

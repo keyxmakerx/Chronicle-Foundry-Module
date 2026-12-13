@@ -24,9 +24,9 @@ function names(controls) {
 }
 
 const CASES = [
-  ['GM, connected', { isGM: true, notebook: true }, { [SYNC_GROUP]: ['dashboard'], [DIRECTOR_GROUP]: ['dm-screen', 'calendar', 'dice-mat', 'satchel'] }],
+  ['GM, connected', { isGM: true, notebook: true }, { [SYNC_GROUP]: ['dashboard'], [DIRECTOR_GROUP]: ['dm-screen', 'calendar', 'dice-mat'] }],
   ['GM, not connected', { isGM: true, notebook: false }, { [SYNC_GROUP]: ['dashboard'], [DIRECTOR_GROUP]: ['dm-screen'] }],
-  ['player, connected', { isGM: false, notebook: true }, { [PLAYER_GROUP]: ['calendar', 'dice-mat', 'satchel'] }],
+  ['player, connected', { isGM: false, notebook: true }, { [PLAYER_GROUP]: ['satchel', 'calendar', 'dice-mat'] }],
   ['player, not connected', { isGM: false, notebook: false }, {}],
 ];
 
@@ -43,23 +43,23 @@ for (const [name, opts, want] of CASES) {
   });
 }
 
-test('a GM gets Chronicle Sync for the connection and Director for running the game', () => {
-  const full = { ...run, linked() {}, problems() {}, settings() {}, tableTools() {}, widgets() {}, screen() {} };
+test('a GM gets Chronicle Sync for the connection and Director for running the game, as the signed layout lists them', () => {
+  const full = { ...run, syncNow() {}, problems() {}, settings() {}, encounters() {}, tableTools() {}, widgets() {}, findRule() {}, screen() {} };
   const obj = {};
   addChronicleControls(obj, { isGM: true, notebook: true, run: full, titles: { ...titles, syncGroup: 'Chronicle Sync', directorGroup: 'Director' } });
   assert.deepEqual(groups(obj), {
-    [SYNC_GROUP]: ['dashboard', 'linked', 'problems', 'settings'],
-    [DIRECTOR_GROUP]: ['dm-screen', 'table-tools', 'widgets', 'calendar', 'dice-mat', 'satchel'],
+    [SYNC_GROUP]: ['dashboard', 'sync-now', 'problems', 'settings'],
+    [DIRECTOR_GROUP]: ['dm-screen', 'encounters', 'table-tools', 'widgets', 'calendar', 'dice-mat', 'find-rule'],
   });
   assert.equal(obj[SYNC_GROUP].title, 'Chronicle Sync');
   assert.equal(obj[DIRECTOR_GROUP].title, 'Director');
 });
 
 test('a player gets one Chronicle group, their screen first, and never a GM group', () => {
-  const full = { ...run, linked() {}, problems() {}, settings() {}, tableTools() {}, widgets() {}, screen() {}, link() {} };
+  const full = { ...run, syncNow() {}, problems() {}, settings() {}, encounters() {}, tableTools() {}, widgets() {}, findRule() {}, screen() {}, link() {} };
   const obj = {};
   addChronicleControls(obj, { isGM: false, notebook: true, link: true, run: full, titles });
-  assert.deepEqual(groups(obj), { [PLAYER_GROUP]: ['screen', 'widgets', 'calendar', 'dice-mat', 'satchel', 'link'] });
+  assert.deepEqual(groups(obj), { [PLAYER_GROUP]: ['screen', 'satchel', 'widgets', 'calendar', 'dice-mat', 'find-rule', 'link'] });
   assert.ok(!(SYNC_GROUP in obj) && !(DIRECTOR_GROUP in obj));
 });
 
@@ -73,10 +73,9 @@ test('v12 tools use onClick; v13 tools use onChange and name an activeTool', () 
   const g = obj[DIRECTOR_GROUP];
   assert.equal(g.activeTool, IDLE_TOOL);
   assert.equal(obj[SYNC_GROUP].activeTool, IDLE_TOOL);
-  assert.equal(g.tools.satchel.title, titles.satchel);
   assert.equal(obj[SYNC_GROUP].tools.dashboard.title, titles.dashboard);
   assert.equal(g.tools['dm-screen'].title, titles.dmScreen);
-  assert.ok(!('run' in g.tools.satchel));
+  assert.ok(!('run' in g.tools.calendar));
   assert.equal(g.tools.calendar.title, titles.calendar);
 });
 
@@ -87,14 +86,21 @@ test('without a calendar opener there is no Calendar button', () => {
   assert.deepEqual(names(controls), ['satchel']);
 });
 
-test('the Satchel button is for players and the GM alike', () => {
-  for (const isGM of [false, true]) {
-    const obj = {};
-    addChronicleControls(obj, { isGM, notebook: true, run, titles });
-    const g = obj[isGM ? DIRECTOR_GROUP : PLAYER_GROUP];
-    assert.equal(typeof g.tools.satchel.onChange, 'function');
-    assert.equal(g.tools.satchel.title, titles.satchel);
-  }
+test("the Satchel button is a player's; the Director group leaves it out, as the signed layout does", () => {
+  const player = {};
+  addChronicleControls(player, { isGM: false, notebook: true, run, titles });
+  assert.equal(typeof player[PLAYER_GROUP].tools.satchel.onChange, 'function');
+  assert.equal(player[PLAYER_GROUP].tools.satchel.title, titles.satchel);
+  const gm = {};
+  addChronicleControls(gm, { isGM: true, notebook: true, run, titles });
+  assert.ok(!('satchel' in gm[DIRECTOR_GROUP].tools));
+});
+
+test('Encounters and Find a rule need a connected world', () => {
+  const full = { ...run, encounters() {}, findRule() {} };
+  const gm = {};
+  addChronicleControls(gm, { isGM: true, notebook: false, run: full, titles });
+  assert.deepEqual(groups(gm)[DIRECTOR_GROUP], ['dm-screen']);
 });
 
 test('v13: no real button is the active tool, so none is drawn pressed or dead', () => {
@@ -116,13 +122,13 @@ test('v13: no real button is the active tool, so none is drawn pressed or dead',
 test('v13: a press runs its tool; group switches only reach the placeholder', () => {
   const calls = [];
   const spy = { dashboard: () => calls.push('dashboard'), dmScreen: () => calls.push('dm-screen'),
-    satchel: () => calls.push('satchel'), calendar: () => calls.push('calendar') };
+    calendar: () => calls.push('calendar'), diceMat: () => calls.push('dice-mat') };
   const obj = {};
   addChronicleControls(obj, { isGM: true, notebook: true, run: spy, titles });
   const tools = { ...obj[SYNC_GROUP].tools, ...obj[DIRECTOR_GROUP].tools };
 
-  for (const name of ['dashboard', 'dm-screen', 'satchel', 'calendar']) tools[name].onChange({}, true);
-  assert.deepEqual(calls, ['dashboard', 'dm-screen', 'satchel', 'calendar']);
+  for (const name of ['dashboard', 'dm-screen', 'calendar', 'dice-mat']) tools[name].onChange({}, true);
+  assert.deepEqual(calls, ['dashboard', 'dm-screen', 'calendar', 'dice-mat']);
 
   // Foundry calls the active tool on group switches and re-renders.
   calls.length = 0;
@@ -143,7 +149,7 @@ test('an unlinked player of a connected world gets Link to Chronicle; a GM never
   const allTitles = { ...titles, link: 'Link to Chronicle' };
   const player = {};
   addChronicleControls(player, { isGM: false, notebook: true, link: true, run: withLink, titles: allTitles });
-  assert.deepEqual(names(player), ['calendar', 'dice-mat', 'satchel', 'link']);
+  assert.deepEqual(names(player), ['satchel', 'calendar', 'dice-mat', 'link']);
   const gm = {};
   addChronicleControls(gm, { isGM: true, notebook: true, link: true, run: withLink, titles: allTitles });
   assert.ok(!names(gm).includes('link'));

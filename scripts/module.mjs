@@ -37,7 +37,7 @@ import { bindDebugHub, registerDebugHub } from './debug-hub.mjs';
 import { SyncDashboard } from './sync-dashboard.mjs';
 import { MapViewerSheet } from './map-viewer.mjs';
 import { openDMScreen } from './dm-screen.mjs';
-import { openScreenWindow, registerScreenTab } from './chronicle-screen.mjs';
+import { openScreenTab, registerScreenTab } from './chronicle-screen.mjs';
 import { initEncounterHooks } from './encounters.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
 import { registerFinishHero } from './finish-hero.mjs';
@@ -60,7 +60,7 @@ import { registerTableView } from './table-view.mjs';
 import { notebookAvailable, openCalendarWindow, registerPlayerNotebook } from './player-notebook.mjs';
 import { openSatchel } from './satchel.mjs';
 import { addChronicleControls } from './_scene-controls.mjs';
-import { registerQuickRollKey, registerShortcuts } from './_keybindings.mjs';
+import { registerFindRuleKey, registerQuickRollKey, registerShortcuts } from './_keybindings.mjs';
 import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbon } from './tracker-ribbon.mjs';
 import { registerCardHand } from './card-hand.mjs';
 import { registerMotion } from './motion.mjs';
@@ -154,7 +154,7 @@ Hooks.once('init', () => {
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {
       openDashboard,
-      openDMScreen: () => { openScreenWindow(); },
+      openDMScreen: () => { openScreenTab(); },
       openSatchel: () => { openSatchel(); },
       openCalendar: () => { openCalendarWindow(); },
       toggleHoverArt: () => { toggleHoverArt(); },
@@ -164,6 +164,7 @@ Hooks.once('init', () => {
     connected: notebookAvailable,
   });
   registerQuickRollKey(game.keybindings, MODULE_ID, { state: ribbonState, open: toggleQuickRoll });
+  registerFindRuleKey(game.keybindings, MODULE_ID, { connected: notebookAvailable, state: ribbonState, open: findRule });
 
   // Register Chronicle Map Viewer as an alternate sheet for image journal pages.
   DocumentSheetConfig.registerSheet(JournalEntryPage, 'chronicle-sync', MapViewerSheet, {
@@ -570,6 +571,30 @@ async function _runtimeValidateDescriptor() {
   }
 }
 
+/** Find a rule: the screen on its Rules card, with the cursor in the search. */
+function findRule() {
+  openScreenTab({ section: 'rules', focus: 'search' });
+}
+
+/**
+ * Sync everything now, from the Chronicle Sync group: send what is waiting
+ * here, fetch Chronicle's changes, and say how it went.
+ */
+async function syncEverythingNow() {
+  if (!syncManager?.syncNow) {
+    ui.notifications.warn(game.i18n.localize('CHRONICLE.Notebook.NotSetUp'));
+    return;
+  }
+  try {
+    const { failed, pulled } = await syncManager.syncNow();
+    if (failed || !pulled) ui.notifications.warn(game.i18n.localize('CHRONICLE.SettingsWindow.SyncNowPartly'));
+    else ui.notifications.info(game.i18n.localize('CHRONICLE.SettingsWindow.SyncNowDone'));
+  } catch (err) {
+    console.warn('Chronicle Sync | Sync now failed', err);
+    ui.notifications.warn(game.i18n.localize('CHRONICLE.SettingsWindow.SyncNowPartly'));
+  }
+}
+
 /**
  * Add Chronicle's groups to Foundry's scene controls: for a GM, Chronicle Sync
  * (the dashboard's sections) and Director (the DM Screen, Table tools and the
@@ -585,11 +610,13 @@ Hooks.on('getSceneControlButtons', (controls) => {
     link: linkToolWanted(),
     run: {
       dashboard: () => { openDashboard('overview'); },
-      linked: () => { openDashboard('linked'); },
+      syncNow: () => { syncEverythingNow(); },
       problems: () => { openDashboard('problems'); },
       settings: () => { openDashboard('settings'); },
-      dmScreen: () => { openScreenWindow(); },
-      screen: () => { openScreenWindow(); },
+      dmScreen: () => { openScreenTab(); },
+      encounters: () => { openScreenTab({ section: 'fight' }); },
+      screen: () => { openScreenTab(); },
+      findRule,
       tableTools: () => { openDMScreen(() => syncManager?.api ?? null); },
       satchel: () => { openSatchel(); },
       calendar: () => { openCalendarWindow(); },
@@ -600,6 +627,9 @@ Hooks.on('getSceneControlButtons', (controls) => {
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
       dmScreen: game.i18n.localize('CHRONICLE.SceneControl.DMScreen'),
+      encounters: game.i18n.localize('CHRONICLE.SceneControl.Encounters'),
+      findRule: game.i18n.localize('CHRONICLE.SceneControl.FindRule'),
+      syncNow: game.i18n.localize('CHRONICLE.SceneControl.SyncNow'),
       screen: game.i18n.localize('CHRONICLE.SceneControl.Screen'),
       tableTools: game.i18n.localize('CHRONICLE.SceneControl.TableTools'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
@@ -607,7 +637,6 @@ Hooks.on('getSceneControlButtons', (controls) => {
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
       widgets: game.i18n.localize('CHRONICLE.SceneControl.Widgets'),
       link: game.i18n.localize('CHRONICLE.PlayerLink.Tool'),
-      linked: game.i18n.localize('CHRONICLE.SceneControl.Linked'),
       problems: game.i18n.localize('CHRONICLE.SceneControl.Problems'),
       settings: game.i18n.localize('CHRONICLE.SceneControl.Settings'),
       syncGroup: game.i18n.localize('CHRONICLE.SceneControl.SyncGroup'),

@@ -38,6 +38,7 @@ import {
 import { armRail, railHtml } from './widget-rail.mjs';
 import { openSatchel } from './satchel.mjs';
 import { calendarWindowSize, windowPlace } from './_calendar-window.mjs';
+import { foundryIsDark } from './_screen-tab.mjs';
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -148,8 +149,15 @@ export class FrameHost {
     this.noteId = '';
     this.jotTarget = null;
     this.jotKey = '';
+    this.card = null;
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
+    if (mode === 'screen') {
+      // The screen follows the theme of the Foundry box it sits in, and
+      // changes when the interface theme does.
+      this._theme = new MutationObserver(() => this._postTheme());
+      this._theme.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
   }
 
   /** Show the frame if this player is connected, otherwise the Connect button. */
@@ -166,6 +174,7 @@ export class FrameHost {
 
   destroy() {
     clearTimeout(this._readyTimer);
+    this._theme?.disconnect();
     window.removeEventListener('message', this._onMessage);
     this.container.replaceChildren();
     this.frame = null;
@@ -185,6 +194,27 @@ export class FrameHost {
     if (entityId === this.entityId) return;
     this.entityId = entityId;
     this._post({ type: 'chronicle:jots-page', entityId });
+  }
+
+  /**
+   * Open one card on the screen (screen only), such as the Fight or Rules
+   * card; focus 'search' puts the cursor in the card's search. Kept until
+   * the frame is ready, then sent after the token.
+   */
+  openSection(section, focus = '') {
+    this.card = { section, focus };
+    if (this.ready) this._postCard();
+  }
+
+  _postCard() {
+    if (!this.card) return;
+    this._post({ type: 'chronicle:screen-open', section: this.card.section, focus: this.card.focus || undefined });
+    this.card = null;
+  }
+
+  _postTheme() {
+    if (this.mode !== 'screen' || !this.ready) return;
+    this._post({ type: 'chronicle:theme', dark: foundryIsDark(this.container) });
   }
 
   /** Show one note (notebook only). */
@@ -256,6 +286,8 @@ export class FrameHost {
       this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId });
       if (this.noteId) this._post({ type: 'chronicle:open-note', noteId: this.noteId });
       if (this.jotTarget) this._post({ type: 'chronicle:jot-target', ...this.jotTarget });
+      this._postTheme();
+      this._postCard();
     } else if (d.type === 'chronicle:grant-rejected') {
       storeGrant(this.ctx, null).catch(() => {});
       this._showMessage(t('Rejected'), true);

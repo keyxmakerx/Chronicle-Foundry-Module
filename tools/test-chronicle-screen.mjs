@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { embedUrl, FRAME_MODES, frameMessage } from '../scripts/_notes-grant.mjs';
 import { windowPlace } from '../scripts/_calendar-window.mjs';
 import { IDLE_TOOL, addChronicleControls } from '../scripts/_scene-controls.mjs';
+import { foundryIsDark, tabsWithScreen } from '../scripts/_screen-tab.mjs';
 
 const CID = 'abc12345-6789-4abc-def0-123456789abc';
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -51,7 +52,7 @@ const toolNames = (obj) => Object.values(obj).flatMap((g) => Object.keys(g.tools
 test('GMs get the screen and Table tools; players get their screen and never Table tools', () => {
   const gm = {};
   addChronicleControls(gm, { isGM: true, notebook: true, run, titles });
-  assert.deepEqual(toolNames(gm), ['dashboard', 'dm-screen', 'table-tools', 'satchel']);
+  assert.deepEqual(toolNames(gm), ['dashboard', 'dm-screen', 'table-tools']);
   assert.equal(gm['chronicle-director'].tools['table-tools'].title, 'Table tools');
   const player = {};
   addChronicleControls(player, { isGM: false, notebook: true, run, titles });
@@ -61,10 +62,15 @@ test('GMs get the screen and Table tools; players get their screen and never Tab
   assert.deepEqual(toolNames(off), []);
 });
 
-test('the screen button and key open Chronicle\'s screen; Table tools opens the old window', async () => {
+test('the screen buttons and key open the sidebar tab; Table tools opens the old window', async () => {
   const mod = await read('scripts/module.mjs');
-  assert.match(mod, /openDMScreen: \(\) => \{ openScreenWindow\(\); \}/);
-  assert.match(mod, /dmScreen: \(\) => \{ openScreenWindow\(\); \}/);
+  assert.match(mod, /openDMScreen: \(\) => \{ openScreenTab\(\); \}/);
+  assert.match(mod, /dmScreen: \(\) => \{ openScreenTab\(\); \}/);
+  assert.match(mod, /screen: \(\) => \{ openScreenTab\(\); \}/);
+  assert.match(mod, /encounters: \(\) => \{ openScreenTab\(\{ section: 'fight' \}\); \}/);
+  assert.match(mod, /openScreenTab\(\{ section: 'rules', focus: 'search' \}\)/);
+  assert.doesNotMatch(mod, /openScreenWindow/, 'the window is only the tab\'s pop-out and fallback');
+  assert.match(mod, /registerFindRuleKey\(game\.keybindings/);
   assert.match(mod, /tableTools: \(\) => \{ openDMScreen\(/);
   // Foundry builds ui[tab] from CONFIG.ui after init, so the tab must be added there.
   const init = mod.slice(mod.indexOf("Hooks.once('init'"), mod.indexOf("Hooks.once('init'") + 2000);
@@ -78,7 +84,8 @@ test('the tab and window reuse the notebook\'s frame and draw the page edge to e
   assert.match(src, /new FrameHost\('screen', box\)/);
   assert.match(src, /new FrameHost\('screen', this\._box\)/);
   assert.doesNotMatch(src, /addEventListener\('message'/, 'no second message handler');
-  assert.match(src, /Sidebar\.TABS\[SCREEN_TAB\] = \{/);
+  assert.match(src, /Sidebar\.TABS = tabsWithScreen\(sidebar\.Sidebar\.TABS, SCREEN_TAB,/);
+  assert.match(src, /pop\.addEventListener\('click', \(\) => \{ openScreenWindow\(\); \}\)/);
   assert.match(src, /CONFIG\.ui\[SCREEN_TAB\] = makeScreenTab/);
   assert.match(src, /async renderPopout\(\) \{\s+await openScreenWindow\(\);/);
   assert.match(src, /'chronicle-screen-window', 'cs-borderless'/);
@@ -87,13 +94,18 @@ test('the tab and window reuse the notebook\'s frame and draw the page edge to e
   const css = await read('styles/chronicle-sync.css');
   assert.match(css, /\.chronicle-screen-window\.cs-borderless \.window-content \{ padding: 0; border: 0;/);
   assert.match(css, /\.chronicle-screen-tab\.active \{ display: flex;/);
+  assert.match(css, /\.application\.chronicle-screen-window \.window-content \{ display: flex; overflow: hidden; \}/);
+  assert.match(css, /\.chronicle-screen-tab \.chronicle-notes-frame \{ background: var\(--cs-surface\); \}/);
   const settings = await read('scripts/settings.mjs');
   assert.match(settings, /'screenWindowPlace', \{\s+scope: 'client'/);
 });
 
 test('every new string is in lang/en.json', async () => {
   const lang = JSON.parse(await read('lang/en.json')).CHRONICLE;
-  assert.ok(lang.Screen.Title && lang.Screen.TabTooltip);
+  assert.ok(lang.Screen.Title && lang.Screen.TabTooltip && lang.Screen.TabTitleGM && lang.Screen.TabTitlePlayer && lang.Screen.PopOut);
+  assert.ok(lang.SceneControl.SyncNow && lang.SceneControl.Encounters && lang.SceneControl.FindRule);
+  assert.ok(lang.Keybindings.FindRule.Name && lang.Keybindings.FindRule.Hint);
+  assert.equal(lang.SceneControl.DMScreen, 'Open the DM Screen');
   assert.ok(lang.Notebook.ScreenTitle && lang.Notebook.ScreenNotConnected);
   assert.ok(lang.SceneControl.Screen && lang.SceneControl.TableTools);
 });
@@ -106,4 +118,41 @@ test('a screen frame that never says ready says Chronicle needs updating, not a 
   assert.match(src, /chronicle:embed-ready'\) \{\n\s+this\.ready = true;\n\s+clearTimeout\(this\._readyTimer\);/);
   const lang = JSON.parse(await read('lang/en.json'));
   assert.match(lang.CHRONICLE.Notebook.ScreenNeedsUpdate, /Chronicle needs updating/);
+});
+
+test('the tab sits right after Combat, once, and last when there is no Combat tab', () => {
+  const entry = { icon: 'x' };
+  const tabs = { chat: {}, combat: {}, scenes: {}, actors: {} };
+  assert.deepEqual(Object.keys(tabsWithScreen(tabs, 'chronicleScreen', entry)), ['chat', 'combat', 'chronicleScreen', 'scenes', 'actors']);
+  const again = tabsWithScreen({ chronicleScreen: {}, ...tabs }, 'chronicleScreen', entry);
+  assert.deepEqual(Object.keys(again), ['chat', 'combat', 'chronicleScreen', 'scenes', 'actors']);
+  assert.equal(again.chronicleScreen, entry);
+  assert.deepEqual(Object.keys(tabsWithScreen({ chat: {} }, 'chronicleScreen', entry)), ['chat', 'chronicleScreen']);
+});
+
+test('the screen takes the theme of the Foundry box it sits in', () => {
+  const box = (cls, sidebar = false) => ({
+    closest(sel) {
+      if (sel === '#sidebar') return sidebar ? {} : null;
+      return cls ? { classList: { contains: (c) => c === cls } } : null;
+    },
+  });
+  assert.equal(foundryIsDark(box('theme-dark')), true);
+  assert.equal(foundryIsDark(box('theme-light')), false);
+  assert.equal(foundryIsDark(box(null, true)), true, 'v12 sidebar is dark');
+  assert.equal(foundryIsDark(box(null, false)), false, 'v12 windows are light');
+  assert.equal(foundryIsDark(null), false);
+});
+
+test('the screen frame gets its theme and any asked-for card once it is ready, after the token', async () => {
+  const src = await read('scripts/player-notebook.mjs');
+  assert.match(src, /this\._post\(\{ type: 'chronicle:notes-token'[\s\S]*?this\._postTheme\(\);\n\s+this\._postCard\(\);/);
+  assert.match(src, /type: 'chronicle:theme', dark: foundryIsDark\(this\.container\)/);
+  assert.match(src, /type: 'chronicle:screen-open', section: this\.card\.section/);
+  assert.match(src, /this\._theme\?\.disconnect\(\);/);
+  const screen = await read('scripts/chronicle-screen.mjs');
+  // The tab, when Foundry has one, else the window.
+  assert.match(screen, /if \(!tab \|\| typeof sidebar\?\.changeTab !== 'function'\) return openScreenWindow\(card\);/);
+  assert.match(screen, /if \(sidebar\.expanded === false\) sidebar\.expand\?\.\(\);/);
+  assert.match(screen, /sidebar\.changeTab\(SCREEN_TAB, 'primary'\);/);
 });
