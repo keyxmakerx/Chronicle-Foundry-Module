@@ -15,6 +15,7 @@ export const WIDGETS = Object.freeze([
   Object.freeze({ key: 'ribbon', setting: 'trackerRibbon', place: 'trackerRibbonPlace' }),
   Object.freeze({ key: 'jot', setting: 'jotTab', place: 'jotPlacement' }),
   Object.freeze({ key: 'cards', setting: 'cardHand', place: 'cardHandPlace' }),
+  Object.freeze({ key: 'turns', setting: 'turnRibbon', place: 'turnRibbonPlace' }),
 ]);
 
 const KEYS = WIDGETS.map((w) => w.key);

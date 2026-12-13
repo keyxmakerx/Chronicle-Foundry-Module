@@ -38,6 +38,10 @@ import { SyncDashboard } from './sync-dashboard.mjs';
 import { MapViewerSheet } from './map-viewer.mjs';
 import { openDMScreen } from './dm-screen.mjs';
 import { initEncounterHooks } from './encounters.mjs';
+import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.mjs';
+import { registerTurnRibbon } from './turn-ribbon.mjs';
+import { registerExplain } from './fight-explain.mjs';
+import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
 import { registerFinishHero } from './finish-hero.mjs';
 import { registerPlayerLink, openLinkWindow, linkToolWanted } from './player-link.mjs';
@@ -179,6 +183,13 @@ Hooks.once('init', () => {
     registerChronicleSheet();
   } catch (err) {
     console.warn('Chronicle Sync | Chronicle page sheet unavailable', err);
+  }
+
+  // Under Draw Steel, Chronicle runs the Combat tab (a world setting hands it back).
+  try {
+    registerFightTab(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | Chronicle Combat tab unavailable', err);
   }
 
   // Draw Steel heroes get the Chronicle hero sheet as a choice; never the default.
@@ -326,6 +337,18 @@ Hooks.once('ready', async () => {
     registerStashButton();
   } catch (err) {
     console.warn('Chronicle Sync | Stashes unavailable', err);
+  }
+  try {
+    // Players' turn asks reach the GM; every client redraws on sheet changes.
+    registerFightSocket();
+    registerTurnRibbon();
+    // With Chronicle's Combat tab off, the world carries none of its listeners.
+    if (fightTabOn()) {
+      registerExplain();
+      registerFlourish();
+    }
+  } catch (err) {
+    console.warn('Chronicle Sync | Combat tab asks unavailable', err);
   }
   try {
     // A player hears when Chronicle didn't take their sheet change.

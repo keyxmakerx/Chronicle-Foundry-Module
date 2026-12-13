@@ -16,8 +16,8 @@ import { IDLE_TOOL, addChronicleControls } from '../scripts/_scene-controls.mjs'
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const VP = { width: 1000, height: 500 };
 
-test('the drawer holds the calendar, the ribbon, the jot tab and the cards, each with its own setting', () => {
-  assert.deepEqual(WIDGETS.map((w) => w.key), ['calendar', 'ribbon', 'jot', 'cards']);
+test('the drawer holds the calendar, the ribbon, the jot tab, the cards and the turn ribbon, each with its own setting', () => {
+  assert.deepEqual(WIDGETS.map((w) => w.key), ['calendar', 'ribbon', 'jot', 'cards', 'turns']);
   const settings = read('scripts/settings.mjs');
   for (const w of WIDGETS) {
     assert.match(settings, new RegExp(`register\\(MODULE_ID, '${w.setting}'`), w.setting);

@@ -389,6 +389,26 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
   });
 
+  // The turn ribbon shows during a fight under Draw Steel; on unless this person puts it away.
+  game.settings.register(MODULE_ID, 'turnRibbon', {
+    name: game.i18n.localize('CHRONICLE.Fight.Ribbon.SettingName'),
+    hint: game.i18n.localize('CHRONICLE.Fight.Ribbon.SettingHint'),
+    scope: 'client',
+    config: game.system?.id === 'draw-steel',
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleTurnRibbonChanged'),
+  });
+
+  // Where this person put the turn ribbon, and whether it is folded.
+  game.settings.register(MODULE_ID, 'turnRibbonPlace', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleTurnRibbonChanged'),
+  });
+
   // The tracker ids this person keeps on the ribbon; none means all they may see.
   game.settings.register(MODULE_ID, 'trackerRibbonPins', {
     scope: 'client',
