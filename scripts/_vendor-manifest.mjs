@@ -40,7 +40,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "dice_tray_core.js": { engine: "dice", source: "internal/plugins/rolls/static/js/dice_tray_core.js", digest: "837551f7c8a5" },
   "three-dice.min.js": { engine: "dice", source: "static/vendor/three-dice.min.js", digest: "1158301b5105" },
   "map_pin_looks.js": { engine: "maps", source: "internal/plugins/maps/static/js/map_pin_looks.js", digest: "a73804c65f09" },
-  "deck_card_markup.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_card_markup.js", digest: "b79712e36f99" },
+  "deck_card_markup.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_card_markup.js", digest: "beab998cd712" },
   "deck_cards.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_cards.js", digest: "8e5592648ca7" },
-  "decks_card.css": { engine: "decks", source: "static/css/decks_card.css", digest: "44c73e767326" },
+  "decks_card.css": { engine: "decks", source: "static/css/decks_card.css", digest: "14f0c306b8a2" },
 });
