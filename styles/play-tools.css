@@ -206,3 +206,40 @@ html[data-cs-motion="off"] .cs-rail-host:is(:hover, :focus-within, .cs-rail-on) 
 .cs-wx-seg button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: -2px; }
 :root[data-cs-motion="calm"] .cs-wx-drawer, :root[data-cs-motion="off"] .cs-wx-drawer { transition: none; }
 @media (prefers-reduced-motion: reduce) { .cs-wx-drawer { transition: none; } }
+
+/* The weather window: a small round window of the day's weather, top right, left of the sidebar. */
+#chronicle-weather-window { position: fixed; top: 8px; right: 10px; z-index: 60; display: flex; align-items: center; gap: 2px; pointer-events: none; }
+#chronicle-weather-window > button { pointer-events: auto; }
+.cs-wxw-glass { all: unset; position: relative; width: 64px; height: 64px; border-radius: 50%; cursor: pointer; box-sizing: border-box;
+  background: var(--cs-surface-2); border: 1px solid var(--cs-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cs-surface) 75%, transparent), var(--cs-page-shadow-raised); }
+.cs-wxw-glass canvas { display: block; width: 62px; height: 62px; border-radius: 50%; }
+.cs-wxw-glass:hover { border-color: var(--cs-accent); }
+.cs-wxw-glass:focus-visible, .cs-wxw-caret:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 3px; }
+/* Light on curved glass, the same in either theme. */
+.cs-wxw-shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, white 22%, transparent), transparent 38%), radial-gradient(circle at 50% 50%, transparent 60%, color-mix(in srgb, black 45%, transparent)); }
+.cs-wxw-glyph { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 10px; background: var(--cs-surface); border: 1px solid var(--cs-line); color: var(--cs-text); }
+/* Edges off: the window still shows the weather, held inside a ring of its colour. */
+.cs-wxw-glass.is-held { box-shadow: 0 0 0 3px color-mix(in srgb, var(--cs-surface) 75%, transparent), 0 0 0 4px color-mix(in srgb, var(--cs-wx-c, var(--cs-info)) 70%, transparent), var(--cs-page-shadow-raised); }
+/* The change: one soft ring out of the window in the weather's colour, once. Never a strobe. */
+.cs-wxw-ring { position: absolute; inset: -2px; border-radius: 50%; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 2px var(--cs-wx-c, var(--cs-info)), 0 0 14px 2px var(--cs-wx-c, var(--cs-info)); }
+.cs-wxw-glass.is-flashing .cs-wxw-ring { animation: cs-wxw-ring .9s cubic-bezier(.22, .8, .3, 1) 1; }
+@keyframes cs-wxw-ring { 0% { opacity: .95; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+/* Calm motion: no ring; a still dot waits until the pointer or focus comes to the window. */
+.cs-wxw-dot { position: absolute; right: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--cs-wx-c, var(--cs-info));
+  box-shadow: 0 0 0 2px var(--cs-surface); opacity: 0; transform: scale(.4); transition: opacity .2s, transform .2s cubic-bezier(.22, .8, .3, 1); }
+.cs-wxw-glass.is-unseen .cs-wxw-dot { opacity: 1; transform: none; }
+.cs-wxw-caret { all: unset; cursor: pointer; width: 18px; height: 28px; display: grid; place-items: center; border-radius: 5px; font-size: 12px;
+  color: var(--cs-text-2); background: color-mix(in srgb, var(--cs-surface) 70%, transparent); }
+.cs-wxw-caret:hover, .cs-wxw-caret[aria-expanded="true"] { color: var(--cs-text); background: var(--cs-surface); box-shadow: inset 0 0 0 1px var(--cs-line); }
+/* The weather's name speaks up beside the window for a few seconds. */
+.cs-wxw-say { position: absolute; right: calc(100% + 8px); top: 32px; transform: translate(8px, -50%); opacity: 0; white-space: nowrap; pointer-events: none;
+  padding: 6px 11px; border-radius: 999px; background: var(--cs-surface); border: 1px solid var(--cs-line); color: var(--cs-text); font-size: 13px;
+  box-shadow: var(--cs-page-shadow-raised); transition: opacity .25s ease, transform .35s cubic-bezier(.22, .8, .3, 1); }
+.cs-wxw-say b { font-weight: 600; }
+.cs-wxw-say span { color: var(--cs-text-muted); }
+#chronicle-weather-window.is-saying .cs-wxw-say { opacity: 1; transform: translate(0, -50%); }
+:root[data-cs-motion="calm"] #chronicle-weather-window *, :root[data-cs-motion="off"] #chronicle-weather-window * { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { #chronicle-weather-window * { transition: none; animation: none; } }

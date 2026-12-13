@@ -417,3 +417,18 @@ export function edgeWeatherState() {
   if (!layer) return null;
   return { quality: layer.quality, covered: layer.covered, drawing: !!layer.raf, showing: !!layer.plan };
 }
+
+/**
+ * For the weather window: the viewed scene's reading and what it draws, at
+ * Medium, whether or not this person shows it at the edges.
+ * @returns {Promise<{reading:object|null, plan:object|null}>}
+ */
+export async function weatherPlanNow() {
+  const reading = layer?.reading() ?? null;
+  if (!reading) return { reading: null, plan: null };
+  const L = await layer.loadLooks();
+  if (!L) return { reading, plan: null };
+  let R = null;
+  try { R = L.resolve(L.spec(reading)); } catch { R = null; }
+  return { reading, plan: edgePlan(R, reading, 'medium') };
+}

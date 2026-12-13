@@ -17,6 +17,7 @@ import { registerCalendarBar } from './calendar-bar.mjs';
 import { SceneWeather, registerSceneWeather } from './scene-weather.mjs';
 import { registerEdgeWeather, toggleEdgeWeather } from './edge-weather.mjs';
 import { registerWeatherSettings } from './weather-settings.mjs';
+import { registerWeatherWindow } from './weather-window.mjs';
 import { ActorSync } from './actor-sync.mjs';
 import { CreatureSync } from './creature-sync.mjs';
 import { ItemSync } from './item-sync.mjs';
@@ -329,6 +330,7 @@ Hooks.once('ready', async () => {
     registerSceneWeather(sceneWeather);
     registerEdgeWeather(sceneWeather);
     registerWeatherSettings();
+    registerWeatherWindow();
   } catch (err) {
     console.warn('Chronicle Sync | Edge weather unavailable', err);
   }

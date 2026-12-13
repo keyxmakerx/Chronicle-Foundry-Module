@@ -400,7 +400,12 @@
       "Reach": "How far in it reaches",
       "Flash": "Flash when the weather changes",
       "FlashFull": "Once, softly, never a strobe.",
-      "FlashCalm": "With Calm motion, a still dot instead."
+      "FlashCalm": "With Calm motion, a still dot instead.",
+      "WindowOn": "{weather}. Weather at the edges is on: click to turn it off.",
+      "WindowOff": "{weather}. Weather at the edges is off: click to turn it on.",
+      "WindFrom": "{wind} from the {from}",
+      "Wind": { "breeze": "a breeze", "wind": "wind", "gale": "a gale" },
+      "Dir": { "N": "north", "NE": "north-east", "E": "east", "SE": "south-east", "S": "south", "SW": "south-west", "W": "west", "NW": "north-west" }
     },
     "EdgeWeather": {
       "Menu": "Chronicle weather",
