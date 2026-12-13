@@ -2448,6 +2448,25 @@
         "Name": "Crit animations",
         "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on the two d10. Only with Chronicle's dice."
       }
+    },
+    "Companions": {
+      "BringOut": "Bring out {name}",
+      "TuckAway": "Tuck away {name}",
+      "NoRoom": "There is no free square near the hero for {name}.",
+      "NoGM": "A GM needs to be connected to bring out a companion."
+    },
+    "Riding": {
+      "Mount": "Mount {mount}",
+      "Dismount": "{rider} climbs down",
+      "NoGM": "A GM needs to be connected to mount or dismount.",
+      "No": {
+        "same": "A creature can't ride itself.",
+        "riding": "{rider} is already riding.",
+        "mount_riding": "{mount} is carrying a rider of its own.",
+        "no_size": "{rider} or {mount} has no size, so riding can't be checked.",
+        "too_small": "{mount} must be bigger than {rider} to carry them.",
+        "too_far": "{rider} must be next to {mount} to climb on."
+      }
     }
   }
 }

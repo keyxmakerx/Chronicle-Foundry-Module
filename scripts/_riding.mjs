@@ -1,0 +1,109 @@
+/**
+ * Riding a mount, as plain rules. Draw Steel: a rider must be smaller than
+ * its mount, and they move together. The rider keeps its own token (so it can
+ * still be targeted) and remembers where it sits on the mount as a square
+ * offset, so following a move never needs the mount's old position.
+ */
+
+import { sizeKey } from './_token-size.mjs';
+import { layoutItems, occupiedCells, pointToCell, cellToPoint } from './_encounter-roster.mjs';
+
+/** Token flag on the rider: `{mount: tokenId, dx, dy}` in scene pixels. */
+export const RIDING_FLAG = 'riding';
+
+/** Write option on a rider moved because its mount moved. */
+export const RIDE_FOLLOW_OPTION = 'chronicleRideFollow';
+
+const LETTER_RANK = { T: 0, S: 1, M: 2, L: 3 };
+
+/**
+ * A size as one comparable number: 1T < 1S < 1M < 1L < 2 < 3 ...
+ * @param {{value?: number, letter?: string}|undefined} size
+ * @returns {number|null} null when there is no size
+ */
+export function sizeRank(size) {
+  const key = sizeKey(size);
+  if (!key) return null;
+  const value = Number.parseInt(key, 10);
+  if (value === 1) return LETTER_RANK[key.slice(1)] ?? LETTER_RANK.M;
+  return LETTER_RANK.L + (value - 1);
+}
+
+/** Squares a token covers, as whole cells. */
+function cellsOf(t, grid) {
+  const at = pointToCell(t.x + 1, t.y + 1, grid);
+  return { i: at.i, j: at.j, w: Math.max(1, Math.ceil(t.width || 1)), h: Math.max(1, Math.ceil(t.height || 1)) };
+}
+
+/** Whether two tokens touch or overlap on the grid, diagonals included. */
+export function touching(a, b, grid) {
+  const p = cellsOf(a, grid);
+  const q = cellsOf(b, grid);
+  return p.i <= q.i + q.w && q.i <= p.i + p.w && p.j <= q.j + q.h && q.j <= p.j + p.h;
+}
+
+/**
+ * Whether a rider may climb onto a mount.
+ * @param {{id: string, x: number, y: number, width: number, height: number, size: object, riding?: string|null}} rider
+ * @param {{id: string, x: number, y: number, width: number, height: number, size: object, riding?: string|null}} mount
+ * @param {{size: number, originX: number, originY: number}} grid
+ * @returns {{ok: true}|{ok: false, code: 'same'|'riding'|'mount_riding'|'no_size'|'too_small'|'too_far'}}
+ */
+export function canRide(rider, mount, grid) {
+  if (!rider || !mount || rider.id === mount.id) return { ok: false, code: 'same' };
+  if (rider.riding) return { ok: false, code: 'riding' };
+  if (mount.riding) return { ok: false, code: 'mount_riding' };
+  const r = sizeRank(rider.size);
+  const m = sizeRank(mount.size);
+  if (r === null || m === null) return { ok: false, code: 'no_size' };
+  if (m <= r) return { ok: false, code: 'too_small' };
+  if (!touching(rider, mount, grid)) return { ok: false, code: 'too_far' };
+  return { ok: true };
+}
+
+/**
+ * Where the rider sits once it climbs on: the mount's top-left square, kept
+ * as an offset from the mount.
+ * @returns {{x: number, y: number, flag: {mount: string, dx: number, dy: number}}}
+ */
+export function mountedPlace(mount) {
+  return { x: mount.x, y: mount.y, flag: { mount: mount.id, dx: 0, dy: 0 } };
+}
+
+/** The rider's place after its mount moved to (x, y). */
+export function followPlace(mount, flag) {
+  return { x: mount.x + (Number(flag?.dx) || 0), y: mount.y + (Number(flag?.dy) || 0) };
+}
+
+/**
+ * A free square beside the mount to put the rider down on, or null.
+ * @param {object} mount - {x, y, width, height}
+ * @param {object} rider - {id, width, height}
+ * @param {Array<{id: string, x: number, y: number, width: number, height: number}>} tokens - the scene's tokens
+ * @param {{size: number, originX: number, originY: number}} grid
+ */
+export function dismountPlace(mount, rider, tokens, grid) {
+  const others = tokens.filter((t) => t.id !== rider.id);
+  const m = cellsOf(mount, grid);
+  const center = { i: m.i + Math.floor(m.w / 2), j: m.j + Math.floor(m.h / 2) };
+  const { placements } = layoutItems(
+    [{ key: 'rider', w: rider.width, h: rider.height }], center,
+    { occupied: occupiedCells(others, grid), radius: Math.max(m.w, m.h) + 2 },
+  );
+  return placements.length ? cellToPoint(placements[0].i, placements[0].j, grid) : null;
+}
+
+/**
+ * What a token change means for riding.
+ * @param {{id: string, flag: object|null}} doc - the changed token and its riding flag
+ * @param {{moved: boolean, follow: boolean}} change - whether x/y changed, and whether it was a follow write
+ * @param {Array<{id: string, flag: object|null}>} tokens - the scene's tokens
+ * @returns {{dismount: boolean, riders: string[]}} dismount: the rider walked off; riders: tokens to carry
+ */
+export function rideReaction(doc, change, tokens) {
+  if (!change.moved) return { dismount: false, riders: [] };
+  const riders = tokens.filter((t) => t.flag?.mount === doc.id && t.id !== doc.id).map((t) => t.id);
+  // A rider moved on its own (dragged, or moved by the GM) has climbed down.
+  const dismount = !!doc.flag?.mount && !change.follow;
+  return { dismount, riders };
+}

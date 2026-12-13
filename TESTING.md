@@ -1130,3 +1130,14 @@ Details for Characters, Maps, Shops and Calendar are under their own sections.
 - [ ] As a player, set Your tray to Bowl, then roll publicly: on the GM's mat that player's seat shows a bowl rimmed in their colour. Turn Others' dice off: other people's seats and dice go away, yours stays
 - [ ] Click into the chat box and type "r": nothing rolls. Click a die button on the mat and press R: it rolls
 
+## Companions and riding (Draw Steel)
+
+Needs a creature page that players can see, owned by a player whose user is assigned a hero, with its actor in Foundry (Add to Foundry on the page), and a creature of size 2 or more on the scene.
+
+- [ ] As that player, right-click your hero's token -> a paw button "Bring out <name>"; press it -> the companion appears in the free square to the hero's right (or the nearest free one), even when players may not create tokens
+- [ ] Right-click the hero again -> "Tuck away <name>" removes it; another player sees neither button on your hero
+- [ ] A Tiny companion sits in one square drawn at half size
+- [ ] Move your hero next to the size 2 mount and right-click -> "Mount <mount>"; press it -> your token sits on the mount's top-left square
+- [ ] Move the mount -> the rider moves with it, on every client
+- [ ] Right-click the rider or the mount -> "<rider> climbs down" puts the rider on a free square beside the mount; dragging the rider off on its own also climbs down
+- [ ] A Medium hero gets no Mount button next to a Medium creature; deleting the mount leaves the rider on the map, no longer riding

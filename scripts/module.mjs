@@ -55,6 +55,8 @@ import { registerHeroLooks } from './hero-looks.mjs';
 import { registerNpcLooks } from './npc-looks.mjs';
 import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerTokenSizes } from './token-size.mjs';
+import { registerCompanions } from './companions.mjs';
+import { registerRiding } from './riding.mjs';
 import { registerNegotiationArguments } from './negotiation-argument.mjs';
 import { registerTableView } from './table-view.mjs';
 import { notebookAvailable, openCalendarWindow, registerPlayerNotebook } from './player-notebook.mjs';
@@ -212,6 +214,14 @@ Hooks.once('init', () => {
     registerTokenSizes();
   } catch (err) {
     console.warn('Chronicle Sync | token sizes unavailable', err);
+  }
+
+  // A hero brings out a companion, and rides a mount, from its token.
+  try {
+    registerCompanions();
+    registerRiding();
+  } catch (err) {
+    console.warn('Chronicle Sync | companions and riding unavailable', err);
   }
 
   // Register Handlebars helpers used by dashboard/shop templates.
