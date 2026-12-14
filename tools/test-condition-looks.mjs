@@ -198,8 +198,8 @@ test('every restrained look draws at every beat and both endings', () => {
 test('restrained falls back to the world setting, which starts on manacles, and a hidden token shows no look', () => {
   const src = readFileSync(resolve(ROOT, 'scripts/condition-looks.mjs'), 'utf8');
   assert.match(src, /scope: 'world',\n    config: true,\n    type: String,\n    default: 'manacles',/);
-  assert.match(src, /fallback = game\.settings\.get\(MODULE_ID, RESTRAINED_SETTING\) \|\| fallback/);
-  assert.match(src, /return restrainedVariant\(\[eff\?\.name, origin\?\.name\], fallback\)/);
+  assert.match(src, /fallback: k === 'restrained' \? setting\(RESTRAINED_SETTING\) : undefined/);
+  assert.match(src, /return pickLook\(k, \{/);
   for (const v of RESTRAINED_VARIANTS) assert.equal(restrainedVariant(['Restrained'], v), v, `setting ${v} is used when nothing says otherwise`);
   // A token this person can't see: no sprite, and its grey comes off.
   assert.match(src, /if \(!s\.token\.visible \|\| s\.token\.document\?\.isSecret\) \{ s\.sprite\.visible = false;[^\n]*drain\(s, 0\)/);

@@ -901,6 +901,12 @@ On a Draw Steel scene with a hero token and a monster token, as the GM, with a p
 - [ ] Settings → Chronicle Sync → Motion **Calm**: looks fade in and hold still. **Off**: they show still at once. Leave the mouse alone for 10 seconds: the movement slows to a stop; moving the mouse brings it back.
 - [ ] A secret or hidden token with conditions shows no look to the player.
 
+Looks per ability and per creature (needs Chronicle with Customize → **Tokens and effects**):
+- [ ] In Chronicle, Customize → Tokens and effects → Defaults: set Dazed to **Halo**, save. In Foundry, reconnect the sync (or reload as the GM). Daze the hero from the menu: a ring of light tips above the head instead of stars.
+- [ ] Abilities: add a monster ability by name (say "Dolabra and Net") with Restrained → **Stone**. Restrain the hero with that ability: stone shackles, though the name says net. Turn **Guess from the name** off and use another ability with "net" in its name: the campaign's restrained look shows, not the net.
+- [ ] Open a boss creature's page, Make token → Effects, pick **Soft net** for one of its abilities. After its page syncs, that ability shows the net on its target while every other creature's use shows the campaign look.
+- [ ] As a player, on your hero's page pick **Halo** for an ability that dazes. With Halo not offered to players in Customize, the target shows the campaign look; offer it, reconnect, and the halo shows.
+
 ## Combat tab and turn ribbon (Draw Steel)
 
 Needs a Draw Steel world with two player logins (one hero each), a scene with both heroes and two monsters, and one monster hidden.

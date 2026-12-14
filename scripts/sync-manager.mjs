@@ -21,7 +21,8 @@ import { walkChangeFeed, cursorFor, feedForArea, FEED_PAGE_SIZE, FEED_SETTLE_MS 
 import { getSetting, setSetting, isConfigured, getSyncDirections, getExcludedTags, getUserMappings, setUserMappings } from './settings.mjs';
 import { memberKey } from './_member-mapping.mjs';
 import { planMemberMatches } from './_member-match.mjs';
-import { FLAG_SCOPE, syncOptions } from './constants.mjs';
+import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
+import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { LINK_FLAGS } from './_set-aside.mjs';
 import LinkRecord from './link-record.mjs';
@@ -444,6 +445,23 @@ export class SyncManager {
       }
     } catch (err) {
       console.warn('Chronicle: Reconnect re-pull failed', err);
+    }
+  }
+
+  /**
+   * Copy the campaign's effect looks (Chronicle's `effect_looks` setting) into
+   * the world, where every client's condition looks read them. A failure
+   * keeps the last copy: the looks are cosmetic and never hold up a sync.
+   */
+  async fetchEffectLooks() {
+    try {
+      const campaign = await this.api.get('');
+      const looks = campaign?.effect_looks && typeof campaign.effect_looks === 'object' ? campaign.effect_looks : {};
+      let kept = null;
+      try { kept = game.settings.get(MODULE_ID, EFFECT_LOOKS_SETTING); } catch { return; }
+      if (JSON.stringify(kept ?? {}) !== JSON.stringify(looks)) await game.settings.set(MODULE_ID, EFFECT_LOOKS_SETTING, looks);
+    } catch (err) {
+      console.warn('Chronicle: could not read the campaign\'s effect looks', err);
     }
   }
 
@@ -1029,6 +1047,8 @@ export class SyncManager {
 
       // Fetch campaign members for user ID mapping.
       await this.fetchAndCacheMembers();
+      // How the campaign's conditions look on tokens; every client draws from it.
+      await this.fetchEffectLooks();
 
       // Pull sync mappings modified since last sync, following has_more
       // (the endpoint returns 100 rows per call).

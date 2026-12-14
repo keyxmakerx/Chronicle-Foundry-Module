@@ -25,6 +25,7 @@ function make(pull) {
     },
   };
   sm.fetchAndCacheMembers = async () => {};
+  sm.fetchEffectLooks = async () => {};
   sm.logActivity = () => {};
   sm._modules = [{ onSyncMapping: async (m) => { routed.push(m.chronicle_id); } }];
   return { sm, routed };
