@@ -216,11 +216,15 @@ export const HALF = R * 3;
  * the ground sits under the token, then the cut, then what goes over.
  */
 export function drawConditions(c, frames) {
-  for (const p of frames) if (LOOKS[p.k]?.ground) { c.save(); c.globalAlpha = p.alpha; LOOKS[p.k].ground(c, p); c.restore(); }
+  // A frame may carry another look for its condition (`p.look`, from
+  // _condition-variants.mjs); each part it has replaces the condition's own.
+  const part = (p, n) => p.look?.[n] ?? LOOKS[p.k]?.[n];
+  for (const p of frames) { const f = part(p, 'ground'); if (f) { c.save(); c.globalAlpha = p.alpha; f(c, p); c.restore(); } }
   c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(0, 0, R * 0.98, 0, 7); c.fill(); c.restore();
   for (const p of frames) {
-    if (!LOOKS[p.k]?.tint) continue;
-    c.save(); c.globalAlpha = p.alpha; c.beginPath(); c.arc(0, 0, R * 0.98, 0, 7); c.clip(); LOOKS[p.k].tint(c, p); c.restore();
+    const f = part(p, 'tint');
+    if (!f) continue;
+    c.save(); c.globalAlpha = p.alpha; c.beginPath(); c.arc(0, 0, R * 0.98, 0, 7); c.clip(); f(c, p); c.restore();
   }
-  for (const p of frames) if (LOOKS[p.k]?.over) { c.save(); c.globalAlpha = p.alpha; LOOKS[p.k].over(c, p); c.restore(); }
+  for (const p of frames) { const f = part(p, 'over'); if (f) { c.save(); c.globalAlpha = p.alpha; f(c, p); c.restore(); } }
 }

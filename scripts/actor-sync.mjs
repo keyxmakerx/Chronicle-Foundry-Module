@@ -63,6 +63,7 @@ import { repaintPlacedTokens, restancePlacedTokens } from './placed-tokens.mjs';
 import { stanceField, dispositionFor, stanceFor, startingDisposition, startingNameplate, nameplateChange } from './_npc-stance.mjs';
 import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG, TOKEN_LOOK_FLAG, tokenLookOf, tokenLookChanged } from './_hero-pictures.mjs';
 import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
+import { EFFECT_LOOKS_FLAG, pageLooksChange } from './_condition-variants.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
 import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, pendingSubclassesToKeep, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
@@ -1333,6 +1334,9 @@ export class ActorSync {
       for (const [path, value] of Object.entries(await this._picturePlan(entity, null))) {
         _setNestedValue(actorData, path, value);
       }
+      for (const [path, value] of Object.entries(pageLooksChange(entity?.fields_data, null, FLAG_SCOPE))) {
+        _setNestedValue(actorData, path, value);
+      }
 
       const actor = await Actor.create(actorData, applyOptions());
       if (!asNpc) {
@@ -2003,6 +2007,8 @@ export class ActorSync {
       const sendingPictures = this._sendingPictures.has(actor.id)
         || [this._pendingChanges, this._pushingChanges].some((m) => m.get(actor.id)?.[PICTURES_CHANGED]);
       if (!sendingPictures) Object.assign(changes, await this._picturePlan(entity, actor));
+      // The looks it gives the conditions it causes (Chronicle's token_effects).
+      Object.assign(changes, pageLooksChange(entity?.fields_data, actor.getFlag(FLAG_SCOPE, EFFECT_LOOKS_FLAG), FLAG_SCOPE));
       // Asked again before each step below: a player's link change can land
       // during any await (_link-fence.mjs).
       const holds = () => this._fence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entity.id);

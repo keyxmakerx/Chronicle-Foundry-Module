@@ -1499,6 +1499,26 @@ is the token maker's own reopening state and is not read by the module. Ids that
 are not 36-character UUIDs are ignored. Re-verify by: 2027-01-05 (Chronicle
 `internal/plugins/entities/token_fields.go`)
 
+`token_effects` is the page's own looks for the conditions its abilities cause:
+`{"<ability key>": {"<condition>": "<look>"}}`, where the key is the ability's name
+in lower case with runs of spaces made one (at most 80 characters) and condition
+and look are lower-case slugs. Creature and hero sync copy it to the actor flag
+`effectLooks` (`scripts/_condition-variants.mjs` `pageLooks`); unknown looks are
+ignored where the look is drawn. Re-verify by: 2027-01-14 (Chronicle
+`internal/plugins/entities/token_effects.go`)
+
+#### GET / (the campaign)
+`GET /api/v1/campaigns/:id` answers the campaign. The module reads only
+`effect_looks`, absent when the owner chose nothing: `defaults` (condition to look),
+`offered` (condition to the looks players may pick; an absent condition offers every
+look, an empty list none), `abilities` (ability key as above, to condition to look),
+`no_guess` (true turns off guessing a restrained look from the ability's name) and
+`token_frame` (Chronicle's default token frame; not read). The GM's sync reads it on
+every connect into the world setting `effectLooks` (`SyncManager.fetchEffectLooks`),
+so a change in Chronicle reaches Foundry at the next connect. Re-verify by:
+2027-01-14 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`,
+`internal/plugins/campaigns/effect_looks.go`)
+
 #### Stand-in picture (`standin`)
 An entity in `GET /entities` and `GET /entities/:id` may carry
 `"standin": {"image_path": "<media id>", "tag": "<tag name>", "others": ["<tag name>"]}`

@@ -16,8 +16,9 @@
 import { MODULE_ID } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
 import { HALF, R, drawConditions, tokenDrain, tokenOffset } from './_condition-looks-draw.mjs';
-import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, restrainedVariant, statusChanges, swingFear } from './_condition-looks.mjs';
+import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
 import { RESTRAINED_VARIANTS } from './_restrained-looks.mjs';
+import { EFFECT_LOOKS_FLAG, VARIANT_LOOKS, pickLook } from './_condition-variants.mjs';
 
 /** token id → { token, conds: { k: { t0, tOff, end } }, last: [k], fear, canvas, ctx, sprite } */
 const shown = new Map();
@@ -28,19 +29,39 @@ let pace = 1, lt = 0, lastInput = 0, last = 0, ticking = false;
 const now = () => performance.now() / 1000;
 const RESTRAINED_SETTING = 'restrainedLook';
 
-/** The restrained look for this actor: from the effect that restrained it and the ability it came from, else the world's choice. */
-function restrainedLookOf(actor) {
-  let fallback = 'manacles';
-  try { fallback = game.settings.get(MODULE_ID, RESTRAINED_SETTING) || fallback; } catch { /* not registered yet */ }
-  const eff = [...(actor?.appliedEffects ?? actor?.effects ?? [])].find((e) => e.statuses?.has?.('restrained') && !e.disabled);
+/** The world setting holding the campaign's effect looks, which the GM's sync copies from Chronicle. */
+export const EFFECT_LOOKS_SETTING = 'effectLooks';
+
+function setting(key) {
+  try { return game.settings.get(MODULE_ID, key); } catch { return undefined; }
+}
+
+/**
+ * The look condition k shows on this actor: from the effect that put it on,
+ * the ability it came from and whoever used it (_condition-variants.mjs).
+ */
+function lookOf(actor, k) {
+  const eff = [...(actor?.appliedEffects ?? actor?.effects ?? [])].find((e) => e.statuses?.has?.(k) && !e.disabled);
   const origin = eff?.origin ? globalThis.fromUuidSync?.(eff.origin, { strict: false }) : null;
-  return restrainedVariant([eff?.name, origin?.name], fallback);
+  // An effect from an ability names the ability's item; its owner used it.
+  const caster = origin?.documentName === 'Actor' ? origin : origin?.parent?.documentName === 'Actor' ? origin.parent : null;
+  return pickLook(k, {
+    abilityNames: [origin?.documentName === 'Actor' ? null : origin?.name, eff?.name],
+    caster: caster ? { looks: caster.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: caster.type === 'hero' } : null,
+    campaign: setting(EFFECT_LOOKS_SETTING) || null,
+    fallback: k === 'restrained' ? setting(RESTRAINED_SETTING) : undefined,
+  });
 }
 
 /** Wire the hooks; call once on init. */
 export function registerConditionLooks() {
   // The looks are drawn for Draw Steel's conditions and its sources of fear.
   if (globalThis.game?.system?.id !== 'draw-steel') return;
+  game.settings.register(MODULE_ID, EFFECT_LOOKS_SETTING, { scope: 'world', config: false, type: Object, default: {} });
+  // A new copy from Chronicle shows on tokens already wearing a look.
+  Hooks.on('updateSetting', (doc) => {
+    if (doc?.key === `${MODULE_ID}.${EFFECT_LOOKS_SETTING}`) safely(redrawAll);
+  });
   game.settings.register(MODULE_ID, RESTRAINED_SETTING, {
     name: 'CHRONICLE.ConditionLooks.Restrained.Name',
     hint: 'CHRONICLE.ConditionLooks.Restrained.Hint',
@@ -60,7 +81,11 @@ export function registerConditionLooks() {
     later(() => syncActor(effect.target ?? effect.parent, effect));
   });
   for (const hook of ['createActiveEffect', 'deleteActiveEffect']) Hooks.on(hook, (effect) => later(() => syncActor(effect.target ?? effect.parent, effect)));
-  Hooks.on('updateActor', (actor) => later(() => syncActor(actor)));
+  Hooks.on('updateActor', (actor, changed) => {
+    // Its page's own looks changed: looks it caused are picked again.
+    if (changed?.flags?.[MODULE_ID] && EFFECT_LOOKS_FLAG in changed.flags[MODULE_ID]) safely(redrawAll);
+    later(() => syncActor(actor));
+  });
   // Foundry has just placed the picture again, so any offset of ours is gone: put it back.
   Hooks.on('refreshToken', (token) => safely(() => {
     const s = shown.get(token.id);
@@ -73,6 +98,12 @@ export function registerConditionLooks() {
     kick();
   }));
   Hooks.on('deleteToken', (doc) => safely(() => drop(doc.id)));
+}
+
+/** Pick every shown look again, after the campaign's choices changed. */
+function redrawAll() {
+  for (const s of shown.values()) for (const k of Object.keys(s.conds)) s.conds[k].variant = lookOf(s.token.actor, k);
+  kick();
 }
 
 function safely(fn) {
@@ -96,7 +127,7 @@ function sync(token, { loading = false, end = 'time', effect = null } = {}) {
   if (!s) { s = { token, conds: {}, last: [], fear: {} }; shown.set(token.id, s); }
   s.token = token;
   const t = now(), { started, ended } = statusChanges(s.last, want);
-  for (const k of started) s.conds[k] = { t0: loading ? t - 99 : t, tOff: null, end: 'time', variant: k === 'restrained' ? restrainedLookOf(token.actor) : undefined };
+  for (const k of started) s.conds[k] = { t0: loading ? t - 99 : t, tOff: null, end: 'time', variant: lookOf(token.actor, k) };
   // Only the statuses the saved effect carried break off; others fade.
   for (const k of ended) if (s.conds[k]) { s.conds[k].tOff = t; s.conds[k].end = effect?.statuses?.has?.(k) ? end : 'time'; }
   s.last = want;
@@ -196,7 +227,7 @@ function drawOne(s, t, motion) {
       p.ux = dir.ux; p.uy = dir.uy; fear = p;
     }
     if (k === 'weakened') weak = p;
-    if (st.variant) p.variant = st.variant;
+    if (st.variant) { p.variant = st.variant; p.look = VARIANT_LOOKS[k]?.[st.variant]; }
     frames.push(p);
   }
   if (!frames.length) { drop(s.token.id); return false; }
