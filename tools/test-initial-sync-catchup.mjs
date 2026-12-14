@@ -78,3 +78,29 @@ test('unwrapEntityList accepts bare arrays and data/entities envelopes', () => {
   assert.deepEqual(unwrapEntityList({ entities: [{ id: 3 }] }), [{ id: 3 }]);
   assert.deepEqual(unwrapEntityList(null), []);
 });
+
+test('connect copies the campaign\'s effect looks into the world setting, and only when they changed', async () => {
+  const { sm } = make(async () => ({ mappings: [], server_time: 'T' }));
+  const asked = [];
+  let answer = { id: 'c1', effect_looks: { defaults: { dazed: 'halo' } } };
+  sm.api = { get: async (p) => { asked.push(p); return answer; } };
+  settings.effectLooks = {};
+  const set = game.settings.set;
+  let writes = 0;
+  game.settings.set = async (m, k, v) => { writes++; return set(m, k, v); };
+  try {
+    await SyncManager.prototype.fetchEffectLooks.call(sm);
+    assert.deepEqual(asked, ['']);
+    assert.deepEqual(settings.effectLooks, { defaults: { dazed: 'halo' } });
+    await SyncManager.prototype.fetchEffectLooks.call(sm);
+    assert.equal(writes, 1, 'the same looks are not written again');
+    answer = { id: 'c1' };
+    await SyncManager.prototype.fetchEffectLooks.call(sm);
+    assert.deepEqual(settings.effectLooks, {}, 'a campaign with none clears them');
+    sm.api = { get: async () => { throw new Error('down'); } };
+    await SyncManager.prototype.fetchEffectLooks.call(sm);
+    assert.deepEqual(settings.effectLooks, {}, 'a failed read leaves them as they were');
+  } finally {
+    game.settings.set = set;
+  }
+});
