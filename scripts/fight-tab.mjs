@@ -28,6 +28,7 @@ import {
   outOfTurnFor, pickSide, playerMayStart, roundOver, sideOf, toggleHand,
 } from './_fight-turns.mjs';
 import { liveHtml } from './_fight-view.mjs';
+import { drawerView, featuresForFight } from './_malice-features.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { EncountersPane } from './encounters.mjs';
 import { toggleExplain } from './fight-explain.mjs';
@@ -336,7 +337,53 @@ export function buildView(combat) {
     tokens: game.actors?.heroTokens?.value ?? null,
     malice: game.actors?.malice?.value ?? null,
     maliceNext: gm ? maliceNextRound(combat) : null,
+    maliceOpen: gm ? openFeatures : null,
+    maliceFeatures: gm ? maliceFeaturesView(combat) : null,
   };
+}
+
+// ---- Malice features (Director only, read only) ------------------------------
+
+const FEATURES_PATH = '/systems/drawsteel/data/malice-features.json';
+const FEATURES_CACHE_MS = 30_000;
+const FEATURES_RETRY_MS = 600_000;
+let getChronicleApi = () => null;
+// Names of the feature folds the Director has opened; the tab redraws often.
+const openFeatures = new Set();
+let featuresRead = null;
+let featuresLoading = false;
+
+/** Read the features with the GM's key, at most once in 30 s; a failure leaves nothing to show. */
+function loadMaliceFeatures() {
+  if (!game.user?.isGM) return;
+  if (featuresLoading || (featuresRead && Date.now() - featuresRead.at < FEATURES_CACHE_MS)) return;
+  const api = getChronicleApi();
+  if (!api?.get) return;
+  featuresLoading = true;
+  api.get(FEATURES_PATH)
+    .then((raw) => (Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : [])))
+    .catch(() => null)
+    .then((read) => {
+      // A failed read (an older Chronicle has no route) waits ten minutes, not 30 s.
+      const list = read ?? [];
+      const at = read ? Date.now() : Date.now() + FEATURES_RETRY_MS - FEATURES_CACHE_MS;
+      const changed = JSON.stringify(list) !== JSON.stringify(featuresRead?.list ?? []);
+      featuresRead = { at, list };
+      featuresLoading = false;
+      if (changed && fightTabOn()) ui.combat?.render();
+    });
+}
+
+/** The folds' sections for the foes in this fight, or null when there is nothing to show. */
+function maliceFeaturesView(combat) {
+  if (!game.user?.isGM) return null;
+  loadMaliceFeatures();
+  if (!featuresRead?.list.length) return null;
+  const creatures = combat.combatants
+    .filter((c) => c.actor && c.actor.type !== 'hero' && c.actor.system?.monster)
+    .map((c) => ({ keywords: [...(c.actor.system.monster.keywords ?? [])], level: c.actor.system.monster.level }));
+  const sections = featuresForFight(featuresRead.list, creatures, game.actors?.malice?.value ?? null);
+  return drawerView(sections, { basic: t('MaliceBasic'), cost: (n) => t('MaliceCost', { n }) });
 }
 
 /**
@@ -825,6 +872,7 @@ function wireDrag(app, root) {
  */
 export function registerFightTab(getApi) {
   if (game.system?.id !== DS) return;
+  getChronicleApi = getApi;
   game.settings.register(MODULE_ID, 'fightTab', {
     name: 'CHRONICLE.Fight.SettingName',
     hint: 'CHRONICLE.Fight.SettingHint',
@@ -869,6 +917,12 @@ export function registerFightTab(getApi) {
         root.dataset.wired = '1';
         root.addEventListener('click', (ev) => onClick(this, ev));
         root.addEventListener('change', (ev) => onChange(this, ev));
+        // toggle does not bubble, so it is caught on the way down.
+        root.addEventListener('toggle', (ev) => {
+          const name = ev.target?.dataset?.feature;
+          if (name == null) return;
+          if (ev.target.open) openFeatures.add(name); else openFeatures.delete(name);
+        }, true);
         wireDrag(this, root);
       }
     }
