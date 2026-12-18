@@ -1214,3 +1214,10 @@ Needs a creature page that players can see, owned by a player whose user is assi
 - [ ] Right-click the rider or the mount -> "Dismount <rider>" puts the rider on a free square beside the mount at its full size again; dragging the rider off on its own also climbs down
 - [ ] As a player, bring out a companion with no free square nearby -> you (not only the GM) see "There is no free square near the hero"
 - [ ] A Medium hero gets no Mount button next to a Medium creature; deleting the mount leaves the rider on the map, no longer riding
+## Montages (Draw Steel)
+Needs Chronicle with the tests routes (keyxmakerx/Chronicle#3200) and a page with a Tests block holding a montage.
+- [ ] As the GM, press **Montage** in the scene controls: the form lists the page's montages only. Pick one, leave "The hero says what they try" and the road look, press Start and click a spot on the map: a dashed road runs from the party to that spot
+- [ ] As a player whose hero's turn it is, a ring sweeps round their portrait and a prompt asks what they try. Type it and pick a characteristic: the GM sees it in a stack, sets easy/medium/hard and sends it back; the player's Roll button rolls in chat as normal
+- [ ] The roll lands by itself: the road lights a segment (or the bar fills) and the Chronicle Tests block's count moves by one, with the roll in its log. Rolling the same chat message again, or a player rolling for a hero they don't own, counts nothing
+- [ ] Reach the success limit: an ending banner shows total success with the Victories; press Record and the Chronicle block shows the result
+- [ ] Start one with "Everyone at once" and the bar: every hero gets a prompt together. Close Foundry for a player mid-montage and reopen: the state is the same

@@ -24,8 +24,8 @@ const tool = (name, title, icon, fn) => ({ name, title, icon, button: true, run:
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
- * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
- * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
+ * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, montage?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
+ * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, montage?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
  */
 export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
   // The on-table tools work only once the world is connected to Chronicle.
@@ -55,6 +55,8 @@ export function addChronicleControls(controls, { isGM, notebook, link = false, r
     // world's scenes and tokens.
     const director = [tool('dm-screen', titles.dmScreen, 'fa-solid fa-book-open', run.dmScreen)];
     if (notebook && run.encounters) director.push(tool('encounters', titles.encounters, 'fa-solid fa-khanda', run.encounters));
+    // A Draw Steel montage on this scene, counted into its Chronicle test.
+    if (notebook && run.montage) director.push(tool('montage', titles.montage, 'fa-solid fa-person-hiking', run.montage));
     if (run.tableTools) director.push(tool('table-tools', titles.tableTools, 'fa-solid fa-chess-rook', run.tableTools));
     addGroup(controls, DIRECTOR_GROUP, titles.directorGroup ?? 'Director', 'fa-solid fa-dice-d20', [...director, ...table]);
     return;
