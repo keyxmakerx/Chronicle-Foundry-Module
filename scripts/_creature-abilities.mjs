@@ -396,9 +396,14 @@ export function hasAbilityFields(fieldsData) {
   return WATCHED_FIELDS.some((f) => fieldsData && f in fieldsData);
 }
 
-/** Fingerprint of a page's abilities, to skip actors already built from them. */
-export function abilitiesFingerprint(fieldsData) {
-  return fingerprint([CREATURE_CONVERSION, WATCHED_FIELDS.map((f) => fieldsData?.[f] ?? null)]);
+/**
+ * Fingerprint of a page's abilities, to skip actors already built from them.
+ * Which watched fields are hidden counts too: hiding traits changes no field
+ * text, yet must take them off an actor players can read.
+ */
+export function abilitiesFingerprint(fieldsData, hidden = new Set()) {
+  const hid = WATCHED_FIELDS.filter((f) => hidden.has(f));
+  return fingerprint([CREATURE_CONVERSION, WATCHED_FIELDS.map((f) => fieldsData?.[f] ?? null), ...(hid.length ? [hid] : [])]);
 }
 
 /** Every ability and trait item the page should give its actor, keyed by list and name. */

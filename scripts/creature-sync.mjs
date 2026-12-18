@@ -675,7 +675,13 @@ export class CreatureSync {
   /** The page's abilities fingerprint when they become items here, else null. */
   _abilitiesFor(entity) {
     if (game.system?.id !== 'draw-steel' || !hasAbilityFields(entity.fields_data)) return null;
-    return abilitiesFingerprint(entity.fields_data);
+    return abilitiesFingerprint(entity.fields_data, this._hiddenFields(entity));
+  }
+
+  /** The page's fields players never see: the system's GM-only ones and those the page hides. */
+  _hiddenFields(entity) {
+    const defs = Array.isArray(this._defs?.fields) ? this._defs.fields : [];
+    return new Set([...pageGmOnlyKeys(entity), ...defs.filter((f) => f.gm_only).map((f) => f.key)]);
   }
 
   /**
@@ -694,8 +700,7 @@ export class CreatureSync {
         speeds: Array.isArray(dsConfig.speedOptions) ? [...dsConfig.speedOptions] : null,
       };
       // Fields Chronicle keeps from players are not copied onto an actor they can read.
-      const defs = this._defs?.fields ?? [];
-      const hidden = new Set([...pageGmOnlyKeys(entity), ...defs.filter((f) => f.gm_only).map((f) => f.key)]);
+      const hidden = this._hiddenFields(entity);
       const desired = desiredAbilities(entity.fields_data, { known, flagScope: FLAG_SCOPE, hidden });
       const items = (actor.items?.contents ?? [...(actor.items ?? [])]).map((i) => ({
         id: i.id,

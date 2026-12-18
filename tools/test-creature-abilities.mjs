@@ -320,3 +320,10 @@ test('immunities, weaknesses and movement edits re-run the creature sync', () =>
   const f = { abilities_json: '[]' };
   assert.notEqual(abilitiesFingerprint(f), abilitiesFingerprint({ ...f, movement: 'fly' }));
 });
+
+test('hiding the traits field changes the fingerprint, so the actor is rebuilt without them', () => {
+  const f = { traits: '[{"name":"Toxiferous","description":"x"}]' };
+  assert.equal(abilitiesFingerprint(f), abilitiesFingerprint(f, new Set()), 'nothing hidden keeps the old fingerprint');
+  assert.equal(abilitiesFingerprint(f), abilitiesFingerprint(f, new Set(['notes'])), 'an unwatched hidden field changes nothing');
+  assert.notEqual(abilitiesFingerprint(f), abilitiesFingerprint(f, new Set(['traits'])));
+});

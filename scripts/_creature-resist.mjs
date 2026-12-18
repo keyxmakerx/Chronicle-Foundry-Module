@@ -82,8 +82,12 @@ function planDamage(desired, current, prev) {
   for (const key of new Set([...Object.keys(desired), ...Object.keys(prev)])) {
     const now = Number(current?.[key] ?? 0) || 0;
     if (key in desired) {
-      if (now !== desired[key]) changes[key] = desired[key];
-      record[key] = desired[key];
+      // A value the actor already held is the GM's or the compendium's, not
+      // sync's, so it is not recorded and a later clear leaves it.
+      if (now !== desired[key]) {
+        changes[key] = desired[key];
+        record[key] = desired[key];
+      } else if (key in prev) record[key] = desired[key];
     } else if (now === prev[key]) {
       changes[key] = 0;
     }

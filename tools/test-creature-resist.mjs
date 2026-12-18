@@ -44,14 +44,19 @@ test('named values are written only where they differ, and recorded', () => {
     'system.movement.hover': true,
   });
   assert.deepEqual(JSON.parse(first.record), {
-    immunities: { corruption: 3, poison: 3 }, weaknesses: { holy: 5 }, types: ['climb'], hover: true,
-  });
+    immunities: { corruption: 3 }, weaknesses: { holy: 5 }, types: ['climb'], hover: true,
+  }, 'poison 3 was already on the actor, so it is not sync\'s');
   const again = planCreatureResist({
     page, record: first.record,
     current: cur({ immunities: { corruption: 3, poison: 3 }, weaknesses: { holy: 5 }, types: ['walk', 'climb'], hover: true }),
   });
   assert.deepEqual(again.changes, {});
   assert.equal(again.record, first.record);
+  const dropped = planCreatureResist({
+    page: { immunities: '' }, record: first.record,
+    current: cur({ immunities: { corruption: 3, poison: 3 } }),
+  });
+  assert.deepEqual(dropped.changes, { 'system.damage.immunities.corruption': 0 }, 'the poison the actor held before stays');
 });
 
 test('an emptied field clears what sync wrote, never the GM\'s own', () => {
