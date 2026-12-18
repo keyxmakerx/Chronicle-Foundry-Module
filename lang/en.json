@@ -1917,6 +1917,10 @@
       "Failed": "That didn't work. Try again.",
       "ExplainHint": "Explain: click this, then click anything",
       "ArmedNote": "{name} goes straight after {after}'s turn ends.",
+      "Apply": {
+        "Ask": "Your Director's connection applies this for you",
+        "Done": "Applied"
+      },
       "Effects": {
         "By": "by {name}",
         "End": { "turn": "EoT", "save": "Save ends", "encounter": "Encounter", "none": "Until removed" },
