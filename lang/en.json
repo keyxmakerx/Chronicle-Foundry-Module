@@ -2632,13 +2632,15 @@
       },
       "Look": {
         "Name": "Spell look",
-        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability throws fire, frost and shadow bolts as a comet and draws beams as a lance, and everything else as matter. Comet and Lance only draw fire, frost and shadow aimed at a target; anything else falls back to matter.",
+        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability throws fire, frost and shadow bolts as a comet and draws beams as a lance, and everything else as matter. Comet and Lance only draw fire, frost and shadow aimed at a target; anything else falls back to matter. Painted throws fire, frost and shadow bolts as painted pictures (Painted, long comet changes only the fire); other spells keep their best look.",
         "auto": "Best for each ability",
         "matter": "Matter",
         "light": "Crisp light",
         "sigil": "Sigil first",
         "comet": "Comet",
-        "lance": "Lance"
+        "lance": "Lance",
+        "painted": "Painted",
+        "painted-comet": "Painted, long comet"
       }
     },
     "ThrownDice": {

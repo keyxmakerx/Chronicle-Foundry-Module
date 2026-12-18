@@ -6,8 +6,8 @@
 
 import { MODULE_ID } from './constants.mjs';
 
-/** Sampler slots a recipe can fill: fxTex0..fxTex3 with fxHas0..fxHas3. */
-export const MAX_TEXTURE_PARTS = 4;
+/** Sampler slots a recipe can fill: fxTex0..fxTex5 with fxHas0..fxHas5. */
+export const MAX_TEXTURE_PARTS = 6;
 
 /** Folder inside the module that holds the pictures. */
 export const TEXTURE_DIR = 'assets/fx';
@@ -26,11 +26,11 @@ export function textureUrl(name, moduleId = MODULE_ID) {
 }
 
 /**
- * The slots a recipe declares: one entry per slot, 0 to 3, with a URL where the
+ * The slots a recipe declares: one entry per slot, 0 to 5, with a URL where the
  * name is allowed and null where it isn't (that slot stays has=0). A part is a
  * file name, or {name, clamp: true} for an atlas whose cells must not wrap into
  * each other; plain names repeat, so tiling masks join up. Names past the
- * fourth are ignored.
+ * sixth are ignored.
  * @param {unknown} names  the recipe's list of parts
  * @returns {Array<{name: string, url: string, repeat: boolean}|null>}
  */
@@ -43,12 +43,27 @@ export function texturePaths(names, moduleId = MODULE_ID) {
   });
 }
 
-/** fxHas0..fxHas3: 1 for a slot whose texture is loaded, 0 for a missing, failed or unloaded one. */
+/** fxHas0..fxHas5: 1 for a slot whose texture is loaded, 0 for a missing, failed or unloaded one. */
 export function textureFlags(loaded) {
   const out = {};
   for (let i = 0; i < MAX_TEXTURE_PARTS; i++) out[`fxHas${i}`] = loaded?.[i] ? 1 : 0;
   return out;
 }
 
+function slots(prefix) {
+  return Array.from({ length: MAX_TEXTURE_PARTS }, (_, i) => `${prefix}${i}`).join(',');
+}
+
 /** The uniform declarations every strike shader carries. */
-export const TEXTURE_UNIFORMS = 'uniform sampler2D fxTex0,fxTex1,fxTex2,fxTex3;uniform float fxHas0,fxHas1,fxHas2,fxHas3;';
+export const TEXTURE_UNIFORMS = `uniform sampler2D ${slots('fxTex')};uniform float ${slots('fxHas')};`;
+
+/**
+ * Whether every picture a recipe declares is on the GPU, so a look drawn
+ * from pictures can play. A slot whose name was refused never loads, so it
+ * counts as missing; a recipe with no pictures is always ready.
+ * @param {unknown} names  the recipe's list of parts
+ * @param {unknown[]} loaded  per slot, truthy once that picture is on the GPU
+ */
+export function texturesReady(names, loaded) {
+  return texturePaths(names).every((p, i) => !!p && !!loaded?.[i]);
+}

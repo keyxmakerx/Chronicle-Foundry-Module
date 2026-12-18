@@ -1,5 +1,5 @@
 /**
- * Draws a comet or a lance (_spell-fx-strike-shader.mjs) through Chronicle's
+ * Draws a comet, a lance or the painted bolt (_spell-fx-strike-shader.mjs) through Chronicle's
  * effects engine: one picture pass, one pass of instanced sprites for embers,
  * smoke and chips laid over it, the dark lance's hole kept black against its
  * own glow, then the engine's finish with the alpha kept, so the board shows
@@ -8,7 +8,7 @@
  */
 
 import { NOISE_BAKE, VOID_CUT, VOID_FIX, strikeShaders } from './_spell-fx-strike-shader.mjs';
-import { MAX_TEXTURE_PARTS, textureFlags, texturePaths } from './_spell-fx-textures.mjs';
+import { MAX_TEXTURE_PARTS, textureFlags, texturePaths, texturesReady } from './_spell-fx-textures.mjs';
 
 /** The finish the approved page used, less its vignette, grain and fringe, which belong to a framed picture. */
 const FINISH = { alpha: true, bloom: 0.085, vig: 0, grain: 0, fringe: 0 };
@@ -47,7 +47,9 @@ export default class SpellStrike {
     this.progs = {};
     this.nz = null;
     this.spare = null;
-    this.pics = {};
+    // Pictures by file name, shared by every look that names them; each look keeps its slot list.
+    this.files = new Map();
+    this.slots = {};
     this.blank = null;
   }
 
@@ -60,41 +62,70 @@ export default class SpellStrike {
     }
     if (!this.progs[look]) {
       const s = strikeShaders(look, this.NOISE);
-      this.progs[look] = { scene: fx.prog(s.scene), parts: fx.prog(s.partFS, s.partVS), count: s.count };
+      this.progs[look] = { scene: fx.prog(s.scene), parts: fx.prog(s.partFS, s.partVS), count: s.count, textures: s.textures };
       this.loadPictures(look, s.textures);
     }
     return this.progs[look];
   }
 
   /**
-   * Start loading a look's picture textures, once. Never awaited and never
-   * throwing: a slot is flagged loaded only when its image is on the GPU, so
-   * until then (or if it fails) the effect draws its code-only version.
+   * Start loading a look's picture textures, once per file. Never awaited and
+   * never throwing: a slot reads as loaded only when its image is on the GPU,
+   * so until then (or if it fails) the effect draws its code-only version.
    */
   loadPictures(look, names) {
     const paths = texturePaths(names);
-    const slots = this.pics[look] = paths.map(() => null);
-    paths.forEach((path, i) => {
-      if (!path || typeof Image === 'undefined') return;
+    this.slots[look] = paths;
+    for (const path of paths) {
+      if (!path || this.files.has(path.name)) continue;
+      const file = { tex: null, done: false, waiters: [] };
+      this.files.set(path.name, file);
+      const settle = () => { file.done = true; for (const w of file.waiters.splice(0)) w(); };
+      if (typeof Image === 'undefined') { settle(); continue; }
       try {
         const img = new Image();
         img.decoding = 'async';
         img.onload = () => {
           try {
-            // A free() while the file was loading drops the slots; don't resurrect them.
-            if (this.pics[look] !== slots) return;
-            slots[i] = uploadPicture(this.fx.gl, img, path.repeat);
+            // A free() while the file was loading drops it; don't resurrect it.
+            if (this.files.get(path.name) === file) file.tex = uploadPicture(this.fx.gl, img, path.repeat);
           } catch { /* slot stays has=0 */ }
+          settle();
         };
-        img.onerror = () => { /* slot stays has=0 */ };
+        img.onerror = settle;
         img.src = path.url;
-      } catch { /* slot stays has=0 */ }
+      } catch { settle(); }
+    }
+  }
+
+  /** Per slot of a look, its picture on the GPU, or null. */
+  loaded(look) {
+    return (this.slots[look] || []).map((p) => (p && this.files.get(p.name)?.tex) || null);
+  }
+
+  /** Whether every picture a look declares is loaded (true for a look with none). */
+  picturesReady(look) {
+    return texturesReady(this.progs[look]?.textures ?? [], this.loaded(look));
+  }
+
+  /**
+   * Resolves once a look's pictures have all loaded or failed, or after `ms`,
+   * whichever is first, to whether they are all ready.
+   */
+  whenPicturesReady(look, ms) {
+    const pending = (this.slots[look] || []).map((p) => p && this.files.get(p.name)).filter((f) => f && !f.done);
+    if (!pending.length) return Promise.resolve(this.picturesReady(look));
+    return new Promise((resolve) => {
+      let left = pending.length;
+      const finish = () => { clearTimeout(timer); resolve(this.picturesReady(look)); };
+      const timer = setTimeout(finish, ms);
+      for (const f of pending) f.waiters.push(() => { if (--left === 0) finish(); });
     });
   }
 
-  /** fxTex0..3 and fxHas0..3 for a look: a loaded picture, or a 1x1 stand-in with has=0. */
+  /** fxTex0..5 and fxHas0..5 for a look: a loaded picture, or a 1x1 stand-in with has=0. */
   pictureUniforms(look) {
-    const slots = this.pics[look] || [];
+    const slots = this.loaded(look);
     const u = textureFlags(slots);
     for (let i = 0; i < MAX_TEXTURE_PARTS; i++) {
       if (slots[i]) u[`fxTex${i}`] = slots[i];
@@ -107,7 +138,7 @@ export default class SpellStrike {
 
   /**
    * One frame into `hdr`, then finished onto the canvas.
-   * @param {'comet'|'lance'} look
+   * @param {string} look  one of STRIKE_LOOKS
    * @param {object} u  the frame's uniforms: strikeFrame's, plus t, rt, seed, el and res
    * @param {{w: number, h: number}} hdr  a float target the canvas's size
    */
@@ -153,8 +184,9 @@ export default class SpellStrike {
     if (this.nz) { gl.deleteTexture(this.nz.tex); gl.deleteFramebuffer(this.nz.fbo); this.nz = null; }
     for (const p of Object.values(this.progs)) { gl.deleteProgram(p.scene.p); gl.deleteProgram(p.parts.p); }
     this.progs = {};
-    for (const slots of Object.values(this.pics)) for (const t of slots) if (t) gl.deleteTexture(t);
-    this.pics = {};
+    for (const f of this.files.values()) if (f.tex) gl.deleteTexture(f.tex);
+    this.files = new Map();
+    this.slots = {};
     if (this.blank) { gl.deleteTexture(this.blank); this.blank = null; }
   }
 }

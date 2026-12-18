@@ -7,9 +7,12 @@
  * (default /tmp/spell-fx-sheet.png). Needs Playwright; not part of
  * `node --test`.
  *
- * Then the comet and the lance in fire, frost and shadow, drawn by the
- * module's own SpellStrike over a stand-in map with two token discs: each
- * must draw, stay off the far corner, and leave the map clear at its end.
+ * Then the comet, the lance and the painted bolt (both fires) in fire, frost
+ * and shadow, drawn by the module's own SpellStrike over a stand-in map with
+ * two token discs: each must draw, stay off the far corner, and leave the map
+ * clear at its end. The painted bolt's pictures are served from assets/fx at
+ * the module's own URL, so its textured path is what gets drawn, and the run
+ * fails if any of them doesn't load.
  * Their sheet is written beside the first (`-strike` before the extension),
  * and every frame on its own into a folder beside it.
  *   node tools/render-spell-fx.mjs [sheet.png]
@@ -18,6 +21,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { createRequire } from 'node:module';
+import { MODULE_ID } from '../scripts/constants.mjs';
+import { TEXTURE_DIR } from '../scripts/_spell-fx-textures.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
 import { ELEMENTS, LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, partUniforms, spellGeometry, spellScore, strikeClock, strikeFrame } from '../scripts/_spell-fx.mjs';
 
@@ -31,9 +36,17 @@ const page = await browser.newPage({ viewport: { width: 600, height: 400 } });
 page.on('console', (m) => { if (process.env.DBG || m.type() === 'error') console.error('page:', m.text()); });
 // The module's own files are served to the page, so it draws with the module's code, not a copy.
 const ORIGIN = 'http://spell-fx.test';
+const PICTURES = `/modules/${MODULE_ID}/${TEXTURE_DIR}/`;
 await page.route(`${ORIGIN}/**`, (route) => {
   const path = new URL(route.request().url()).pathname;
   if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<body style="margin:0;background:#3b4a3a"></body>' });
+  // The pictures as Foundry serves them, at modules/<id>/assets/fx/<name>; only plain names in that folder.
+  if (path.startsWith(PICTURES)) {
+    const name = path.slice(PICTURES.length);
+    if (!/^[a-z0-9-]+\.(png|webp)$/.test(name)) return route.fulfill({ status: 404, body: '' });
+    try { return route.fulfill({ contentType: name.endsWith('.png') ? 'image/png' : 'image/webp', body: readFileSync(resolve(ROOT, TEXTURE_DIR, name)) }); }
+    catch { return route.fulfill({ status: 404, body: '' }); }
+  }
   return route.fulfill({ contentType: 'text/javascript', body: readFileSync(resolve(ROOT, `.${path}`), 'utf8') });
 });
 await page.goto(`${ORIGIN}/`);
@@ -139,7 +152,11 @@ const strike = await page.evaluate(async ({ jobs }) => {
   const cols = 7, div = 2, sheet = document.createElement('canvas');
   sheet.width = cols * W / div; sheet.height = jobs.length * H / div;
   const sctx = sheet.getContext('2d');
-  const report = [], frames = [];
+  const report = [], frames = [], pictures = {};
+  for (const look of new Set(jobs.map((j) => j.look))) {
+    strikes.prepare(look);
+    pictures[look] = await strikes.whenPicturesReady(look, 15000);
+  }
   jobs.forEach((job, row) => {
     let best = 0, corner = 0, last = 0;
     const seed = 7.3;
@@ -164,11 +181,12 @@ const strike = await page.evaluate(async ({ jobs }) => {
     report.push({ name: `${job.look}/${job.element}`, best, corner, last });
   });
   strikes.free();
-  return { report, frames, sheet: sheet.toDataURL('image/png') };
+  return { report, frames, pictures, sheet: sheet.toDataURL('image/png') };
 }, { jobs: strikeJobs });
 writeFileSync(strikeOut, Buffer.from(strike.sheet.split(',')[1], 'base64'));
 for (const f of strike.frames) writeFileSync(resolve(frameDir, `${f.name}.png`), Buffer.from(f.url.split(',')[1], 'base64'));
 const sBlank = strike.report.filter((r) => r.best < 200), sLeaky = strike.report.filter((r) => r.corner > 12), sStays = strike.report.filter((r) => r.last > 20);
-console.log(`${strike.report.length} comets and lances drawn; blank: ${sBlank.map((r) => r.name).join(', ') || 'none'}; reaching the far corner: ${sLeaky.map((r) => r.name).join(', ') || 'none'}; left on the map at the end: ${sStays.map((r) => r.name).join(', ') || 'none'}; sheet ${strikeOut}, frames ${frameDir}`);
+const noPictures = Object.entries(strike.pictures).filter(([, ok]) => !ok).map(([look]) => look);
+console.log(`${strike.report.length} comets, lances and painted bolts drawn; blank: ${sBlank.map((r) => r.name).join(', ') || 'none'}; reaching the far corner: ${sLeaky.map((r) => r.name).join(', ') || 'none'}; left on the map at the end: ${sStays.map((r) => r.name).join(', ') || 'none'}; pictures missing: ${noPictures.join(', ') || 'none'}; sheet ${strikeOut}, frames ${frameDir}`);
 await browser.close();
-process.exit(blank.length || sBlank.length || sLeaky.length || sStays.length ? 1 : 0);
+process.exit(blank.length || sBlank.length || sLeaky.length || sStays.length || noPictures.length ? 1 : 0);
