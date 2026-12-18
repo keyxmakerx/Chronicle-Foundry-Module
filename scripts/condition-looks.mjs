@@ -18,7 +18,7 @@ import { currentMotion } from './motion.mjs';
 import { HALF, R, drawConditions, tokenDrain, tokenOffset } from './_condition-looks-draw.mjs';
 import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
 import { RESTRAINED_VARIANTS } from './_restrained-looks.mjs';
-import { EFFECT_LOOKS_FLAG, VARIANT_LOOKS, pickLook } from './_condition-variants.mjs';
+import { EFFECT_LOOKS_FLAG, VARIANT_LOOKS, abilityKind, pickLook } from './_condition-variants.mjs';
 
 /** token id → { token, conds: { k: { t0, tOff, end } }, last: [k], fear, canvas, ctx, sprite } */
 const shown = new Map();
@@ -50,6 +50,7 @@ function lookOf(actor, k) {
   const caster = origin?.documentName === 'Actor' ? origin : origin?.parent?.documentName === 'Actor' ? origin.parent : null;
   return pickLook(k, {
     abilityNames: [origin?.documentName === 'Actor' ? null : origin?.name, eff?.name],
+    kind: origin?.type === 'ability' ? abilityKind(origin.system?.keywords) : '',
     caster: caster ? { looks: caster.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: caster.type === 'hero' } : null,
     campaign: setting(EFFECT_LOOKS_SETTING) || null,
     fallback: k === 'restrained' ? setting(RESTRAINED_SETTING) : undefined,

@@ -1512,7 +1512,9 @@ ignored where the look is drawn. Re-verify by: 2027-01-14 (Chronicle
 `effect_looks`, absent when the owner chose nothing: `defaults` (condition to look),
 `offered` (condition to the looks players may pick; an absent condition offers every
 look, an empty list none), `abilities` (ability key as above, to condition to look),
-`no_guess` (true turns off guessing a restrained look from the ability's name) and
+`kinds` (`weapon`, `magic`, `psionic` or `other`, to condition to look: the look for
+every ability of that kind, below an ability's own and above the name guess; the
+module takes an ability's kind from its keywords, `abilityKind`), `no_guess` (true turns off guessing a restrained look from the ability's name) and
 `token_frame` (Chronicle's default token frame; not read). The GM's sync reads it on
 every connect, and again on each `effect_looks.changed`, into the world setting
 `effectLooks` (`SyncManager.fetchEffectLooks`), so a saved change reaches tokens at once. Re-verify by:
