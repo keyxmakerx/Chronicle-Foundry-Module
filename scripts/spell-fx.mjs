@@ -20,7 +20,7 @@ import { loadStandalone } from './vendor-chronicle.mjs';
 import { EFFECT_LOOKS_FLAG } from './_condition-variants.mjs';
 import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
-import { ELEMENTS, LOOKS, backingScale, damageTypesIn, elementOf, partUniforms, pickSpell, shapeOf, spellGeometry, spellLevel, spellScore } from './_spell-fx.mjs';
+import { ELEMENTS, LOOKS, backingScale, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
@@ -96,7 +96,7 @@ function targetsOf(message) {
   const found = [];
   for (const part of message?.system?.parts ?? []) {
     if (part?.type !== 'targetResult') continue;
-    const t = tokenOf(part.target);
+    const t = tokenOf(part.targetUuid ?? part.target);
     if (t && !found.includes(t)) found.push(t);
   }
   if (!found.length && message.author?.id === game.user?.id) for (const t of game.user.targets ?? []) found.push(t);
@@ -111,9 +111,9 @@ function onMessage(message) {
   if (!item) return;
   const level = spellLevel(setting(CLIENT_SETTING), currentMotion());
   if (level === 'off') return;
-  const shape = shapeOf(item.system?.distance?.type);
-  const element = elementOf({ damageTypes: damageTypesIn(item.system), name: item.name });
-  if (!shape || !element) return;
+  const base = spellFor({ distanceType: item.system?.distance?.type, damageTypes: damageTypesIn(item.system), name: item.name, keywords: item.system?.keywords });
+  if (!base) return;
+  const { shape, element } = base;
 
   const caster = tokenOf(message.speaker?.token ? canvas.tokens.get(message.speaker.token) : item.actor);
   if (!shown(caster)) return;

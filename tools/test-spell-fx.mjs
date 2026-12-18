@@ -7,7 +7,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ELEMENTS, LOOKS, SHAPES, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, parseSpellPick, partUniforms, pickSpell, shapeOf, spellGeometry, spellLevel, spellScore } from '../scripts/_spell-fx.mjs';
+import { abilityItem } from '../scripts/_creature-abilities.mjs';
+import { ELEMENTS, LOOKS, SHAPES, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore } from '../scripts/_spell-fx.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
 
 test('an ability is a spell only with an element and a reach', () => {
@@ -132,4 +133,35 @@ test('the shader carries every shape, element and look and no lab leftovers', ()
   for (const name of ['uGather', 'uSigil', 'uBolt', 'uBeam', 'uCone', 'uRing', 'uBurst', 'uCharge', 'uAura', 'uOrg', 'uPpu']) assert.ok(src.includes(name), name);
   for (const gone of ['tokA', 'hasTok', 'ground', 'uniform float hurt']) assert.ok(!src.includes(gone), gone);
   assert.equal(ELEMENTS.length * SHAPES.length * LOOKS.length, 72);
+});
+
+// Abilities copied from Chronicle's Draw Steel package (data/monsters.json) and
+// turned into Draw Steel items by the module's own converter, so the shape of
+// `system.distance` and `system.power.effects` is the one the system is given.
+const REAL = {
+  dart: { name: 'Poison Dart', type: 'signature', keywords: ['Ranged', 'Strike', 'Weapon'], distance: 'Ranged 8', target: 'One creature per minion', power_roll: '2d10 + 2', tier1: '2 poison damage', tier2: '4 poison damage', tier3: '5 poison damage' },
+  grasp: { name: 'Acid Grasp', type: 'signature', keywords: ['Melee', 'Strike', 'Weapon'], distance: 'Melee 1', target: 'Two creatures or objects', power_roll: '2d10 + 3', tier1: '7 acid damage', tier2: '10 acid damage', tier3: '13 acid damage' },
+  wink: { name: 'Wink (2 Malice)', type: 'action', keywords: ['Magic', 'Melee', 'Ranged', 'Strike'], distance: 'Melee 1 or ranged 10', target: 'One creature', power_roll: '2d10 + 2', tier1: '8 corruption damage', tier2: '10 corruption damage', tier3: '14 corruption damage' },
+  fumes: { name: 'Poison Fumes (5 Malice)', type: 'action', keywords: ['Area', 'Magic'], distance: '3 cube within 1', target: 'Each enemy in the area', power_roll: '2d10 + 2', tier1: '4 poison damage', tier2: '6 poison damage', tier3: '9 poison damage' },
+  cacophony: { name: 'Cacophony', type: 'signature', keywords: ['Area', 'Magic'], distance: '5 burst', target: 'Each enemy in the area', power_roll: '2d10 + 3', tier1: '3 sonic damage', tier2: '6 sonic damage', tier3: '8 sonic damage' },
+  flame: { name: 'Flamebelcher', type: 'signature', keywords: ['Area', 'Weapon'], distance: '5 x 1 line within 1', target: 'Each creature and object in the area', power_roll: '2d10 + 2', tier1: '2 fire damage', tier2: '4 fire damage', tier3: '5 fire damage' },
+  caldera: { name: 'Caldera (5 Malice)', type: 'action', keywords: ['Area'], distance: 'Special', target: 'Each enemy and object in the area', power_roll: '2d10 + 4', tier1: 'The distance is a 2 burst; 8 fire damage', tier2: 'The distance is a 3 burst; 12 fire damage', tier3: 'The distance is a 4 burst; 15 fire damage' },
+};
+const known = { keywords: ['area', 'magic', 'melee', 'ranged', 'strike', 'weapon'] };
+function realSpell(key) {
+  const item = abilityItem(REAL[key], { key: 'k', hash: 'h', flagScope: 'chronicle-sync', known });
+  return spellFor({ distanceType: item.system.distance.type, damageTypes: damageTypesIn(item.system), name: item.name, keywords: item.system.keywords });
+}
+
+test('real Chronicle abilities, converted as the module converts them, pick the right spell', () => {
+  assert.equal(realSpell('dart'), null, 'a weapon shot is no spell');
+  assert.equal(realSpell('grasp'), null, 'a melee blow is none either');
+  assert.deepEqual(realSpell('wink'), { shape: 'bolt', element: 'shadow' }, 'magic at range: corruption');
+  assert.deepEqual(realSpell('fumes'), { shape: 'burst', element: 'shadow' }, 'a cube lands on its target');
+  assert.deepEqual(realSpell('cacophony'), { shape: 'ring', element: 'lightning' }, 'a burst spreads from the caster');
+  assert.deepEqual(realSpell('flame'), { shape: 'beam', element: 'fire' }, 'an area weapon line still burns');
+  assert.deepEqual(realSpell('caldera'), { shape: 'burst', element: 'fire' });
+  const item = abilityItem(REAL.cacophony, { key: 'k', hash: 'h', flagScope: 'chronicle-sync', known });
+  assert.equal(item.system.distance.type, 'burst');
+  assert.deepEqual(damageTypesIn(item.system), ['sonic']);
 });

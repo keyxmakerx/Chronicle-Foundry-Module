@@ -87,6 +87,22 @@ export function shapeOf(distanceType) {
 }
 
 /**
+ * The spell an ability plays, or null when it plays none: it needs a reach
+ * that draws a shape and an element, and a shot from a weapon (ranged, weapon
+ * and not magic) is no spell, so a dart or an arrow draws nothing.
+ * @param {{distanceType?: unknown, damageTypes?: unknown[], name?: unknown, keywords?: Iterable<string>}} info
+ * @returns {{shape: string, element: string}|null}
+ */
+export function spellFor({ distanceType, damageTypes = [], name = '', keywords = [] } = {}) {
+  const shape = shapeOf(distanceType);
+  const element = elementOf({ damageTypes, name });
+  if (!shape || !element) return null;
+  const words = new Set([...(keywords ?? [])].map((k) => String(k).toLowerCase()));
+  if (shape === 'bolt' && words.has('weapon') && !words.has('magic')) return null;
+  return { shape, element };
+}
+
+/**
  * Every damage type named in an ability's data, in the order found. Draw
  * Steel keeps them in sets and lists called `types` (or a single `type`)
  * deep in the power roll effects; this walks the whole thing so a change in
