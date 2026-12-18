@@ -353,6 +353,7 @@ let featuresLoading = false;
 
 /** Read the features with the GM's key, at most once in 30 s; a failure leaves nothing to show. */
 function loadMaliceFeatures() {
+  if (!game.user?.isGM) return;
   if (featuresLoading || (featuresRead && Date.now() - featuresRead.at < FEATURES_CACHE_MS)) return;
   const api = getChronicleApi();
   if (!api?.get) return;

@@ -243,6 +243,19 @@ it in world setting `rulesGlossary` for Rules at hand (`_rule-cards.mjs`
 
 Re-verify by: 2027-01-06 (Chronicle `internal/plugins/syncapi/rules_glossary_api.go` `GetRulesGlossary`)
 
+#### GET /systems/:systemId/data/:file
+
+An installed system's raw `data/<file>.json`, the same file Chronicle's
+widgets read (`file` is one plain name ending `.json`). A file the manifest
+keeps for the Director (a `director` category or `director_data`) is served
+only when the key's own user is the campaign owner or a Co-DM; anyone else,
+a missing file and a Chronicle older than the route all get 404. The Combat
+tab reads Draw Steel's `malice-features.json` with the GM's key, holds it in
+memory only (never in a saved document) and shows it to GMs only
+(`fight-tab.mjs` `loadMaliceFeatures`).
+
+Re-verify by: 2027-01-18 (Chronicle `internal/plugins/syncapi/system_data_api.go` `GetSystemData`)
+
 #### GET /systems/:systemId/item-fields
 Returns item preset field definitions. Same shape as character-fields, plus
 `foundry_item_type` (Draw Steel: `"treasure"`), the Foundry item type a
