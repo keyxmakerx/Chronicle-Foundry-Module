@@ -9,7 +9,7 @@
 /** Chronicle's dice sets kept in their own files (static/js/dice/sets/). */
 export const DICE_SET_FILES = Object.freeze([
   'agate', 'amber', 'arcana', 'bone', 'botanical', 'cage', 'clockwork', 'cloisonne', 'damascus',
-  'dichroic', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
+  'dichroic', 'gem', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
   'nebula', 'neon', 'oak', 'obsidian', 'opal', 'relic', 'runestone', 'rutile', 'scale',
 ]);
 
