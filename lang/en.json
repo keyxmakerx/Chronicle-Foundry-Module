@@ -2633,6 +2633,22 @@
         "lines": "Plain lines"
       }
     },
+    "SpellFx": {
+      "Client": {
+        "Name": "Spell effects on my screen",
+        "Hint": "Draw Steel spells drawn between the caster and the target. Low draws them smaller and softer; Off shows none. This is only your screen, and a reduced Motion level turns them down further.",
+        "on": "Full",
+        "low": "Low",
+        "off": "Off"
+      },
+      "Look": {
+        "Name": "Spell look",
+        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero: as matter (flame, ice, arcs, smoke), as crisp light, or written first as a sigil at the caster.",
+        "matter": "Matter",
+        "light": "Crisp light",
+        "sigil": "Sigil first"
+      }
+    },
     "ThrownDice": {
       "Mode": {
         "Name": "Thrown dice",
