@@ -2770,3 +2770,6 @@ li:has(> [data-tool="chronicle-idle"]) {
   font-size: 0.75em; font-weight: 600; line-height: 1.6; white-space: nowrap;
   background: var(--cs-ok); color: var(--cs-on-status);
 }
+
+/* The note under a critical roll in chat. */
+.chat-message .cs-crit-note { margin: 6px 0 0; padding: 4px 8px; border-left: 3px solid var(--cs-warn); background: var(--cs-surface-2); color: var(--cs-text); font-size: 12px; line-height: 1.35; }

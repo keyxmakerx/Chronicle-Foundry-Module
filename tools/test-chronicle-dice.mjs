@@ -3,7 +3,7 @@
  * Chronicle's own 3D dice in Foundry (scripts/_dice-engine.mjs,
  * scripts/chronicle-dice.mjs): the engine's same-origin URLs, the dice a
  * chat roll carries, the look and crits a roll is thrown with (Draw
- * Steel's natural 19 or 20 included), and the wiring that keeps an installed
+ * Steel's main-action crit included), and the wiring that keeps an installed
  * Dice So Nice from throwing the same roll twice.
  *
  * Run: node --test tools/test-chronicle-dice.mjs
@@ -15,9 +15,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DICE_ENGINE_SOURCES, DICE_MODES, cleanLook, cleanMode, defaultMode, drawSteelCrits, engineUrls, groupsFromRolls,
+  DICE_ENGINE_SOURCES, DICE_MODES, cleanLook, cleanMode, defaultMode, engineUrls, groupsFromRolls,
   readLooks, rememberLook, tableFor,
 } from '../scripts/_dice-engine.mjs';
+import { dieVerdicts } from '../scripts/_crit-rule.mjs';
 import { buildChatData, buildRollData, chronicleThrowFlag } from '../scripts/_roll-relay.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,13 +83,16 @@ test('a huge roll is capped, never thrown in full', () => {
   assert.equal(g[0].dice.length, 30);
 });
 
-test('Draw Steel: a natural 19 or 20 on the two d10 crits both dice; 18 does not', () => {
-  const grp = { dice: [{ sides: 10 }, { sides: 10 }] };
-  assert.deepEqual(drawSteelCrits(grp, [9, 10]), ['succ', 'succ']);
-  assert.deepEqual(drawSteelCrits(grp, [10, 10]), ['succ', 'succ']);
-  assert.deepEqual(drawSteelCrits(grp, [8, 10]), [null, null]);
-  assert.deepEqual(drawSteelCrits({ dice: [{ sides: 10 }] }, [10]), [null]);
-  assert.deepEqual(drawSteelCrits({ dice: [{ sides: 20 }, { sides: 20 }] }, [10, 10]), [null, null]);
+test('Draw Steel: only a main action\'s natural 19 or 20 gives the two d10 a crit verdict', () => {
+  const roll = (a, b, type = 'ability', ability = 'Actor.a.Item.i') => ({ options: { type, ability }, terms: [term(10, [a, b]), { class: 'OperatorTerm', operator: '+' }, { class: 'NumericTerm', number: 2 }] });
+  const verdicts = (r, judge) => dieVerdicts([r], judge);
+  assert.deepEqual(verdicts(roll(9, 10), () => true), ['succ', 'succ']);
+  assert.deepEqual(verdicts(roll(8, 10), () => false), ['', '']);
+  assert.deepEqual(verdicts(roll(9, 10), () => { throw new Error('unreadable'); }), ['', ''], 'a failure is no crit');
+  const groups = groupsFromRolls([roll(9, 10)], verdicts(roll(9, 10), () => true));
+  assert.deepEqual(groups[0].dice.map((d) => d.crit), ['succ', 'succ']);
+  const none = groupsFromRolls([roll(9, 10)], verdicts(roll(9, 10), () => false));
+  assert.deepEqual(none[0].dice.map((d) => d.crit), ['none', 'none']);
 });
 
 test('a relayed Chronicle roll carries its roller\'s dice and the server\'s crits to every client', () => {

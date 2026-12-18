@@ -142,17 +142,6 @@ export function groupsFromRolls(rolls, crits) {
   return groups.length ? groups : null;
 }
 
-/**
- * Draw Steel's crit, as its package declares it to Chronicle: two d10 whose
- * natural total is 19 or 20 are both a success. For dice.js's `crits`
- * option; any other group has no crit.
- */
-export function drawSteelCrits(group, values) {
-  const twoD10 = values.length === 2 && group?.dice?.length === 2 && group.dice.every((d) => d.sides === 10 && !d.tens);
-  if (twoD10 && values[0] + values[1] >= 19) return ['succ', 'succ'];
-  return values.map(() => null);
-}
-
 /** The table look dice.js takes (`opts.table`) from a cleaned look, crits off when asked. */
 export function tableFor(look, { crits = true } = {}) {
   const l = cleanLook(look);

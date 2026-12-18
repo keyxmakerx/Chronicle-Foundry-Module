@@ -16,6 +16,7 @@ import { cleanLook } from './_dice-engine.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { practiceMessage } from './_fight-practice.mjs';
 import { escapeHtml } from './_escape-html.mjs';
+import { critTagsFor } from './_crit-rule.mjs';
 
 export const ROLL_MESSAGE_TYPE = 'roll.made';
 /** Flag key under the module scope: `{id, origin}`. */
@@ -282,8 +283,10 @@ export function activeDice(roll) {
  * @param {(userId: string) => boolean} ctx.isGM
  * @param {string} ctx.foundryUserId - Foundry user who made the message.
  * @param {string} [ctx.userName] - That user's name, when no speaker alias.
+ * @param {(abilityUuid: string) => string|undefined} [ctx.abilityTypeOf] - An
+ *   ability's action type; with it, a main-action ability roll carries `critTags`.
  */
-export function postBodies(message, { isGM, foundryUserId, userName = '' }) {
+export function postBodies(message, { isGM, foundryUserId, userName = '', abilityTypeOf }) {
   // A practice roll is the Director's alone and never reaches Chronicle.
   if (!message?.id || rollFlag(message) || practiceMessage(message, FLAG_SCOPE)) return [];
   const rolls = Array.isArray(message.rolls) ? message.rolls : [];
@@ -296,6 +299,7 @@ export function postBodies(message, { isGM, foundryUserId, userName = '' }) {
     if (!dice.length || dice.length > MAX_DICE) return;
     if (!cleanDice(dice).length || cleanDice(dice).length !== dice.length) return;
     if (!isInt(roll.total) || !roll.formula) return;
+    const critTags = critTagsFor(roll, abilityTypeOf);
     bodies.push({
       originId: index === 0 ? message.id : `${message.id}:${index}`,
       foundryUserId,
@@ -305,6 +309,7 @@ export function postBodies(message, { isGM, foundryUserId, userName = '' }) {
       dice,
       total: roll.total,
       mode,
+      ...(critTags ? { critTags } : {}),
     });
   });
   return bodies;

@@ -705,8 +705,14 @@ write permission. One request per roll.
 { "originId": "<chat message id>", "foundryUserId": "<Foundry user id of the roller>",
   "rollerName": "<speaker alias or user name>", "label": "<flavor, may be empty>",
   "formula": "<roll.formula>", "dice": [{"sides": 20, "value": 14}],
-  "total": 17, "mode": "public" }
+  "total": 17, "mode": "public", "critTags": ["main-action"] }
 ```
+
+`critTags` is optional and sent only for a Draw Steel ability roll whose ability
+is a main action (never for a test, maneuver or any other roll); Chronicle's
+crit rule gates on the tag and judges the natural 19 or 20 itself. A lowered
+crit number (a strained talent's 17) is not sent. Leave the field out and the
+roll is judged untagged.
 
 `dice` is every die result still counting toward the total (not discarded or
 rerolled away): `sides` 2 to 1000, `value` 1 to `sides`, at most 100.
