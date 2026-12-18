@@ -28,6 +28,7 @@ import {
   outOfTurnFor, pickSide, playerMayStart, roundOver, sideOf, toggleHand,
 } from './_fight-turns.mjs';
 import { liveHtml } from './_fight-view.mjs';
+import { drawerView, featuresForFight } from './_malice-features.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { EncountersPane } from './encounters.mjs';
 import { toggleExplain } from './fight-explain.mjs';
@@ -336,7 +337,47 @@ export function buildView(combat) {
     tokens: game.actors?.heroTokens?.value ?? null,
     malice: game.actors?.malice?.value ?? null,
     maliceNext: gm ? maliceNextRound(combat) : null,
+    maliceOpen: gm && maliceOpen,
+    maliceFeatures: gm ? maliceFeaturesView(combat) : null,
   };
+}
+
+// ---- Malice features (Director only, read only) ------------------------------
+
+const FEATURES_PATH = '/systems/drawsteel/data/malice-features.json';
+const FEATURES_CACHE_MS = 30_000;
+let getChronicleApi = () => null;
+let maliceOpen = false;
+let featuresRead = null;
+let featuresLoading = false;
+
+/** Read the features with the GM's key, at most once in 30 s; a failure leaves nothing to show. */
+function loadMaliceFeatures() {
+  if (featuresLoading || (featuresRead && Date.now() - featuresRead.at < FEATURES_CACHE_MS)) return;
+  const api = getChronicleApi();
+  if (!api?.get) return;
+  featuresLoading = true;
+  api.get(FEATURES_PATH)
+    .then((raw) => (Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : [])))
+    .catch(() => [])
+    .then((list) => {
+      const changed = JSON.stringify(list) !== JSON.stringify(featuresRead?.list ?? []);
+      featuresRead = { at: Date.now(), list };
+      featuresLoading = false;
+      if (changed && fightTabOn()) ui.combat?.render();
+    });
+}
+
+/** The drawer's sections for the foes in this fight, or null when there is nothing to show. */
+function maliceFeaturesView(combat) {
+  if (!game.user?.isGM) return null;
+  loadMaliceFeatures();
+  if (!featuresRead?.list.length) return null;
+  const creatures = combat.combatants
+    .filter((c) => c.actor && c.actor.type !== 'hero' && c.actor.system?.monster)
+    .map((c) => ({ keywords: [...(c.actor.system.monster.keywords ?? [])], level: c.actor.system.monster.level }));
+  const sections = featuresForFight(featuresRead.list, creatures, game.actors?.malice?.value ?? null);
+  return drawerView(sections, { basic: t('MaliceBasic'), cost: (n) => t('MaliceCost', { n }) });
 }
 
 /**
@@ -750,6 +791,7 @@ async function onClick(app, ev) {
       case 'sudden': await suddenFight(); break;
       case 'practice': await suddenFight({ practice: true }); break;
       case 'explain': toggleExplain(); break;
+      case 'malicefeatures': maliceOpen = !maliceOpen; draw(app, ev.currentTarget ?? app.element.querySelector('.cs-fight')); break;
       case 'rollfirst': if (combat) await rollFirst(combat); break;
       case 'first': if (combat) await setFight(combat, { ...fightOf(combat), first: b.dataset.side }); break;
       case 'begin': if (combat) await beginFight(combat); break;
@@ -825,6 +867,7 @@ function wireDrag(app, root) {
  */
 export function registerFightTab(getApi) {
   if (game.system?.id !== DS) return;
+  getChronicleApi = getApi;
   game.settings.register(MODULE_ID, 'fightTab', {
     name: 'CHRONICLE.Fight.SettingName',
     hint: 'CHRONICLE.Fight.SettingHint',

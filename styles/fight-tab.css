@@ -29,6 +29,12 @@
 .cs-fnext { font-size: 12.5px; }
 .cs-facts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cs-fscore { font-size: 12px; color: var(--cs-text-muted); }
+.cs-fmalice { margin: 6px 6px 0; padding: 6px 10px 8px; border-left: 3px solid var(--cs-line); background: var(--cs-surface); border-radius: 0 8px 8px 0; display: grid; gap: 8px; }
+.cs-fmf { padding: 4px 0; font-size: 12px; color: var(--cs-text-2); }
+.cs-fmf p { margin: 2px 0 0; }
+.cs-fmname { display: flex; justify-content: space-between; gap: 8px; color: var(--cs-text); }
+.cs-fmcost { color: var(--cs-text-muted); font-size: 11.5px; white-space: nowrap; }
+.cs-fmf.is-dim { opacity: .5; }
 .cs-fnote { font-size: 12px; padding: 4px 8px; border-radius: 6px; background: var(--cs-accent-soft); }
 .cs-fgain { font-size: 12px; color: var(--cs-accent); }
 .cs-fchecks { display: grid; gap: 3px; font-size: 12px; }

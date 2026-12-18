@@ -114,8 +114,22 @@ export function scoreLine(v, t) {
   if (v.gm && v.malice != null) {
     const words = v.maliceNext != null ? t('MaliceNext', { n: v.malice, next: v.maliceNext }) : t('Malice', { n: v.malice });
     parts.push(`<span data-explain="malice">${esc(words)}</span>`);
+    if (v.maliceFeatures?.length) {
+      parts.push(`<button type="button" class="cs-fquiet" data-fight="malicefeatures" aria-expanded="${v.maliceOpen ? 'true' : 'false'}">${esc(t('MaliceFeatures'))}</button>`);
+    }
   }
   return parts.length ? `<div class="cs-fscore">${parts.join(' · ')}</div>` : '';
+}
+
+/** The Director's Malice features, read only: per group then Basic, dimmed past what Malice covers. */
+export function maliceDrawerHtml(v, t) {
+  if (!v.gm || !v.maliceOpen || !v.maliceFeatures?.length) return '';
+  const sections = v.maliceFeatures.map((s) => `<section class="cs-fmsec"><div class="cs-ftab">${esc(s.title)}</div>`
+    + s.items.map((f) => `<div class="cs-fmf${f.dim ? ' is-dim' : ''}"><div class="cs-fmname"><b>${esc(f.name)}</b>`
+      + (f.cost ? `<span class="cs-fmcost">${esc(f.cost)}</span>` : '') + `</div>`
+      + f.lines.map((l) => `<p>${esc(l)}</p>`).join('') + `</div>`).join('')
+    + `</section>`).join('');
+  return `<div class="cs-fmalice">${sections}</div>`;
 }
 
 /** Heroes who may take their turn now that another hero's has ended. */
@@ -135,7 +149,7 @@ export function liveHtml(v, t) {
     + `</span></header>`;
   const heroes = v.heroes.map((h) => heroCard(h, t, v.gm || h.mine)).join('');
   const foes = v.foes.map((g) => foeCard(g, t, v.gm)).join('');
-  return `${head}${bandHtml(v, t)}${goNextHtml(v, t)}`
+  return `${head}${bandHtml(v, t)}${maliceDrawerHtml(v, t)}${goNextHtml(v, t)}`
     + `<div class="cs-flist"><section class="cs-fside heroes"><div class="cs-ftab">${esc(t('Heroes'))}</div>${heroes}</section>`
     + `<section class="cs-fside foes"><div class="cs-ftab">${esc(t('Director'))}</div>${foes}</section></div>`;
 }
