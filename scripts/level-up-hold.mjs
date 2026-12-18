@@ -93,6 +93,8 @@ export class LevelUpHoldSync {
       else data = await this._api.post(call.path, call.body);
       return { status: call.method === 'DELETE' ? 204 : 200, body: data ?? null };
     } catch (err) {
+      // A status read that 404s means "no hold here", not a failure.
+      if (err?.status === 404 && call.method === 'GET') this._api.dropLastErrorLogEntry?.({ path: call.path, status: 404 });
       return { status: err?.status || 502, body: null };
     }
   }
@@ -154,14 +156,22 @@ export async function takeHold(characterId, { takeover = false, isOpen, onLost, 
 /** The last answer about each hero, by Chronicle page id: `{state, at}`. */
 const seen = new Map();
 
+/**
+ * Heroes Chronicle answered 404 for: an older Chronicle without holds, or a
+ * page that is gone. Neither changes within a session, so asking again on
+ * every sheet draw would only fill the error log.
+ */
+const absent = new Set();
+
 const LINE = 'chronicle-hold-bar';
 
 /** Ask whether Chronicle holds this hero and remember the answer. Returns whether the bar changed. */
 async function refreshHold(actor) {
   const id = actor?.getFlag?.(FLAG_SCOPE, 'entityId');
-  if (!id) return false;
+  if (!id || absent.has(id)) return false;
   const before = !!holdBar(seen.get(id), Date.now());
   const res = await holdRequest({ action: 'status', characterId: id });
+  if (holdOutcome(res) === 'absent') absent.add(id);
   if (holdOutcome(res) === 'absent' || holdOutcome(res) === 'unreachable') seen.delete(id);
   else seen.set(id, { state: res.body, at: Date.now() });
   return before !== !!holdBar(seen.get(id), Date.now());
