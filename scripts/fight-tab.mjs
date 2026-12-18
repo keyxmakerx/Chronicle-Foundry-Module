@@ -34,7 +34,7 @@ import { toggleExplain } from './fight-explain.mjs';
 import {
   automaticStatus, circlesOf, effectEndFor, ENDINGS, expiryFor, mayAddOn, mayChangeEffect,
 } from './_fight-effects.mjs';
-import { effectRestorePlan } from './_fight-practice.mjs';
+import { effectRestorePlan, isPractice, practiceUnderway } from './_fight-practice.mjs';
 
 const FIGHT_FLAG = 'fight';
 const MSG_ASK = 'fight:ask';
@@ -527,6 +527,14 @@ export function registerFightSocket() {
   Hooks.on('updateSetting', (setting) => { if ([`${DS}.malice`, `${DS}.heroTokens`].includes(setting?.key)) redraw(); });
   Hooks.on('createActiveEffect', redraw);
   Hooks.on('updateActiveEffect', redraw);
+  // While a practice is set up or running, the Director's chat (rolls, ability
+  // cards, the d10 for who goes first) is whispered to Directors and marked,
+  // so players never see the practice and nothing of it reaches Chronicle.
+  Hooks.on('preCreateChatMessage', (message, _data, _options, userId) => {
+    if (userId !== game.user?.id || !game.user?.isGM || !practiceUnderway(game.combats, FLAG_SCOPE)) return;
+    const gms = game.users.filter((u) => u.isGM).map((u) => u.id);
+    message.updateSource({ whisper: gms, flags: { [FLAG_SCOPE]: { practice: true } } });
+  });
   Hooks.on('deleteActiveEffect', redraw);
 }
 
@@ -672,8 +680,9 @@ function prepHtml(combat) {
 
 /** Draw the tab's body into `root` for the tab's viewed combat. */
 function draw(app, root) {
-  const combat = app.viewed;
   const gm = !!game.user?.isGM;
+  // A practice fight is the Director's alone: players see no fight at all.
+  const combat = !gm && isPractice(app.viewed, FLAG_SCOPE) ? null : app.viewed;
   app._csEncounters?.destroy?.();
   app._csEncounters = null;
   if (!combat) {

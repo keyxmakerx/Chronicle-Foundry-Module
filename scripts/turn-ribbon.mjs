@@ -29,6 +29,8 @@ import {
 import { circleHtml, circleLabel, fxBarHtml, mayAddOn, ringLeft } from './_fight-effects.mjs';
 import { explaining, onExplainChange, toggleExplain } from './fight-explain.mjs';
 import { FLOURISHES, flourishFor, setFlourish } from './fight-flourish.mjs';
+import { isPractice } from './_fight-practice.mjs';
+import { FLAG_SCOPE } from './constants.mjs';
 
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.Fight.Ribbon.${key}`, data)
@@ -65,7 +67,9 @@ function savePlace(patch) {
 /** The fight this person is looking at: the one on their scene, started. */
 function shownCombat() {
   const sceneId = canvas?.scene?.id;
-  const onScene = game.combats?.filter((c) => c.started && (!c.scene || c.scene.id === sceneId)) ?? [];
+  // Players are shown no practice fight.
+  const onScene = game.combats?.filter((c) => c.started && (!c.scene || c.scene.id === sceneId)
+    && (game.user?.isGM || !isPractice(c, FLAG_SCOPE))) ?? [];
   return onScene.find((c) => c.active) ?? onScene[0] ?? null;
 }
 

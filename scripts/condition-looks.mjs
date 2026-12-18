@@ -13,7 +13,8 @@
  * Chronicle does; Calm and Off hold each look still.
  */
 
-import { MODULE_ID } from './constants.mjs';
+import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { currentMotion } from './motion.mjs';
 import { HALF, R, drawConditions, tokenDrain, tokenOffset } from './_condition-looks-draw.mjs';
 import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
@@ -113,6 +114,8 @@ function later(fn) { globalThis.setTimeout(() => safely(fn), 0); }
 
 function syncActor(actor, effect) {
   if (!actor?.getActiveTokens || !globalThis.canvas?.ready) return;
+  // Players are shown nothing of a practice fight.
+  if (!game.user?.isGM && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE)) return;
   const end = effect && saved.has(effect.id) ? 'save' : 'time';
   for (const token of actor.getActiveTokens()) sync(token, { end, effect });
   if (effect) saved.delete(effect.id);

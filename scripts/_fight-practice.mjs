@@ -58,3 +58,19 @@ export function effectRestorePlan(before, now) {
   const add = [...kept.values()].filter((e) => e && !present.has(e._id));
   return { remove, add, reset };
 }
+
+/** Is this combat a practice fight? Practice is the Director's alone: players are shown none of it. */
+export function isPractice(combat, scope) {
+  return !!combat?.getFlag?.(scope, 'fight')?.practice;
+}
+
+/** Is any practice fight set up or running? While one is, the Director's chat is for Directors only. */
+export function practiceUnderway(combats, scope) {
+  for (const c of combats ?? []) if (isPractice(c, scope)) return true;
+  return false;
+}
+
+/** A chat message made during practice, which never reaches players or Chronicle. */
+export function practiceMessage(message, scope) {
+  return !!message?.flags?.[scope]?.practice;
+}

@@ -237,3 +237,7 @@ test("a Draw Steel power roll's tier is named in the chat line", () => {
   assert.equal(flavorFor(roll('Might, edge', 8, 4, 16)), 'Might, edge', 'only in a Draw Steel world');
   assert.equal(flavorFor({ ...roll('Might', 8, 4, 16), outcome: 'Done' }, { powerRolls: true }), 'Might (Done)', "Chronicle's own outcome wins");
 });
+
+test('a roll made during a practice fight never reaches Chronicle', () => {
+  assert.deepEqual(postBodies(msg({ whisper: ['gm1'], flags: { 'chronicle-sync': { practice: true } } }), ctx), []);
+});

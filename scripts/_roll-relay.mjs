@@ -14,6 +14,7 @@
 
 import { cleanLook } from './_dice-engine.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
+import { practiceMessage } from './_fight-practice.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 
 export const ROLL_MESSAGE_TYPE = 'roll.made';
@@ -288,7 +289,8 @@ export function activeDice(roll) {
  * @param {string} [ctx.userName] - That user's name, when no speaker alias.
  */
 export function postBodies(message, { isGM, foundryUserId, userName = '' }) {
-  if (!message?.id || rollFlag(message)) return [];
+  // A practice roll is the Director's alone and never reaches Chronicle.
+  if (!message?.id || rollFlag(message) || practiceMessage(message, FLAG_SCOPE)) return [];
   const rolls = Array.isArray(message.rolls) ? message.rolls : [];
   if (!rolls.length) return [];
   const mode = modeOf(message, isGM);

@@ -13,6 +13,8 @@
  */
 
 import { currentMotion } from './motion.mjs';
+import { FLAG_SCOPE } from './constants.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { damageFromSquadUpdate, damageFromUpdate, healFromSquadUpdate, healFromUpdate, healPlan, hitColour, hitPlan, hitStrength, rockVector, rollResult, HEAL_COLOUR } from './_hit-feel.mjs';
 
 /** How long the flash fades, the rock settles and the critical ring spreads. */
@@ -52,7 +54,13 @@ function safely(fn) {
   }
 }
 
+/** Players are shown nothing of a practice fight. */
+function hiddenPractice(actor) {
+  return !game.user?.isGM && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE);
+}
+
 function hitActor(actor, origin) {
+  if (hiddenPractice(actor)) return;
   const plan = hitPlan(currentMotion());
   if (!plan || !globalThis.canvas?.ready || !actor?.getActiveTokens) return;
   const message = origin?.messageId ? game.messages?.get(origin.messageId) : null;
@@ -66,6 +74,7 @@ function hitActor(actor, origin) {
 }
 
 function healActor(actor) {
+  if (hiddenPractice(actor)) return;
   const plan = healPlan(currentMotion());
   if (!plan || !globalThis.canvas?.ready || !actor?.getActiveTokens) return;
   for (const token of actor.getActiveTokens()) {
