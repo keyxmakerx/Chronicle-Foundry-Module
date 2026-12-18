@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alreadyApplied, applyKey, validApplyAsk } from '../scripts/_player-apply.mjs';
+import { alreadyApplied, applyKey, damageFigure, targetAllowed, validApplyAsk } from '../scripts/_player-apply.mjs';
 
 const base = { messageId: 'abcDEF1234567890', partId: 'tier2Result00000' };
 
@@ -46,4 +46,34 @@ test('only a card as it was made is applied: an edited target, tier or total is 
   assert.equal(cardMatches(made, more, { action: 'applyDamage', index: 1 }), false);
   // A card made before the Director's page loaded was never seen.
   assert.equal(cardMatches(undefined, made, dmg), false);
+});
+
+const monster = { sceneId: 'sceneA', hidden: false, actorUuid: 'Scene.sceneA.Token.t1.Actor.m1' };
+const hit = { speakerSceneId: 'sceneA', targetUuid: monster.actorUuid, action: 'applyDamage', otherPlayerOwns: false };
+
+test('a forged card cannot reach a hidden monster', () => {
+  assert.equal(targetAllowed(monster, hit), true);
+  assert.equal(targetAllowed({ ...monster, hidden: true }, hit), false);
+});
+
+test('a forged card cannot reach a creature on another scene, or one with no token', () => {
+  assert.equal(targetAllowed({ ...monster, sceneId: 'sceneB' }, hit), false);
+  assert.equal(targetAllowed(null, hit), false);
+  assert.equal(targetAllowed(monster, { ...hit, speakerSceneId: undefined }), false);
+  assert.equal(targetAllowed(monster, { ...hit, targetUuid: 'Actor.other' }), false);
+});
+
+test('a forged card cannot damage another player\'s hero, but may give or put on what the ability allows', () => {
+  const ally = { ...hit, otherPlayerOwns: true };
+  assert.equal(targetAllowed(monster, ally), false);
+  assert.equal(targetAllowed(monster, { ...ally, action: 'applyEffect' }), true);
+  assert.equal(targetAllowed(monster, { ...ally, action: 'gainResource' }), true);
+});
+
+test('a forged 9999 roll applies the ability\'s own figure, never the card\'s', () => {
+  assert.equal(damageFigure(9999, { value: 7, exact: true }), 7);
+  assert.equal(damageFigure(9999, { value: 12, exact: false }), 12);
+  assert.equal(damageFigure(5, { value: 12, exact: false }), 5);
+  assert.equal(damageFigure(-3, { value: 12, exact: false }), 0);
+  assert.equal(damageFigure(5, { value: Number.NaN, exact: true }), null);
 });

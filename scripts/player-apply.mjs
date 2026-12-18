@@ -22,7 +22,7 @@ import { SOCKET_CHANNEL } from './stash-sync.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { log } from './logger.mjs';
 import { noticeText } from './_escape-html.mjs';
-import { APPLY_ACTIONS, alreadyApplied, applyKey, cardMatches, cardPrint, validApplyAsk } from './_player-apply.mjs';
+import { APPLY_ACTIONS, alreadyApplied, applyKey, cardMatches, cardPrint, damageFigure, targetAllowed, validApplyAsk } from './_player-apply.mjs';
 
 const MSG_APPLY = 'fight:apply';
 const MSG_NO = 'fight:apply:no';
@@ -134,17 +134,20 @@ async function applyFor(ask, user) {
   if (!cardMatches(seen.get(message.id)?.get(part.id), cardPrint(part), ask)) return false;
   const ability = part.ability;
   if (!ability || ability.actor?.uuid !== roller.uuid || !part.actorTarget) return false;
+  if (!targetOnScene(message, part, ask, user)) return false;
   const key = applyKey(ask);
   const record = message.getFlag(FLAG_SCOPE, RECORD) ?? [];
   if (applied.has(`${message.id}:${key}`)) return false;
   const targets = [part.actorTarget];
 
   if (ask.action === 'applyDamage') {
-    const roll = part.rolls?.[ask.index];
-    if (!roll?.applyDamage) return false;
+    const card = part.rolls?.[ask.index];
+    if (!card?.applyDamage) return false;
+    const roll = await gmDamage(ability, part, ask.index, card, roller);
+    if (!roll) return false;
     const context = { targets, roll, halfDamage: false };
     if (Hooks.call('ds.preApplyTargetResult', part, 'applyDamage', context) === false) return false;
-    const DamageRoll = roll.constructor;
+    const DamageRoll = card.constructor;
     context.applied = await roll.applyDamage(context.targets, { halfDamage: false, origin: DamageRoll.getOrigin?.(message, part) });
     Hooks.callAll('ds.applyTargetResult', part, 'applyDamage', context);
   } else {
@@ -175,6 +178,56 @@ async function applyFor(ask, user) {
   return true;
 }
 
+/**
+ * The card's target as a token on the scene the roll was spoken on, in sight
+ * of players, and not another player's hero for damage. The card names its
+ * target and a player can forge it, so the GM finds the token itself.
+ */
+function targetOnScene(message, part, ask, user) {
+  const sceneId = message.speaker?.scene;
+  const actor = part.actorTarget;
+  const scene = sceneId ? game.scenes?.get(sceneId) : null;
+  if (!scene || !actor) return false;
+  let tok = part.token;
+  if (tok?.parent?.id !== sceneId) tok = null;
+  tok ??= scene.tokens?.find((t) => t.actor?.uuid === actor.uuid) ?? null;
+  const owners = Object.entries(actor.ownership ?? {}).filter(([id, level]) => {
+    const u = game.users?.get(id);
+    return u && !u.isGM && u.id !== user.id && level >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER;
+  });
+  return targetAllowed(tok && { sceneId: tok.parent?.id, hidden: !!tok.hidden, actorUuid: tok.actor?.uuid }, {
+    speakerSceneId: sceneId, targetUuid: actor.uuid, action: ask.action, otherPlayerOwns: owners.length > 0,
+  });
+}
+
+/**
+ * The damage the GM applies: the ability's own figure for the card's tier,
+ * its type one the tier allows, so a forged total never lands. Damage rolls
+ * follow the power roll on the card, one for each damage effect at that tier.
+ */
+async function gmDamage(ability, part, index, card, roller) {
+  if (!Number.isInteger(index) || index < 1) return null;
+  const tier = Number(part.tier);
+  const effects = (ability.system?.power?.effects?.documentsByType?.damage ?? [])
+    .filter((e) => Number(e.damage?.[`tier${tier}`]?.value) !== 0);
+  const effect = effects[index - 1];
+  if (!effect?.toDamageRoll) return null;
+  const types = effect.damage[`tier${tier}`].types;
+  const chosen = types?.has?.(card.options?.type) ? card.options.type : undefined;
+  const spend = Number(roller.system?.hero?.primary?.value) || 0;
+  const gm = effect.toDamageRoll(tier, { damageSelection: chosen, spend });
+  if (!gm) return null;
+  const exact = gm.isDeterministic && !String(gm.formula).includes('@spend')
+    && !String(effect.damage[`tier${tier}`].value).includes('@spend');
+  await gm.evaluate(exact ? {} : { maximize: true });
+  const amount = damageFigure(card.total, { value: gm.total, exact });
+  if (amount === null) return null;
+  const DamageRoll = gm.constructor;
+  const out = new DamageRoll(String(amount), {}, { ...gm.options });
+  await out.evaluate();
+  return out;
+}
+
 /** Wire the card and, on the GM, the answer. `on` says whether Chronicle runs the Combat tab. */
 export function registerPlayerApply(on) {
   if (!on || game.system?.id !== 'draw-steel') return;
@@ -182,6 +235,7 @@ export function registerPlayerApply(on) {
     try { onRender(message, html); } catch (err) { log.warn('Apply: could not offer a roll\'s Apply buttons', err); }
   });
   if (game.user?.isGM) Hooks.on('createChatMessage', (message) => { try { remember(message); } catch (err) { log.warn('Apply: could not note a new card', err); } });
+  if (game.user?.isGM) Hooks.on('deleteChatMessage', (message) => { seen.delete(message?.id); });
   game.socket.on(SOCKET_CHANNEL, (data, senderId) => {
     if (data?.type === MSG_NO && game.users.get(senderId)?.isGM) { onRefused(data); return; }
     if (data?.type !== MSG_APPLY || !isAnsweringGM(game.user, game.users?.activeGM)) return;

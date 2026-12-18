@@ -66,3 +66,38 @@ export function cardMatches(was, now, ask) {
   if (was.totals.some((v, i) => now.totals[i] !== v)) return false;
   return ask.action !== 'applyDamage' || (Number.isInteger(ask.index) && ask.index < was.totals.length);
 }
+
+/**
+ * May a player's hit land on this token? The card names its target and can be
+ * forged, so the token must stand on the scene the roll was spoken on, be in
+ * sight of players, and not be another player's own hero unless the button
+ * only gives or puts on what the ability allows.
+ * @param {{sceneId?: string, hidden?: boolean, actorUuid?: string}|null} token
+ * @param {{speakerSceneId?: string, targetUuid?: string, action: string,
+ *   otherPlayerOwns: boolean}} ask
+ */
+export function targetAllowed(token, ask) {
+  if (!token || !ask?.speakerSceneId || token.sceneId !== ask.speakerSceneId) return false;
+  if (token.hidden) return false;
+  if (!token.actorUuid || token.actorUuid !== ask.targetUuid) return false;
+  if (ask.otherPlayerOwns && ask.action === 'applyDamage') return false;
+  return true;
+}
+
+/**
+ * How much damage the Director's client applies for a player. Each tier's
+ * damage is fixed by the ability, so the figure is the GM's own: exactly that
+ * when it has no dice or spent resource in it, otherwise no more than its
+ * highest. The card's total only ever lowers it.
+ * @param {number} cardTotal
+ * @param {{value: number, exact: boolean}} gm
+ * @returns {number|null}
+ */
+export function damageFigure(cardTotal, gm) {
+  const value = Number(gm?.value);
+  if (!Number.isFinite(value) || value < 0) return null;
+  if (gm.exact) return Math.floor(value);
+  const card = Number(cardTotal);
+  if (!Number.isFinite(card) || card < 0) return 0;
+  return Math.floor(Math.min(card, value));
+}

@@ -929,6 +929,7 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] Targets show as a ring on the ground in the targeting person's colour, with no Foundry arrows or pips; two people targeting the same token show two rings
 - [ ] Areas: place a burst from an ability's chat card or its dialog -> every creature with any square inside the highlighted squares is targeted, a big creature with one square in too
 - [ ] Players apply their own hits: a player rolls an ability on a monster -> the Apply damage and condition buttons on their card are not grey; press Apply damage -> the monster loses that Stamina (the GM sees it), the button greys as Applied for everyone, and pressing again does nothing. Another player's card's buttons stay grey for them. With no GM logged in, pressing says a Director must be connected; the Director sees a toast naming the player, the hit, the monster and the ability. On a hex scene, picking the ability opens the system's own dialog as before (no rings)
+- [ ] Players apply, later parts: a player rolls, then the Director adds a target or re-rolls damage on that card -> Apply on the new part is refused (grey again with a toast), while the parts that were on the card when it was made still apply. A player's Apply damage on another player's hero is refused; their Apply condition on an ally still works
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
 
 ## Character claims
