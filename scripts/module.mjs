@@ -42,6 +42,7 @@ import { initEncounterHooks } from './encounters.mjs';
 import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.mjs';
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
+import { registerAim } from './aim.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -340,6 +341,7 @@ Hooks.once('ready', async () => {
     // Players' turn asks reach the GM; every client redraws on sheet changes.
     registerFightSocket();
     registerPlayerApply(fightTabOn());
+    registerAim(fightTabOn());
     registerTurnRibbon();
     // With Chronicle's Combat tab off, the world carries none of its listeners.
     if (fightTabOn()) {
