@@ -138,6 +138,7 @@ test('the looks only read: no writes, only Draw Steel worlds, only tokens this p
   assert.match(src, /game\?\.system\?\.id !== 'draw-steel'/);
   assert.match(src, /token\.visible && !s\.token\.document\?\.isSecret/);
   assert.match(src, /find\(\(o\) => o\.visible && !o\.document\?\.isSecret\)/, 'a hidden source of fear gives no direction');
+  assert.match(src, /find\(\(o\) => o\.visible && !o\.document\?\.isSecret && o\.id !== s\.token\.id\)/, 'a hidden caster gets no thread');
   assert.match(readFileSync(resolve(ROOT, 'scripts/module.mjs'), 'utf8'), /registerConditionLooks\(\)/);
 });
 
@@ -171,11 +172,15 @@ test('the drain filter comes off when weakened leaves or the look is dropped', (
 });
 
 test('restrained follows what restrained the token, else the world\'s choice', () => {
-  assert.deepEqual(RESTRAINED_VARIANTS, ['manacles', 'stone', 'net', 'lines']);
+  assert.deepEqual(RESTRAINED_VARIANTS, ['manacles', 'stone', 'net', 'lines', 'spectral']);
   assert.equal(restrainedVariant(['Restrained', 'Throw Net']), 'net');
   assert.equal(restrainedVariant(['Restrained', 'Lasso']), 'net');
   assert.equal(restrainedVariant(['Restrained', 'Earthen Grip']), 'stone');
   assert.equal(restrainedVariant(['Restrained', 'Chain Lash']), 'manacles');
+  assert.equal(restrainedVariant(['Restrained', 'Ghostly Grasp']), 'spectral');
+  assert.equal(restrainedVariant(['Restrained', 'Telekinetic Bind']), 'spectral');
+  assert.equal(restrainedVariant(['Restrained', 'Net of Souls']), 'net', 'a net still wins');
+  assert.equal(restrainedVariant(['Ghostwalk Fiasco', 'Spiritual'], 'lines'), 'lines', 'only whole words');
   assert.equal(restrainedVariant(['Restrained', 'Grab'], 'lines'), 'lines');
   assert.equal(restrainedVariant([undefined, null], 'stone'), 'stone');
   assert.equal(restrainedVariant(['Cornet'], 'lines'), 'lines', 'a word that only contains "net" is not a net');
@@ -190,6 +195,11 @@ test('every restrained look draws at every beat and both endings', () => {
         const c = fakeContext();
         drawConditions(c, [{ ...conditionFrame('restrained', { t0: 0, tOff, end }, t, t, motion), variant, mem: {} }]);
         assert.ok(c.calls.length > 5, `${variant}/${motion}/${t}/${end}`);
+        if (variant === 'spectral') {
+          const c2 = fakeContext();
+          drawConditions(c2, [{ ...conditionFrame('restrained', { t0: 0, tOff, end }, t, t, motion), variant, src: { x: 60, y: -40 }, mem: {} }]);
+          assert.ok(c2.calls.length > 5, `spectral with a caster/${motion}/${t}/${end}`);
+        }
       }
     }
   }
