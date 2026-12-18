@@ -30,7 +30,12 @@ export const CREATURE_CONVERSION = 2;
 /** Item flag naming the Chronicle ability an item was made from. */
 export const ABILITY_FLAG = 'creatureAbility';
 
-const SOURCE_FIELDS = ['abilities_json', 'villain_actions_json'];
+// Lists that become items: abilities, villain actions and traits (as features).
+const SOURCE_FIELDS = ['abilities_json', 'villain_actions_json', 'traits'];
+// Everything on the page that the creature sync reads, so an edit to any of
+// them re-runs it; the last three become the actor's damage and movement
+// values (`_creature-resist.mjs`).
+const WATCHED_FIELDS = [...SOURCE_FIELDS, 'immunities', 'weaknesses', 'movement'];
 
 const CHARACTERISTICS = { M: 'might', A: 'agility', R: 'reason', I: 'intuition', P: 'presence' };
 const DAMAGE_TYPES = ['acid', 'cold', 'corruption', 'fire', 'holy', 'lightning', 'poison', 'psychic', 'sonic'];
@@ -361,6 +366,20 @@ export function abilityItem(ability, { villain = false, known = {}, key, hash, f
   };
 }
 
+/**
+ * One Chronicle trait as a Draw Steel feature item. The description is text,
+ * escaped, one paragraph per line, with `{@category term}` markers as words.
+ */
+export function traitItem(trait, { key, hash, flagScope }) {
+  const paragraphs = String(trait.description ?? '').split(/\r?\n+/).map(plainText).filter(Boolean);
+  return {
+    name: String(trait.name),
+    type: 'feature',
+    system: { description: { value: paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('') } },
+    flags: { [flagScope]: { [ABILITY_FLAG]: key, [`${ABILITY_FLAG}Hash`]: hash } },
+  };
+}
+
 function readList(raw) {
   if (Array.isArray(raw)) return raw;
   if (typeof raw !== 'string' || !raw.trim()) return [];
@@ -374,19 +393,26 @@ function readList(raw) {
 
 /** Whether a page carries any ability fields this conversion reads. */
 export function hasAbilityFields(fieldsData) {
-  return SOURCE_FIELDS.some((f) => fieldsData && f in fieldsData);
+  return WATCHED_FIELDS.some((f) => fieldsData && f in fieldsData);
 }
 
-/** Fingerprint of a page's abilities, to skip actors already built from them. */
-export function abilitiesFingerprint(fieldsData) {
-  return fingerprint([CREATURE_CONVERSION, SOURCE_FIELDS.map((f) => fieldsData?.[f] ?? null)]);
+/**
+ * Fingerprint of a page's abilities, to skip actors already built from them.
+ * Which watched fields are hidden counts too: hiding traits changes no field
+ * text, yet must take them off an actor players can read.
+ */
+export function abilitiesFingerprint(fieldsData, hidden = new Set()) {
+  const hid = WATCHED_FIELDS.filter((f) => hidden.has(f));
+  return fingerprint([CREATURE_CONVERSION, WATCHED_FIELDS.map((f) => fieldsData?.[f] ?? null), ...(hid.length ? [hid] : [])]);
 }
 
-/** Every ability item the page should give its actor, keyed by list and name. */
-export function desiredAbilities(fieldsData, { known = {}, flagScope }) {
+/** Every ability and trait item the page should give its actor, keyed by list and name. */
+export function desiredAbilities(fieldsData, { known = {}, flagScope, hidden = new Set() }) {
   const out = [];
   const seen = new Map();
   for (const field of SOURCE_FIELDS) {
+    // Traits are a field Chronicle can hide from players; the actor is theirs to read.
+    if (field === 'traits' && hidden.has(field)) continue;
     for (const ability of readList(fieldsData?.[field])) {
       if (!ability || typeof ability !== 'object' || !ability.name) continue;
       const base = `${field}:${String(ability.name).toLowerCase()}`;
@@ -394,6 +420,10 @@ export function desiredAbilities(fieldsData, { known = {}, flagScope }) {
       seen.set(base, n);
       const key = n > 1 ? `${base}#${n}` : base;
       const hash = fingerprint([CREATURE_CONVERSION, ability]);
+      if (field === 'traits') {
+        out.push({ key, hash, data: traitItem(ability, { key, hash, flagScope }) });
+        continue;
+      }
       out.push({ key, hash, data: abilityItem(ability, { villain: field === 'villain_actions_json', known, key, hash, flagScope }) });
     }
   }
