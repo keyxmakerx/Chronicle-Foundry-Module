@@ -284,3 +284,35 @@ test('the comet and the lance shaders carry the overlay, not the page', () => {
   }
   assert.throws(() => strikeShaders('painted', ''));
 });
+
+test('picture textures: paths are built inside the module, and bad names are refused', async () => {
+  const { MAX_TEXTURE_PARTS, TEXTURE_UNIFORMS, texturePaths, validTextureName } = await import('../scripts/_spell-fx-textures.mjs');
+  assert.equal(MAX_TEXTURE_PARTS, 4);
+  assert.deepEqual(texturePaths(['painted-fire-streak.webp', 'ember.png']), [
+    { name: 'painted-fire-streak.webp', url: 'modules/chronicle-sync/assets/fx/painted-fire-streak.webp' },
+    { name: 'ember.png', url: 'modules/chronicle-sync/assets/fx/ember.png' },
+  ]);
+  for (const bad of ['../x.webp', 'a/b.webp', 'a\\b.webp', 'Streak.webp', 'streak.jpg', 'streak', '.webp', 'streak.webp.exe', '', 'a b.webp', 'a--b.webp', 42, null, undefined, {}]) {
+    assert.equal(validTextureName(bad), false, `refuses ${String(bad)}`);
+  }
+  assert.deepEqual(texturePaths(['../x.webp', 'ok.webp']), [null, { name: 'ok.webp', url: 'modules/chronicle-sync/assets/fx/ok.webp' }], 'a bad slot stays empty');
+  assert.equal(texturePaths(['a.webp', 'b.webp', 'c.webp', 'd.webp', 'e.webp']).length, 4, 'at most 4 parts');
+  assert.deepEqual(texturePaths(undefined), []);
+  assert.deepEqual(texturePaths('a.webp'), []);
+  assert.match(TEXTURE_UNIFORMS, /fxTex3/);
+});
+
+test('picture textures: a declared texture that is missing or not loaded yet reads as has=0', async () => {
+  const { textureFlags } = await import('../scripts/_spell-fx-textures.mjs');
+  assert.deepEqual(textureFlags(undefined), { fxHas0: 0, fxHas1: 0, fxHas2: 0, fxHas3: 0 });
+  assert.deepEqual(textureFlags([null, {}, null]), { fxHas0: 0, fxHas1: 1, fxHas2: 0, fxHas3: 0 }, 'only a loaded slot is 1');
+  assert.deepEqual(textureFlags([undefined, undefined]), { fxHas0: 0, fxHas1: 0, fxHas2: 0, fxHas3: 0 }, 'declared but failed');
+});
+
+test('picture textures: no strike recipe declares any yet, and the shaders carry the uniforms', () => {
+  for (const look of STRIKE_LOOKS) {
+    const s = strikeShaders(look, '');
+    assert.deepEqual(s.textures, []);
+    for (const src of [s.scene, s.partVS, s.partFS]) assert.match(src, /uniform float fxHas0,fxHas1,fxHas2,fxHas3;/);
+  }
+});

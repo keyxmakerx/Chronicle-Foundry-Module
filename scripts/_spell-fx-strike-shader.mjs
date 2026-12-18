@@ -14,6 +14,8 @@
  * spell-fx-strike.mjs draws it; tools/render-spell-fx.mjs checks it.
  */
 
+import { TEXTURE_UNIFORMS } from './_spell-fx-textures.mjs';
+
 /** The noise plate every part reads: two smooth noises and a cell pattern, tiling. */
 export const NOISE_BAKE = `
 vec2 ph(vec2 p,float per){return hash22(mod(p,per));}
@@ -29,6 +31,7 @@ void main(){vec2 p=uv*8.;float a=pf(p,8.)*.5+.5,b=pf(p+vec2(31.4,17.2),8.)*.5+.5
 
 const HEAD = `
 uniform sampler2D nz;uniform vec2 F,A,B,D,res,uOrg;uniform float t,rt,seed,el,uPx,rA,rB;
+${TEXTURE_UNIFORMS}
 const float PI=3.14159265,TAU=6.2831853,TR=34.;
 // How much of the spell's light reaches the map round it, added as a soft pool.
 const float POOL=.07;
@@ -580,6 +583,7 @@ void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4
 const PART_VS_HEAD = `#version 300 es
 precision highp float;precision highp sampler2D;
 uniform sampler2D nz;uniform vec2 F,A,B,D,res,uOrg;uniform float t,rt,seed,el,uPx;
+${TEXTURE_UNIFORMS}
 out vec2 suv;flat out float vkind;flat out vec4 vcol;flat out vec4 vprm;
 const float PI=3.14159265,TAU=6.2831853,TR=34.;
 float sat(float x){return clamp(x,0.,1.);}
@@ -605,7 +609,7 @@ void main(){float id=float(gl_InstanceID);vec2 c=vec2(float(gl_VertexID&1),float
  */
 export const PART_FS = `#version 300 es
 precision highp float;precision highp sampler2D;
-uniform sampler2D nz;uniform float rt,el;in vec2 suv;flat in float vkind;flat in vec4 vcol;flat in vec4 vprm;out vec4 o;
+uniform sampler2D nz;uniform float rt,el;${TEXTURE_UNIFORMS}in vec2 suv;flat in float vkind;flat in vec4 vcol;flat in vec4 vprm;out vec4 o;
 float sdS(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.));}
 void main(){float r2=dot(suv,suv);if(r2>1.){discard;}int k=int(vkind+.5);
  if(k==0){float d=exp(-r2*4.5)*(1.-r2);o=vec4(vcol.rgb*d*vcol.a,0.);}
@@ -653,7 +657,8 @@ const PIECES = {
  * The shaders for one look.
  * @param {'comet'|'lance'} look
  * @param {string} NOISE  the engine's shared noise functions (FX.NOISE)
- * @returns {{scene: string, partVS: string, partFS: string, count: number}}
+ * @returns {{scene: string, partVS: string, partFS: string, count: number, textures: string[]}}
+ *   `textures` is the recipe's picture part names (none today), for fxTex0..3
  */
 export function strikeShaders(look, NOISE) {
   const p = PIECES[look];
@@ -663,5 +668,6 @@ export function strikeShaders(look, NOISE) {
     partVS: PART_VS_HEAD + p.common + ASH + p.part + PART_VS_TAIL,
     partFS: PART_FS,
     count: p.count,
+    textures: p.textures ?? [],
   };
 }

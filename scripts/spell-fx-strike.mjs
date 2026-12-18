@@ -8,6 +8,7 @@
  */
 
 import { NOISE_BAKE, VOID_CUT, VOID_FIX, strikeShaders } from './_spell-fx-strike-shader.mjs';
+import { MAX_TEXTURE_PARTS, textureFlags, texturePaths } from './_spell-fx-textures.mjs';
 
 /** The finish the approved page used, less its vignette, grain and fringe, which belong to a framed picture. */
 const FINISH = { alpha: true, bloom: 0.085, vig: 0, grain: 0, fringe: 0 };
@@ -23,6 +24,8 @@ export default class SpellStrike {
     this.progs = {};
     this.nz = null;
     this.spare = null;
+    this.pics = {};
+    this.blank = null;
   }
 
   /** Build a look's programs now, so the first frame of a cast doesn't stall on them. */
@@ -35,8 +38,48 @@ export default class SpellStrike {
     if (!this.progs[look]) {
       const s = strikeShaders(look, this.NOISE);
       this.progs[look] = { scene: fx.prog(s.scene), parts: fx.prog(s.partFS, s.partVS), count: s.count };
+      this.loadPictures(look, s.textures);
     }
     return this.progs[look];
+  }
+
+  /**
+   * Start loading a look's picture textures, once. Never awaited and never
+   * throwing: a slot is flagged loaded only when its image is on the GPU, so
+   * until then (or if it fails) the effect draws its code-only version.
+   */
+  loadPictures(look, names) {
+    const paths = texturePaths(names);
+    const slots = this.pics[look] = paths.map(() => null);
+    paths.forEach((path, i) => {
+      if (!path || typeof Image === 'undefined') return;
+      try {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          try {
+            // A free() while the file was loading drops the slots; don't resurrect them.
+            if (this.pics[look] !== slots) return;
+            slots[i] = this.fx.tex(img.naturalWidth, img.naturalHeight, { source: img, repeat: true });
+          } catch { /* slot stays has=0 */ }
+        };
+        img.onerror = () => { /* slot stays has=0 */ };
+        img.src = path.url;
+      } catch { /* slot stays has=0 */ }
+    });
+  }
+
+  /** fxTex0..3 and fxHas0..3 for a look: a loaded picture, or a 1x1 stand-in with has=0. */
+  pictureUniforms(look) {
+    const slots = this.pics[look] || [];
+    const u = textureFlags(slots);
+    for (let i = 0; i < MAX_TEXTURE_PARTS; i++) {
+      if (slots[i]) u[`fxTex${i}`] = slots[i];
+      else {
+        try { this.blank ??= this.fx.tex(1, 1, { bytes: true }); u[`fxTex${i}`] = this.blank; } catch { /* sampler stays unbound */ }
+      }
+    }
+    return u;
   }
 
   /**
@@ -47,7 +90,7 @@ export default class SpellStrike {
    */
   draw(look, u, hdr) {
     const fx = this.fx, gl = fx.gl, pr = this.prepare(look);
-    const uniforms = { ...u, nz: this.nz };
+    const uniforms = { ...u, nz: this.nz, ...this.pictureUniforms(look) };
     fx.draw(pr.scene, hdr, uniforms);
     fx.use(pr.parts, hdr, uniforms);
     gl.enable(gl.BLEND);
@@ -87,5 +130,8 @@ export default class SpellStrike {
     if (this.nz) { gl.deleteTexture(this.nz.tex); gl.deleteFramebuffer(this.nz.fbo); this.nz = null; }
     for (const p of Object.values(this.progs)) { gl.deleteProgram(p.scene.p); gl.deleteProgram(p.parts.p); }
     this.progs = {};
+    for (const slots of Object.values(this.pics)) for (const t of slots) if (t) gl.deleteTexture(t);
+    this.pics = {};
+    if (this.blank) { gl.deleteTexture(this.blank); this.blank = null; }
   }
 }
