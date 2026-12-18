@@ -141,6 +141,12 @@ export function registerChronicleDiceSettings() {
     type: String,
     default: '',
   });
+  // A mode no longer offered (Dice So Nice) is saved back as what it now means,
+  // so the settings list shows the choice actually in use.
+  const stored = setting(MODE_SETTING, startMode);
+  if (!DICE_MODES.includes(stored)) {
+    Promise.resolve(game.settings.set(MODULE_ID, MODE_SETTING, cleanMode(stored, startMode))).catch(() => {});
+  }
 }
 
 function setting(key, fallback) {
