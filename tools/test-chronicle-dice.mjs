@@ -95,9 +95,9 @@ test('a relayed Chronicle roll carries its roller\'s dice and the server\'s crit
   const payload = {
     id: 'r1', origin: 'chronicle', label: 'Might', total: 22, mode: 'public', formula: '2d10+2', modifier: 2,
     dice: [{ sides: 10, value: 9, crit: 'succ' }, { sides: 10, value: 10, crit: 'succ' }],
-    rollerDice: { set: 'opal', colour: 'fire', critSucc: 'phoenix', critFail: 'grasp', own: true },
+    rollerDice: { set: 'opal', colour: 'fire', critSucc: 'seal', critFail: 'pit', own: true },
   };
-  assert.deepEqual(chronicleThrowFlag(payload), { look: { set: 'opal', colour: 'fire', succ: 'phoenix', fail: 'grasp' }, crits: ['succ', 'succ'] });
+  assert.deepEqual(chronicleThrowFlag(payload), { look: { set: 'opal', colour: 'fire', succ: 'seal', fail: 'pit' }, crits: ['succ', 'succ'] });
   const data = buildChatData(payload, {});
   assert.deepEqual(data.flags['chronicle-sync'].roll.throw.crits, ['succ', 'succ']);
   const groups = groupsFromRolls([buildRollData(payload)], chronicleThrowFlag(payload).crits);
@@ -116,7 +116,7 @@ test('a die Chronicle\'s engine can\'t throw never shifts the crits onto another
 });
 
 test('a look keeps only plain ids, so a bad value means the default, never a bad import', () => {
-  assert.deepEqual(cleanLook({ set: '../../evil', colour: 'Fire', succ: 'storm' }), { set: '', colour: '', succ: 'storm', fail: '' });
+  assert.deepEqual(cleanLook({ set: '../../evil', colour: 'Fire', succ: 'godlight' }), { set: '', colour: '', succ: 'godlight', fail: '' });
   assert.deepEqual(tableFor({ set: 'opal', colour: '' }), { set: 'opal' });
   assert.deepEqual(tableFor({ set: 'opal' }, { crits: false }), { set: 'opal', crits: false });
 });
