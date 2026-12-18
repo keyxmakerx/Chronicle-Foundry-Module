@@ -10,6 +10,8 @@
  * Two more looks, the comet and the lance, are whole spells of their own
  * (_spell-fx-strike-shader.mjs) in fire, frost and shadow, thrown or held
  * from the caster to the target; they are the guess for a bolt and a beam.
+ * The painted bolt (`painted`, and `painted-comet` for its long-comet fire)
+ * is a thrown bolt drawn from painted pictures; it plays only when chosen.
  *
  * Looks follow the order condition looks use (_condition-variants.mjs), the
  * closest choice winning field by field: the ability's own guess, the world's
@@ -24,14 +26,21 @@ import { abilityLookKey, offered } from './_condition-variants.mjs';
 export const SHAPES = Object.freeze(['bolt', 'beam', 'cone', 'ring', 'burst', 'aura']);
 export const ELEMENTS = Object.freeze(['fire', 'frost', 'lightning', 'shadow']);
 export const LOOKS = Object.freeze(['matter', 'light', 'sigil']);
+/**
+ * The painted bolt's looks: `painted` throws its cracked-lava fire,
+ * `painted-comet` its long comet; frost and shadow are the same in both.
+ */
+export const PAINTED_LOOKS = Object.freeze(['painted', 'painted-comet']);
 /** The looks that are whole spells of their own, between the caster and one target. */
-export const STRIKE_LOOKS = Object.freeze(['comet', 'lance']);
+export const STRIKE_LOOKS = Object.freeze(['comet', 'lance', ...PAINTED_LOOKS]);
 /** Every look a pick may name. */
 export const ALL_LOOKS = Object.freeze([...LOOKS, ...STRIKE_LOOKS]);
 /** The elements the comet and the lance are drawn in, by their number in the shader. */
 export const STRIKE_ELEMENTS = Object.freeze({ fire: 0, frost: 1, shadow: 2 });
 /** Shapes a comet or a lance can stand for: each goes from the caster to a target. */
 const STRIKE_SHAPES = ['bolt', 'beam', 'burst'];
+/** The painted bolt is only ever thrown. */
+const PAINTED_SHAPES = ['bolt'];
 
 /** The key a spell pick is kept under in a look map, beside the condition keys. */
 export const SPELL_KEY = 'spell';
@@ -177,13 +186,18 @@ export function damageTypesIn(data) {
  * A pick as words: `frost-sigil`, `bolt-fire`, `light`. Words may come in any
  * order; each must be a known shape, element or look, and a word that isn't
  * makes the whole pick unusable, so a typo never plays something else.
+ * `painted-comet` is one look, read as one word wherever it stands
+ * (`frost-painted-comet`); two looks named apart still spoil the pick.
  * @param {unknown} value
  * @returns {{shape?: string, element?: string, look?: string}|null}
  */
 export function parseSpellPick(value) {
   if (typeof value !== 'string' || !value || value.length > 32) return null;
   const out = {};
-  for (const word of value.toLowerCase().split('-')) {
+  const words = value.toLowerCase().split('-');
+  for (let i = 0; i < words.length; i++) {
+    let word = words[i];
+    if (word === 'painted' && words[i + 1] === 'comet') { word = 'painted-comet'; i++; }
     if (SHAPES.includes(word) && !out.shape) out.shape = word;
     else if (ELEMENTS.includes(word) && !out.element) out.element = word;
     else if (ALL_LOOKS.includes(word) && !out.look) out.look = word;
@@ -221,7 +235,7 @@ export function pickSpell(base, { abilityNames = [], caster = null, campaign = n
       if (parseSpellPick(v) && (!caster.hero || offered(campaign, SPELL_KEY, v))) apply(parseSpellPick(v));
     }
   }
-  if (!strikeFits(out.shape, out.element, out.look)) out.look = 'matter';
+  if (!strikeFits(out.shape, out.element, out.look)) out.look = PAINTED_LOOKS.includes(out.look) ? guessLook(out.shape, out.element) : 'matter';
   return out;
 }
 
@@ -244,10 +258,24 @@ export function guessLook(shape, element) {
  * Whether a look can be drawn for this shape and element. The comet and the
  * lance need a target to reach and an element they are drawn in, so a pick
  * of `comet` on a ring, or on lightning, plays matter instead of nothing.
+ * The painted bolt is only thrown; anywhere else it plays what that shape
+ * would have guessed, so a world set to painted still draws beams as lances.
  */
 function strikeFits(shape, element, look) {
   if (!STRIKE_LOOKS.includes(look)) return true;
-  return element in STRIKE_ELEMENTS && STRIKE_SHAPES.includes(shape);
+  if (!(element in STRIKE_ELEMENTS)) return false;
+  return (PAINTED_LOOKS.includes(look) ? PAINTED_SHAPES : STRIKE_SHAPES).includes(shape);
+}
+
+/**
+ * What a strike look plays when this computer can't draw it: the painted bolt
+ * (no pictures yet, or its shader won't build) is thrown as a comet, and a
+ * comet or a lance as matter.
+ * @param {string} look
+ * @returns {string}
+ */
+export function strikeFallback(look) {
+  return PAINTED_LOOKS.includes(look) ? 'comet' : 'matter';
 }
 
 /**
@@ -265,30 +293,31 @@ export function standIn(spell, motion) {
 
 /** How long a comet or a lance plays, in seconds: the gather, the hit, the linger and the fade. */
 export const STRIKE_LENGTH = 2.8;
-const COMET_HIT = 0.92;
-const COMET_HOLD = 0.1;
 const LANCE_HIT = 0.58;
+/** When a thrown strike lands and how long it holds there; the painted bolt flies faster than the comet. */
+const THROWN = { comet: { hit: 0.92, hold: 0.1 }, painted: { hit: 0.8, hold: 0.09 }, 'painted-comet': { hit: 0.8, hold: 0.09 } };
 
 /**
  * When the spell reaches the target: the comet lands, the lance's beam arrives.
- * @param {'comet'|'lance'} look
+ * @param {string} look  one of STRIKE_LOOKS
  */
 export function strikeHitAt(look) {
-  return look === 'lance' ? LANCE_HIT : COMET_HIT;
+  return Object.hasOwn(THROWN, look) ? THROWN[look].hit : look === 'lance' ? LANCE_HIT : THROWN.comet.hit;
 }
 
 /**
- * The spell's own clock at a moment of real time. The comet's stands almost
+ * The spell's own clock at a moment of real time. A thrown one stands almost
  * still for a beat on the hit (a hit-stop) and then catches up; the lance's
  * runs straight.
- * @param {'comet'|'lance'} look
+ * @param {string} look  one of STRIKE_LOOKS
  * @param {number} t  seconds since it began
  */
 export function strikeClock(look, t) {
-  if (look !== 'comet') return t;
-  const h = t - COMET_HIT;
+  if (!Object.hasOwn(THROWN, look)) return t;
+  const { hit, hold } = THROWN[look];
+  const h = t - hit;
   if (h < 0) return t;
-  return h < COMET_HOLD ? COMET_HIT + h * 0.12 : t - COMET_HOLD * 0.88;
+  return h < hold ? hit + h * 0.12 : t - hold * 0.88;
 }
 
 /** A token's radius in the comet and lance's own units, the size they were drawn at. */

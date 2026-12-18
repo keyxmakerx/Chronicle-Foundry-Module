@@ -11,9 +11,11 @@
  * so a quiet board costs nothing. Spells play one at a time; a crowd waits
  * its turn. Which spell plays is _spell-fx.mjs. A person turns spells down
  * or off for their own screen in settings; the Motion level turns them down
- * further; a computer without WebGL2 shows none. The comet and the lance
- * (spell-fx-strike.mjs) play on the same canvas; below Full motion they play
- * their stand-in, and on the hit the target rocks the way a hit rocks it.
+ * further; a computer without WebGL2 shows none. The comet, the lance and
+ * the painted bolt (spell-fx-strike.mjs) play on the same canvas; below Full
+ * motion they play their stand-in, and on the hit the target rocks the way a
+ * hit rocks it. The painted bolt waits a moment for its pictures and plays a
+ * comet when they aren't there.
  */
 
 import { MODULE_ID } from './constants.mjs';
@@ -24,7 +26,7 @@ import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
 import SpellStrike from './spell-fx-strike.mjs';
 import { spellImpact } from './hit-feel.mjs';
-import { ALL_LOOKS, ELEMENTS, LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
+import { ALL_LOOKS, ELEMENTS, LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
@@ -40,8 +42,10 @@ let stage = null;
 const waiting = [];
 let playing = false;
 let engineFailed = false;
-/** Set when this computer can't build the comet or the lance: they play as matter from then on. */
-let strikeFailed = false;
+/** Strike looks this computer can't build; each plays its fallback (strikeFallback) from then on. */
+const strikeBroken = new Set();
+/** How long a cast waits for the painted pictures on first use before throwing a comet instead. */
+const PICTURE_WAIT_MS = 600;
 
 function setting(key) {
   try { return game.settings.get(MODULE_ID, key); } catch { return undefined; }
@@ -239,10 +243,10 @@ function geometry(cast, scale, rect) {
 }
 
 async function play(cast, s) {
-  if (STRIKE_LOOKS.includes(cast.spell.look)) {
-    if (!strikeFailed) return playStrike(cast, s);
-    cast = { ...cast, spell: { ...cast.spell, look: 'matter' } };
-  }
+  let chosen = cast.spell.look;
+  while (STRIKE_LOOKS.includes(chosen) && strikeBroken.has(chosen)) chosen = strikeFallback(chosen);
+  if (chosen !== cast.spell.look) cast = { ...cast, spell: { ...cast.spell, look: chosen } };
+  if (STRIKE_LOOKS.includes(chosen)) return playStrike(cast, s);
   const { spell, level } = cast;
   const first = geometry(cast, 1);
   const { width, height, left, top } = first.rect;
@@ -283,7 +287,7 @@ function tokenSize(token) {
   return Math.max(token.w ?? grid, token.h ?? grid) / grid;
 }
 
-/** A comet or a lance: its own clock and picture, on the same canvas and placed the same way. */
+/** A comet, a lance or the painted bolt: its own clock and picture, on the same canvas and placed the same way. */
 async function playStrike(cast, s) {
   const { spell, level } = cast;
   const first = geometry(cast, 1);
@@ -296,9 +300,13 @@ async function playStrike(cast, s) {
     s.strike ??= new SpellStrike(s.fx, globalThis.FX.NOISE);
     s.strike.prepare(spell.look);
   } catch (err) {
-    strikeFailed = true;
-    console.warn('Chronicle Sync | comet and lance unavailable on this computer; playing matter', err);
-    return play({ ...cast, spell: { ...spell, look: 'matter' } }, s);
+    strikeBroken.add(spell.look);
+    console.warn(`Chronicle Sync | spell look ${spell.look} unavailable on this computer; playing ${strikeFallback(spell.look)}`, err);
+    return play(cast, s);
+  }
+  // A look drawn from pictures never plays without them: missing, broken or slow files throw a comet this time.
+  if (!(await s.strike.whenPicturesReady(spell.look, PICTURE_WAIT_MS))) {
+    return play({ ...cast, spell: { ...spell, look: strikeFallback(spell.look) } }, s);
   }
   Object.assign(s.canvas.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, display: 'block' });
 

@@ -8,7 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abilityItem } from '../scripts/_creature-abilities.mjs';
-import { abilityUuidOf, cardVisible, ELEMENTS, LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, STRIKE_TOKEN, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, guessLook, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from '../scripts/_spell-fx.mjs';
+import { readFileSync } from 'node:fs';
+import { abilityUuidOf, cardVisible, ALL_LOOKS, ELEMENTS, LOOKS, PAINTED_LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, strikeFallback, STRIKE_TOKEN, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, guessLook, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from '../scripts/_spell-fx.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
 import { strikeShaders } from '../scripts/_spell-fx-strike-shader.mjs';
 
@@ -273,21 +274,45 @@ test('a comet or a lance sits on the tokens at the board scale', () => {
   assert.equal(strikeFrame(geo, height, { target: NaN }).rB, STRIKE_TOKEN);
 });
 
-test('the comet and the lance shaders carry the overlay, not the page', () => {
+test('the strike shaders carry the overlay, not the page', () => {
   assert.deepEqual(Object.keys(STRIKE_ELEMENTS), ['fire', 'frost', 'shadow']);
   for (const look of STRIKE_LOOKS) {
     const s = strikeShaders(look, '/*noise*/');
-    for (const name of ['uOrg', 'uPx', 'rA', 'rB', 'grimEm', 'dMix']) assert.ok(s.scene.includes(name), `${look} ${name}`);
-    for (const gone of ['flA', 'flN', 'tkA', 'tkB', 'tshadow', 'tokenDraw', 'vec3 grade(', 'warp(', 'shk', 'alb*=', 'alb=mix']) assert.ok(!s.scene.includes(gone) && !s.partVS.includes(gone), `${look} has no ${gone}`);
+    const own = PAINTED_LOOKS.includes(look) ? ['pal(', 'mark('] : ['grimEm'];
+    for (const name of ['uOrg', 'uPx', 'rA', 'rB', 'dMix', ...own]) assert.ok(s.scene.includes(name), `${look} ${name}`);
+    // The page's floor, its tokens and their shadows, its floor bending, its repainting of the floor and its picture shake.
+    for (const gone of ['flA', 'flN', 'tkA', 'tkB', 'tshadow', 'tokenDraw', 'HURT', 'vec3 grade(', 'grade(col', 'warp(', 'shk', 'alb*=', 'alb=mix', 'frostPre', 'darkPre']) {
+      assert.ok(!s.scene.includes(gone) && !s.partVS.includes(gone) && !s.partFS.includes(gone), `${look} has no ${gone}`);
+    }
+    assert.equal(s.scene.match(/\balb\s*[-+*/]?=[^=]/g)?.length, 1, `${look} only declares the albedo, never paints it`);
+    // Only the module's own sampler names reach the GPU, never the page's.
+    for (const src of [s.scene, s.partVS, s.partFS]) assert.doesNotMatch(src, /texture(Lod)?\((pa|pb|pc|pd|pe|flA|flN|tkA|tkB),/, look);
     assert.ok(s.partVS.startsWith('#version 300 es') && s.partFS.startsWith('#version 300 es'));
     assert.ok(s.count > 0);
   }
-  assert.throws(() => strikeShaders('painted', ''));
+  for (const bad of ['matter', 'toString', '__proto__', '']) assert.throws(() => strikeShaders(bad, ''), bad);
+});
+
+test('the painted bolt: two fires from one picture set, sprites from the atlases, a faster throw', () => {
+  const a = strikeShaders('painted', ''), b = strikeShaders('painted-comet', '');
+  assert.match(a.scene, /const int V=0;/);
+  assert.match(b.scene, /const int V=1;/);
+  assert.match(a.scene, /TH=\.8,/, 'the hit lands at 0.8 s');
+  assert.equal(strikeHitAt('painted'), 0.8);
+  assert.equal(strikeHitAt('painted-comet'), 0.8);
+  assert.match(a.scene, /\*\.6;/, 'the bolt is drawn at 0.6 of the page size');
+  for (const k of [10, 11, 12, 13, 14]) assert.match(a.partFS, new RegExp(`k==${k}|k>=11&&k<=14`), `sprite kind ${k}`);
+  for (const k of [10, 11, 12, 13, 14]) assert.match(a.partVS, new RegExp(`kind=${k}\\.`), `the painted sprites use kind ${k}`);
+  assert.match(a.partFS, /texture\(fxTex1,/);
+  assert.match(a.partFS, /texture\(fxTex4,/);
+  const hit = strikeHitAt('painted');
+  assert.ok(strikeClock('painted', hit + 0.08) - strikeClock('painted', hit) < 0.02, 'a beat of hit-stop');
+  assert.ok(Math.abs(strikeClock('painted', 2) - (2 - 0.09 * 0.88)) < 1e-9);
 });
 
 test('picture textures: paths are built inside the module, and bad names are refused', async () => {
   const { MAX_TEXTURE_PARTS, TEXTURE_UNIFORMS, texturePaths, validTextureName } = await import('../scripts/_spell-fx-textures.mjs');
-  assert.equal(MAX_TEXTURE_PARTS, 4);
+  assert.equal(MAX_TEXTURE_PARTS, 6);
   assert.deepEqual(texturePaths(['painted-fire-streak.webp', 'ember.png']), [
     { name: 'painted-fire-streak.webp', url: 'modules/chronicle-sync/assets/fx/painted-fire-streak.webp', repeat: true },
     { name: 'ember.png', url: 'modules/chronicle-sync/assets/fx/ember.png', repeat: true },
@@ -297,23 +322,91 @@ test('picture textures: paths are built inside the module, and bad names are ref
   }
   assert.deepEqual(texturePaths(['../x.webp', 'ok.webp']), [null, { name: 'ok.webp', url: 'modules/chronicle-sync/assets/fx/ok.webp', repeat: true }], 'a bad slot stays empty');
   assert.deepEqual(texturePaths([{ name: 'atlas-b.png', clamp: true }, { name: '../x.png', clamp: true }]), [{ name: 'atlas-b.png', url: 'modules/chronicle-sync/assets/fx/atlas-b.png', repeat: false }, null], 'an atlas can ask not to wrap');
-  assert.equal(texturePaths(['a.webp', 'b.webp', 'c.webp', 'd.webp', 'e.webp']).length, 4, 'at most 4 parts');
+  assert.equal(texturePaths(['a.webp', 'b.webp', 'c.webp', 'd.webp', 'e.webp', 'f.webp', 'g.webp']).length, 6, 'at most 6 parts');
   assert.deepEqual(texturePaths(undefined), []);
   assert.deepEqual(texturePaths('a.webp'), []);
-  assert.match(TEXTURE_UNIFORMS, /fxTex3/);
+  assert.equal(TEXTURE_UNIFORMS, 'uniform sampler2D fxTex0,fxTex1,fxTex2,fxTex3,fxTex4,fxTex5;uniform float fxHas0,fxHas1,fxHas2,fxHas3,fxHas4,fxHas5;');
 });
 
 test('picture textures: a declared texture that is missing or not loaded yet reads as has=0', async () => {
   const { textureFlags } = await import('../scripts/_spell-fx-textures.mjs');
-  assert.deepEqual(textureFlags(undefined), { fxHas0: 0, fxHas1: 0, fxHas2: 0, fxHas3: 0 });
-  assert.deepEqual(textureFlags([null, {}, null]), { fxHas0: 0, fxHas1: 1, fxHas2: 0, fxHas3: 0 }, 'only a loaded slot is 1');
-  assert.deepEqual(textureFlags([undefined, undefined]), { fxHas0: 0, fxHas1: 0, fxHas2: 0, fxHas3: 0 }, 'declared but failed');
+  const none = { fxHas0: 0, fxHas1: 0, fxHas2: 0, fxHas3: 0, fxHas4: 0, fxHas5: 0 };
+  assert.deepEqual(textureFlags(undefined), none);
+  assert.deepEqual(textureFlags([null, {}, null, null, {}]), { ...none, fxHas1: 1, fxHas4: 1 }, 'only a loaded slot is 1');
+  assert.deepEqual(textureFlags([undefined, undefined]), none, 'declared but failed');
 });
 
-test('picture textures: no strike recipe declares any yet, and the shaders carry the uniforms', () => {
+test('picture textures: a look drawn from pictures is ready only when every one of them is loaded', async () => {
+  const { texturesReady } = await import('../scripts/_spell-fx-textures.mjs');
+  const names = strikeShaders('painted', '').textures;
+  assert.equal(texturesReady(names, [1, 1, 1, 1, 1]), true);
+  assert.equal(texturesReady(names, [1, 1, 1, null, 1]), false, 'one missing picture');
+  assert.equal(texturesReady(names, []), false, 'none loaded yet');
+  assert.equal(texturesReady(names, undefined), false);
+  assert.equal(texturesReady([], []), true, 'a code-only look is always ready');
+  assert.equal(texturesReady(['../x.png'], [1]), false, 'a refused name never loads');
+});
+
+test('picture textures: only the painted bolt declares any, and every shader carries the uniforms', async () => {
+  const { texturePaths } = await import('../scripts/_spell-fx-textures.mjs');
   for (const look of STRIKE_LOOKS) {
     const s = strikeShaders(look, '');
-    assert.deepEqual(s.textures, []);
-    for (const src of [s.scene, s.partVS, s.partFS]) assert.match(src, /uniform float fxHas0,fxHas1,fxHas2,fxHas3;/);
+    if (!PAINTED_LOOKS.includes(look)) assert.deepEqual(s.textures, [], look);
+    for (const src of [s.scene, s.partVS, s.partFS]) assert.match(src, /uniform float fxHas0,fxHas1,fxHas2,fxHas3,fxHas4,fxHas5;/);
   }
+  for (const look of PAINTED_LOOKS) {
+    const paths = texturePaths(strikeShaders(look, '').textures);
+    assert.deepEqual(paths.map((p) => p.name), ['painted-a.png', 'painted-b.png', 'painted-c.png', 'painted-d.png', 'painted-e.png'], 'atlases A to E in slots 0 to 4');
+    assert.deepEqual(paths.map((p) => p.repeat), [true, false, true, false, false], 'A and C tile; B, D and E are clamped');
+  }
+});
+
+test('picture textures: the painted atlases ship as lossless RGB PNGs with no alpha', () => {
+  for (const n of ['a', 'b', 'c', 'd', 'e']) {
+    const png = readFileSync(new URL(`../assets/fx/painted-${n}.png`, import.meta.url));
+    assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG', n);
+    assert.equal(png.subarray(12, 16).toString('latin1'), 'IHDR', n);
+    const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+    assert.ok(w === h && (w === 512 || w === 1024), `${n} is ${w}x${h}`);
+    assert.equal(png[24], 8, `${n} has 8 bits a channel`);
+    assert.equal(png[25], 2, `${n} is RGB with no alpha channel`);
+    assert.ok(!png.includes(Buffer.from('tRNS')), `${n} has no transparency chunk`);
+  }
+});
+
+test('the painted bolt is picked only by a choice, with the same words and order as every look', () => {
+  const bolt = { shape: 'bolt', element: 'fire' };
+  assert.equal(pickSpell(bolt).look, 'comet', 'the guess for a bolt is still the comet');
+  assert.equal(pickSpell(bolt, { worldLook: 'auto' }).look, 'comet');
+  assert.equal(pickSpell({ shape: 'bolt', element: 'frost' }).look, 'comet');
+  assert.ok(ALL_LOOKS.includes('painted') && ALL_LOOKS.includes('painted-comet'), 'both are world choices');
+  assert.deepEqual(parseSpellPick('painted'), { look: 'painted' });
+  assert.deepEqual(parseSpellPick('painted-comet'), { look: 'painted-comet' }, 'one look, not two');
+  assert.deepEqual(parseSpellPick('frost-painted-comet'), { element: 'frost', look: 'painted-comet' });
+  assert.deepEqual(parseSpellPick('painted-comet-bolt'), { shape: 'bolt', look: 'painted-comet' });
+  assert.deepEqual(parseSpellPick('shadow-painted'), { element: 'shadow', look: 'painted' });
+  for (const bad of ['comet-painted', 'painted-lance', 'painted-painted', 'painted-comet-comet', 'paint', 'painted-']) assert.equal(parseSpellPick(bad), null, bad);
+  assert.equal(pickSpell(bolt, { worldLook: 'painted' }).look, 'painted', 'the world');
+  assert.equal(pickSpell(bolt, { worldLook: 'comet', campaign: { defaults: { spell: 'painted-comet' } } }).look, 'painted-comet', 'the campaign beats the world');
+  const campaign = { defaults: { spell: 'painted' }, abilities: { 'ice spear': { spell: 'comet' } } };
+  assert.equal(pickSpell(bolt, { campaign, abilityNames: ['Ice Spear'] }).look, 'comet', 'the ability beats the campaign');
+  const creature = { looks: { 'ice spear': { spell: 'frost-painted' } }, hero: false };
+  assert.deepEqual(pickSpell(bolt, { campaign, abilityNames: ['Ice Spear'], caster: creature }), { shape: 'bolt', element: 'frost', look: 'painted' }, "the caster's own pick wins");
+  const hero = { looks: { 'ice spear': { spell: 'painted' } }, hero: true };
+  assert.equal(pickSpell(bolt, { campaign: { ...campaign, offered: { spell: ['comet'] } }, abilityNames: ['Ice Spear'], caster: hero }).look, 'comet', 'a hero only gets it when offered');
+  assert.equal(pickSpell(bolt, { campaign: { ...campaign, offered: { spell: ['painted'] } }, abilityNames: ['Ice Spear'], caster: hero }).look, 'painted');
+});
+
+test('the painted bolt is only thrown: anywhere else it plays that shape\'s own look', () => {
+  assert.equal(pickSpell({ shape: 'beam', element: 'fire' }, { worldLook: 'painted' }).look, 'lance', 'a beam stays a lance');
+  assert.equal(pickSpell({ shape: 'burst', element: 'frost' }, { worldLook: 'painted-comet' }).look, 'matter');
+  assert.equal(pickSpell({ shape: 'ring', element: 'shadow' }, { worldLook: 'painted' }).look, 'matter');
+  assert.equal(pickSpell({ shape: 'bolt', element: 'lightning' }, { worldLook: 'painted' }).look, 'matter', 'no painted lightning');
+  assert.equal(strikeFallback('painted'), 'comet', 'no pictures, or no shader: a comet');
+  assert.equal(strikeFallback('painted-comet'), 'comet');
+  assert.equal(strikeFallback('comet'), 'matter');
+  assert.equal(strikeFallback('lance'), 'matter');
+  const painted = { shape: 'bolt', element: 'fire', look: 'painted' };
+  assert.equal(standIn(painted, 'full'), painted);
+  assert.deepEqual(standIn(painted, 'calm'), standIn({ ...painted, look: 'comet' }, 'calm'), 'reduced motion plays the comet\'s stand-in');
 });

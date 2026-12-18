@@ -921,6 +921,16 @@ Comet and lance (same world; Motion on Full; "Spell look" left on **Best for eac
 - [ ] Motion on Calm (or a computer set to reduce motion) -> the same ability plays the old matter bolt or beam instead, small, with no rock. Motion Off -> nothing
 - [ ] "Spell effects on my screen" on Low -> the comet still plays, a little softer (drawn at a lower resolution)
 
+Painted bolt (same world; Motion on Full). It only plays when chosen; `node tools/render-spell-fx.mjs` draws it from the real pictures beside the comets.
+
+- [ ] Settings -> Chronicle Sync -> "Spell look" (GM): **Painted**. Use the fire ranged ability on the monster -> a painted bolt: bold strokes wind onto a bead at the hero, a pale cracked-lava teardrop in a see-through flame shell flies with clumps of rust smoke, a hard star flashes on the hit, an orange cloud bursts and turns to purple-grey smoke that breaks up, and a dark splash is left round the monster that fades out. Broken: a comet (pictures didn't load; the browser console says so), or nothing
+- [ ] **Painted, long comet** -> the same, but the fire flies thin and fast with a long brushed tail. A cold ability -> a dark steel ice lance in a torn mist wake, then a star of ice crystals that holds, cracks and breaks away, with frost on the floor round the monster. A corruption or psychic one -> a black orb with a bright rim trailing whips of ink, then an ink splatter whose edge burns and cools, with runes hanging in the air
+- [ ] The monster's token rocks back as the bolt lands; the splash, frost and ink marks never cover either token, and when it ends the map is as it was
+- [ ] Still on Painted: a "line" ability is still a lance, a "burst" ability still plays the ring, and a lightning bolt the old forked bolt
+- [ ] Back on **Best for each ability**, a bolt is a comet again. Put a `spell` pick of `painted` (or `frost-painted-comet`) under an ability name on a creature page's `token_effects` in Chronicle -> only that ability plays painted
+- [ ] Motion on Calm -> the same plain bolt the comet plays there, small, with no rock
+- [ ] First cast after loading the world -> the painted bolt plays (it may wait a blink for its pictures), not a comet. In the browser's network panel the five `modules/chronicle-sync/assets/fx/painted-*.png` load once, and not again on the next cast
+
 ## Conditions on tokens (Draw Steel)
 
 On a Draw Steel scene with a hero token and a monster token, as the GM, with a player logged in on a second browser:

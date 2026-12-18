@@ -11,10 +11,12 @@
  * stays off the two tokens, as if it lay under them. The grim mood stays in
  * the spell's own colours (grimEm, cold). Positions are the page's own
  * pixels (a token's radius is TR); uOrg and uPx place them on the canvas.
- * spell-fx-strike.mjs draws it; tools/render-spell-fx.mjs checks it.
+ * The painted bolt (_spell-fx-painted-shader.mjs) shares this head, tail and
+ * sprite pass. spell-fx-strike.mjs draws it; tools/render-spell-fx.mjs checks it.
  */
 
 import { TEXTURE_UNIFORMS } from './_spell-fx-textures.mjs';
+import { PAINTED_PART, PAINTED_SCENE, PAINTED_TEXTURES, paintedCommon } from './_spell-fx-painted-shader.mjs';
 
 /** The noise plate every part reads: two smooth noises and a cell pattern, tiling. */
 export const NOISE_BAKE = `
@@ -604,8 +606,11 @@ void main(){float id=float(gl_InstanceID);vec2 c=vec2(float(gl_VertexID&1),float
 
 /**
  * The sprites' picture: 0 a glowing streak, 1 a puff of smoke lit from one
- * side, 2 a solid chunk with a hot or bright edge, 3 a flat flake, 9 a
- * billow of smoke, and others the page carried that these spells don't use.
+ * side, 2 a solid chunk with a hot or bright edge, 3 a flat flake, 5 a
+ * painted puff in three tones, 6 a painted chunk in two, 7 a four-point
+ * glint, 8 a rune, 9 a billow of smoke, and for the painted bolt one cell of
+ * a painted sheet: 10 an ember flake, 11 an ice shard, 12 a mist puff, 13 an
+ * ink puff, 14 a rune.
  */
 export const PART_FS = `#version 300 es
 precision highp float;precision highp sampler2D;
@@ -637,6 +642,13 @@ void main(){float r2=dot(suv,suv);if(r2>1.){discard;}int k=int(vkind+.5);
   float b0=1.-texture(nz,nq).b,bl=1.-texture(nz,nq+M*vec2(-.1,-.16)*.026).b;float r=sqrt(r2);float sh=(.8-r)*1.3+(b0-.55)*.7-vcol.a;float a=smoothstep(0.,.1+.14*clamp(vcol.a,0.,1.),sh)*(1.-.6*smoothstep(.7,1.3,vcol.a));
   float tone=(b0-bl)*3.+(b0-.5)*1.6-(suv.x*.45+suv.y*.7)*1.1;float lit=smoothstep(-.3,.15,tone)*.45+smoothstep(.3,.7,tone)*.55;
   vec3 c=mix(vprm.yzw,vcol.rgb,lit)*(.6+.4*smoothstep(0.,.3,sh));o=vec4(c*a,a);}
+ else if(k==10){vec2 cu=(suv*.5+.5);cu.y=1.-cu.y;float ci=floor(vprm.x+.5);vec2 cc=vec2(mod(ci,4.),floor(ci/4.));float v=texture(fxTex1,(cc+.06+cu*.88)/4.).r;
+  float a=smoothstep(.12,.3,v)*vcol.a;vec3 c=mix(vprm.yzw,vcol.rgb,smoothstep(.35,.85,v));o=vec4(c*a,a);}
+ // Dark to light by the cell's own greys; a rune only adds light.
+ else if(k>=11&&k<=14){vec2 cu=suv*.5+.5;cu.y=1.-cu.y;float n=(k==11||k==14)?4.:2.;float ci=floor(vprm.x+.5);vec2 cc=vec2(mod(ci,n),floor(ci/n));vec2 uv=(cc+.03+cu*.94)/n;
+  float v=k==11?texture(fxTex2,uv).g:k==12?texture(fxTex3,uv).g:k==13?texture(fxTex3,uv).b:texture(fxTex4,uv).b;
+  float a=smoothstep(.08,.22,v)*vcol.a;vec3 c=mix(vprm.yzw,vcol.rgb,smoothstep(.3,.85,v));
+  if(k==14){a=smoothstep(.2,.45,v)*vcol.a;c=vcol.rgb*(.7+.5*v);o=vec4(c*a,0.);}else o=vec4(c*a,a);}
  else{float d=exp(-r2*3.)*(1.-r2);o=vec4(vcol.rgb*d*vcol.a,0.);}
  // Over a map, light that adds must also cover, or the finish clips it to nothing.
  o.a=max(o.a,min(max(o.r,max(o.g,o.b)),1.));
@@ -651,17 +663,19 @@ export const VOID_FIX = 'uniform sampler2D s,b;uniform float bloom;void main(){v
 const PIECES = {
   comet: { common: COMET_COMMON, scene: GRIM + COMET_SCENE.replace('/*ICE*/', ICE).replace('/*ARC*/', COMET_FROST_DARK), part: COMET_PART, count: 560 },
   lance: { common: LANCE_COMMON, scene: GRIM + ICE + LANCE_SCENE, part: LANCE_PART, count: 620 },
+  painted: { common: paintedCommon(0), scene: PAINTED_SCENE, part: PAINTED_PART, count: 520, textures: PAINTED_TEXTURES },
+  'painted-comet': { common: paintedCommon(1), scene: PAINTED_SCENE, part: PAINTED_PART, count: 520, textures: PAINTED_TEXTURES },
 };
 
 /**
  * The shaders for one look.
- * @param {'comet'|'lance'} look
+ * @param {'comet'|'lance'|'painted'|'painted-comet'} look
  * @param {string} NOISE  the engine's shared noise functions (FX.NOISE)
- * @returns {{scene: string, partVS: string, partFS: string, count: number, textures: string[]}}
- *   `textures` is the recipe's picture part names (none today), for fxTex0..3
+ * @returns {{scene: string, partVS: string, partFS: string, count: number, textures: Array<string|{name: string, clamp: boolean}>}}
+ *   `textures` is the recipe's picture parts, for fxTex0..5 (only the painted bolt has any)
  */
 export function strikeShaders(look, NOISE) {
-  const p = PIECES[look];
+  const p = Object.hasOwn(PIECES, look) ? PIECES[look] : null;
   if (!p) throw new Error(`no strike look ${look}`);
   return {
     scene: NOISE + HEAD + p.common + p.scene + TAIL,
