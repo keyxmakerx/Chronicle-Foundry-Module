@@ -13,6 +13,7 @@
  */
 
 import { log } from './logger.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { FLAG_SCOPE, syncOptions } from './constants.mjs';
 import { findLinked } from './_link-fence.mjs';
 import {
@@ -32,6 +33,15 @@ import { learnRollerLook } from './chronicle-dice.mjs';
 /** True on the one client that should relay: the active GM. */
 function _isActiveGM() {
   return !!game.user?.isGM && !!game.users?.activeGM?.isSelf;
+}
+
+function practiceSpeaker(message) {
+  try {
+    const actor = message?.speakerActor ?? ChatMessage.getSpeakerActor?.(message?.speaker);
+    return !!actor && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE, { setUp: true });
+  } catch {
+    return false;
+  }
 }
 
 /** SyncManager module for `roll.made` plus the chat hook for the other way. */
@@ -131,6 +141,8 @@ export const rollRelay = {
     if (!this._api || this._routeMissing) return;
     if (!_isActiveGM() || this._api.state !== 'connected') return;
     if (!message?.rolls?.length) return;
+    // A practice fight's rolls stay out of Chronicle even if a client missed marking one.
+    if (practiceSpeaker(message)) return;
     const author = game.users.get(userId);
     const bodies = postBodies(message, {
       isGM: (id) => !!game.users.get(id)?.isGM,

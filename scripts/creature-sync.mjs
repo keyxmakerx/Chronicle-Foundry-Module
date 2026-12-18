@@ -45,6 +45,7 @@ import { grantClaim } from './_claim-grant.mjs';
 import { companionTurnPlan } from './_companion-turns.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { log } from './logger.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
 import { GENERIC_TOKEN, figurePath, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
@@ -1040,6 +1041,8 @@ export class CreatureSync {
     if (!this._active || options?.[APPLY_OPTION] || !this._pullKeys.length) return;
     const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
     if (!entityId) return;
+    // A practice fight's damage is put back when it ends; Chronicle never hears it.
+    if (inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE)) return;
     const pullPaths = this._defs.fields.filter((f) => this._pullKeys.includes(f.key)).map((f) => f.foundry_path);
     if (!changedPaths(change).some((p) => pullPaths.some((pp) => p === pp || p.startsWith(`${pp}.`)))) return;
     this._schedulePull(actor);
@@ -1050,6 +1053,7 @@ export class CreatureSync {
     if (!this._active || !this._pullKeys.length) return;
     const actor = effect?.parent;
     if (actor?.documentName !== 'Actor' || !actor.getFlag(FLAG_SCOPE, CREATURE_FLAG)) return;
+    if (inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE)) return;
     this._schedulePull(actor);
   }
 

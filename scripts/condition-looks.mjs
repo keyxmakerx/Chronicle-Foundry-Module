@@ -13,7 +13,8 @@
  * Chronicle does; Calm and Off hold each look still.
  */
 
-import { MODULE_ID } from './constants.mjs';
+import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { currentMotion } from './motion.mjs';
 import { HALF, R, drawConditions, tokenDrain, tokenOffset } from './_condition-looks-draw.mjs';
 import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
@@ -126,6 +127,8 @@ function syncActor(actor, effect) {
 
 /** Bring one token's looks in line with its actor's statuses. */
 function sync(token, { loading = false, end = 'time', effect = null } = {}) {
+  // Players are shown nothing of a practice fight: its creatures keep the looks they had.
+  if (!game.user?.isGM && inPracticeFight(token.actor, game.combats ?? [], FLAG_SCOPE)) return;
   const want = lookedStatuses(token.actor?.statuses);
   let s = shown.get(token.id);
   if (!s && !want.length) return;

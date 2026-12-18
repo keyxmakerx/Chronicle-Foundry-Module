@@ -8,8 +8,10 @@
  */
 
 import { escapeHtml } from './_escape-html.mjs';
+import { trackerCircles } from './_fight-effects.mjs';
 
 const esc = (v) => escapeHtml(String(v ?? ''));
+const fxWords = (t) => (key, data) => t(`Effects.${key}`, data);
 
 /** A Stamina bar; winded (half or less) shows in its own colour. */
 export function staminaBar(value, max) {
@@ -56,13 +58,13 @@ function heroCard(h, t, canDrag) {
     + (canDrag ? '<span class="cs-fgrip" aria-hidden="true"></span>' : '')
     + `<img class="cs-fface" src="${esc(h.img)}" alt="">`
     + `<div class="cs-fmain"><div class="cs-fname"><b>${esc(h.name)}</b>${hand}${stamina}</div>${bar}${sheetLine(h, t)}`
-    + (h.conditions ? `<div class="cs-fconds">${esc(h.conditions)}</div>` : '')
+    + (h.effects?.length ? `<div class="cs-fconds">${trackerCircles(h.effects, fxWords(t))}</div>` : '')
     + `</div>${stateCell(h, t)}</div>`;
 }
 
 function foeCard(g, t, gm) {
   const cls = ['cs-fgroup', g.state === 'acting' ? 'is-acting' : '', ['done', 'down'].includes(g.state) ? 'is-done' : '', g.hidden ? 'is-hidden' : ''].filter(Boolean).join(' ');
-  const rows = g.members.map((m) => `<div class="cs-frow"><span class="cs-fname"><span>${esc(m.name)}</span>`
+  const rows = g.members.map((m) => `<div class="cs-frow"><span class="cs-fname"><span>${esc(m.name)}</span>${trackerCircles(m.effects, fxWords(t))}`
     + (gm && m.max ? `<span class="cs-fhp"><b>${esc(m.value)}</b>/${esc(m.max)}</span>` : '')
     + `</span>${gm && m.max ? staminaBar(m.value, m.max) : ''}</div>`).join('');
   const head = `<div class="cs-fghead"><b>${esc(g.name)}</b>${g.hidden ? `<span class="cs-fmuted">${esc(t('HiddenNotInTurns'))}</span>` : stateCell(g, t)}</div>`;
