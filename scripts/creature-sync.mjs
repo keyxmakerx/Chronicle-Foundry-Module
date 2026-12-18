@@ -40,6 +40,7 @@ import {
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { playsFoundry, unwrapMatches } from './_creature-matches.mjs';
 import { sameValue } from './_actor-apply-plan.mjs';
+import { pageGmOnlyKeys } from './_gm-field-clear.mjs';
 import { grantClaim } from './_claim-grant.mjs';
 import { companionTurnPlan } from './_companion-turns.mjs';
 import { noticeText } from './_escape-html.mjs';
@@ -50,6 +51,7 @@ import { GENERIC_TOKEN, figurePath, pictureChoice, pictureIds, loopIds, pictureU
 import {
   ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, planAbilityItems,
 } from './_creature-abilities.mjs';
+import { planCreatureResist } from './_creature-resist.mjs';
 import {
   FORM_FLAG, FORMS_KEY, appliedVersion, cleanForm, formEntity, formIndex, formKey, isFormId, isFormsKey,
   publicAfterChange, staminaAfter,
@@ -61,6 +63,7 @@ const VERSION_FLAG = 'creatureUpdatedAt';
 /** Folder flag marking the "Chronicle: Creatures" folder. */
 export const FOLDER_FLAG = 'creatureFolder';
 const ABILITIES_FLAG = 'creatureAbilities';
+const RESIST_FLAG = 'creatureResist';
 /** The Chronicle owner this client last applied to the actor, to tell a hand-over. */
 const OWNER_FLAG = 'creatureOwnerUserId';
 const STATE_KEY = 'foundry';
@@ -688,8 +691,12 @@ export class CreatureSync {
         keywords: keys(dsConfig.abilities?.keywords),
         damageTypes: keys(dsConfig.damageTypes),
         conditions,
+        speeds: Array.isArray(dsConfig.speedOptions) ? [...dsConfig.speedOptions] : null,
       };
-      const desired = desiredAbilities(entity.fields_data, { known, flagScope: FLAG_SCOPE });
+      // Fields Chronicle keeps from players are not copied onto an actor they can read.
+      const defs = this._defs?.fields ?? [];
+      const hidden = new Set([...pageGmOnlyKeys(entity), ...defs.filter((f) => f.gm_only).map((f) => f.key)]);
+      const desired = desiredAbilities(entity.fields_data, { known, flagScope: FLAG_SCOPE, hidden });
       const items = (actor.items?.contents ?? [...(actor.items ?? [])]).map((i) => ({
         id: i.id,
         name: i.name ?? '',
@@ -701,9 +708,37 @@ export class CreatureSync {
       const options = syncOptions({ [APPLY_OPTION]: true });
       if (remove.length) await actor.deleteEmbeddedDocuments('Item', remove, options);
       if (create.length) await actor.createEmbeddedDocuments('Item', create, options);
-      await actor.update({ [`flags.${FLAG_SCOPE}.${ABILITIES_FLAG}`]: fingerprint }, options);
+      const resist = this._resistChanges(actor, entity, known, hidden);
+      await actor.update({ ...resist, [`flags.${FLAG_SCOPE}.${ABILITIES_FLAG}`]: fingerprint }, options);
     } catch (err) {
       log.warn(`Creature sync: could not bring in the abilities for "${entity?.name ?? entity?.id}"`, err);
+    }
+  }
+
+  /**
+   * The damage immunities, weaknesses and movement the page names, as actor
+   * changes plus the record of what sync wrote (see `_creature-resist.mjs`).
+   * Never throws: a failure leaves these values as they are.
+   */
+  _resistChanges(actor, entity, known, hidden) {
+    try {
+      if (actor.type !== 'npc') return {};
+      const sys = actor.system ?? {};
+      const { changes, record } = planCreatureResist({
+        page: entity.fields_data ?? {},
+        current: {
+          immunities: sys.damage?.immunities, weaknesses: sys.damage?.weaknesses,
+          types: sys.movement?.types ? Array.from(sys.movement.types) : [], hover: !!sys.movement?.hover,
+        },
+        record: actor.getFlag(FLAG_SCOPE, RESIST_FLAG),
+        known,
+        hidden,
+      });
+      if (record !== (actor.getFlag(FLAG_SCOPE, RESIST_FLAG) ?? '{}')) changes[`flags.${FLAG_SCOPE}.${RESIST_FLAG}`] = record;
+      return changes;
+    } catch (err) {
+      log.warn(`Creature sync: could not read the immunities and movement of "${entity?.name ?? entity?.id}"`, err);
+      return {};
     }
   }
 

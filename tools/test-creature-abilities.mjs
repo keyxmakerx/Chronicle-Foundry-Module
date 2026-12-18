@@ -291,3 +291,32 @@ test('a Malice cost in the name becomes the ability\'s cost, and leaves the name
   const free = abilityItem({ name: 'Bite', type: 'signature' }, { key: 'k', hash: 'h', flagScope: SCOPE });
   assert.equal('resource' in free.system, false);
 });
+
+test('traits become feature items kept in step like abilities', () => {
+  const traits = JSON.stringify([
+    { name: 'Toxiferous', description: 'Whenever an adjacent <enemy> grabs {@condition slowed}.\nSecond line.' },
+    { name: '' },
+  ]);
+  const desired = desiredAbilities({ traits }, { flagScope: SCOPE });
+  assert.equal(desired.length, 1);
+  const { data, key } = desired[0];
+  assert.equal(key, 'traits:toxiferous');
+  assert.equal(data.type, 'feature');
+  assert.equal(data.system.description.value, '<p>Whenever an adjacent &lt;enemy&gt; grabs slowed.</p><p>Second line.</p>');
+  assert.equal(data.flags[SCOPE][ABILITY_FLAG], key);
+
+  const made = { id: 'a', name: 'Toxiferous', type: 'feature', key, hash: desired[0].hash };
+  assert.deepEqual(planAbilityItems(desired, [made]), { create: [], remove: [] });
+  // A trait the GM added by hand under the same name wins; a dropped trait goes.
+  assert.deepEqual(planAbilityItems(desired, [{ id: 'g', name: 'toxiferous', type: 'feature' }]), { create: [], remove: [] });
+  assert.deepEqual(planAbilityItems([], [made]), { create: [], remove: ['a'] });
+  // A hidden field is not copied.
+  assert.deepEqual(desiredAbilities({ traits }, { flagScope: SCOPE, hidden: new Set(['traits']) }), []);
+});
+
+test('immunities, weaknesses and movement edits re-run the creature sync', () => {
+  assert.equal(hasAbilityFields({ traits: '[]' }), true);
+  assert.equal(hasAbilityFields({ immunities: '' }), true);
+  const f = { abilities_json: '[]' };
+  assert.notEqual(abilitiesFingerprint(f), abilitiesFingerprint({ ...f, movement: 'fly' }));
+});
