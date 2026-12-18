@@ -104,11 +104,17 @@ export class SceneWeather {
         Hooks.callAll('chronicleSyncSceneWeather');
       } catch (err) {
         if (err?.status === 404) {
-          // The page is gone, or this Chronicle predates weather by place.
+          // The page is gone, or this Chronicle predates weather by place:
+          // an expected answer, so it stays out of the error log, and the
+          // players' read would only 404 too.
+          this._api.dropLastErrorLogEntry?.({ path, status: 404 });
           console.debug(`Chronicle: no place weather for scene "${scene.name}" (404: the page is not in the campaign, or Chronicle is older than weather by place)`);
           this._gm.set(scene.id, null);
           Hooks.callAll('chronicleSyncSceneWeather');
-        } else console.debug('Chronicle: place weather read failed', err?.message);
+          players[scene.id] = { place: placeId, r: null };
+          continue;
+        }
+        console.debug('Chronicle: place weather read failed', err?.message);
       }
       try {
         const p = await this._api.get(`${path}?audience=players`);

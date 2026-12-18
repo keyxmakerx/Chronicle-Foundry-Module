@@ -70,7 +70,7 @@ test('the locked-key refusal is recognised by status and type only', () => {
 
 test('api-client sends the identity on every request path and tells the GM once', () => {
   const src = read('scripts/api-client.mjs');
-  assert.equal((src.match(/worldIdentityHeaders\(\)/g) || []).length, 3, 'REST, getBlob and uploadMedia');
+  assert.equal((src.match(/worldIdentityHeaders\(\)/g) || []).length, 4, 'REST, getBlob, uploadMedia and the live-connection check');
   assert.match(src, /worldIdentityQuery\(currentWorldIdentity\(\)\)/, 'socket upgrade');
   assert.match(src, /isKeyLockedError\(err\)\) this\._noteKeyLocked\(\)/);
 });
