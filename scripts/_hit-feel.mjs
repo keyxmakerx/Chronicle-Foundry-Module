@@ -53,8 +53,11 @@ export function healFromSquadUpdate(options) {
  * @param {object} message  a Draw Steel ChatMessage, or null
  * @param {object} origin  Draw Steel's damage origin ({messageId, partId})
  * @param {object} actor  the actor that took the damage
+ * @param {(roll: object) => boolean} [judge]  whether a power roll is a critical
+ *   hit (crit-rule.mjs); without it nothing is, rather than trusting Draw
+ *   Steel's `isCritical`, which ignores the action type
  */
-export function rollResult(message, origin, actor) {
+export function rollResult(message, origin, actor, judge) {
   const system = message?.system;
   const parts = system?.parts;
   if (!parts || message.isContentVisible === false) return null;
@@ -63,7 +66,7 @@ export function rollResult(message, origin, actor) {
     if (part.isContentVisible === false) return null;
     const tier = Number(part.tier);
     if (!(tier >= 1 && tier <= 3)) return null;
-    const critical = (part.rolls ?? []).some((roll) => roll?.isCritical === true);
+    const critical = typeof judge === 'function' && (part.rolls ?? []).some((roll) => judge(roll) === true);
     return { tier, critical };
   }
   // Damage applied without naming its part: Draw Steel's own lookup, no critical.

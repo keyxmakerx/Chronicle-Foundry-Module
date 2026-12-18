@@ -76,6 +76,7 @@ import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbo
 import { registerCardHand } from './card-hand.mjs';
 import { registerMotion } from './motion.mjs';
 import { registerHitFeel } from './hit-feel.mjs';
+import { registerCritNote } from './crit-rule.mjs';
 import { registerConditionLooks } from './condition-looks.mjs';
 import { registerSpellFx } from './spell-fx.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
@@ -155,6 +156,7 @@ Hooks.once('init', () => {
   }
   registerMotion();
   registerHitFeel();
+  registerCritNote();
   registerConditionLooks();
   registerSpellFx();
   registerScreenTab();

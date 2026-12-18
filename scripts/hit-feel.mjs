@@ -13,6 +13,7 @@
  */
 
 import { currentMotion } from './motion.mjs';
+import { isCriticalRoll } from './crit-rule.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { inPracticeFight } from './_fight-practice.mjs';
 import { damageFromSquadUpdate, damageFromUpdate, healFromSquadUpdate, healFromUpdate, healPlan, hitColour, hitPlan, hitStrength, rockVector, rollResult, HEAL_COLOUR } from './_hit-feel.mjs';
@@ -64,7 +65,7 @@ function hitActor(actor, origin) {
   const plan = hitPlan(currentMotion());
   if (!plan || !globalThis.canvas?.ready || !actor?.getActiveTokens) return;
   const message = origin?.messageId ? game.messages?.get(origin.messageId) : null;
-  const strength = hitStrength(rollResult(message, origin, actor));
+  const strength = hitStrength(rollResult(message, origin, actor, isCriticalRoll));
   const attacker = origin?.tokenUuid ? globalThis.fromUuidSync?.(origin.tokenUuid)?.object : null;
   for (const token of actor.getActiveTokens()) {
     // The same tokens Draw Steel floats its number over.

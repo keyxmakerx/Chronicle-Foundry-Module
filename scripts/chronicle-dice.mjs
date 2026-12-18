@@ -12,8 +12,8 @@
  * Chronicle's verdict on which dice crit (the GM's relay writes both on the
  * message). A Foundry roll is thrown in its player's Chronicle dice, learned
  * from the rolls they make in Chronicle, else the campaign's; in a Draw
- * Steel world a natural 19 or 20 on the two d10 crits, the rule the Draw
- * Steel package declares to Chronicle.
+ * Steel world the two d10 crit only on a main action's natural 19 or 20
+ * (crit-rule.mjs).
  *
  * Every failure leaves the roll without its dice, never the chat broken.
  */
@@ -23,8 +23,9 @@ import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
 import { readLook } from './_dice-look.mjs';
 import { rollFlag } from './_roll-relay.mjs';
+import { messageDieVerdicts } from './crit-rule.mjs';
 import {
-  DICE_MODES, SRC_ELEMENT_ID, cleanMode, defaultMode, drawSteelCrits, engineUrls, groupsFromRolls, readLooks,
+  DICE_MODES, SRC_ELEMENT_ID, cleanMode, defaultMode, engineUrls, groupsFromRolls, readLooks,
   rememberLook, tableFor,
 } from './_dice-engine.mjs';
 
@@ -180,13 +181,13 @@ function throwPlan(message) {
   const flag = rollFlag(message);
   if (flag?.origin === 'chronicle' && flag.throw) {
     const verdicts = Array.isArray(flag.throw.crits) ? flag.throw.crits : [];
-    return { groups: groupsFromRolls(rolls, verdicts), table: tableFor(flag.throw.look, { crits }), rule: undefined };
+    return { groups: groupsFromRolls(rolls, verdicts), table: tableFor(flag.throw.look, { crits }) };
   }
-  const groups = groupsFromRolls(rolls);
+  // In Draw Steel the ability decides which roll crits (a main action's natural 19 or 20), not the dice alone.
+  const groups = groupsFromRolls(rolls, game.system?.id === 'draw-steel' ? messageDieVerdicts(rolls) : undefined);
   const own = readLooks(setting(LOOKS_SETTING, '{}'))[message.author?.id];
   const look = own ?? readLook(setting(LOOK_SETTING, ''));
-  const rule = game.system?.id === 'draw-steel' ? drawSteelCrits : undefined;
-  return { groups, table: tableFor(look, { crits }), rule };
+  return { groups, table: tableFor(look, { crits }) };
 }
 
 let warned = false;
@@ -200,10 +201,9 @@ function warnOnce(err) {
 }
 
 async function throwMessage(message) {
-  const { groups, table, rule } = throwPlan(message);
+  const { groups, table } = throwPlan(message);
   const dice = await loadChronicleDice();
   const opts = { table, results: groups.map((g) => g.dice.map((d) => d.value)), describe: () => '' };
-  if (rule) opts.crits = rule;
   await dice.roll(groups, opts);
 }
 

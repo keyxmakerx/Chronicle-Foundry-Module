@@ -28,6 +28,7 @@ import {
   postBodies,
 } from './_roll-relay.mjs';
 import { feedDiceMat } from './dice-mat.mjs';
+import { abilityActionType } from './crit-rule.mjs';
 import { learnRollerLook } from './chronicle-dice.mjs';
 
 /** True on the one client that should relay: the active GM. */
@@ -148,6 +149,7 @@ export const rollRelay = {
       isGM: (id) => !!game.users.get(id)?.isGM,
       foundryUserId: userId,
       userName: author?.name ?? '',
+      abilityTypeOf: abilityActionType,
     });
     for (const body of bodies) {
       if (this._routeMissing) return;

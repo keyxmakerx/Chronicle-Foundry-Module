@@ -2643,6 +2643,10 @@
         "painted-comet": "Painted, long comet"
       }
     },
+    "Crit": {
+      "Note": "Critical hit. {name} takes another main action now, even if it isn't their turn.",
+      "Lowered": "Critical hit on {n}."
+    },
     "ThrownDice": {
       "Mode": {
         "Name": "Thrown dice",
@@ -2653,7 +2657,7 @@
       "Failed": "Chronicle's 3D dice couldn't start. Rolls still show in chat.",
       "Crits": {
         "Name": "Crit animations",
-        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on the two d10. Only with Chronicle's dice."
+        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Only with Chronicle's dice."
       }
     },
     "Montage": {
