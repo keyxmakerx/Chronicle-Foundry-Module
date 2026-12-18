@@ -1,12 +1,12 @@
 /**
  * Malice features in the Combat tab: which group a creature is in, which
- * features a fight shows, which the Director can afford, and the drawer.
+ * features a fight shows, which the Director can afford, and the folds in the turn panel.
  * Run: `node --test tools/test-malice-features.mjs`
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { affordable, drawerView, featuresForFight, groupOf, keywordForms, plainRules } from '../scripts/_malice-features.mjs';
-import { liveHtml, scoreLine } from '../scripts/_fight-view.mjs';
+import { liveHtml, maliceFoldHtml, scoreLine } from '../scripts/_fight-view.mjs';
 
 const f = (name, group, props = {}) => ({ slug: name.toLowerCase(), name, description: `${name} text`, properties: { group, cost: 3, ...props } });
 const items = [
@@ -71,7 +71,7 @@ test('affordability compares cost to current Malice and never hides', () => {
   assert.equal(poor[0].items[0].affordable, false);
 });
 
-test('drawer view: cost text, tiers, markup reduced, dimmed', () => {
+test('fold view: cost text, tiers, markup reduced, dimmed', () => {
   assert.equal(plainRules('is {@condition taunted|taunts} and {@condition slowed}'), 'is taunts and slowed');
   const sections = featuresForFight([f('Spit', 'Goblins', { cost: 3, tier1: '2 damage', tier2: '4', tier3: '6', effect: 'It {@condition bleeds}' }),
     f('Free', '', { cost_text: 'Special' })], [{ keywords: ['Goblin'], level: 1 }], 1);
@@ -82,18 +82,39 @@ test('drawer view: cost text, tiers, markup reduced, dimmed', () => {
   assert.equal(v[1].items[0].cost, 'Special');
 });
 
-test('the tab shows the word and drawer for the Director only, escaped', () => {
-  const features = drawerView(featuresForFight([f('<b>x</b>', 'Goblins')], [{ keywords: ['Goblin'], level: 1 }], 5), { basic: 'Basic', cost: (n) => `${n} M` });
-  const base = { gm: true, malice: 5, tokens: null, maliceFeatures: features };
-  assert.ok(scoreLine(base, t).includes('data-fight="malicefeatures"'));
-  assert.ok(!scoreLine({ ...base, maliceFeatures: null }, t).includes('malicefeatures'));
-  assert.ok(!scoreLine({ ...base, gm: false }, t).includes('malicefeatures'));
-  const open = liveHtml({ ...base, title: 'F', round: 1, pick: 'foes', heroes: [], foes: [], notes: [], maliceOpen: true }, t);
-  assert.ok(open.includes('cs-fmalice') && !open.includes('<b>x</b>') && open.includes('&lt;b&gt;x'));
-  const shut = liveHtml({ ...base, title: 'F', round: 1, pick: 'foes', heroes: [], foes: [], notes: [] }, t);
-  assert.ok(!shut.includes('cs-fmalice'));
-  const player = liveHtml({ ...base, gm: false, title: 'F', round: 1, pick: 'foes', heroes: [], foes: [], notes: [], maliceOpen: true }, t);
-  assert.ok(!player.includes('cs-fmalice'));
+const tt = (k, d) => (d ? `${k}:${d.n}` : k);
+const foldView = (malice, over = {}) => {
+  const features = drawerView(featuresForFight([f('Cheap <b>x</b>', 'Goblins', { cost: 2 }), f('Dear', 'Goblins', { cost: 7 }), f('Dearer', '', { cost: 8 })],
+    [{ keywords: ['Goblin'], level: 1 }], malice), { basic: 'Basic', cost: (n) => `${n} M` });
+  return { gm: true, malice, tokens: null, maliceFeatures: features, ...over };
+};
+
+test('the turn panel folds in only what Malice covers, counts the rest, escaped', () => {
+  const html = scoreLine(foldView(5), tt);
+  assert.ok(html.includes('MaliceNow:1') && html.includes('MaliceMoreMany:2'));
+  assert.equal((html.match(/<details/g) ?? []).length, 1);
+  assert.ok(!html.includes('Dear') && !html.includes('<b>x</b>') && html.includes('Cheap &lt;b&gt;x'));
+  assert.ok(html.includes('<summary><b>') && html.includes('2 M') && !html.includes('malicefeatures'));
+  assert.ok(!/<details[^>]* open/.test(html));
+  assert.ok(scoreLine(foldView(7), tt).includes('MaliceMoreOne:1'));
+  assert.ok(!scoreLine(foldView(9), tt).includes('MaliceMore'));
+});
+
+test('nothing affordable leaves only the more line; no features leaves nothing', () => {
+  const html = maliceFoldHtml(foldView(0), tt);
+  assert.ok(html.includes('MaliceMoreMany:3') && !html.includes('<details') && !html.includes('MaliceNow'));
+  assert.equal(maliceFoldHtml(foldView(5, { maliceFeatures: [] }), tt), '');
+  assert.equal(maliceFoldHtml(foldView(5, { maliceFeatures: null }), tt), '');
+});
+
+test('open folds come back from the passed set; players get nothing', () => {
+  const open = maliceFoldHtml(foldView(5, { maliceOpen: new Set(['Cheap <b>x</b>']) }), tt);
+  assert.ok(/<details[^>]* open>/.test(open));
+  assert.ok(!/<details[^>]* open/.test(maliceFoldHtml(foldView(5, { maliceOpen: new Set(['Other']) }), tt)));
+  const base = { title: 'F', round: 1, pick: 'foes', heroes: [], foes: [], notes: [] };
+  assert.ok(liveHtml({ ...foldView(5), ...base }, tt).includes('cs-fmalice'));
+  const player = liveHtml({ ...foldView(5, { gm: false }), ...base, maliceOpen: new Set(['Cheap <b>x</b>']) }, tt);
+  assert.ok(!player.includes('cs-fmalice') && !player.includes('Cheap'));
 });
 
 test('camel-case keyword keys match spaced group names', () => {

@@ -101,7 +101,7 @@ export function featuresForFight(items, creatures, malice) {
 }
 
 /**
- * The drawer's plain view: per section a title, and per feature its name,
+ * The folds' plain view: per section a title, and per feature its name,
  * cost, whether it is out of reach, and its lines (the effect or description,
  * then each tier). Rules markup is already reduced to words.
  * @param {ReturnType<typeof featuresForFight>} sections

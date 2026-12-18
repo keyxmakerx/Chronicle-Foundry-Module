@@ -337,7 +337,7 @@ export function buildView(combat) {
     tokens: game.actors?.heroTokens?.value ?? null,
     malice: game.actors?.malice?.value ?? null,
     maliceNext: gm ? maliceNextRound(combat) : null,
-    maliceOpen: gm && maliceOpen,
+    maliceOpen: gm ? openFeatures : null,
     maliceFeatures: gm ? maliceFeaturesView(combat) : null,
   };
 }
@@ -348,7 +348,8 @@ const FEATURES_PATH = '/systems/drawsteel/data/malice-features.json';
 const FEATURES_CACHE_MS = 30_000;
 const FEATURES_RETRY_MS = 600_000;
 let getChronicleApi = () => null;
-let maliceOpen = false;
+// Names of the feature folds the Director has opened; the tab redraws often.
+const openFeatures = new Set();
 let featuresRead = null;
 let featuresLoading = false;
 
@@ -373,7 +374,7 @@ function loadMaliceFeatures() {
     });
 }
 
-/** The drawer's sections for the foes in this fight, or null when there is nothing to show. */
+/** The folds' sections for the foes in this fight, or null when there is nothing to show. */
 function maliceFeaturesView(combat) {
   if (!game.user?.isGM) return null;
   loadMaliceFeatures();
@@ -796,7 +797,6 @@ async function onClick(app, ev) {
       case 'sudden': await suddenFight(); break;
       case 'practice': await suddenFight({ practice: true }); break;
       case 'explain': toggleExplain(); break;
-      case 'malicefeatures': maliceOpen = !maliceOpen; draw(app, ev.currentTarget ?? app.element.querySelector('.cs-fight')); break;
       case 'rollfirst': if (combat) await rollFirst(combat); break;
       case 'first': if (combat) await setFight(combat, { ...fightOf(combat), first: b.dataset.side }); break;
       case 'begin': if (combat) await beginFight(combat); break;
@@ -917,6 +917,12 @@ export function registerFightTab(getApi) {
         root.dataset.wired = '1';
         root.addEventListener('click', (ev) => onClick(this, ev));
         root.addEventListener('change', (ev) => onChange(this, ev));
+        // toggle does not bubble, so it is caught on the way down.
+        root.addEventListener('toggle', (ev) => {
+          const name = ev.target?.dataset?.feature;
+          if (name == null) return;
+          if (ev.target.open) openFeatures.add(name); else openFeatures.delete(name);
+        }, true);
         wireDrag(this, root);
       }
     }
