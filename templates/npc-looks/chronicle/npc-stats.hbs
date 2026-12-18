@@ -5,6 +5,7 @@ answer now. Edit: Draw Steel's own stat editors. --}}
 <section class="cs-hero-stats stats cs-npc-stats">
   {{#if isPlay}}
   {{#if npc.statBlock}}
+  {{#if npc.fightsAs}}<p class="cs-fights-as">{{localize "CHRONICLE.NpcSheet.FightsAs" monster=npc.fightsAs}}</p>{{/if}}
   {{> "modules/chronicle-sync/templates/npc-looks/chronicle/numbers-row.hbs"}}
   {{else}}
   <div class="cs-nostat">

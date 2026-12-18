@@ -59,7 +59,7 @@ import { applyChronicleSheetSetting, registerChronicleSheet } from './chronicle-
 import { registerHeroLooks } from './hero-looks.mjs';
 import { registerUploadGuard } from './upload-guard.mjs';
 import { registerNpcLooks } from './npc-looks.mjs';
-import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
+import { refollowBorrowers, registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerTokenSizes } from './token-size.mjs';
 import { registerCompanions } from './companions.mjs';
 import { registerRiding } from './riding.mjs';
@@ -222,7 +222,7 @@ Hooks.once('init', () => {
 
   // A monster the Director drops on an NPC's sheet gives it that stat block.
   try {
-    registerNpcStatBlockDrop();
+    registerNpcStatBlockDrop(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | stat block drop unavailable', err);
   }
@@ -295,6 +295,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(sceneWeather);
   syncManager.registerModule(new ActorSync());
   const creatureSync = new CreatureSync();
+  // An NPC fighting as a creature page follows that page's edits.
+  creatureSync.onPageChanged = (id) => refollowBorrowers(id, syncManager?.api ?? null);
   syncManager.registerModule(creatureSync);
   itemSync = new ItemSync();
   syncManager.registerModule(itemSync);

@@ -29,7 +29,7 @@ const state = {
 };
 
 /** The system's creature fields, read once a session; null when it has none. */
-async function loadDefs(api) {
+export async function loadDefs(api) {
   if (state.defs !== undefined) return state.defs;
   const system = getSetting('detectedSystem');
   if (!system) return null;
