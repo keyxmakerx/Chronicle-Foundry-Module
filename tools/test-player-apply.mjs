@@ -49,7 +49,7 @@ test('only a card as it was made is applied: an edited target, tier or total is 
 });
 
 const monster = { sceneId: 'sceneA', hidden: false, actorUuid: 'Scene.sceneA.Token.t1.Actor.m1' };
-const hit = { speakerSceneId: 'sceneA', targetUuid: monster.actorUuid, action: 'applyDamage', otherPlayerOwns: false };
+const hit = { speakerSceneId: 'sceneA', targetUuid: monster.actorUuid, action: 'applyDamage', otherPlayerOwns: false, senderSeesScene: true };
 
 test('a forged card cannot reach a hidden monster', () => {
   assert.equal(targetAllowed(monster, hit), true);
@@ -76,4 +76,9 @@ test('a forged 9999 roll applies the ability\'s own figure, never the card\'s', 
   assert.equal(damageFigure(5, { value: 12, exact: false }), 5);
   assert.equal(damageFigure(-3, { value: 12, exact: false }), 0);
   assert.equal(damageFigure(5, { value: Number.NaN, exact: true }), null);
+});
+
+test('a forged card cannot name a scene the sender cannot see', () => {
+  assert.equal(targetAllowed(monster, { ...hit, senderSeesScene: false }), false);
+  assert.equal(targetAllowed(monster, { ...hit, senderSeesScene: undefined }), false);
 });

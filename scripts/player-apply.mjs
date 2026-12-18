@@ -197,6 +197,7 @@ function targetOnScene(message, part, ask, user) {
   });
   return targetAllowed(tok && { sceneId: tok.parent?.id, hidden: !!tok.hidden, actorUuid: tok.actor?.uuid }, {
     speakerSceneId: sceneId, targetUuid: actor.uuid, action: ask.action, otherPlayerOwns: owners.length > 0,
+    senderSeesScene: !!scene.testUserPermission?.(user, 'LIMITED'),
   });
 }
 

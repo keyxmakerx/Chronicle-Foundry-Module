@@ -73,11 +73,13 @@ export function cardMatches(was, now, ask) {
  * sight of players, and not be another player's own hero unless the button
  * only gives or puts on what the ability allows.
  * @param {{sceneId?: string, hidden?: boolean, actorUuid?: string}|null} token
+ * The scene on the card is the sender's word too, so they must be able to see it.
  * @param {{speakerSceneId?: string, targetUuid?: string, action: string,
- *   otherPlayerOwns: boolean}} ask
+ *   otherPlayerOwns: boolean, senderSeesScene: boolean}} ask
  */
 export function targetAllowed(token, ask) {
   if (!token || !ask?.speakerSceneId || token.sceneId !== ask.speakerSceneId) return false;
+  if (ask.senderSeesScene !== true) return false;
   if (token.hidden) return false;
   if (!token.actorUuid || token.actorUuid !== ask.targetUuid) return false;
   if (ask.otherPlayerOwns && ask.action === 'applyDamage') return false;
