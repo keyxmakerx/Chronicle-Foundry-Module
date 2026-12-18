@@ -14,7 +14,7 @@ const t = (key, data) => (data ? `${key}:${JSON.stringify(data)}` : key);
 const sheet = { res: 3, resLabel: 'Piety', surges: 1, rec: 8, recMax: 8, vic: 2 };
 const hero = (over = {}) => ({
   id: 'c1', name: 'Tyne', img: 'tyne.webp', mine: true, hand: false, state: 'ready', canGo: true, canOverride: false,
-  stamina: { value: 18, max: 18 }, sheet: { ...sheet }, conditions: '', ...over,
+  stamina: { value: 18, max: 18 }, sheet: { ...sheet }, effects: [], ...over,
 });
 const view = (over = {}) => ({
   gm: false, title: 'Stalkers', round: 1, pick: 'heroes', next: 'c1', roundOver: false, acting: null,
@@ -76,4 +76,12 @@ test('hero cards the viewer may move are draggable', () => {
 test('the Director sees what Malice the next round brings', () => {
   const html = bandHtml(view({ gm: true, malice: 4, maliceNext: 6 }), (k, d) => (k === 'MaliceNext' ? `Malice ${d.n}, +${d.next} next round` : k));
   assert.ok(html.includes('Malice 4, +6 next round'));
+});
+
+test("a hero's effects show as circles in the tab, with a hover line and the rule for explain", () => {
+  const effects = [{ id: 'e1', status: 'slowed', name: 'Slowed', img: 'snail.svg', end: 'save', by: 'Stalker 1', colour: '#4aa3c9' }];
+  const html = liveHtml(view({ heroes: [hero({ effects })] }), t);
+  assert.ok(html.includes('cs-fxdot end-save'));
+  assert.ok(html.includes('data-status-id="slowed"'));
+  assert.ok(html.includes('Effects.By'));
 });

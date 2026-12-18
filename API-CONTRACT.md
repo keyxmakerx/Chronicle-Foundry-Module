@@ -749,8 +749,8 @@ marks a blind roller's own stub (no dice, modifier, total or outcome). Rolls
 are not in `/sync/changes`, so a reconnect never replays them. The allowlist
 includes the `roll.` prefix. On the **active GM's client only**, a roll with
 `origin` `chronicle`, not `hidden` and not `self` is posted to chat as a real
-Roll built from the given dice (never re-rolled, so Dice So Nice animates
-it), speaker `rollerName` or, when `characterId` is set and an actor's
+Roll built from the given dice (never re-rolled, so the dice
+land as Chronicle threw them), speaker `rollerName` or, when `characterId` is set and an actor's
 `entityId` flag matches it, that actor (Foundry's `ChatMessage.getSpeaker`),
 flavor `label` (and `outcome`), flag
 `flags["chronicle-sync"].roll = {id, origin: "chronicle"}`. `public` is an

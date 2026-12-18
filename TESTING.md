@@ -57,24 +57,16 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] As the GM, roll from a player's hero sheet -> the hero speaks
 - [ ] A hero with no linked actor in Foundry -> the roll shows under the player's name, no console errors
 
-## Dice So Nice
-
-- [ ] Without Dice So Nice installed: roll `/r 1d20` as GM and as a player; both get Foundry's normal roll card and no console errors. Chronicle Sync → Problems → Health shows Dice So Nice "Not in use"
-- [ ] With Dice So Nice 6.x on: the same pane shows "Working", the version, and "calls for adding dice are all there"; "Check dice files" adds "All N dice files are where they should be" (or "No rune dice sets are shipped" while the list is empty)
-- [ ] With rune sets shipped: Dice So Nice's settings (the dice icon in chat) list a "Chronicle Rune" group under dice and themes, on a player's client too
-- [ ] A player with Dice So Nice turned off in its own settings, or with Foundry's canvas off, still sees the roll card
-- [ ] Dice So Nice's settings → Special Effects: a new player has two "Chronicle crit" lines (twelve success crits → sparkles, twelve fail crits → dark); the trigger's result list names all 24 crits
-
 ## Chronicle's thrown dice
 
-- [ ] With Dice So Nice on, Settings → Chronicle Sync → Thrown dice starts on "Dice So Nice"; rolls look as before. Without Dice So Nice it starts on "Chronicle's dice"
-- [ ] Pick "Chronicle's dice", then roll `/r 2d10` as GM and as a player: Chronicle's dice fly across the screen in your Chronicle set, and Dice So Nice throws nothing for that roll
+- [ ] Settings → Chronicle Sync → Thrown dice starts on "Chronicle's dice", with or without Dice So Nice installed
+- [ ] Roll `/r 2d10` as GM and as a player: Chronicle's dice fly across the screen in your Chronicle set; with Dice So Nice still installed it throws nothing for that roll
 - [ ] In a Draw Steel world, roll until a natural 19 or 20 on the two d10 (or `/r 2d10` until it comes up): the crit effect plays; turn "Crit animations" off and it doesn't
 - [ ] Roll from Chronicle's Table: Foundry throws it in the roller's Chronicle set, with the crit Chronicle showed
 - [ ] A whispered roll to the GM: the GM sees dice, another player sees none
-- [ ] Pick "No 3D dice": rolls show only the chat card, Dice So Nice included
+- [ ] Pick "No 3D dice": rolls show only the chat card, and an installed Dice So Nice throws nothing either
 - [ ] Open the Dice mat on Detailed: rolls land as 3D dice, not flat ones
-- [ ] Break it on purpose (Chrome with hardware acceleration off, or rename `vendor/chronicle/dice/`): one warning toast says Chronicle's 3D dice couldn't start and where to switch, once per session; no errors beyond it
+- [ ] Break it on purpose (Chrome with hardware acceleration off, or rename `vendor/chronicle/dice/`): one warning toast says Chronicle's 3D dice couldn't start, once per session; no errors beyond it
 
 ## Journal Sync (Pages)
 
@@ -903,7 +895,7 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 
 On a Draw Steel scene with a hero token and a monster token, as the GM, with a player logged in on a second browser:
 - [ ] Right-click the hero token, open the condition menu, turn on **Bleeding**: a dark cut draws onto the token, blood runs from it, drops fall and a small pool grows below. Broken: nothing, or Foundry's icon only.
-- [ ] **Dazed**: three gold stars pop out and circle above the token. **Slowed**: clock ticks draw round the rim and one ticks forward each second. **Restrained**: iron manacles drop and clamp shut below the token, with a padlock. Configure Settings → Chronicle Sync → **Restrained look**: Stone shackles, A soft net and Plain lines each show instead. Restrain the hero with a monster ability whose name has "net" or "rope" in it: the net shows whatever the setting says.
+- [ ] **Dazed**: three gold stars pop out and circle above the token. **Slowed**: clock ticks draw round the rim and one ticks forward each second. **Restrained**: iron manacles drop and clamp shut below the token, with a padlock. Configure Settings → Chronicle Sync → **Restrained look**: Stone shackles, A soft net, Plain lines and Bound by the caster each show instead; the last is pale-blue cuffs with a dashed thread to the token that cast it, and no thread when that token is hidden from you. Restrain the hero with a monster ability whose name has "net" or "rope" in it: the net shows whatever the setting says.
 - [ ] **Weakened**: the hero's token slowly loses its colour and dims, and grey motes drift down off it. Remove it: the colour comes back fully, with no grey left on the token. Broken: the token stays grey after weakened is gone.
 - [ ] Use a monster ability that frightens the hero (or apply Frightened with the monster as its source): the hero recoils away from the monster, a shadow stretches away from it, and every few seconds the token shivers. Frighten the hero from a second monster: the shadow swings round to point away from the new one.
 - [ ] Hide the frightening monster (GM token visibility off): on the player's screen the shadow falls straight down, never towards the hidden monster.
@@ -938,6 +930,12 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] `?` then click a Recoveries number, a condition, and an ability on the sheet -> a card only you see; **Show the table** posts it to everyone; an item with a secret block shows no secret to players
 - [ ] A hero's turn start plays the class flourish at the token; Motion Calm plays a ring, Off nothing
 - [ ] Practice: tick **Practice fight**, Begin, take damage, spend a Recovery, gain a condition and change Malice -> **End practice** puts Stamina, Recoveries, resource, surges, Victories, conditions, Malice and hero tokens back, with no Victories dialog; the hero's Chronicle page never showed the practice damage. Ending it from a second GM's browser refuses and says why
+- [ ] Effects on the ribbon: as GM, the small + under a monster group's face -> pick **Stalker 2**, **Slowed**, **EoT**, **Put it on** -> a circle with a full ring appears under that face, on the token, and as a circle in the Combat tab card (hover reads "Slowed, by <whoever is acting>, EoT"). As turns pass the ring empties; at the end of Stalker 2's next turn the system takes it off
+- [ ] Click a circle -> the bar opens under the ribbon with a band from now to that creature's turn; change it to **Save ends** -> the ring turns dashed and the band shows d10 at their turn; **Take it off** -> it is gone everywhere. A click outside the bar closes it
+- [ ] As a player: the + shows only under your own hero; put **Prone** on yourself -> it lands. You can open a monster's circles but get no Take it off, except on an effect your hero caused (use the hero's ability Apply button on a monster, then open its circle)
+- [ ] A hidden monster shows no circles to players, and an effect it caused reads without "by" for them
+- [ ] Practice is the Director's alone: with a player logged in on another scene, start a **Practice fight**, roll for first, use a hero's and a monster's ability, damage the hero and give it a condition -> the player's Combat tab says "No fight right now", no ribbon shows, chat shows none of those rolls or cards (the GM sees them as whispers), no 3D dice are thrown on the player's screen, their hero's token on their scene neither shakes nor shows the condition, and Chronicle's roll feed shows none of them. End practice -> the GM's chat goes back to normal
+- [ ] Practice with effects: before Begin, give a hero **Bleeding (save ends)**. In practice, take it off, put **Dazed** on, and change another effect's ending -> **End practice** brings Bleeding back with Save ends, takes Dazed off and puts the other ending back
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
 
 ## Character claims

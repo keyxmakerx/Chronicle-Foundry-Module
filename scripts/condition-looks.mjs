@@ -13,7 +13,8 @@
  * Chronicle does; Calm and Off hold each look still.
  */
 
-import { MODULE_ID } from './constants.mjs';
+import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { currentMotion } from './motion.mjs';
 import { HALF, R, drawConditions, tokenDrain, tokenOffset } from './_condition-looks-draw.mjs';
 import { IDLE_S, awayFrom, conditionFrame, drainMatrix, endingOf, hasLeft, lookedStatuses, nextPace, statusChanges, swingFear } from './_condition-looks.mjs';
@@ -40,11 +41,16 @@ function setting(key) {
  * The look condition k shows on this actor: from the effect that put it on,
  * the ability it came from and whoever used it (_condition-variants.mjs).
  */
-function lookOf(actor, k) {
+function originOf(actor, k) {
   const eff = [...(actor?.appliedEffects ?? actor?.effects ?? [])].find((e) => e.statuses?.has?.(k) && !e.disabled);
   const origin = eff?.origin ? globalThis.fromUuidSync?.(eff.origin, { strict: false }) : null;
   // An effect from an ability names the ability's item; its owner used it.
   const caster = origin?.documentName === 'Actor' ? origin : origin?.parent?.documentName === 'Actor' ? origin.parent : null;
+  return { eff, origin, caster };
+}
+
+function lookOf(actor, k) {
+  const { eff, origin, caster } = originOf(actor, k);
   return pickLook(k, {
     abilityNames: [origin?.documentName === 'Actor' ? null : origin?.name, eff?.name],
     caster: caster ? { looks: caster.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: caster.type === 'hero' } : null,
@@ -121,6 +127,8 @@ function syncActor(actor, effect) {
 
 /** Bring one token's looks in line with its actor's statuses. */
 function sync(token, { loading = false, end = 'time', effect = null } = {}) {
+  // Players are shown nothing of a practice fight: its creatures keep the looks they had.
+  if (!game.user?.isGM && inPracticeFight(token.actor, game.combats ?? [], FLAG_SCOPE)) return;
   const want = lookedStatuses(token.actor?.statuses);
   let s = shown.get(token.id);
   if (!s && !want.length) return;
@@ -160,6 +168,19 @@ function fearSource(token) {
   // A source this person can't see gives no direction, so the shadow never points at a hidden monster.
   const other = actor?.getActiveTokens?.()?.find((o) => o.visible && !o.document?.isSecret);
   return other ? centreOf(other) : null;
+}
+
+/**
+ * The spectral restraint's caster, as the centre of its token relative to
+ * this one, in look units. A caster this person can't see gives no thread.
+ */
+function casterOffset(s) {
+  const actor = originOf(s.token.actor, 'restrained').caster;
+  const other = actor?.getActiveTokens?.()?.find((o) => o.visible && !o.document?.isSecret && o.id !== s.token.id);
+  if (!other) return null;
+  const a = centreOf(s.token, s), b = centreOf(other);
+  const scale = Math.max(s.token.w, s.token.h) / 2 / R;
+  return { x: (b.x - a.x) / scale, y: (b.y - a.y) / scale };
 }
 
 function ensureSprite(s) {
@@ -228,6 +249,7 @@ function drawOne(s, t, motion) {
     }
     if (k === 'weakened') weak = p;
     if (st.variant) { p.variant = st.variant; p.look = VARIANT_LOOKS[k]?.[st.variant]; }
+    if (k === 'restrained' && st.variant === 'spectral') { const src = casterOffset(s); if (src) p.src = src; }
     frames.push(p);
   }
   if (!frames.length) { drop(s.token.id); return false; }

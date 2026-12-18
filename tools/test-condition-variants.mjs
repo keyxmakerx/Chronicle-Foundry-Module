@@ -63,6 +63,8 @@ test('the order: creature pick, campaign ability, guess, campaign default, fallb
   assert.equal(pickLook('dazed', { abilityNames: ['Slam'], campaign }), 'sand');
   assert.equal(pickLook('restrained', { abilityNames: ['Dolabra and Net'], campaign }), 'net');
   assert.equal(pickLook('restrained', { abilityNames: ['Grab'], campaign }), 'lines');
+  assert.equal(pickLook('restrained', { abilityNames: ['Spectral Grasp'], campaign }), 'spectral');
+  assert.ok(LOOK_CATALOGUE.restrained.includes('spectral'));
   assert.equal(pickLook('restrained', { abilityNames: ['Grab'], fallback: 'stone' }), 'stone');
   assert.equal(pickLook('restrained', { abilityNames: ['Grab'], campaign: { no_guess: true }, fallback: 'stone' }), 'stone');
   assert.equal(pickLook('restrained', { abilityNames: ['Net'], campaign: { no_guess: true }, fallback: 'stone' }), 'stone');
