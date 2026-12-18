@@ -31,3 +31,19 @@ test('the same press has the same key, and is recorded once', () => {
   assert.equal(alreadyApplied([a], a), true);
   assert.equal(alreadyApplied(undefined, a), false);
 });
+
+test('only a card as it was made is applied: an edited target, tier or total is refused', async () => {
+  const { cardMatches, cardPrint } = await import('../scripts/_player-apply.mjs');
+  const made = cardPrint({ abilityUuid: 'A', targetUuid: 'T', tier: 2, rolls: [{ total: 7 }] });
+  const dmg = { action: 'applyDamage', index: 0 };
+  assert.equal(cardMatches(made, cardPrint({ abilityUuid: 'A', targetUuid: 'T', tier: 2, rolls: [{ total: 7 }] }), dmg), true);
+  assert.equal(cardMatches(made, cardPrint({ abilityUuid: 'A', targetUuid: 'X', tier: 2, rolls: [{ total: 7 }] }), dmg), false);
+  assert.equal(cardMatches(made, cardPrint({ abilityUuid: 'A', targetUuid: 'T', tier: 3, rolls: [{ total: 7 }] }), dmg), false);
+  assert.equal(cardMatches(made, cardPrint({ abilityUuid: 'A', targetUuid: 'T', tier: 2, rolls: [{ total: 70 }] }), dmg), false);
+  // A roll added since may follow, but only an original one is applied.
+  const more = cardPrint({ abilityUuid: 'A', targetUuid: 'T', tier: 2, rolls: [{ total: 7 }, { total: 99 }] });
+  assert.equal(cardMatches(made, more, dmg), true);
+  assert.equal(cardMatches(made, more, { action: 'applyDamage', index: 1 }), false);
+  // A card made before the Director's page loaded was never seen.
+  assert.equal(cardMatches(undefined, made, dmg), false);
+});

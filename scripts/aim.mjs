@@ -33,24 +33,36 @@ const rings = new WeakMap();
 
 // ---- Measuring -------------------------------------------------------------------
 
+/** Squares are counted on a square grid only; other grids keep the system's own flow. */
+function squareGrid() {
+  return !!canvas?.ready && canvas.grid?.type === CONST.GRID_TYPES.SQUARE;
+}
+
 function spaceOf(token) {
   const size = canvas.grid?.size || 100;
   const d = token.document;
   return { x: Math.round(d.x / size), y: Math.round(d.y / size), w: Math.max(1, Math.round(d.width)), h: Math.max(1, Math.round(d.height)) };
 }
 
-function looksFor(plan, caster) {
+function looksFor(item, plan, caster) {
   const out = new Map();
   const D = CONST.TOKEN_DISPOSITIONS;
   const mine = caster.document.disposition;
+  // The system's own rule for who an ability can target (sides, objects, self), where it has one.
+  const valid = typeof item?.system?.validTarget === 'function' ? (tk) => item.system.validTarget(tk.document) : null;
   for (const token of canvas.tokens?.placeables ?? []) {
     if (!token.actor || !token.visible || token.document.hidden && !game.user.isGM) continue;
+    const squares = squaresBetween(spaceOf(caster), spaceOf(token));
+    if (valid) {
+      if (valid(token)) out.set(token, squares <= plan.reach ? 'pick' : 'far');
+      continue;
+    }
     const disp = token.document.disposition;
     const look = aimLook(plan, {
       self: token === caster || token.actor === caster.actor,
       sameSide: disp === mine,
       neutral: disp === D.NEUTRAL || disp === D.SECRET,
-      squares: squaresBetween(spaceOf(caster), spaceOf(token)),
+      squares,
     });
     if (look) out.set(token, look);
   }
@@ -141,7 +153,7 @@ function start(item, config, caster, plan) {
   bar.id = 'chronicle-aim-bar';
   bar.setAttribute('role', 'status');
   document.body.appendChild(bar);
-  aim = { item, config, plan, caster, looks: looksFor(plan, caster), bar, tick: null };
+  aim = { item, config, plan, caster, looks: looksFor(item, plan, caster), bar, tick: null };
   bar.addEventListener('click', onBar);
   if (currentMotion() !== 'off') {
     // The lit rings breathe gently until a pick is made or it stops.
@@ -227,7 +239,7 @@ function onBar(ev) {
 /** Target each creature with a square inside an ability's area, as the ability allows. */
 function targetArea(region) {
   const source = region?.flags?.['draw-steel']?.abilitySource;
-  if (!source || !canvas?.ready || region.parent !== canvas.scene) return;
+  if (!source || !squareGrid() || region.parent !== canvas.scene) return;
   const ability = fromUuidSync(source);
   const size = canvas.grid?.size || 100;
   const ids = [];
@@ -237,7 +249,8 @@ function targetArea(region) {
     const elevation = token.document.elevation ?? 0;
     if (squareCentres(spaceOf(token), size).some((p) => region.testPoint({ ...p, elevation }))) ids.push(token.id);
   }
-  if (ids.length) canvas.tokens.setTargets(ids, { mode: 'acquire' });
+  // The area is the whole pick: earlier targets give way to it.
+  if (ids.length) canvas.tokens.setTargets(ids, { mode: 'replace' });
 }
 
 // ---- Wiring ----------------------------------------------------------------------------
@@ -249,8 +262,10 @@ function targetArea(region) {
 function onPreUse(item, config) {
   if (config?.csAimed || game.user.targets.size) return true;
   const plan = aimPlan(item?.system);
-  if (!plan || !canvas?.ready) return true;
-  const caster = item.actor?.getActiveTokens?.().find((tk) => tk.scene === canvas.scene) ?? null;
+  if (!plan || !squareGrid()) return true;
+  // The token being played: the one controlled, else the actor's first on this scene.
+  const own = item.actor?.getActiveTokens?.().filter((tk) => tk.scene === canvas.scene) ?? [];
+  const caster = own.find((tk) => tk.controlled) ?? own[0] ?? null;
   if (!caster) return true;
   start(item, config ?? {}, caster, plan);
   return false;

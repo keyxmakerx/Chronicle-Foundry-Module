@@ -1926,7 +1926,10 @@
       },
       "Apply": {
         "Ask": "Your Director's connection applies this for you",
-        "Done": "Applied"
+        "Done": "Applied",
+        "Refused": "That could not be applied for you. Ask your Director to press it.",
+        "Told": "{player} applied {what} to {target} ({ability}).",
+        "What": { "applyDamage": "damage", "applyEffect": "an effect", "gainResource": "a resource gain" }
       },
       "Effects": {
         "By": "by {name}",

@@ -37,3 +37,32 @@ export function validApplyAsk(a) {
 export function alreadyApplied(record, key) {
   return Array.isArray(record) && record.includes(key);
 }
+
+/**
+ * What a roll card held when it was made: whose ability, on whom, the tier
+ * and each roll's total. Plain data, so the GM's client can keep it.
+ * @param {{abilityUuid?: string, targetUuid?: string, tier?: number, rolls?: {total?: number}[]}} part
+ */
+export function cardPrint(part) {
+  return {
+    ability: String(part?.abilityUuid ?? ''),
+    target: String(part?.targetUuid ?? ''),
+    tier: Number(part?.tier) || 0,
+    totals: (part?.rolls ?? []).map((r) => Number(r?.total)),
+  };
+}
+
+/**
+ * Does a card still say what it said when it was made? Rolls added since (the
+ * system's own "modify damage") may follow, but only an original roll is
+ * applied for a player.
+ * @param {ReturnType<typeof cardPrint>|undefined} was
+ * @param {ReturnType<typeof cardPrint>} now
+ * @param {{action: string, index?: number}} ask
+ */
+export function cardMatches(was, now, ask) {
+  if (!was) return false;
+  if (was.ability !== now.ability || was.target !== now.target || was.tier !== now.tier) return false;
+  if (was.totals.some((v, i) => now.totals[i] !== v)) return false;
+  return ask.action !== 'applyDamage' || (Number.isInteger(ask.index) && ask.index < was.totals.length);
+}
