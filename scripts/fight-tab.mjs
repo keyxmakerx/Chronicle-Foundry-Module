@@ -31,6 +31,10 @@ import { liveHtml } from './_fight-view.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { EncountersPane } from './encounters.mjs';
 import { toggleExplain } from './fight-explain.mjs';
+import {
+  automaticStatus, circlesOf, effectEndFor, ENDINGS, expiryFor, mayAddOn, mayChangeEffect,
+} from './_fight-effects.mjs';
+import { effectRestorePlan } from './_fight-practice.mjs';
 
 const FIGHT_FLAG = 'fight';
 const MSG_ASK = 'fight:ask';
@@ -170,13 +174,45 @@ function stamina(actor) {
   return st && Number.isFinite(Number(st.max)) ? { value: st.value ?? 0, max: st.max } : null;
 }
 
-function conditionWords(actor) {
-  const names = [];
-  for (const id of actor?.statuses ?? []) {
-    const cond = CONFIG.statusEffects?.find?.((s) => s.id === id);
-    if (cond?.name) names.push(game.i18n.localize(cond.name));
+// ---- Effects ------------------------------------------------------------------
+
+/** CONFIG.statusEffects as a list, with names in this person's language. */
+export function statusList() {
+  return Object.values(CONFIG.statusEffects ?? {}).filter((s) => s?.id)
+    .map((s) => ({ id: s.id, name: game.i18n.localize(s.name ?? s.id), img: s.img ?? '', order: s.order, hud: s.hud }));
+}
+
+/** The statuses a person can put on from the picker: the system's conditions first. */
+export function pickableStatuses() {
+  return statusList().filter((s) => !automaticStatus(s))
+    .sort((a, b) => (a.order ?? 3) - (b.order ?? 3) || a.name.localeCompare(b.name));
+}
+
+/** The actor an effect came from: its origin is the actor, or an item on it. */
+export function sourceActor(effect) {
+  if (!effect?.origin) return null;
+  let doc = null;
+  try { doc = fromUuidSync(effect.origin); } catch { return null; }
+  if (!doc) return null;
+  return doc.documentName === 'Actor' ? doc : (doc.actor ?? (doc.parent?.documentName === 'Actor' ? doc.parent : null));
+}
+
+/**
+ * The circles for one creature in this fight. Who caused an effect is named
+ * only when this person may see them: a hidden combatant stays unnamed.
+ */
+export function circlesFor(actor, combat) {
+  const gm = !!game.user?.isGM;
+  const plain = [];
+  for (const e of actor?.temporaryEffects ?? []) {
+    if (e.disabled || e.isSuppressed) continue;
+    const src = sourceActor(e);
+    const srcIn = src ? combat?.combatants?.find((c) => c.actor === src || c.actor?.id === src.id) : null;
+    // Players see the name only of a creature shown in this fight.
+    const by = src && src !== actor && (gm ? true : (srcIn && !srcIn.hidden)) ? (srcIn?.name || src.name) : '';
+    plain.push({ id: e.id, name: e.name, img: e.img, statuses: e.statuses, expiry: e.duration?.expiry, by });
   }
-  return names.join(', ');
+  return circlesOf(plain, statusList());
 }
 
 export function buildView(combat) {
@@ -213,7 +249,7 @@ export function buildView(combat) {
       hand: fight.hands.includes(u.id),
       stamina: mine ? stamina(actor) : null,
       sheet: heroSheet(actor) ? { ...heroSheet(actor) } : null,
-      conditions: conditionWords(actor),
+      effects: circlesFor(actor, combat),
       state,
       canGo: mine && canPick,
       canOverride: gm && !acting && state === 'ready' && !canPick,
@@ -230,6 +266,7 @@ export function buildView(combat) {
     canOverride: gm && !acting && stateOf(u) === 'ready' && pick !== 'foes',
     members: u.members.filter((m) => !m.defeated && (gm || !m.hidden)).map((m) => ({
       name: m.name, value: m.actor?.system?.stamina?.value ?? 0, max: m.actor?.system?.stamina?.max ?? 0,
+      effects: circlesFor(m.actor, combat),
     })),
   }));
 
@@ -406,8 +443,61 @@ async function answer(ask, user) {
     case 'round':
       if (user.isGM) await nextRound(combat);
       return;
+    case 'fxon':
+      await effectOn(combat, units, unit, user, ask);
+      return;
+    case 'fxoff':
+    case 'fxend':
+      await effectChange(combat, user, ask);
+      return;
     default:
   }
+}
+
+/**
+ * Put an effect on one creature of a unit, the way the system's own toggle
+ * does (so its ending and start are the system's), naming who caused it:
+ * whoever is acting, when this person may act for them.
+ */
+async function effectOn(combat, units, unit, user, ask) {
+  if (!unit || !mayAddOn({ gm: user.isGM, ownsTarget: ownsUnit(user, unit), side: unit.side })) return;
+  const member = unit.members.find((m) => m.id === ask.member) ?? (unit.members.length === 1 ? unit.members[0] : null);
+  const actor = member?.actor;
+  const status = pickableStatuses().find((s) => s.id === ask.status);
+  if (!actor || !status || !ENDINGS.includes(ask.end)) return;
+  const acting = actingUnit(combat, units);
+  const by = acting && ownsUnit(user, acting) ? acting.lead?.actor : null;
+  const had = actor.effects.find((e) => e.statuses?.size === 1 && e.statuses.has(status.id));
+  if (had) {
+    await setEnding(had, ask.end, member);
+    return;
+  }
+  const made = await actor.toggleStatusEffect(status.id, { active: true, effectEnd: effectEndFor(ask.end) });
+  if (by && by !== actor && made?.documentName === 'ActiveEffect') await made.update({ origin: by.uuid });
+}
+
+async function setEnding(effect, end, member) {
+  const update = { 'duration.expiry': expiryFor(end) ?? '' };
+  const start = end === 'none' ? null : CONFIG.ActiveEffect.documentClass?.getEffectStart?.();
+  if (start) update.start = { ...start, combatant: member?.id ?? null };
+  await effect.update(update);
+}
+
+/** Take an effect off, or change how it ends, after checking who asked. */
+async function effectChange(combat, user, ask) {
+  const member = combat.combatants.get(ask.member);
+  const effect = member?.actor?.effects?.get(ask.effect);
+  if (!effect) return;
+  // Players never reach a creature they cannot see in the fight.
+  if (!user.isGM && (member.hidden || member.defeated)) return;
+  const may = mayChangeEffect({
+    gm: user.isGM,
+    ownsTarget: !!member.actor.testUserPermission?.(user, 'OWNER'),
+    ownsSource: !!sourceActor(effect)?.testUserPermission?.(user, 'OWNER'),
+  });
+  if (!may) return;
+  if (ask.op === 'fxoff') await effect.delete();
+  else if (ENDINGS.includes(ask.end)) await setEnding(effect, ask.end, member);
 }
 
 /** Ask the answering GM to do something to the fight; the GM's own asks run here. */
@@ -436,6 +526,7 @@ export function registerFightSocket() {
   Hooks.on('updateActor', (actor) => { if (game.combat?.combatants?.some((c) => c.actor === actor)) redraw(); });
   Hooks.on('updateSetting', (setting) => { if ([`${DS}.malice`, `${DS}.heroTokens`].includes(setting?.key)) redraw(); });
   Hooks.on('createActiveEffect', redraw);
+  Hooks.on('updateActiveEffect', redraw);
   Hooks.on('deleteActiveEffect', redraw);
 }
 
@@ -493,7 +584,7 @@ function practiceSnapshot(combat) {
       resource: s.hero?.primary?.value ?? null,
       surges: s.hero?.surges ?? null,
       victories: s.hero?.victories ?? null,
-      effects: a.effects.map((e) => e.id),
+      effects: a.effects.map((e) => e.toObject()),
     };
   }
   return { actors, tokens: game.actors?.heroTokens?.value ?? null, malice: game.actors?.malice?.value ?? null };
@@ -512,10 +603,13 @@ async function restorePractice(snap) {
     if (v.victories != null) update['system.hero.victories'] = v.victories;
     // Back to what Chronicle already has, so nothing is pushed.
     if (Object.keys(update).length) await a.update(update, syncOptions({ [APPLY_OPTION]: true }));
-    // Conditions and other effects gained in practice go too.
+    // Effects go back too: gained ones go, lost ones return, changed ones get their ending back.
     if (Array.isArray(v.effects)) {
-      const gained = a.effects.filter((e) => !v.effects.includes(e.id)).map((e) => e.id);
-      if (gained.length) await a.deleteEmbeddedDocuments('ActiveEffect', gained, syncOptions({ [APPLY_OPTION]: true }));
+      const plan = effectRestorePlan(v.effects, a.effects.map((e) => ({ id: e.id, duration: e._source?.duration, start: e._source?.start, disabled: e._source?.disabled })));
+      const opts = syncOptions({ [APPLY_OPTION]: true });
+      if (plan.remove.length) await a.deleteEmbeddedDocuments('ActiveEffect', plan.remove, opts);
+      if (plan.add.length) await a.createEmbeddedDocuments('ActiveEffect', plan.add, { ...opts, keepId: true });
+      if (plan.reset.length) await a.updateEmbeddedDocuments('ActiveEffect', plan.reset, opts);
     }
   }
   if (snap?.tokens != null) await game.settings.set(DS, 'heroTokens', { value: snap.tokens });

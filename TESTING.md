@@ -927,6 +927,11 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] `?` then click a Recoveries number, a condition, and an ability on the sheet -> a card only you see; **Show the table** posts it to everyone; an item with a secret block shows no secret to players
 - [ ] A hero's turn start plays the class flourish at the token; Motion Calm plays a ring, Off nothing
 - [ ] Practice: tick **Practice fight**, Begin, take damage, spend a Recovery, gain a condition and change Malice -> **End practice** puts Stamina, Recoveries, resource, surges, Victories, conditions, Malice and hero tokens back, with no Victories dialog; the hero's Chronicle page never showed the practice damage. Ending it from a second GM's browser refuses and says why
+- [ ] Effects on the ribbon: as GM, the small + under a monster group's face -> pick **Stalker 2**, **Slowed**, **EoT**, **Put it on** -> a circle with a full ring appears under that face, on the token, and as a circle in the Combat tab card (hover reads "Slowed, by <whoever is acting>, EoT"). As turns pass the ring empties; at the end of Stalker 2's next turn the system takes it off
+- [ ] Click a circle -> the bar opens under the ribbon with a band from now to that creature's turn; change it to **Save ends** -> the ring turns dashed and the band shows d10 at their turn; **Take it off** -> it is gone everywhere. A click outside the bar closes it
+- [ ] As a player: the + shows only under your own hero; put **Prone** on yourself -> it lands. You can open a monster's circles but get no Take it off, except on an effect your hero caused (use the hero's ability Apply button on a monster, then open its circle)
+- [ ] A hidden monster shows no circles to players, and an effect it caused reads without "by" for them
+- [ ] Practice with effects: before Begin, give a hero **Bleeding (save ends)**. In practice, take it off, put **Dazed** on, and change another effect's ending -> **End practice** brings Bleeding back with Save ends, takes Dazed off and puts the other ending back
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
 
 ## Character claims

@@ -1913,6 +1913,28 @@
       "Failed": "That didn't work. Try again.",
       "ExplainHint": "Explain: click this, then click anything",
       "ArmedNote": "{name} goes straight after {after}'s turn ends.",
+      "Effects": {
+        "By": "by {name}",
+        "End": { "turn": "EoT", "save": "Save ends", "encounter": "Encounter", "none": "Until removed" },
+        "Long": {
+          "turn": "Until the end of their next turn.",
+          "save": "Until they save: 6 or more on a d10 at the end of each of their turns.",
+          "encounter": "Until the end of the encounter.",
+          "none": "Until someone takes it off."
+        },
+        "HowItEnds": "How it ends",
+        "TakeOff": "Take it off",
+        "Ends": "Ends",
+        "EffectsOn": "Effects on {name}",
+        "Close": "Close",
+        "None": "No effects.",
+        "On": "On",
+        "Effect": "Effect",
+        "PickOne": "Pick an effect",
+        "PutOn": "Put it on",
+        "PutOnName": "Put an effect on {name}",
+        "More": "{n} more effects"
+      },
       "Ribbon": {
         "Label": "Turn ribbon",
         "SettingName": "Turn ribbon",

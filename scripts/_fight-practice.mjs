@@ -24,3 +24,37 @@ export function inPracticeFight(actor, combats, scope) {
   }
   return false;
 }
+
+/**
+ * What ending a practice fight does to one creature's effects: the ones
+ * gained in practice go, the ones it lost (taken off, saved against, run
+ * out) come back as they were, and the ones it kept get their old ending
+ * (and the start it is timed from) and on/off state back. Older snapshots hold only ids, so nothing can be
+ * put back from them; those only lose what was gained.
+ * @param {(string|{_id: string})[]} before  The snapshot: effect data, or ids.
+ * @param {{id: string, duration?: object, start?: object, disabled?: boolean}[]} now
+ * @returns {{remove: string[], add: object[], reset: object[]}}
+ */
+export function effectRestorePlan(before, now) {
+  const kept = new Map();
+  for (const e of before ?? []) {
+    if (typeof e === 'string') kept.set(e, null);
+    else if (e?._id) kept.set(e._id, e);
+  }
+  const present = new Set();
+  const remove = [];
+  const reset = [];
+  for (const e of now ?? []) {
+    if (!e?.id) continue;
+    present.add(e.id);
+    if (!kept.has(e.id)) { remove.push(e.id); continue; }
+    const was = kept.get(e.id);
+    if (!was) continue;
+    const same = (k) => JSON.stringify(was[k] ?? null) === JSON.stringify(e[k] ?? null);
+    if (!same('duration') || !same('start') || !!was.disabled !== !!e.disabled) {
+      reset.push({ _id: e.id, duration: was.duration ?? {}, start: was.start ?? {}, disabled: !!was.disabled });
+    }
+  }
+  const add = [...kept.values()].filter((e) => e && !present.has(e._id));
+  return { remove, add, reset };
+}
