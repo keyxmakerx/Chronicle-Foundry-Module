@@ -289,13 +289,14 @@ test('picture textures: paths are built inside the module, and bad names are ref
   const { MAX_TEXTURE_PARTS, TEXTURE_UNIFORMS, texturePaths, validTextureName } = await import('../scripts/_spell-fx-textures.mjs');
   assert.equal(MAX_TEXTURE_PARTS, 4);
   assert.deepEqual(texturePaths(['painted-fire-streak.webp', 'ember.png']), [
-    { name: 'painted-fire-streak.webp', url: 'modules/chronicle-sync/assets/fx/painted-fire-streak.webp' },
-    { name: 'ember.png', url: 'modules/chronicle-sync/assets/fx/ember.png' },
+    { name: 'painted-fire-streak.webp', url: 'modules/chronicle-sync/assets/fx/painted-fire-streak.webp', repeat: true },
+    { name: 'ember.png', url: 'modules/chronicle-sync/assets/fx/ember.png', repeat: true },
   ]);
   for (const bad of ['../x.webp', 'a/b.webp', 'a\\b.webp', 'Streak.webp', 'streak.jpg', 'streak', '.webp', 'streak.webp.exe', '', 'a b.webp', 'a--b.webp', 42, null, undefined, {}]) {
     assert.equal(validTextureName(bad), false, `refuses ${String(bad)}`);
   }
-  assert.deepEqual(texturePaths(['../x.webp', 'ok.webp']), [null, { name: 'ok.webp', url: 'modules/chronicle-sync/assets/fx/ok.webp' }], 'a bad slot stays empty');
+  assert.deepEqual(texturePaths(['../x.webp', 'ok.webp']), [null, { name: 'ok.webp', url: 'modules/chronicle-sync/assets/fx/ok.webp', repeat: true }], 'a bad slot stays empty');
+  assert.deepEqual(texturePaths([{ name: 'atlas-b.png', clamp: true }, { name: '../x.png', clamp: true }]), [{ name: 'atlas-b.png', url: 'modules/chronicle-sync/assets/fx/atlas-b.png', repeat: false }, null], 'an atlas can ask not to wrap');
   assert.equal(texturePaths(['a.webp', 'b.webp', 'c.webp', 'd.webp', 'e.webp']).length, 4, 'at most 4 parts');
   assert.deepEqual(texturePaths(undefined), []);
   assert.deepEqual(texturePaths('a.webp'), []);

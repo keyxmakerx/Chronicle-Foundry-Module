@@ -13,6 +13,29 @@ import { MAX_TEXTURE_PARTS, textureFlags, texturePaths } from './_spell-fx-textu
 /** The finish the approved page used, less its vignette, grain and fringe, which belong to a framed picture. */
 const FINISH = { alpha: true, bloom: 0.085, vig: 0, grain: 0, fringe: 0 };
 
+
+/**
+ * A picture onto the GPU as its bytes are: no colour-space conversion and no
+ * premultiplying, because packed masks keep one mask per channel and either
+ * would bleed them together. Mipmapped, because fine veins shimmer without.
+ */
+function uploadPicture(gl, img, repeat) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+  const wrap = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  return t;
+}
+
 export default class SpellStrike {
   /**
    * @param {object} fx  an FX engine on the canvas the spell is drawn to
@@ -60,7 +83,7 @@ export default class SpellStrike {
           try {
             // A free() while the file was loading drops the slots; don't resurrect them.
             if (this.pics[look] !== slots) return;
-            slots[i] = this.fx.tex(img.naturalWidth, img.naturalHeight, { source: img, repeat: true });
+            slots[i] = uploadPicture(this.fx.gl, img, path.repeat);
           } catch { /* slot stays has=0 */ }
         };
         img.onerror = () => { /* slot stays has=0 */ };

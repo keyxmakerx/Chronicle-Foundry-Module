@@ -27,14 +27,20 @@ export function textureUrl(name, moduleId = MODULE_ID) {
 
 /**
  * The slots a recipe declares: one entry per slot, 0 to 3, with a URL where the
- * name is allowed and null where it isn't (that slot stays has=0). Names past
- * the fourth are ignored.
- * @param {unknown} names  the recipe's list of file names
- * @returns {Array<{name: string, url: string}|null>}
+ * name is allowed and null where it isn't (that slot stays has=0). A part is a
+ * file name, or {name, clamp: true} for an atlas whose cells must not wrap into
+ * each other; plain names repeat, so tiling masks join up. Names past the
+ * fourth are ignored.
+ * @param {unknown} names  the recipe's list of parts
+ * @returns {Array<{name: string, url: string, repeat: boolean}|null>}
  */
 export function texturePaths(names, moduleId = MODULE_ID) {
   if (!Array.isArray(names)) return [];
-  return names.slice(0, MAX_TEXTURE_PARTS).map((n) => (validTextureName(n) ? { name: n, url: textureUrl(n, moduleId) } : null));
+  return names.slice(0, MAX_TEXTURE_PARTS).map((n) => {
+    const name = typeof n === 'string' ? n : n?.name;
+    if (!validTextureName(name)) return null;
+    return { name, url: textureUrl(name, moduleId), repeat: !(typeof n === 'object' && n?.clamp === true) };
+  });
 }
 
 /** fxHas0..fxHas3: 1 for a slot whose texture is loaded, 0 for a missing, failed or unloaded one. */
