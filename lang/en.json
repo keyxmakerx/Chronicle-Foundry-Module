@@ -595,6 +595,11 @@
       "Back": "Chronicle: Reconnected.",
       "ReconnectingNow": "Chronicle: Reconnecting…"
     },
+    "SocketFailure": {
+      "Notice": "Chronicle Sync can't open its live connection to Chronicle, so nothing syncs yet. {reason} It keeps trying, and says so when it's back.",
+      "SocketRefused": "Chronicle answers and accepts the key, but refuses the live connection. If Chronicle sits behind a proxy (Nginx, Caddy, Traefik, Cloudflare), make sure it passes WebSocket connections through at /ws.",
+      "Back": "Chronicle Sync is connected to Chronicle again."
+    },
     "KeyLocked": {
       "Notice": "Chronicle: this key is locked to another Foundry world. Open Chronicle's Foundry settings and press Allow."
     },

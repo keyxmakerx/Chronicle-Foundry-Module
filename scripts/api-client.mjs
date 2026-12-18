@@ -17,6 +17,9 @@ import {
 } from './_module-version.mjs';
 import { isKeyLockedError, worldIdentityHeaders, worldIdentityQuery, currentWorldIdentity } from './_world-identity.mjs';
 import { MAX_RATE_LIMIT_RETRIES, RateLimitGate, parseRetryAfter } from './_rate-limit-gate.mjs';
+import { SocketFailureWatch, socketFailureStep } from './_socket-failure.mjs';
+import { runConnectionTest, stepText } from './_connection-test.mjs';
+import { escapeHtml } from './_escape-html.mjs';
 
 /**
  * Validate the campaignId setting and abort with a clear notification if
@@ -253,6 +256,9 @@ export class ChronicleAPI {
 
     /** Shared pause after a 429, so a burst waits instead of failing call by call. */
     this.rateLimit = new RateLimitGate();
+
+    /** Failed live-connection opens in a row, so the GM is told why once. */
+    this._socketWatch = new SocketFailureWatch();
   }
 
   // --- REST API ---
@@ -928,6 +934,7 @@ export class ChronicleAPI {
    */
   connect() {
     this._shouldConnect = true;
+    this._socketWatch.reset();
     this._doConnect();
   }
 
@@ -1030,10 +1037,15 @@ export class ChronicleAPI {
     // new settings closes the old socket and opens a new one at once; the old
     // one's close arrives later and must not clear or reconnect the new one.
     const current = () => this._ws === ws;
+    let opened = false;
 
     ws.onopen = async () => {
       if (!current()) return;
+      opened = true;
       console.debug('Chronicle: WebSocket connected');
+      if (this._socketWatch.opened()) {
+        try { ui?.notifications?.info?.(game.i18n.localize('CHRONICLE.SocketFailure.Back')); } catch { /* not ready */ }
+      }
 
       this._setState('connected');
       this._reconnectDelay = 1000; // Reset backoff.
@@ -1071,6 +1083,10 @@ export class ChronicleAPI {
 
       this._setState('disconnected');
 
+      if (!opened && this._shouldConnect && this._socketWatch.failedBeforeOpen()) {
+        this._reportSocketFailure().catch((err) => console.warn('Chronicle: connection check failed', err));
+      }
+
       if (this._shouldConnect && event.code !== 1000) {
         this._scheduleReconnect();
       }
@@ -1096,6 +1112,38 @@ export class ChronicleAPI {
         console.warn('Chronicle: Invalid WebSocket message', err);
       }
     };
+  }
+
+  /**
+   * Tell the GM, once per failing streak, why the live connection won't
+   * open. The reason comes from the Test connection check over HTTP, since
+   * the browser keeps a refused socket's reason to itself. A key locked to
+   * another world has its own notice already, so it isn't repeated.
+   * @private
+   */
+  async _reportSocketFailure() {
+    if (this._keyLockedNoted) return;
+    const steps = await runConnectionTest({
+      baseUrl: getSetting('apiUrl'),
+      apiKey: getSetting('apiKey'),
+      campaignId: getSetting('campaignId'),
+      origin: globalThis.window?.location?.origin,
+      extraHeaders: worldIdentityHeaders(),
+      fetchImpl: (...args) => fetch(...args),
+    });
+    if (!this._shouldConnect || this.state === 'connected') return;
+    const step = socketFailureStep(steps);
+    const format = (key, data) => game.i18n.format(key, data);
+    const reason = step.code === 'SocketRefused'
+      ? game.i18n.localize('CHRONICLE.SocketFailure.SocketRefused')
+      : stepText(step, format);
+    this._logError('error', 'WS', '/ws', null, `Live connection refused: ${reason}`);
+    // The reason can carry Chronicle's own words (a status text, a system
+    // name), and Foundry renders a notification as HTML.
+    const notice = game.i18n.format('CHRONICLE.SocketFailure.Notice', { reason: escapeHtml(reason) });
+    try {
+      ui?.notifications?.error?.(notice, { permanent: true });
+    } catch { /* notifications not ready */ }
   }
 
   /**
