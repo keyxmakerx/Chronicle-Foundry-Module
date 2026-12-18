@@ -33,6 +33,9 @@ const RESTRAINED_SETTING = 'restrainedLook';
 /** The world setting holding the campaign's effect looks, which the GM's sync copies from Chronicle. */
 export const EFFECT_LOOKS_SETTING = 'effectLooks';
 
+/** Chronicle's live message that the campaign's effect looks were saved; it carries only the campaign id. */
+export const EFFECT_LOOKS_WS = 'effect_looks.changed';
+
 function setting(key) {
   try { return game.settings.get(MODULE_ID, key); } catch { return undefined; }
 }

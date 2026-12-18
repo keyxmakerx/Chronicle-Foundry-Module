@@ -2063,6 +2063,8 @@
       "NoActorTip": "This creature has no actor in Foundry, and no compendium has one by that name. Turn on creature sync or add an actor with its name.",
       "FromCompendium": "from the {pack} compendium",
       "FromPage": "made from its Chronicle page",
+      "GenericToken": "generic token",
+      "GenericTokenTip": "This creature has no token of its own yet, so Foundry shows the generic one. Open its page in Chronicle and use the Editor to make one.",
       "CompendiumFolder": "Chronicle: From compendiums",
       "NothingToPlace": "Nothing to place: everything is already on the scene.",
       "Placed": "Placed {n}. {hidden} of them hidden from the players.",
