@@ -37,6 +37,17 @@ export function cleanChoices(raw) {
   };
 }
 
+/**
+ * The level the mat is drawn at. With "No 3D dice" chosen for thrown dice,
+ * Detailed draws as Flat paper: the 3D dice are what Detailed adds, and a
+ * tray with no 3D stage draws the flat mat anyway.
+ * @param {string} level - the person's Detail choice
+ * @param {string} diceMode - their Thrown dice choice
+ */
+export function matLevel(level, diceMode) {
+  return diceMode === 'off' && level === 'detailed' ? 'flat' : level;
+}
+
 function validDice(dice) {
   if (!Array.isArray(dice)) return [];
   const out = [];

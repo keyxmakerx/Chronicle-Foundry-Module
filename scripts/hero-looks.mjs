@@ -895,6 +895,7 @@ export function makeChronicleHeroSheet(Base) {
         limited: !!actor.limited,
         isOwner: !!actor.isOwner,
         isGM: !!user?.isGM,
+        canBrowse: user?.can?.('FILES_BROWSE') !== false,
         mapped: hasChronicleAccount(user?.id),
         hasTokenArt: !!tokenSrc && tokenSrc !== globalThis.CONST?.DEFAULT_TOKEN,
         chronicleUrl: url,

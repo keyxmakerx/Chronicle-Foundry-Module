@@ -175,6 +175,13 @@
       },
       "Offline": "Chronicle couldn't be reached, so this shows only what the actor holds."
     },
+    "UploadBlocked": {
+      "Title": "Pictures are changed in Chronicle",
+      "Hero": "Your GM has turned off uploading files here. To change your hero's picture or token, open your hero's page in Chronicle and change it there; Foundry picks it up on the next sync.",
+      "NoHero": "Your GM has turned off uploading files here. To change a hero's picture or token, change it on the hero's page in Chronicle; Foundry picks it up on the next sync.",
+      "Open": "Open my hero in Chronicle",
+      "Close": "Close"
+    },
     "HeroSheet": {
       "Tests": {
         "Title": "{name} test",
@@ -1551,7 +1558,7 @@
       "Live": "Live from Chronicle",
       "LiveHint": "Changes made in Chronicle show here without a reload.",
       "Edit": "Edit in Chronicle",
-      "EditHint": "Pin and arrange on this page in Chronicle.",
+      "EditHint": "Opens this board in Chronicle, where you pin and arrange it.",
       "Retry": "Try again",
       "Loading": "Loading…",
       "NoBoards": "No quest boards yet. Add a Notice boards block to the Quests category or a place page in Chronicle.",
@@ -2287,7 +2294,7 @@
       "LoadFailed": "The dice mat could not start.",
       "Level": {
         "Name": "Dice mat detail",
-        "Hint": "How much of the mat is drawn. Foundry draws flat dice at every level.",
+        "Hint": "How much of the mat is drawn. Detailed throws Chronicle's 3D dice (flat dice in a browser without WebGL, or with Thrown dice set to No 3D dice); Simple and Flat paper draw flat dice.",
         "simple": "Simple",
         "flat": "Flat paper",
         "detailed": "Detailed"

@@ -31,6 +31,8 @@ import {
 export const MODE_SETTING = 'diceMode';
 export const CRITS_SETTING = 'diceCrits';
 export const LOOKS_SETTING = 'diceLooks';
+/** Called when this client's Thrown dice choice changes, so the Dice mat redraws. */
+export const DICE_MODE_HOOK = 'chronicleSyncDiceMode';
 
 /** World setting holding the campaign's dice look (set and colour), written by dice-look-sync.mjs. */
 export const LOOK_SETTING = 'diceLook';
@@ -116,6 +118,7 @@ export function registerChronicleDiceSettings() {
     type: String,
     default: startMode,
     choices: Object.fromEntries(DICE_MODES.map((m) => [m, `CHRONICLE.ThrownDice.Mode.${m}`])),
+    onChange: () => Hooks.callAll(DICE_MODE_HOOK),
   });
   game.settings.register(MODULE_ID, CRITS_SETTING, {
     name: 'CHRONICLE.ThrownDice.Crits.Name',
@@ -157,13 +160,14 @@ function setting(key, fallback) {
   }
 }
 
-function mode() {
+/** This client's Thrown dice choice: chronicle, dice-so-nice or off. */
+export function diceMode() {
   return cleanMode(setting(MODE_SETTING, startMode), startMode);
 }
 
 /** Whether this client throws this message itself. */
 function throwsHere(message) {
-  if (mode() !== 'chronicle' || !message?.isRoll) return false;
+  if (diceMode() !== 'chronicle' || !message?.isRoll) return false;
   // A whisper or blind roll this player can't read is not thrown, so its dice can't give it away.
   if (message.isContentVisible === false) return false;
   return !!groupsFromRolls(message.rolls?.map((r) => r.toJSON?.() ?? r));
@@ -220,7 +224,7 @@ export function registerChronicleDiceHooks() {
   const skip = (id, interception) => {
     try {
       if (!interception) return;
-      if (mode() === 'off' || throwsHere(game.messages?.get(id))) interception.willTrigger3DRoll = false;
+      if (diceMode() === 'off' || throwsHere(game.messages?.get(id))) interception.willTrigger3DRoll = false;
     } catch (err) {
       log.warn('Chronicle dice: could not tell Dice So Nice to skip a roll', err);
     }

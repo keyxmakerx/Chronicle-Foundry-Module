@@ -18,9 +18,9 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
-import { readyTrayStage } from './chronicle-dice.mjs';
+import { DICE_MODE_HOOK, diceMode, readyTrayStage } from './chronicle-dice.mjs';
 import {
-  MAT_FILES, MAT_FINISHES, MAT_LEVELS, MAT_POOL_SIDES, MAT_SHAPES, cleanChoices, cleanShape, createSeats,
+  MAT_FILES, MAT_FINISHES, MAT_LEVELS, MAT_POOL_SIDES, MAT_SHAPES, cleanChoices, cleanShape, createSeats, matLevel,
   matMessage, matView, readMatMessage, seatColor, seatSpot,
 } from './_dice-mat.mjs';
 import { addDie, createPool, formulaOf, poolIsEmpty, setModifier } from './_dice-tray.mjs';
@@ -68,6 +68,7 @@ export function registerDiceMatHooks() {
   Hooks.on('updateUser', (user, change) => {
     if (change?.flags?.[MODULE_ID] && SHAPE_FLAG in change.flags[MODULE_ID]) panel?.paintSeats();
   });
+  Hooks.on(DICE_MODE_HOOK, () => panel?.applyChoices());
 }
 
 function setting(k) {
@@ -79,6 +80,11 @@ function choices() {
     ...cleanChoices({ level: setting(SETTINGS.level), finish: setting(SETTINGS.finish), others: setting(SETTINGS.others) }),
     shape: cleanShape(setting(SETTINGS.shape)),
   };
+}
+
+/** The level the tray draws at, after the Thrown dice choice. */
+function drawnLevel(c) {
+  return matLevel(c.level, diceMode());
 }
 
 /** Puts this person's shape on their user, only when it differs, so others draw it. */
@@ -178,7 +184,7 @@ class DiceMatWindow extends ApplicationV2 {
     shareShape();
     const style = () => getComputedStyle(this._host);
     this._tray = tray.mount(body, {
-      own: false, level: c.level, finish: c.finish, others: c.others,
+      own: false, level: drawnLevel(c), finish: c.finish, others: c.others,
       tokens: () => {
         const s = style();
         const g = (n, f) => hexOf(s.getPropertyValue(n).trim(), f);
@@ -212,7 +218,7 @@ class DiceMatWindow extends ApplicationV2 {
   paintSeats() {
     if (!this._seatsEl || !this._seats) return;
     const c = choices();
-    this._seatsEl.dataset.look = c.level === 'simple' ? 'simple' : 'paper';
+    this._seatsEl.dataset.look = drawnLevel(c) === 'simple' ? 'simple' : 'paper';
     const mine = { key: 'me', side: Math.PI / 2, color: seatColor('me'), shape: c.shape };
     const others = c.others ? this._seats.others().map((s) => ({ ...s, shape: shapeOf(s.fid) })) : [];
     this._seatsEl.replaceChildren(...[mine, ...others].map((s) => seatEl(s)));
@@ -393,7 +399,7 @@ class DiceMatWindow extends ApplicationV2 {
     }
     // Finish only changes the Detailed mat, as on Chronicle's card.
     const finish = row.querySelector('[data-mat-row="finish"]');
-    if (finish) finish.hidden = c.level !== 'detailed';
+    if (finish) finish.hidden = drawnLevel(c) !== 'detailed';
   }
 
   show(entry) { if (this._tray) this._take(entry, true); }
@@ -401,7 +407,7 @@ class DiceMatWindow extends ApplicationV2 {
   applyChoices() {
     if (!this._tray) return;
     const c = choices();
-    this._tray.setLevel(c.level);
+    this._tray.setLevel(drawnLevel(c));
     this._tray.setFinish(c.finish);
     this._tray.setOthers(c.others);
     this._paintChoices(this._host?.querySelector('.cs-mat-set'), c);
