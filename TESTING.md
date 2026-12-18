@@ -880,6 +880,24 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 - [ ] **Start stage N**: the creature changes form the way the stage says (quiet or reveal); then the scene waits for one click and the arriving rows land there. The stage reads **Started**, and still does after closing and reopening the GM Screen
 - [ ] A "round 3" stage turns due at the start of round 3; a manual stage is never due but its Start works any time
 
+## Spell effects (Draw Steel)
+
+Needs a Draw Steel world with a scene, a hero with a fire or cold ranged ability, and a monster token in view. Everything is checked on a real board; `node tools/render-spell-fx.mjs` only proves the picture compiles and draws all 72 spells.
+
+- [ ] Use a ranged ability that deals fire damage on the monster: a charge gathers at the hero, a flame bolt flies to the monster and bursts there. A cold ability draws ice, a lightning one forked arcs, a psychic or poison one shadow
+- [ ] Use a "line" ability -> a beam; a "burst" ability -> a ring spreading from the hero; a "cube" ability -> a blast on the target. A melee blow draws no spell (the hit flash still plays)
+- [ ] The spell is the same size as the tokens: zoom the board in and out between two casts and a bolt is always about as wide as a token
+- [ ] Pan the board while a spell plays -> it stays on the hero and monster
+- [ ] No rectangle shows where the effect's canvas ends, even with lightning
+- [ ] A second ability used while one plays waits and then plays; use five quickly -> the oldest is dropped, nothing breaks
+- [ ] As a player, a monster you can't see (behind a wall, or a secret token) casting at a hero shows no spell on your screen; the GM sees it
+- [ ] Settings -> Chronicle Sync -> "Spell effects on my screen": Low draws smaller and softer, Off draws none. It changes only that person's screen
+- [ ] Settings -> Motion on Calm plays spells as Low; Off plays none
+- [ ] Settings -> "Spell look" (GM): Crisp light or Sigil first changes how every spell is drawn. A sigil closes whole before the spell leaves it
+- [ ] Overrides: in Chronicle put `spell` picks like `frost-sigil` on a creature page's `token_effects` under an ability name, and in the campaign's `effect_looks` (`abilities`, `defaults`, and `offered` for what players may pick). The creature's own pick wins over the campaign's; a hero's pick works only when `offered.spell` is absent or lists it
+- [ ] On a computer without WebGL2 (or after the browser takes the context away) -> no spell and no error toast; one console warning
+- [ ] 20 seconds after the last spell the overlay canvas is gone from the page (`#chronicle-spell-fx`)
+
 ## Conditions on tokens (Draw Steel)
 
 On a Draw Steel scene with a hero token and a monster token, as the GM, with a player logged in on a second browser:
