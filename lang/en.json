@@ -2623,7 +2623,8 @@
         "manacles": "Iron manacles",
         "stone": "Stone shackles",
         "net": "A soft net",
-        "lines": "Plain lines"
+        "lines": "Plain lines",
+        "spectral": "Bound by the caster"
       }
     },
     "ThrownDice": {
