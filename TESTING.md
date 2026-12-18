@@ -895,7 +895,7 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 
 Needs a Draw Steel world with a scene, a hero with a fire or cold ranged ability, and a monster token in view. Everything is checked on a real board; `node tools/render-spell-fx.mjs` only proves the picture compiles and draws all 72 spells.
 
-- [ ] Use a ranged ability that deals fire damage on the monster: a charge gathers at the hero, a flame bolt flies to the monster and bursts there. A cold ability draws ice, a lightning one forked arcs, a psychic or poison one shadow
+- [ ] With "Spell look" (GM setting) on **Matter**, use a ranged ability that deals fire damage on the monster: a charge gathers at the hero, a flame bolt flies to the monster and bursts there. A cold ability draws ice, a lightning one forked arcs, a psychic or poison one shadow
 - [ ] Use a "line" ability -> a beam; a "burst" ability -> a ring spreading from the hero; a "cube" ability -> a blast on the target. A melee blow draws no spell (the hit flash still plays)
 - [ ] The spell is the same size as the tokens: zoom the board in and out between two casts and a bolt is always about as wide as a token
 - [ ] Pan the board while a spell plays -> it stays on the hero and monster
@@ -908,6 +908,18 @@ Needs a Draw Steel world with a scene, a hero with a fire or cold ranged ability
 - [ ] Overrides: in Chronicle put `spell` picks like `frost-sigil` on a creature page's `token_effects` under an ability name, and in the campaign's `effect_looks` (`abilities`, `defaults`, and `offered` for what players may pick). The creature's own pick wins over the campaign's; a hero's pick works only when `offered.spell` is absent or lists it
 - [ ] On a computer without WebGL2 (or after the browser takes the context away) -> no spell and no error toast; one console warning
 - [ ] 20 seconds after the last spell the overlay canvas is gone from the page (`#chronicle-spell-fx`)
+
+Comet and lance (same world; Motion on Full; "Spell look" left on **Best for each ability**). `node tools/render-spell-fx.mjs` writes their frames beside its sheet; only a real board shows how they sit on a map.
+
+- [ ] Use a fire ranged ability on the monster -> a comet: a coal gathers at the hero, flies with a smoky tail, holds still for a beat on the hit, bursts, and leaves a scorch with glowing cracks round the monster that fades out. Broken: the old flame bolt, or nothing
+- [ ] The monster's token rocks back a little as the comet lands; the token's position never changes (drag it afterwards: it is where it was)
+- [ ] A cold ranged ability -> an ice lance flies, frost feathers grow under its path, and a crown of ice spikes rises round the monster, under the token, then shatters. A psychic or corruption one -> a black orb with a bright rim that throws out spikes of shadow
+- [ ] A fire "line" ability -> a lance: a held beam pours into the monster for about a second and leaves a glowing groove. Cold -> ferns of frost beside the beam; corruption -> a truly black hole opens where the beam lands (black, not purple-grey) and snaps shut
+- [ ] The map under the spell keeps its own colours: no darkening of the whole map, no coloured rectangle round the spell, and when it ends nothing is left on the map
+- [ ] A lightning ranged ability still plays the old forked bolt; a "burst" ability still plays the ring
+- [ ] "Spell look" set to Matter -> every spell is the old look again; set to Comet -> bolts, beams and blasts on a target are comets, rings and auras stay as they were. A `spell` pick of `lance` under an ability name in Chronicle wins over the world setting, the same as `frost-sigil`
+- [ ] Motion on Calm (or a computer set to reduce motion) -> the same ability plays the old matter bolt or beam instead, small, with no rock. Motion Off -> nothing
+- [ ] "Spell effects on my screen" on Low -> the comet still plays, a little softer (drawn at a lower resolution)
 
 ## Conditions on tokens (Draw Steel)
 

@@ -11,7 +11,9 @@
  * so a quiet board costs nothing. Spells play one at a time; a crowd waits
  * its turn. Which spell plays is _spell-fx.mjs. A person turns spells down
  * or off for their own screen in settings; the Motion level turns them down
- * further; a computer without WebGL2 shows none.
+ * further; a computer without WebGL2 shows none. The comet and the lance
+ * (spell-fx-strike.mjs) play on the same canvas; below Full motion they play
+ * their stand-in, and on the hit the target rocks the way a hit rocks it.
  */
 
 import { MODULE_ID } from './constants.mjs';
@@ -20,7 +22,9 @@ import { loadStandalone } from './vendor-chronicle.mjs';
 import { EFFECT_LOOKS_FLAG } from './_condition-variants.mjs';
 import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
-import { ELEMENTS, LOOKS, abilityUuidOf, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore } from './_spell-fx.mjs';
+import SpellStrike from './spell-fx-strike.mjs';
+import { spellImpact } from './hit-feel.mjs';
+import { ALL_LOOKS, ELEMENTS, LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
@@ -36,6 +40,8 @@ let stage = null;
 const waiting = [];
 let playing = false;
 let engineFailed = false;
+/** Set when this computer can't build the comet or the lance: they play as matter from then on. */
+let strikeFailed = false;
 
 function setting(key) {
   try { return game.settings.get(MODULE_ID, key); } catch { return undefined; }
@@ -68,8 +74,9 @@ export function registerSpellFx() {
     scope: 'world',
     config: true,
     type: String,
-    default: 'matter',
-    choices: Object.fromEntries(LOOKS.map((l) => [l, `CHRONICLE.SpellFx.Look.${l}`])),
+    // Auto keeps each ability's own guess (a comet for a bolt, a lance for a beam).
+    default: 'auto',
+    choices: Object.fromEntries(['auto', ...ALL_LOOKS].map((l) => [l, `CHRONICLE.SpellFx.Look.${l}`])),
   });
   Hooks.on('createChatMessage', (message) => safely(() => onMessage(message)));
   Hooks.on('canvasTearDown', () => { waiting.length = 0; safely(release); });
@@ -110,7 +117,8 @@ function onMessage(message) {
   if (!cardVisible(message, game.user?.id, !!game.user?.isGM)) return;
   const item = abilityOf(message);
   if (!item) return;
-  const level = spellLevel(setting(CLIENT_SETTING), currentMotion());
+  const motion = currentMotion();
+  const level = spellLevel(setting(CLIENT_SETTING), motion);
   if (level === 'off') return;
   const base = spellFor({ distanceType: item.system?.distance?.type, damageTypes: damageTypesIn(item.system), name: item.name, keywords: item.system?.keywords });
   if (!base) return;
@@ -125,13 +133,13 @@ function onMessage(message) {
   if (!target && !ownArea) return;
 
   const owner = item.actor;
-  const spell = pickSpell({ shape, element, look: 'matter' }, {
+  const spell = pickSpell({ shape, element }, {
     abilityNames: [item.name],
     caster: { looks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: owner.type === 'hero' },
     campaign: setting(EFFECT_LOOKS_SETTING) || null,
     worldLook: setting(LOOK_SETTING),
   });
-  waiting.push({ spell, caster, target: ownArea ? caster : target, level, at: Date.now() });
+  waiting.push({ spell: standIn(spell, motion), caster, target: ownArea ? caster : target, level, at: Date.now() });
   while (waiting.length > MAX_WAITING) waiting.shift();
   if (!playing) next();
 }
@@ -231,6 +239,10 @@ function geometry(cast, scale, rect) {
 }
 
 async function play(cast, s) {
+  if (STRIKE_LOOKS.includes(cast.spell.look)) {
+    if (!strikeFailed) return playStrike(cast, s);
+    cast = { ...cast, spell: { ...cast.spell, look: 'matter' } };
+  }
   const { spell, level } = cast;
   const first = geometry(cast, 1);
   const { width, height, left, top } = first.rect;
@@ -265,6 +277,64 @@ async function play(cast, s) {
   s.canvas.style.display = 'none';
 }
 
+/** A token's radius over half a grid square: 1 for a one-square token. */
+function tokenSize(token) {
+  const grid = canvas.grid?.size ?? 100;
+  return Math.max(token.w ?? grid, token.h ?? grid) / grid;
+}
+
+/** A comet or a lance: its own clock and picture, on the same canvas and placed the same way. */
+async function playStrike(cast, s) {
+  const { spell, level } = cast;
+  const first = geometry(cast, 1);
+  const { width, height, left, top } = first.rect;
+  if (width < 8 || height < 8) return;
+  const scale = backingScale(width, height, globalThis.devicePixelRatio || 1, level);
+  const w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
+  resize(s, w, h);
+  try {
+    s.strike ??= new SpellStrike(s.fx, globalThis.FX.NOISE);
+    s.strike.prepare(spell.look);
+  } catch (err) {
+    strikeFailed = true;
+    console.warn('Chronicle Sync | comet and lance unavailable on this computer; playing matter', err);
+    return play({ ...cast, spell: { ...spell, look: 'matter' } }, s);
+  }
+  Object.assign(s.canvas.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, display: 'block' });
+
+  const el = STRIKE_ELEMENTS[spell.element];
+  const radii = { caster: tokenSize(cast.caster), target: tokenSize(cast.target) };
+  const hitAt = strikeHitAt(spell.look);
+  const seed = 1 + Math.random() * 40;
+  const rect = first.rect;
+  let last = performance.now(), t = 0, struck = false;
+
+  await new Promise((resolve) => {
+    const frame = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now; t += dt;
+      if (!canvas.ready || t >= STRIKE_LENGTH || t > GIVE_UP_S) return resolve();
+      try {
+        // The token may have moved or the board been panned: put the spell back where they are.
+        const geo = geometry(cast, scale, rect);
+        s.strike.draw(spell.look, { ...strikeFrame(geo, s.hdr.h, radii), t: strikeClock(spell.look, t), rt: t, seed, el, res: [s.hdr.w, s.hdr.h] }, s.hdr);
+      } catch (err) {
+        // A frame that throws ends this spell, never the queue behind it.
+        console.warn('Chronicle Sync | spell effect not played', err);
+        return resolve();
+      }
+      if (!struck && t >= hitAt) {
+        struck = true;
+        // The target rocks back as a hit rocks it; the token itself never moves.
+        if (cast.target !== cast.caster) safely(() => spellImpact(cast.target, cast.caster.center));
+      }
+      globalThis.requestAnimationFrame(frame);
+    };
+    globalThis.requestAnimationFrame((now) => { last = now; frame(now); });
+  });
+  s.canvas.style.display = 'none';
+}
+
 function scheduleRelease() {
   if (!stage) return;
   clearTimeout(stage.idle);
@@ -278,6 +348,7 @@ function release() {
   const gl = stage.fx.gl;
   freeTarget(gl, stage.hdr);
   for (const m of stage.fx._bloom?.mips ?? []) freeTarget(gl, m);
+  stage.strike?.free();
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   stage.canvas.remove();
   stage = null;

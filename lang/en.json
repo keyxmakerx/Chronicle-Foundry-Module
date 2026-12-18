@@ -2632,10 +2632,13 @@
       },
       "Look": {
         "Name": "Spell look",
-        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero: as matter (flame, ice, arcs, smoke), as crisp light, or written first as a sigil at the caster.",
+        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability throws fire, frost and shadow bolts as a comet and draws beams as a lance, and everything else as matter. Comet and Lance only draw fire, frost and shadow aimed at a target; anything else falls back to matter.",
+        "auto": "Best for each ability",
         "matter": "Matter",
         "light": "Crisp light",
-        "sigil": "Sigil first"
+        "sigil": "Sigil first",
+        "comet": "Comet",
+        "lance": "Lance"
       }
     },
     "ThrownDice": {

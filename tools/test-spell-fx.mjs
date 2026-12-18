@@ -8,8 +8,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abilityItem } from '../scripts/_creature-abilities.mjs';
-import { abilityUuidOf, cardVisible, ELEMENTS, LOOKS, SHAPES, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore } from '../scripts/_spell-fx.mjs';
+import { abilityUuidOf, cardVisible, ELEMENTS, LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, STRIKE_TOKEN, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, guessLook, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from '../scripts/_spell-fx.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
+import { strikeShaders } from '../scripts/_spell-fx-strike-shader.mjs';
 
 test('an ability is a spell only with an element and a reach', () => {
   assert.equal(elementOf({ damageTypes: ['cold'] }), 'frost');
@@ -187,4 +188,99 @@ test("a card this person can't read plays no spell", () => {
   assert.equal(cardVisible({ blind: true }, 'gm', true), true, 'and shown to a GM');
   assert.equal(cardVisible({}, 'u1'), true, 'a public card');
   assert.equal(cardVisible(null, 'u1'), false);
+});
+
+test('a bolt is guessed a comet and a beam a lance, where the element has one', () => {
+  assert.equal(guessLook('bolt', 'fire'), 'comet');
+  assert.equal(guessLook('bolt', 'shadow'), 'comet');
+  assert.equal(guessLook('beam', 'frost'), 'lance');
+  assert.equal(guessLook('bolt', 'lightning'), 'matter', 'no comet is drawn in lightning');
+  for (const shape of ['cone', 'ring', 'burst', 'aura']) assert.equal(guessLook(shape, 'fire'), 'matter', shape);
+  assert.deepEqual(pickSpell({ shape: 'bolt', element: 'fire' }), { shape: 'bolt', element: 'fire', look: 'comet' }, 'with no look given, the guess');
+  assert.equal(pickSpell({ shape: 'beam', element: 'shadow' }).look, 'lance');
+  assert.equal(pickSpell({ shape: 'ring', element: 'frost' }).look, 'matter');
+  assert.deepEqual(realSpellPicked('wink'), { shape: 'bolt', element: 'shadow', look: 'comet' }, 'a real magic shot at range');
+  assert.deepEqual(realSpellPicked('flame'), { shape: 'beam', element: 'fire', look: 'lance' }, 'a real line');
+  assert.equal(realSpellPicked('cacophony').look, 'matter', 'a real burst of sound stays as it was');
+});
+
+function realSpellPicked(key) {
+  return pickSpell(realSpell(key));
+}
+
+test('comet and lance are picked with the same words and order as every look', () => {
+  assert.deepEqual(parseSpellPick('frost-comet'), { element: 'frost', look: 'comet' });
+  assert.deepEqual(parseSpellPick('lance'), { look: 'lance' });
+  assert.equal(parseSpellPick('comet-lance'), null, 'two looks spoil the pick');
+  const bolt = { shape: 'bolt', element: 'fire' };
+  assert.equal(pickSpell(bolt, { worldLook: 'auto' }).look, 'comet', "the world's Auto keeps the guess");
+  assert.equal(pickSpell(bolt, { worldLook: 'matter' }).look, 'matter', 'the world can choose the old look');
+  assert.equal(pickSpell({ shape: 'bolt', element: 'fire', look: 'matter' }, { worldLook: 'lance' }).look, 'lance', 'or a lance for every bolt');
+  const campaign = { defaults: { spell: 'light' }, abilities: { 'ice spear': { spell: 'lance' } } };
+  assert.equal(pickSpell(bolt, { campaign, worldLook: 'comet' }).look, 'light', 'the campaign beats the world');
+  assert.deepEqual(pickSpell(bolt, { campaign, abilityNames: ['Ice Spear'] }), { shape: 'bolt', element: 'fire', look: 'lance' }, 'the ability beats the campaign');
+  const creature = { looks: { 'ice spear': { spell: 'shadow-comet' } }, hero: false };
+  assert.deepEqual(pickSpell(bolt, { campaign, abilityNames: ['Ice Spear'], caster: creature }), { shape: 'bolt', element: 'shadow', look: 'comet' }, "and the caster's own pick wins");
+  const hero = { looks: { 'ice spear': { spell: 'comet' } }, hero: true };
+  assert.equal(pickSpell(bolt, { campaign: { ...campaign, offered: { spell: ['light'] } }, abilityNames: ['Ice Spear'], caster: hero }).look, 'lance', "a hero's comet the campaign doesn't offer is ignored");
+});
+
+test('a comet or a lance that cannot be drawn plays matter, never nothing', () => {
+  assert.equal(pickSpell({ shape: 'ring', element: 'fire' }, { worldLook: 'comet' }).look, 'matter', 'a ring has no target to reach');
+  assert.equal(pickSpell({ shape: 'aura', element: 'frost' }, { campaign: { defaults: { spell: 'lance' } } }).look, 'matter');
+  assert.equal(pickSpell({ shape: 'bolt', element: 'lightning' }, { worldLook: 'lance' }).look, 'matter', 'no lance in lightning');
+  assert.equal(pickSpell({ shape: 'bolt', element: 'fire' }, { campaign: { defaults: { spell: 'lightning' } } }).look, 'matter', 'a pick that moves a comet to lightning');
+  assert.equal(pickSpell({ shape: 'burst', element: 'fire' }, { worldLook: 'comet' }).look, 'comet', 'a blast on the target can be thrown');
+});
+
+test('below Full motion a comet or a lance plays its stand-in', () => {
+  const comet = { shape: 'bolt', element: 'fire', look: 'comet' };
+  assert.equal(standIn(comet, 'full'), comet);
+  assert.deepEqual(standIn(comet, 'calm'), { shape: 'bolt', element: 'fire', look: 'matter' }, 'the same shape and element, as matter');
+  assert.equal(standIn({ ...comet, look: 'lance' }, 'off').look, 'matter');
+  const sigil = { shape: 'bolt', element: 'fire', look: 'sigil' };
+  assert.equal(standIn(sigil, 'calm'), sigil, 'the older looks are left alone');
+  assert.equal(spellLevel('on', 'calm'), 'low', 'and Calm still draws it Low');
+});
+
+test("the comet's clock holds still on the hit; the lance's runs straight", () => {
+  assert.equal(strikeClock('lance', 1.3), 1.3);
+  assert.equal(strikeClock('comet', 0.5), 0.5);
+  const hit = strikeHitAt('comet');
+  assert.ok(strikeClock('comet', hit + 0.1) - strikeClock('comet', hit) < 0.02, 'a beat of hit-stop');
+  assert.ok(Math.abs(strikeClock('comet', 2) - (2 - 0.088)) < 1e-9, 'then it runs on, the beat behind');
+  for (const look of STRIKE_LOOKS) assert.ok(strikeHitAt(look) > 0 && strikeHitAt(look) < STRIKE_LENGTH, look);
+  let prev = -1;
+  for (let t = 0; t < STRIKE_LENGTH; t += 0.01) { const c = strikeClock('comet', t); assert.ok(c >= prev); prev = c; }
+});
+
+test('a comet or a lance sits on the tokens at the board scale', () => {
+  const view = { w: 1600, h: 900 };
+  const geo = spellGeometry({ gridSize: 100, caster: { x: 500, y: 500 }, target: { x: 800, y: 300 }, stage: { a: 0.5, d: 0.5, tx: 40, ty: 20 }, view, scale: 1.5 });
+  const height = geo.rect.height * 1.5;
+  const f = strikeFrame(geo, height);
+  // A token's radius on screen, in backing pixels, is STRIKE_TOKEN of the spell's own units.
+  assert.ok(Math.abs(f.uPx * STRIKE_TOKEN - 50 * 0.5 * 1.5) < 1e-9);
+  const toCanvas = (p) => [p[0] * f.uPx + f.uOrg[0], p[1] * f.uPx + f.uOrg[1]];
+  const casterPx = [(500 * 0.5 + 40 - geo.rect.left) * 1.5, (500 * 0.5 + 20 - geo.rect.top) * 1.5];
+  const targetPx = [(800 * 0.5 + 40 - geo.rect.left) * 1.5, (300 * 0.5 + 20 - geo.rect.top) * 1.5];
+  toCanvas(f.A).forEach((v, i) => assert.ok(Math.abs(v - casterPx[i]) < 1e-6, 'the caster'));
+  toCanvas(f.B).forEach((v, i) => assert.ok(Math.abs(v - targetPx[i]) < 1e-6, 'the target, up the screen'));
+  assert.ok(Math.abs(Math.hypot(...f.D) - 1) < 1e-9);
+  const near = strikeFrame(spellGeometry({ gridSize: 100, caster: { x: 0, y: 0 }, target: { x: 100, y: 0 }, stage: { a: 1, d: 1, tx: 300, ty: 300 }, view }), 900);
+  assert.ok(Math.hypot(near.F[0] - near.A[0], near.F[1] - near.A[1]) < Math.hypot(near.B[0] - near.A[0], near.B[1] - near.A[1]) / 2, 'on a short throw the hand stays nearer the caster');
+  assert.equal(strikeFrame(geo, height, { target: 2 }).rB, STRIKE_TOKEN * 2, 'a large token keeps the marks off all of it');
+  assert.equal(strikeFrame(geo, height, { target: NaN }).rB, STRIKE_TOKEN);
+});
+
+test('the comet and the lance shaders carry the overlay, not the page', () => {
+  assert.deepEqual(Object.keys(STRIKE_ELEMENTS), ['fire', 'frost', 'shadow']);
+  for (const look of STRIKE_LOOKS) {
+    const s = strikeShaders(look, '/*noise*/');
+    for (const name of ['uOrg', 'uPx', 'rA', 'rB', 'grimEm', 'dMix']) assert.ok(s.scene.includes(name), `${look} ${name}`);
+    for (const gone of ['flA', 'flN', 'tkA', 'tkB', 'tshadow', 'tokenDraw', 'vec3 grade(', 'warp(', 'shk', 'alb*=', 'alb=mix']) assert.ok(!s.scene.includes(gone) && !s.partVS.includes(gone), `${look} has no ${gone}`);
+    assert.ok(s.partVS.startsWith('#version 300 es') && s.partFS.startsWith('#version 300 es'));
+    assert.ok(s.count > 0);
+  }
+  assert.throws(() => strikeShaders('painted', ''));
 });

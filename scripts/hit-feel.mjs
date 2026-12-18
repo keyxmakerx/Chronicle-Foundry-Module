@@ -73,6 +73,20 @@ function hitActor(actor, origin) {
   }
 }
 
+/**
+ * A spell landing on a token: the token rocks back from the caster the way
+ * a middling hit rocks it, at Full motion only. The damage, when it is
+ * applied, plays its own hit as always.
+ * @param {object} token  a placed token this person can see
+ * @param {{x: number, y: number}|null} fromCentre  the caster's centre
+ */
+export function spellImpact(token, fromCentre) {
+  const plan = hitPlan(currentMotion());
+  if (!plan?.rock || !globalThis.canvas?.ready || !token?.center) return;
+  const { push } = hitStrength(null);
+  return rock(token, rockVector(fromCentre, token.center, push * (canvas.dimensions?.size ?? 100) / 100));
+}
+
 function healActor(actor) {
   if (hiddenPractice(actor)) return;
   const plan = healPlan(currentMotion());

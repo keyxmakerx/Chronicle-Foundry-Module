@@ -6,14 +6,20 @@
  * the corner of the canvas clear. Writes a contact sheet to the path given
  * (default /tmp/spell-fx-sheet.png). Needs Playwright; not part of
  * `node --test`.
+ *
+ * Then the comet and the lance in fire, frost and shadow, drawn by the
+ * module's own SpellStrike over a stand-in map with two token discs: each
+ * must draw, stay off the far corner, and leave the map clear at its end.
+ * Their sheet is written beside the first (`-strike` before the extension),
+ * and every frame on its own into a folder beside it.
  *   node tools/render-spell-fx.mjs [sheet.png]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
-import { ELEMENTS, LOOKS, SHAPES, partUniforms, spellScore } from '../scripts/_spell-fx.mjs';
+import { ELEMENTS, LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, partUniforms, spellGeometry, spellScore, strikeClock, strikeFrame } from '../scripts/_spell-fx.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -23,7 +29,14 @@ const out = process.argv[2] || '/tmp/spell-fx-sheet.png';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 600, height: 400 } });
 page.on('console', (m) => { if (process.env.DBG || m.type() === 'error') console.error('page:', m.text()); });
-await page.setContent('<body style="margin:0;background:#3b4a3a"></body>');
+// The module's own files are served to the page, so it draws with the module's code, not a copy.
+const ORIGIN = 'http://spell-fx.test';
+await page.route(`${ORIGIN}/**`, (route) => {
+  const path = new URL(route.request().url()).pathname;
+  if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<body style="margin:0;background:#3b4a3a"></body>' });
+  return route.fulfill({ contentType: 'text/javascript', body: readFileSync(resolve(ROOT, `.${path}`), 'utf8') });
+});
+await page.goto(`${ORIGIN}/`);
 await page.addScriptTag({ content: read('core.js') });
 await page.addScriptTag({ content: read('score.js') });
 
@@ -97,5 +110,65 @@ const result = await page.evaluate(async ({ shader, jobs, div, cols: colsN }) =>
 writeFileSync(out, Buffer.from(result.sheet.split(',')[1], 'base64'));
 const blank = result.report.filter((r) => r.best < 20), leaky = result.report.filter((r) => r.corner > 12);
 console.log(`${result.report.length} spells drawn; blank: ${blank.map((r) => r.name).join(', ') || 'none'}; reaching the far corner: ${leaky.map((r) => r.name).join(', ') || 'none'}; sheet ${out}`);
+
+// The comet and the lance, at the approved page's own size: a 640x360 canvas, a token
+// 68 pixels across, the caster and the target 300 pixels apart, so the frames compare.
+const strikeOut = out.replace(/(\.png)?$/, '-strike.png');
+const frameDir = out.replace(/(\.png)?$/, '-strike-frames');
+mkdirSync(frameDir, { recursive: true });
+const STRIKE_TIMES = [0.3, 0.62, 0.95, 1.2, 1.6, 2.2];
+const geo = spellGeometry({ gridSize: 68, caster: { x: 170, y: 185 }, target: { x: 470, y: 185 }, stage: { a: 1, d: 1, tx: 0, ty: 0 }, view: { w: 640, h: 360 }, rect: { left: 0, top: 0, width: 640, height: 360 } });
+const strikeJobs = [];
+for (const look of STRIKE_LOOKS) for (const element of Object.keys(STRIKE_ELEMENTS)) {
+  if (only.length && !only.includes(`${look}/${element}`)) continue;
+  strikeJobs.push({ look, element, el: STRIKE_ELEMENTS[element], frame: strikeFrame(geo, 360), times: [...STRIKE_TIMES, STRIKE_LENGTH - 0.01].map((t) => ({ rt: t, t: strikeClock(look, t) })) });
+}
+await page.addScriptTag({ type: 'module', content: `import SpellStrike from '${ORIGIN}/scripts/spell-fx-strike.mjs'; globalThis.SpellStrike = SpellStrike; globalThis.strikeReady = true;` });
+await page.waitForFunction(() => globalThis.strikeReady);
+const strike = await page.evaluate(async ({ jobs }) => {
+  const W = 640, H = 360, canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const fx = new FX(canvas, { alpha: true, keep: true });
+  const strikes = new SpellStrike(fx, FX.NOISE), hdr = fx.target(W, H);
+  // A stand-in map: mid-grey flagstones on a grid, and two token discs, drawn under the overlay.
+  const map = document.createElement('canvas'); map.width = W; map.height = H;
+  const m = map.getContext('2d'); m.fillStyle = '#6b665c'; m.fillRect(0, 0, W, H);
+  m.strokeStyle = 'rgba(0,0,0,.35)'; for (let x = 0; x < W; x += 68) { m.beginPath(); m.moveTo(x + 0.5, 0); m.lineTo(x + 0.5, H); m.stroke(); } for (let y = 15; y < H; y += 68) { m.beginPath(); m.moveTo(0, y + 0.5); m.lineTo(W, y + 0.5); m.stroke(); }
+  for (const [x, c] of [[170, '#4a5c84'], [470, '#6e463c']]) { m.fillStyle = c; m.beginPath(); m.arc(x, 185, 34, 0, 7); m.fill(); m.lineWidth = 5; m.strokeStyle = '#d8d2c4'; m.stroke(); }
+  const base = m.getImageData(0, 0, W, H).data;
+  const cols = 7, div = 2, sheet = document.createElement('canvas');
+  sheet.width = cols * W / div; sheet.height = jobs.length * H / div;
+  const sctx = sheet.getContext('2d');
+  const report = [], frames = [];
+  jobs.forEach((job, row) => {
+    let best = 0, corner = 0, last = 0;
+    const seed = 7.3;
+    job.times.forEach((tm, i) => {
+      strikes.draw(job.look, { ...job.frame, t: tm.t, rt: tm.rt, seed, el: job.el, res: [W, H] }, hdr);
+      const gl = fx.gl, px = new Uint8Array(W * H * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let lit = 0; for (let p = 3; p < px.length; p += 16) if (px[p] > 24) lit++;
+      if (i < job.times.length - 1) best = Math.max(best, lit); else last = lit;
+      for (let y = H - 10; y < H; y++) for (let x = W - 10; x < W; x++) corner = Math.max(corner, px[(y * W + x) * 4 + 3]);
+      // Laid over the stand-in map the way the page's compositor lays a premultiplied canvas.
+      const img = new ImageData(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const s = ((H - 1 - y) * W + x) * 4, o = (y * W + x) * 4, a = px[s + 3] / 255;
+        for (let c = 0; c < 3; c++) img.data[o + c] = Math.min(255, px[s + c] + base[o + c] * (1 - a));
+        img.data[o + 3] = 255;
+      }
+      const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(img, 0, 0);
+      sctx.drawImage(tmp, i * W / div, row * H / div, W / div, H / div);
+      frames.push({ name: `${job.look}-${job.element}-${tm.rt.toFixed(2)}`, url: tmp.toDataURL('image/png') });
+    });
+    report.push({ name: `${job.look}/${job.element}`, best, corner, last });
+  });
+  strikes.free();
+  return { report, frames, sheet: sheet.toDataURL('image/png') };
+}, { jobs: strikeJobs });
+writeFileSync(strikeOut, Buffer.from(strike.sheet.split(',')[1], 'base64'));
+for (const f of strike.frames) writeFileSync(resolve(frameDir, `${f.name}.png`), Buffer.from(f.url.split(',')[1], 'base64'));
+const sBlank = strike.report.filter((r) => r.best < 200), sLeaky = strike.report.filter((r) => r.corner > 12), sStays = strike.report.filter((r) => r.last > 20);
+console.log(`${strike.report.length} comets and lances drawn; blank: ${sBlank.map((r) => r.name).join(', ') || 'none'}; reaching the far corner: ${sLeaky.map((r) => r.name).join(', ') || 'none'}; left on the map at the end: ${sStays.map((r) => r.name).join(', ') || 'none'}; sheet ${strikeOut}, frames ${frameDir}`);
 await browser.close();
-process.exit(blank.length ? 1 : 0);
+process.exit(blank.length || sBlank.length || sLeaky.length || sStays.length ? 1 : 0);
