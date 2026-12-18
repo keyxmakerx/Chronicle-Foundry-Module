@@ -29,6 +29,7 @@ import { registerPicksHeldSocket } from './picks-held-relay.mjs';
 import { registerCraftingButton } from './crafting-button.mjs';
 import { registerRuleCards } from './rule-cards.mjs';
 import { registerSpoilsPrompt } from './spoils-prompt.mjs';
+import { registerSummonCleanup } from './summon-cleanup.mjs';
 import { registerStashChat } from './stash-chat.mjs';
 import { PlayerAsks } from './player-asks.mjs';
 import { registerPlayerAsksChat } from './player-asks-chat.mjs';
@@ -348,6 +349,7 @@ Hooks.once('ready', async () => {
     registerPlayerApply(fightTabOn());
     registerAim(fightTabOn());
     registerTurnRibbon();
+    registerSummonCleanup();
     // With Chronicle's Combat tab off, the world carries none of its listeners.
     if (fightTabOn()) {
       registerExplain();

@@ -28,6 +28,7 @@ import {
   outOfTurnFor, pickSide, playerMayStart, roundOver, sideOf, toggleHand,
 } from './_fight-turns.mjs';
 import { liveHtml } from './_fight-view.mjs';
+import { minionCount, splitMinions, stripOpen, stripStamp, visibleMinions } from './_summons.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { EncountersPane } from './encounters.mjs';
 import { toggleExplain } from './fight-explain.mjs';
@@ -67,7 +68,9 @@ function playerOwned(actor) {
 
 /**
  * Each turn-taker once: a combatant group (a squad, or a hero and companion)
- * acts as one; anything else acts on its own.
+ * acts as one; anything else acts on its own. Minions a summoner in this
+ * fight summoned are not turn-takers: they ride on the summoner's unit as
+ * `minions` (see _summons.mjs).
  */
 export function unitsOf(combat) {
   const out = [];
@@ -97,7 +100,73 @@ export function unitsOf(combat) {
       down: !!c.defeated,
     });
   }
-  return out;
+  return splitMinions(out);
+}
+
+// ---- Minion strips ---------------------------------------------------------------------
+
+/**
+ * Whether each strip is held open or shut by this person's click, by combat
+ * and unit. Local to this browser and never written to a document.
+ * @type {Map<string, {open: boolean, stamp: string}>}
+ */
+const stripPins = new Map();
+/** Whether each strip was open when last drawn, so a change can play. */
+const stripShown = new Map();
+
+const stripKey = (combat, unitId) => `${combat.id}:${unitId}`;
+
+/** The minions of a unit as this person may see them. */
+export function minionsFor(unit) {
+  return visibleMinions(unit?.minions, !!game.user?.isGM);
+}
+
+/** The strip of minions on a unit's card, or null when none stand. */
+function stripView(combat, unit, fight, acting, mine) {
+  const squads = minionsFor(unit);
+  const count = minionCount(squads);
+  if (!count) return null;
+  const gm = !!game.user?.isGM;
+  const stamp = stripStamp(combat.round, fight.taken, unit.id);
+  const pin = stripPins.get(stripKey(combat, unit.id));
+  const seen = gm || mine;
+  return {
+    id: unit.id,
+    key: stripKey(combat, unit.id),
+    count,
+    // Draw Steel's rules data gives no cap on how many a summoner may have.
+    limit: null,
+    open: stripOpen({ acting: acting?.id === unit.id, pin, stamp }),
+    stamp,
+    seen,
+    squads: squads.map((r) => ({
+      id: r.id, name: r.name, standing: r.standing, total: r.total,
+      stamina: seen ? r.stamina : null,
+      members: r.members.map((m) => ({ id: m.id, name: m.name, img: m.img, tokenId: m.tokenId, sceneId: m.sceneId, down: m.defeated })),
+    })),
+  };
+}
+
+/** Hold a unit's strip open or shut until the summoner's next turn starts. */
+function pinStrip(combat, unitId, open) {
+  const fight = fightOf(combat);
+  stripPins.set(stripKey(combat, unitId), { open, stamp: stripStamp(combat.round, fight.taken, unitId) });
+}
+
+/** Pan to a minion's token and mark it for a moment, on this screen only. */
+function showMinion(tokenId, sceneId) {
+  if (!canvas?.ready || canvas.scene?.id !== sceneId) return;
+  const token = canvas.tokens?.get(tokenId);
+  if (!token || !token.visible) return;
+  const reduce = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  canvas.animatePan({ x: token.center.x, y: token.center.y, duration: reduce ? 0 : 400 });
+  // Hover is Foundry's own local highlight: nothing is selected or sent.
+  token.hover = true;
+  token.renderFlags?.set?.({ refreshState: true });
+  setTimeout(() => {
+    token.hover = false;
+    token.renderFlags?.set?.({ refreshState: true });
+  }, 1600);
 }
 
 function sideOfCombatant(c) {
@@ -281,6 +350,7 @@ export function buildView(combat) {
       sheet: heroSheet(actor) ? { ...heroSheet(actor) } : null,
       effects: circlesFor(actor, combat),
       state,
+      minions: stripView(combat, u, fight, acting, mine),
       canGo: mine && canPick,
       canOverride: gm && !acting && state === 'ready' && !canPick,
     };
@@ -294,6 +364,7 @@ export function buildView(combat) {
     state: stateOf(u),
     canGo: gm && !acting && stateOf(u) === 'ready' && pick === 'foes',
     canOverride: gm && !acting && stateOf(u) === 'ready' && pick !== 'foes',
+    minions: stripView(combat, u, fight, acting, ownsUnit(user, u)),
     members: u.members.filter((m) => !m.defeated && (gm || !m.hidden)).map((m) => ({
       name: m.name, value: m.actor?.system?.stamina?.value ?? 0, max: m.actor?.system?.stamina?.max ?? 0,
       effects: circlesFor(m.actor, combat),
@@ -557,6 +628,8 @@ export function registerFightSocket() {
   Hooks.on('updateSetting', (setting) => { if ([`${DS}.malice`, `${DS}.heroTokens`].includes(setting?.key)) redraw(); });
   Hooks.on('createActiveEffect', redraw);
   Hooks.on('updateActiveEffect', redraw);
+  // A squad's pooled Stamina lives on its group, not on an actor.
+  Hooks.on('updateCombatantGroup', redraw);
   // A message spoken by a creature in a practice fight (its rolls, ability
   // cards, saves), and the practice's d10 for who goes first, is whispered to
   // Directors and marked, on whichever client makes it, so players never see
@@ -737,7 +810,31 @@ function draw(app, root) {
       : `<header class="cs-fhead"><div><b>${escapeHtml(combat.name || t('Fight'))}</b></div></header><p class="cs-fmuted cs-fpad">${escapeHtml(t('AboutToStart'))}</p>`;
     return;
   }
-  root.innerHTML = liveHtml(buildView(combat), t);
+  const view = buildView(combat);
+  root.innerHTML = liveHtml(view, t);
+  playStrips(root, combat, view);
+}
+
+/**
+ * A strip that opened or folded since it was last drawn (its summoner's turn
+ * started or ended) is drawn in its old state first and then flipped, so it
+ * moves instead of jumping.
+ */
+function playStrips(root, combat, view) {
+  const live = new Set();
+  for (const card of [...view.heroes, ...view.foes]) {
+    const m = card.minions;
+    if (!m) continue;
+    live.add(m.key);
+    const was = stripShown.get(m.key);
+    stripShown.set(m.key, m.open);
+    if (was === undefined || was === m.open) continue;
+    const strip = root.querySelector(`.cs-fmn[data-unit="${CSS.escape(m.id)}"]`);
+    if (!strip) continue;
+    setStrip(strip, was);
+    requestAnimationFrame(() => requestAnimationFrame(() => setStrip(strip, m.open)));
+  }
+  for (const key of [...stripShown.keys()]) if (key.startsWith(`${combat.id}:`) && !live.has(key)) stripShown.delete(key);
 }
 
 async function onClick(app, ev) {
@@ -754,6 +851,8 @@ async function onClick(app, ev) {
       case 'first': if (combat) await setFight(combat, { ...fightOf(combat), first: b.dataset.side }); break;
       case 'begin': if (combat) await beginFight(combat); break;
       case 'endfight': if (combat) await endFight(combat); break;
+      case 'minions': foldMinions(app, combat, b); break;
+      case 'minion': showMinion(b.dataset.token, b.dataset.scene); break;
       case 'adjust': await adjust(combat, b.dataset.id, b.dataset.k, Number(b.dataset.d)); break;
       case 'start': case 'gonext': case 'end': case 'hand': case 'round':
         if (combat) await ask(combat, op, { id: b.dataset.id, out: b.dataset.out === '1' });
@@ -764,6 +863,24 @@ async function onClick(app, ev) {
     log.warn('Fight: a click failed', err);
     ui.notifications?.error(t('Failed'));
   }
+}
+
+/** A click on the strip's line: flip it here, and keep it so until the summoner's next turn. */
+function foldMinions(app, combat, button) {
+  if (!combat) return;
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  pinStrip(combat, button.dataset.id, open);
+  setStrip(button.closest('.cs-fmn'), open);
+  stripShown.set(stripKey(combat, button.dataset.id), open);
+}
+
+/** Put a strip in the open or folded state; the stylesheet plays the move. */
+function setStrip(strip, open) {
+  if (!strip) return;
+  strip.classList.toggle('is-open', open);
+  strip.querySelector('.cs-fmn-fold')?.setAttribute('aria-expanded', String(open));
+  const body = strip.querySelector('.cs-fmn-body');
+  if (body) body.inert = !open;
 }
 
 /** − and + on a hero's own numbers write straight to their sheet, which they own. */

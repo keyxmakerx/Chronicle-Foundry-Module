@@ -48,6 +48,44 @@ function stateCell(c, t) {
   return `<span class="cs-fst">${esc(t('Ready'))}</span>`;
 }
 
+/** One squad's dots: a filled dot per minion standing, a ring per minion down. */
+function minionDots(q, t) {
+  const dots = Array.from({ length: q.total }, (_, k) => `<i${k < q.standing ? '' : ' class="gone"'}></i>`).join('');
+  return `<span class="cs-fmn-dots" role="img" aria-label="${esc(t('MinionsStanding', { n: q.standing, total: q.total }))}">${dots}</span>`;
+}
+
+/** A face chip for each minion; one standing takes the eye to its token. */
+function minionChips(q, t) {
+  return `<span class="cs-fmn-chips">${q.members.map((m) => (m.down
+    ? `<i class="cs-fmn-chip is-down" title="${esc(t('MinionDown', { name: m.name }))}"></i>`
+    : `<button type="button" class="cs-fmn-chip" data-fight="minion" data-token="${esc(m.tokenId)}" data-scene="${esc(m.sceneId)}" title="${esc(t('MinionShow', { name: m.name }))}">`
+      + `<img src="${esc(m.img)}" alt="${esc(m.name)}"></button>`)).join('')}</span>`;
+}
+
+/**
+ * The summoner's minions as a folding strip inside its card. Folded it is one
+ * line (a caret, how many, a dot per minion by squad); open, each squad shows
+ * its name, Stamina and bar with a chip per minion. Stamina only for those
+ * who may see it; the rest see dots.
+ */
+export function minionStrip(m, t) {
+  if (!m) return '';
+  const label = m.limit ? t('MinionsOf', { n: m.count, max: m.limit }) : t(m.count === 1 ? 'MinionOne' : 'Minions', { n: m.count });
+  const sum = m.squads.map((q) => minionDots(q, t)).join('<i class="cs-fmn-sep"></i>');
+  const body = `cs-fmn-body-${m.id}`;
+  const rows = m.squads.map((q) => {
+    const hp = q.stamina ? `<span class="cs-fmn-hp"><b>${esc(q.stamina.value)}</b>/${esc(q.stamina.max)}</span>` : '';
+    const l2 = m.seen && q.stamina ? `${minionChips(q, t)}${staminaBar(q.stamina.value, q.stamina.max)}`
+      : m.seen ? minionChips(q, t) : minionDots(q, t);
+    return `<div class="cs-fmn-sq"><div class="cs-fmn-l1"><span class="cs-fmn-name">${esc(q.name)}</span>${hp}</div><div class="cs-fmn-l2">${l2}</div></div>`;
+  }).join('');
+  return `<div class="cs-fmn${m.open ? ' is-open' : ''}" data-unit="${esc(m.id)}">`
+    + `<button type="button" class="cs-fmn-fold" data-fight="minions" data-id="${esc(m.id)}" aria-expanded="${m.open ? 'true' : 'false'}" aria-controls="${esc(body)}">`
+    + `<svg class="cs-fmn-caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l4 3-4 3"/></svg><span class="cs-fmn-count">${esc(label)}</span>`
+    + `<span class="cs-fmn-sum">${sum}</span></button>`
+    + `<div class="cs-fmn-body" id="${esc(body)}"${m.open ? '' : ' inert'}><div class="cs-fmn-in">${rows}</div></div></div>`;
+}
+
 function heroCard(h, t, canDrag) {
   const cls = ['cs-fcard', h.state === 'acting' ? 'is-acting' : '', ['done', 'down'].includes(h.state) ? 'is-done' : ''].filter(Boolean).join(' ');
   const hand = h.hand ? `<span class="cs-fhand" title="${esc(t('HandUp'))}" aria-label="${esc(t('HandUp'))}">✋</span>` : '';
@@ -59,6 +97,7 @@ function heroCard(h, t, canDrag) {
     + `<img class="cs-fface" src="${esc(h.img)}" alt="">`
     + `<div class="cs-fmain"><div class="cs-fname"><b>${esc(h.name)}</b>${hand}${stamina}</div>${bar}${sheetLine(h, t)}`
     + (h.effects?.length ? `<div class="cs-fconds">${trackerCircles(h.effects, fxWords(t))}</div>` : '')
+    + minionStrip(h.minions, t)
     + `</div>${stateCell(h, t)}</div>`;
 }
 
@@ -68,7 +107,7 @@ function foeCard(g, t, gm) {
     + (gm && m.max ? `<span class="cs-fhp"><b>${esc(m.value)}</b>/${esc(m.max)}</span>` : '')
     + `</span>${gm && m.max ? staminaBar(m.value, m.max) : ''}</div>`).join('');
   const head = `<div class="cs-fghead"><b>${esc(g.name)}</b>${g.hidden ? `<span class="cs-fmuted">${esc(t('HiddenNotInTurns'))}</span>` : stateCell(g, t)}</div>`;
-  return `<div class="${cls}" data-unit="${esc(g.id)}" data-side="foes">${head}${rows}</div>`;
+  return `<div class="${cls}" data-unit="${esc(g.id)}" data-side="foes">${head}${rows}${g.minions ? `<div class="cs-frow">${minionStrip(g.minions, t)}</div>` : ''}</div>`;
 }
 
 /** The band: whose pick it is, who is acting, or that the round is over. */
