@@ -398,9 +398,16 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] In a world where NPC pages came in as heroes before this change (Orsen Vey), reload -> one question "Make these Draw Steel NPCs?" lists them, and no real hero is on the list. Yes -> each opens on the NPC sheet, keeps its name, picture, token, notes, folder and gear, drops its ancestry, career and kit and the hero basic actions, and stays linked to its page
 - [ ] Answer No instead -> they stay heroes, and reloading or editing their pages does not ask again
 - [ ] Give an NPC page a kit in Chronicle, or have a player claim it -> one question "Make these Draw Steel heroes?"; Yes -> it opens as a hero with the basic actions and the page's hero details
-- [ ] Open an NPC from a character page ("No stat block yet"), open the Monsters compendium beside it and drag Human Brawler onto the sheet -> a notice says the NPC now fights with Human Brawler's stat block; the sheet shows Stamina, characteristics and the Brawler's abilities; the name, portrait, token picture, notes and Talk tab are unchanged; no new actor appears in the Actors list. Broken: nothing happens, or a second actor is made
-- [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays
-- [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers and the first monster's abilities and keeps your own
+- [ ] Open an NPC from a character page ("No stat block yet"), open the Monsters compendium beside it and drag Human Brawler onto the sheet -> a notice says the NPC now fights as Human Brawler, saved on the Chronicle page too; the sheet shows "Fights as Human Brawler", Stamina, characteristics and the Brawler's abilities; the name, portrait, token picture, notes and Talk tab are unchanged; no new actor appears in the Actors list. The NPC's page in Chronicle now reads "Fights as Human Brawler · a monster in Foundry". Broken: nothing happens, a second actor is made, or the page doesn't know
+- [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays (no second copy of each ability)
+- [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers, abilities and features for the new monster's, your own ability included (an NPC fights with one stat block)
+- [ ] On another NPC's page in Chronicle, choose Fights as… -> The book -> Human Brawler -> within a few seconds that NPC's Foundry sheet shows the Brawler's numbers and abilities and "Fights as Human Brawler"
+- [ ] On that page press Stop -> the Foundry sheet goes back to "No stat block yet"; the NPC's own items that are not abilities or features stay, and so does an ability you added in Foundry
+- [ ] Log in to Chronicle as a player who can see that NPC's page -> no "Fights as" line and no borrowed stat block (the choice is DM-only)
+- [ ] Take an NPC you built a stat block for by hand in Foundry (its page has none), then choose Fights as… on its page -> Foundry asks "Replace the stat block?" once; No leaves the sheet alone and further edits to the page don't ask again; choosing a different monster on the page asks again
+- [ ] Give an NPC's page a stat block of its own (Build its stat block, or Copy to edit) -> the Foundry sheet shows those numbers and abilities; drop a monster on that sheet -> a notice says the page has its own stat block, and nothing changes
+- [ ] With Sync Creatures on, have an NPC fight as a creature page (Fights as… -> This campaign), then change that creature's Stamina in Chronicle -> the NPC's Stamina in Foundry follows. Damage the creature's own token in a fight -> the NPC's Stamina does not change
+- [ ] Have an NPC's page name a Foundry monster that this world doesn't have -> one notice says Foundry has no monster by that name; the sheet is unchanged
 - [ ] Drop a hero on the NPC, and drop a monster on a creature page's actor -> each is refused with a notice and nothing changes. As a player who owns an NPC, drop a monster on it -> nothing happens
 
 ### Identity items (Draw Steel: ancestry, culture, career, kit)
@@ -461,6 +468,10 @@ Needs Draw Steel 1.1.0 or later; on an older Draw Steel the sheet is not offered
 - [ ] Click a characteristic box -> Draw Steel's roll dialog for it
 - [ ] Type a new Stamina, temporary Stamina, recoveries, heroic resource or surges value -> it saves; the bar turns amber at or under the winded figure and red at 0 or less
 - [ ] Hero token, recovery heart and surge bolt buttons do what they do on Draw Steel's sheet
+- [ ] Rest the pointer on Stamina, Recoveries, the heroic resource or Surges -> a − and a + appear either side of the number (after the "/ 8" where the look prints one), with no box until the pointer is on one; press + three times quickly -> the number moves at once, and about half a second after the last press one line shows at the foot of the window, e.g. "Piety 0 → 3" with Undo. Undo -> the number goes back and the line says "Piety put back to 0." Check it in each look: each sign and line wears that look's style (gold square in the hall, slanted plates on steel, frosted lenses on glass, gold coins on the gilded card, thin signs in a faint orbit on the night sky)
+- [ ] After a run of presses, open the hero's page in Chronicle -> the number matches, and the page's History lists one change for the run (not one per press), as a change from Foundry
+- [ ] Recoveries stop at 0 and their maximum, Stamina at its maximum and at minus half of it (dead), Surges at 0; the heroic resource can go below 0
+- [ ] Clicking a number's own label words (e.g. the heroic resource's name) changes nothing. An Observer, a Limited viewer, Edit mode, the folded card and a field an active effect locks get no − and +. NPC and monster sheets get none
 - [ ] An active effect that sets one of those values greys its field out, as on Draw Steel's sheet
 - [ ] Take Respite, and Level up when it shows, work
 - [ ] Abilities: use one, its three-dot menu, right click, unfold its description, drag to reorder; Features, Equipment, Projects, Effects and Biography tabs work as on Draw Steel's sheet; drop a treasure on Projects -> it becomes a project
@@ -1224,3 +1235,10 @@ Needs a creature page that players can see, owned by a player whose user is assi
 - [ ] Right-click the rider or the mount -> "Dismount <rider>" puts the rider on a free square beside the mount at its full size again; dragging the rider off on its own also climbs down
 - [ ] As a player, bring out a companion with no free square nearby -> you (not only the GM) see "There is no free square near the hero"
 - [ ] A Medium hero gets no Mount button next to a Medium creature; deleting the mount leaves the rider on the map, no longer riding
+## Montages (Draw Steel)
+Needs Chronicle with the tests routes (keyxmakerx/Chronicle#3200) and a page with a Tests block holding a montage.
+- [ ] As the GM, press **Montage** in the scene controls: the form lists the page's montages only. Pick one, leave "The hero says what they try" and the road look, press Start and click a spot on the map: a dashed road runs from the party to that spot
+- [ ] As a player whose hero's turn it is, a ring sweeps round their portrait and a prompt asks what they try. Type it and pick a characteristic: the GM sees it in a stack, sets easy/medium/hard and sends it back; the player's Roll button rolls in chat as normal
+- [ ] The roll lands by itself: the road lights a segment (or the bar fills) and the Chronicle Tests block's count moves by one, with the roll in its log. Rolling the same chat message again, or a player rolling for a hero they don't own, counts nothing
+- [ ] Reach the success limit: an ending banner shows total success with the Victories; press Record and the Chronicle block shows the result
+- [ ] Start one with "Everyone at once" and the bar: every hero gets a prompt together. Close Foundry for a player mid-montage and reopen: the state is the same

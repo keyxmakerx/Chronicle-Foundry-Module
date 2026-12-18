@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DIRECTOR_GROUP, IDLE_TOOL, PLAYER_GROUP, SYNC_GROUP, addChronicleControls } from '../scripts/_scene-controls.mjs';
 
-const run = { dashboard() {}, dmScreen() {}, satchel() {}, calendar() {}, diceMat() {} };
-const titles = { dashboard: 'Open Chronicle Sync', dmScreen: 'Open the DM Screen', satchel: 'Open my Satchel', calendar: 'Open the Chronicle calendar', diceMat: 'Open the dice mat' };
+const run = { dashboard() {}, dmScreen() {}, satchel() {}, calendar() {}, diceMat() {}, montage() {} };
+const titles = { dashboard: 'Open Chronicle Sync', dmScreen: 'Open the DM Screen', satchel: 'Open my Satchel', calendar: 'Open the Chronicle calendar', diceMat: 'Open the dice mat', montage: 'Run a montage' };
 
 /** Every group's tool names, keyed by group; a missing group is absent. */
 function groups(controls) {
@@ -24,7 +24,7 @@ function names(controls) {
 }
 
 const CASES = [
-  ['GM, connected', { isGM: true, notebook: true }, { [SYNC_GROUP]: ['dashboard'], [DIRECTOR_GROUP]: ['dm-screen', 'calendar', 'dice-mat'] }],
+  ['GM, connected', { isGM: true, notebook: true }, { [SYNC_GROUP]: ['dashboard'], [DIRECTOR_GROUP]: ['dm-screen', 'montage', 'calendar', 'dice-mat'] }],
   ['GM, not connected', { isGM: true, notebook: false }, { [SYNC_GROUP]: ['dashboard'], [DIRECTOR_GROUP]: ['dm-screen'] }],
   ['player, connected', { isGM: false, notebook: true }, { [PLAYER_GROUP]: ['satchel', 'calendar', 'dice-mat'] }],
   ['player, not connected', { isGM: false, notebook: false }, {}],
@@ -49,7 +49,7 @@ test('a GM gets Chronicle Sync for the connection and Director for running the g
   addChronicleControls(obj, { isGM: true, notebook: true, run: full, titles: { ...titles, syncGroup: 'Chronicle Sync', directorGroup: 'Director' } });
   assert.deepEqual(groups(obj), {
     [SYNC_GROUP]: ['dashboard', 'sync-now', 'problems', 'settings'],
-    [DIRECTOR_GROUP]: ['dm-screen', 'encounters', 'table-tools', 'widgets', 'calendar', 'dice-mat', 'find-rule'],
+    [DIRECTOR_GROUP]: ['dm-screen', 'encounters', 'montage', 'table-tools', 'widgets', 'calendar', 'dice-mat', 'find-rule'],
   });
   assert.equal(obj[SYNC_GROUP].title, 'Chronicle Sync');
   assert.equal(obj[DIRECTOR_GROUP].title, 'Director');

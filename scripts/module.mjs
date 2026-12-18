@@ -61,7 +61,7 @@ import { applyChronicleSheetSetting, registerChronicleSheet } from './chronicle-
 import { registerHeroLooks } from './hero-looks.mjs';
 import { registerUploadGuard } from './upload-guard.mjs';
 import { registerNpcLooks } from './npc-looks.mjs';
-import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
+import { refollowBorrowers, registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerTokenSizes } from './token-size.mjs';
 import { registerCompanions } from './companions.mjs';
 import { registerRiding } from './riding.mjs';
@@ -88,6 +88,7 @@ import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
+import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
 import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
@@ -217,7 +218,7 @@ Hooks.once('init', () => {
 
   // A monster the Director drops on an NPC's sheet gives it that stat block.
   try {
-    registerNpcStatBlockDrop();
+    registerNpcStatBlockDrop(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | stat block drop unavailable', err);
   }
@@ -290,6 +291,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(sceneWeather);
   syncManager.registerModule(new ActorSync());
   const creatureSync = new CreatureSync();
+  // An NPC fighting as a creature page follows that page's edits.
+  creatureSync.onPageChanged = (id) => refollowBorrowers(id, syncManager?.api ?? null);
   syncManager.registerModule(creatureSync);
   itemSync = new ItemSync();
   syncManager.registerModule(itemSync);
@@ -427,6 +430,12 @@ Hooks.once('ready', async () => {
     registerTrackerRibbon(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
+  }
+  try {
+    // Draw Steel montages run on the scene and counted into their Chronicle test.
+    if (isDrawSteel()) registerMontage(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | Montages unavailable', err);
   }
   try {
     // The hand of cards on the table, with the decks to draw from.
@@ -666,6 +675,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       diceMat: () => { openDiceMat(); },
       widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
+      montage: isDrawSteel() ? () => { openMontage(); } : undefined,
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
@@ -675,6 +685,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       syncNow: game.i18n.localize('CHRONICLE.SceneControl.SyncNow'),
       screen: game.i18n.localize('CHRONICLE.SceneControl.Screen'),
       tableTools: game.i18n.localize('CHRONICLE.SceneControl.TableTools'),
+      montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),

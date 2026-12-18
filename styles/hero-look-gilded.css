@@ -1157,3 +1157,9 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="gilded"] :is(.cs-gc-row, .cs-gc-medal, .cs-card-chr):hover { transform: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-archin .cs-portrait-btn:hover .cs-portrait { transform: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-btn:hover::before { animation: none; }
+
+/* Quick minus and plus: small gold-rimmed coins on the navy, shown on their own hover. */
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-step { border-radius: 50%; font: 600 17px/1 var(--cs-gilded-display); color: var(--cs-gilded-dim); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-step:hover { border-color: var(--cs-gilded-gold); background: radial-gradient(circle at 35% 30%, var(--cs-gilded-navy-hi), var(--cs-gilded-navy-lo)); color: var(--cs-gilded-gold-pale); box-shadow: 0 0 0 1px var(--cs-gilded-gold-deep), 0 2px 6px var(--cs-gilded-shade); }
+.chronicle-hero-sheet[data-cs-look="gilded"] > .cs-step-note { border-color: var(--cs-gilded-gold-dark); background: var(--cs-gilded-navy); color: var(--cs-gilded-ink); }
+.chronicle-hero-sheet[data-cs-look="gilded"] > .cs-step-note button { color: var(--cs-gilded-gold-warm); font-family: var(--cs-gilded-display); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }

@@ -50,7 +50,7 @@ import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
 import { GENERIC_TOKEN, figurePath, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
 import {
-  ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, planAbilityItems,
+  ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, knownAbilityTerms, planAbilityItems,
 } from './_creature-abilities.mjs';
 import { planCreatureResist } from './_creature-resist.mjs';
 import {
@@ -139,6 +139,8 @@ export class CreatureSync {
     this._unmappedNoticed = new Set();
     /** @type {Map<string, string>} Chronicle's owner per page, as last read from Chronicle itself. */
     this._owners = new Map();
+    /** @type {((entityId: string) => Promise<void>)|null} Told when a creature page changes. */
+    this.onPageChanged = null;
   }
 
   get _active() {
@@ -473,6 +475,8 @@ export class CreatureSync {
     }
     if (entity.entity_type_id && entity.entity_type_id !== this._typeId) return;
     if (!entity.entity_type_id && entity.type_slug !== this._typeSlug) return;
+    // NPCs fighting as this creature follow it, whether or not it has an actor here.
+    if (msg.type === 'entity.updated') await this.onPageChanged?.(entity.id);
     // A page with no actor comes in now, unless the GM stopped it or chose
     // "only when used"; it is marked new until a GM opens it.
     const bring = !this._findActor(entity.id);
@@ -691,17 +695,9 @@ export class CreatureSync {
    */
   async _applyAbilities(actor, entity, fingerprint) {
     try {
-      const dsConfig = globalThis.ds?.CONFIG ?? globalThis.CONFIG?.DRAW_STEEL ?? {};
-      const keys = (obj) => (obj && typeof obj === 'object' ? Object.keys(obj) : null);
-      const conditions = Array.isArray(globalThis.CONFIG?.statusEffects) ? CONFIG.statusEffects.map((e) => e.id) : null;
-      const known = {
-        keywords: keys(dsConfig.abilities?.keywords),
-        damageTypes: keys(dsConfig.damageTypes),
-        conditions,
-        speeds: Array.isArray(dsConfig.speedOptions) ? [...dsConfig.speedOptions] : null,
-      };
       // Fields Chronicle keeps from players are not copied onto an actor they can read.
       const hidden = this._hiddenFields(entity);
+      const known = knownAbilityTerms();
       const desired = desiredAbilities(entity.fields_data, { known, flagScope: FLAG_SCOPE, hidden });
       const items = (actor.items?.contents ?? [...(actor.items ?? [])]).map((i) => ({
         id: i.id,
