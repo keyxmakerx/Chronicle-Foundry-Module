@@ -987,7 +987,7 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] Click a face in the open strip -> the view pans to that token and its border lights for a moment; nothing is selected or targeted, and nobody else's screen moves. A minion on another scene does nothing
 - [ ] On the ribbon, a small green count sits on the summoner's face; it matches the strip and drops as minions fall. No face for the minions themselves
 - [ ] A summons whose summoner is not in the fight (remove the summoner from the tracker) comes back as its own card with its own turn, as before
-- [ ] End the fight with minions still on the map (**End fight**, or delete the combat in the system's tracker) -> the Director gets one box listing them. **Keep them** leaves everything; **Remove their tokens** takes only those tokens off the scene and the actors stay in the Actors tab. A player never sees the box, and it does not appear when no minion is left
+- [ ] End the fight with minions still on the map (**End fight**, or delete the combat in the system's tracker) -> the Director gets one box listing them. **Keep them** leaves everything; **Remove their tokens** takes only those tokens off the scene and the actors stay in the Actors tab. A player never sees the box, and it does not appear when no minion is left, when the fight never reached round 1, or after a practice fight. A summons placed on the scene but never added to this fight is not listed
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
 
 ## Character claims

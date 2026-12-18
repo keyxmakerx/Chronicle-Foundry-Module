@@ -4,15 +4,16 @@
  * Draw Steel has no way to dismiss a summons: its tokens and actors stay when
  * the fight is over. When a fight is deleted (End fight in the Combat tab, or
  * from the system's own tracker), the answering GM's client lists the tokens
- * left on the fight's scene by summoners who were in it and removes them only
- * on a yes. Tokens only: the actors Draw Steel made stay in the world.
+ * of summons that fought in it and removes them only on a yes. A fight that
+ * never started, or a practice one, asks nothing, and tokens that were not in
+ * this fight are never offered. Tokens only: the actors Draw Steel made stay in the world.
  */
 
 import { choiceDialog } from './_dialogs.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { summonedTokens } from './_summons.mjs';
-import { fightTabOn } from './fight-tab.mjs';
+import { fightOf, fightTabOn } from './fight-tab.mjs';
 import { log } from './logger.mjs';
 
 const t = (key, data) => (data
@@ -33,10 +34,12 @@ async function onCombatEnded(combat) {
   if (!game.user?.isGM || !isAnsweringGM(game.user, game.users?.activeGM)) return;
   if (!combat || asked.has(combat.id)) return;
   asked.add(combat.id);
+  if (!(Number(combat.round) >= 1) || fightOf(combat).practice) return;
   const scene = combat.scene ?? game.scenes?.get(combat._source?.scene) ?? null;
   if (!scene) return;
   const actorIds = combat.combatants.map((c) => c.actorId).filter(Boolean);
-  const left = summonedTokens(scene.tokens.map((d) => ({ id: d.id, name: d.name, actor: d.actor })), actorIds);
+  const fought = new Set(combat.combatants.map((c) => c.tokenId).filter(Boolean));
+  const left = summonedTokens(scene.tokens.filter((d) => fought.has(d.id)).map((d) => ({ id: d.id, name: d.name, actor: d.actor })), actorIds);
   if (!left.length) return;
   const list = left.map((x) => `<li>${escapeHtml(x.name)}</li>`).join('');
   const pick = await choiceDialog({
