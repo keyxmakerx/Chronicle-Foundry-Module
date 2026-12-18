@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abilityItem } from '../scripts/_creature-abilities.mjs';
-import { ELEMENTS, LOOKS, SHAPES, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore } from '../scripts/_spell-fx.mjs';
+import { abilityUuidOf, ELEMENTS, LOOKS, SHAPES, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore } from '../scripts/_spell-fx.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
 
 test('an ability is a spell only with an element and a reach', () => {
@@ -164,4 +164,13 @@ test('real Chronicle abilities, converted as the module converts them, pick the 
   const item = abilityItem(REAL.cacophony, { key: 'k', hash: 'h', flagScope: 'chronicle-sync', known });
   assert.equal(item.system.distance.type, 'burst');
   assert.deepEqual(damageTypesIn(item.system), ['sonic']);
+});
+
+test('the ability behind a chat card is the abilityUse part\'s abilityUuid', () => {
+  const parts = (list) => ({ system: { parts: { *[Symbol.iterator]() { yield* list; } } } });
+  assert.equal(abilityUuidOf(parts([{ type: 'abilityUse', abilityUuid: 'Actor.a.Item.b' }, { type: 'targetResult', abilityUuid: 'Actor.a.Item.b', targetUuid: 'Scene.s.Token.t' }])), 'Actor.a.Item.b');
+  assert.equal(abilityUuidOf(parts([{ type: 'targetResult', abilityUuid: 'Actor.a.Item.c' }])), 'Actor.a.Item.c', 'a result part names it too');
+  assert.equal(abilityUuidOf(parts([{ type: 'abilityUse' }])), null);
+  assert.equal(abilityUuidOf({ system: { uuid: 'Actor.a.Item.b' } }), null, 'system.uuid is only the old migration');
+  assert.equal(abilityUuidOf(null), null);
 });

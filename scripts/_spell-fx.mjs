@@ -103,6 +103,20 @@ export function spellFor({ distanceType, damageTypes = [], name = '', keywords =
 }
 
 /**
+ * The uuid of the ability a Draw Steel chat card is about. The card keeps it
+ * on its parts: the `abilityUse` part, and the result parts, each carry
+ * `abilityUuid`. A card with none (a roll that isn't an ability) gives null.
+ * @param {{system?: {parts?: Iterable<{type?: string, abilityUuid?: unknown}>}}|null} message
+ * @returns {string|null}
+ */
+export function abilityUuidOf(message) {
+  const parts = [...(message?.system?.parts ?? [])];
+  const part = parts.find((p) => p?.type === 'abilityUse' && typeof p.abilityUuid === 'string' && p.abilityUuid)
+    ?? parts.find((p) => typeof p?.abilityUuid === 'string' && p.abilityUuid);
+  return part ? part.abilityUuid : null;
+}
+
+/**
  * Every damage type named in an ability's data, in the order found. Draw
  * Steel keeps them in sets and lists called `types` (or a single `type`)
  * deep in the power roll effects; this walks the whole thing so a change in

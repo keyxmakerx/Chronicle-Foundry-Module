@@ -20,7 +20,7 @@ import { loadStandalone } from './vendor-chronicle.mjs';
 import { EFFECT_LOOKS_FLAG } from './_condition-variants.mjs';
 import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
-import { ELEMENTS, LOOKS, backingScale, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore } from './_spell-fx.mjs';
+import { ELEMENTS, LOOKS, abilityUuidOf, backingScale, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
@@ -77,8 +77,8 @@ export function registerSpellFx() {
 
 /** The ability a chat card is about, or null when it is not an ability's card. */
 function abilityOf(message) {
-  const uuid = message?.system?.uuid;
-  if (typeof uuid !== 'string') return null;
+  const uuid = abilityUuidOf(message);
+  if (!uuid) return null;
   const item = globalThis.fromUuidSync?.(uuid, { strict: false });
   return item?.type === 'ability' && item.actor ? item : null;
 }
