@@ -1,8 +1,8 @@
 /**
  * Chronicle Sync - shared rolls, the Foundry side. On the active GM's client
  * only (so there is one copy): a Chronicle roll arriving as WS `roll.made` is
- * posted to chat as a real Roll carrying Chronicle's dice, so Dice So Nice
- * animates it; and a roll made in Foundry chat is posted to Chronicle. The
+ * posted to chat as a real Roll carrying Chronicle's dice, which Chronicle's
+ * dice engine throws on every client; and a roll made in Foundry chat is posted to Chronicle. The
  * rules are in _roll-relay.mjs.
  *
  * Loop guard: messages made here carry the roll flag and are created with
@@ -26,7 +26,6 @@ import {
   judgeIncoming,
   postBodies,
 } from './_roll-relay.mjs';
-import { chronicleRollAppearance } from './dice-so-nice.mjs';
 import { feedDiceMat } from './dice-mat.mjs';
 import { learnRollerLook } from './chronicle-dice.mjs';
 
@@ -98,7 +97,6 @@ export const rollRelay = {
         fallbackAlias: game.i18n.localize('CHRONICLE.Rolls.FallbackName'),
         authorId: game.user.id,
         speaker: this._heroSpeaker(payload),
-        appearance: chronicleRollAppearance(payload.rollerDice),
         powerRolls: game.system?.id === 'draw-steel',
       });
       // The Roll class rebuilds each term from its saved results, so nothing is rolled again.

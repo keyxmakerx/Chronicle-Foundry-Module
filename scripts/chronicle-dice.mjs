@@ -5,9 +5,8 @@
  * unchanged under vendor/chronicle/dice/), so a roll looks the same at the
  * table in Foundry as it does in Chronicle: the same sets, the same landing
  * shows, the same crit effects. Each client throws for itself, in its own
- * player's choice: Chronicle's dice (the default), or Dice So Nice left to
- * do it as before, or no 3D dice at all. Where Dice So Nice is on it stays
- * the default for now, and a failed start says so once and points there.
+ * player's choice: Chronicle's dice (the default) or no 3D dice at all. A
+ * failed start is said once.
  *
  * A Chronicle roll is thrown in the dice Chronicle threw it in, with
  * Chronicle's verdict on which dice crit (the GM's relay writes both on the
@@ -22,8 +21,7 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
-import { LOOK_SETTING } from './dice-so-nice.mjs';
-import { readLook } from './_rune-dice.mjs';
+import { readLook } from './_dice-look.mjs';
 import { rollFlag } from './_roll-relay.mjs';
 import {
   DICE_MODES, SRC_ELEMENT_ID, cleanMode, defaultMode, drawSteelCrits, engineUrls, groupsFromRolls, readLooks,
@@ -33,6 +31,9 @@ import {
 export const MODE_SETTING = 'diceMode';
 export const CRITS_SETTING = 'diceCrits';
 export const LOOKS_SETTING = 'diceLooks';
+
+/** World setting holding the campaign's dice look (set and colour), written by dice-look-sync.mjs. */
+export const LOOK_SETTING = 'diceLook';
 
 /** The module's vendor folder from the site root, with Foundry's route prefix. */
 function vendorBase() {
@@ -104,10 +105,9 @@ export function readyTrayStage(stage) {
   return stage.ready(diceEngineUrls());
 }
 
-let startMode = 'chronicle';
+const startMode = defaultMode();
 
 export function registerChronicleDiceSettings() {
-  startMode = defaultMode(!!game.modules?.get('dice-so-nice')?.active);
   game.settings.register(MODULE_ID, MODE_SETTING, {
     name: 'CHRONICLE.ThrownDice.Mode.Name',
     hint: 'CHRONICLE.ThrownDice.Mode.Hint',
@@ -132,6 +132,14 @@ export function registerChronicleDiceSettings() {
     config: false,
     type: String,
     default: '{}',
+  });
+  // The campaign's own pick, the fallback for a roller with no look of theirs.
+  // Not secret: every player's Chronicle table already shows it.
+  game.settings.register(MODULE_ID, LOOK_SETTING, {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
   });
 }
 
@@ -189,7 +197,7 @@ async function throwMessage(message) {
   await dice.roll(groups, opts);
 }
 
-/** Every client: throw each new roll in chat, and keep Dice So Nice from throwing it too. */
+/** Every client: throw each new roll in chat. */
 export function registerChronicleDiceHooks() {
   Hooks.on('createChatMessage', (message) => {
     try {
@@ -199,12 +207,12 @@ export function registerChronicleDiceHooks() {
       warnOnce(err);
     }
   });
-  // Dice So Nice 6 decides in PreProcess; older versions still read the
-  // answer from Processed. Saying no in both is the same answer, so 6 sees
-  // no change there and warns about nothing.
+  // Dice So Nice is not part of this module, but a world may still have it
+  // installed: it must not throw a second set of dice. It skips every roll we
+  // throw, and every roll under Off. Version 6 decides in PreProcess, older
+  // ones read Processed; saying no in both is the same answer.
   const skip = (id, interception) => {
     try {
-      // Off means no 3D dice at all; Chronicle's dice throw these themselves.
       if (!interception) return;
       if (mode() === 'off' || throwsHere(game.messages?.get(id))) interception.willTrigger3DRoll = false;
     } catch (err) {

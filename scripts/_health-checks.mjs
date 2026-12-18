@@ -32,9 +32,6 @@ export const DEFAULT_STRINGS = {
   ErrorsOne: '1 recent sync error',
   ErrorsMany: '{count} recent sync errors',
   ErrorsDetail: 'The latest, at {time}: {message}',
-  DiceTitle: 'Dice: {text}',
-  DiceFix: 'Fix: {fix}',
-  CheckDice: 'Check dice files',
   SystemMatchedTitle: 'Game system matched: {name}',
   CharacterSyncOn: 'Character sync is on.',
   CharacterSyncOff: 'Character sync is off. Turn it on in Settings.',
@@ -133,26 +130,6 @@ function errorsRow(p, tr) {
   };
 }
 
-function diceRows(p, tr) {
-  const dice = p.dice;
-  if (!dice || dice.state === 'off') return [];
-  const rows = [];
-  const bad = (Array.isArray(dice.rows) ? dice.rows : []).filter((r) => r && (r.level === 'warn' || r.level === 'error'));
-  bad.forEach((r, i) => {
-    rows.push({
-      id: `dice-${i}`,
-      level: r.level === 'error' ? 'bad' : 'warn',
-      title: tr('DiceTitle', { text: r.text }),
-      detail: r.fix ? tr('DiceFix', { fix: r.fix }) : '',
-      action: { kind: 'check-dice', label: tr('CheckDice') },
-    });
-  });
-  if (!rows.length && dice.state === 'ok') {
-    rows.push({ id: 'dice-ok', level: 'ok', title: dice.stateLabel ?? '', detail: '' });
-  }
-  return rows;
-}
-
 function systemRow(p, tr) {
   if (p.systemMatched) {
     const on = p.syncCharacters !== false;
@@ -216,7 +193,6 @@ function vendorRow(p, tr) {
  * @param {number} [p.waiting] changes in the retry queue
  * @param {number} [p.errorCount] entries in the error log
  * @param {{time: string, message: string}|null} [p.newestError]
- * @param {{state: string, stateLabel: string, rows: object[]}|null} [p.dice]
  * @param {boolean} [p.systemMatched]
  * @param {string} [p.matchedSystem]
  * @param {string} [p.foundrySystem]
@@ -235,7 +211,6 @@ export function buildHealthChecks(p = {}) {
     connectionRow(p, tr),
     waitingRow(p, tr),
     errorsRow(p, tr),
-    ...diceRows(p, tr),
     systemRow(p, tr),
     fieldsRow(p, tr),
     vendorRow(p, tr),

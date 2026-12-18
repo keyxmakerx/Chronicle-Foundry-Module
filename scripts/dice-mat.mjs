@@ -311,7 +311,7 @@ class DiceMatWindow extends ApplicationV2 {
   }
 
   /**
-   * A chat roll in the chat's roll mode, like a typed /roll: Dice So Nice,
+   * A chat roll in the chat's roll mode, like a typed /roll: the dice throw,
    * whispers and the Chronicle relay treat it as theirs, and a public one
    * comes back from Chronicle onto the mat at your seat.
    */
