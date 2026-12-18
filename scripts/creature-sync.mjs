@@ -697,7 +697,8 @@ export class CreatureSync {
     try {
       // Fields Chronicle keeps from players are not copied onto an actor they can read.
       const hidden = this._hiddenFields(entity);
-      const desired = desiredAbilities(entity.fields_data, { known: knownAbilityTerms(), flagScope: FLAG_SCOPE, hidden });
+      const known = knownAbilityTerms();
+      const desired = desiredAbilities(entity.fields_data, { known, flagScope: FLAG_SCOPE, hidden });
       const items = (actor.items?.contents ?? [...(actor.items ?? [])]).map((i) => ({
         id: i.id,
         name: i.name ?? '',
