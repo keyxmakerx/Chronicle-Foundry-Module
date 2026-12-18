@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abilityItem } from '../scripts/_creature-abilities.mjs';
-import { abilityUuidOf, ELEMENTS, LOOKS, SHAPES, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore } from '../scripts/_spell-fx.mjs';
+import { abilityUuidOf, cardVisible, ELEMENTS, LOOKS, SHAPES, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore } from '../scripts/_spell-fx.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
 
 test('an ability is a spell only with an element and a reach', () => {
@@ -173,4 +173,16 @@ test('the ability behind a chat card is the abilityUse part\'s abilityUuid', () 
   assert.equal(abilityUuidOf(parts([{ type: 'abilityUse' }])), null);
   assert.equal(abilityUuidOf({ system: { uuid: 'Actor.a.Item.b' } }), null, 'system.uuid is only the old migration');
   assert.equal(abilityUuidOf(null), null);
+});
+
+test("a card this person can't read plays no spell", () => {
+  assert.equal(cardVisible({ visible: true, isContentVisible: true }, 'u1'), true);
+  assert.equal(cardVisible({ visible: false }, 'u1'), false, "Foundry's own answer: whispered or blind");
+  assert.equal(cardVisible({ visible: true, isContentVisible: false }, 'u1'), false);
+  assert.equal(cardVisible({ whisper: ['gm'], author: { id: 'gm' } }, 'u1'), false, 'a whisper to someone else');
+  assert.equal(cardVisible({ whisper: ['gm', 'u1'], author: { id: 'gm' } }, 'u1'), true, 'a whisper to this person');
+  assert.equal(cardVisible({ whisper: ['gm'], author: { id: 'u1' } }, 'u1'), true, 'their own whisper');
+  assert.equal(cardVisible({ whisper: [], blind: true, visible: false }, 'u1'), false, 'a blind card, as Foundry reports it');
+  assert.equal(cardVisible({}, 'u1'), true, 'a public card');
+  assert.equal(cardVisible(null, 'u1'), false);
 });

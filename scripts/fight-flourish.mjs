@@ -12,6 +12,7 @@
 import { FLAG_SCOPE } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
 import { fightTabOn } from './fight-tab.mjs';
+import { isPractice } from './_fight-practice.mjs';
 
 export const FLOURISHES = ['light', 'banner', 'flame', 'shadow'];
 const FLAG = 'flourish';
@@ -77,6 +78,7 @@ export function registerFlourish() {
     const actor = c?.actor;
     if (actor?.type !== 'hero') return;
     if (canvas?.scene?.id !== c.sceneId) return;
+    if (!game.user?.isGM && isPractice(combat, FLAG_SCOPE)) return;
     play(c.token?.object, flourishFor(actor));
   });
 }

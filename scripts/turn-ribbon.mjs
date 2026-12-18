@@ -8,8 +8,10 @@
  * opens quick actions for the turn being taken. Each person switches it on
  * or off for themselves (client setting `turnRibbon`, on by default, also in
  * the widgets drawer) and can drag, lock or fold it like the other widgets.
- * Everything it changes goes through the Combat tab's asks, so the same
- * checks apply; it writes no document of its own.
+ * Under each face sit its effects as circles (see _fight-effects.mjs): a
+ * circle opens the bar of that face's effects, and the + beside them opens
+ * the picker. Everything it changes goes through the Combat tab's asks, so
+ * the same checks apply; it writes no document of its own.
  */
 
 import { escapeHtml as esc } from './_escape-html.mjs';
@@ -21,20 +23,34 @@ import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mj
 import { ribbonOrder } from './_fight-turns.mjs';
 import { staminaBar } from './_fight-view.mjs';
 import {
-  actingUnit, adjust, ask, buildView, fightOf, fightTabOn, interjectAbility, ownsUnit, turnEntries, unitsOf,
+  actingUnit, ask, buildView, circlesFor, fightOf, fightTabOn, interjectAbility, ownsUnit, pickableStatuses,
+  sourceActor, turnEntries, unitsOf,
 } from './fight-tab.mjs';
+import { circleHtml, circleLabel, fxBarHtml, mayAddOn, ringLeft } from './_fight-effects.mjs';
 import { explaining, onExplainChange, toggleExplain } from './fight-explain.mjs';
 import { FLOURISHES, flourishFor, setFlourish } from './fight-flourish.mjs';
+import { isPractice } from './_fight-practice.mjs';
+import { FLAG_SCOPE } from './constants.mjs';
 
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.Fight.Ribbon.${key}`, data)
   : game.i18n.localize(`CHRONICLE.Fight.Ribbon.${key}`));
+const fxT = (key, data) => (data
+  ? game.i18n.format(`CHRONICLE.Fight.Effects.${key}`, data)
+  : game.i18n.localize(`CHRONICLE.Fight.Effects.${key}`));
 
 /** @type {HTMLElement|null} */
 let wid = null;
 /** The face whose panel is open, and whether the quick bar is open. */
 let openFace = null;
 let barOpen = false;
+/**
+ * The face whose effects bar is open: `sel` is the effect row opened in it
+ * (combatant id and effect id), `adding` the picker's choices so far.
+ * @type {{key: string, id: string, sel: string|null, adding: {member: string|null, status: string|null, end: string}|null}|null}
+ */
+let openFx = null;
+const FX_SHOWN = 2;
 let drag = null;
 
 function savedPlace() {
@@ -51,7 +67,9 @@ function savePlace(patch) {
 /** The fight this person is looking at: the one on their scene, started. */
 function shownCombat() {
   const sceneId = canvas?.scene?.id;
-  const onScene = game.combats?.filter((c) => c.started && (!c.scene || c.scene.id === sceneId)) ?? [];
+  // Players are shown no practice fight.
+  const onScene = game.combats?.filter((c) => c.started && (!c.scene || c.scene.id === sceneId)
+    && (game.user?.isGM || !isPractice(c, FLAG_SCOPE))) ?? [];
   return onScene.find((c) => c.active) ?? onScene[0] ?? null;
 }
 
@@ -79,11 +97,45 @@ function faceHtml(face) {
     : face.when === 'next' ? `<span class="cs-trpill">${esc(t('Next'))}</span>` : '';
   const badges = [face.hand ? '✋' : '', face.armed ? '↪' : ''].filter(Boolean).join('');
   const label = [face.name, face.when === 'now' ? t('Now') : face.when === 'next' ? t('Next') : face.when === 'done' ? t('Done') : ''].filter(Boolean).join(', ');
-  return `<button type="button" class="cs-trface side-${face.side} is-${face.when}${openFace === face.key ? ' is-open' : ''}" data-tr="face" data-id="${esc(face.id)}" data-key="${esc(face.key)}" role="listitem" aria-label="${esc(label)}">`
+  return `<div class="cs-trcol${openFx?.key === face.key ? ' is-fx' : ''}" role="listitem">`
+    + `<button type="button" class="cs-trface side-${face.side} is-${face.when}${openFace === face.key ? ' is-open' : ''}" data-tr="face" data-id="${esc(face.id)}" data-key="${esc(face.key)}" aria-label="${esc(label)}">`
     + `${pill}${faceImg(face.img)}<span class="cs-trname">${esc(face.name)}</span>`
     + (face.hp ? staminaBar(face.hp.value, face.hp.max) : '<span class="cs-fbar is-blank"></span>')
     + (badges ? `<span class="cs-trbadge" aria-hidden="true">${badges}</span>` : '')
-    + `</button>`;
+    + `</button>${fxStripHtml(face)}</div>`;
+}
+
+/** A face's circles: the first few, a "+N" for the rest, and the + for whoever may add. */
+function fxStripHtml(face) {
+  const all = face.fx ?? [];
+  const room = face.canAdd ? FX_SHOWN : FX_SHOWN + 1;
+  const shown = all.length > room ? all.slice(0, room - 1) : all;
+  const more = all.length - shown.length;
+  const open = (extra) => `data-tr="fxopen" data-key="${esc(face.key)}" data-id="${esc(face.id)}"${extra}`;
+  const dots = shown.map((f) => `<button type="button" class="cs-fxbtn" ${open(` data-fx="${esc(f.key)}"`)} aria-label="${esc(f.label)}">`
+    + `${circleHtml(f.circle, f.left, { label: f.label })}</button>`).join('');
+  const rest = more ? `<button type="button" class="cs-fxmore" ${open('')} aria-label="${esc(fxT('More', { n: more }))}">+${more}</button>` : '';
+  const plus = face.canAdd ? `<button type="button" class="cs-fxadd" data-tr="fxadd" data-key="${esc(face.key)}" data-id="${esc(face.id)}" title="${esc(fxT('PutOnName', { name: face.name }))}" aria-label="${esc(fxT('PutOnName', { name: face.name }))}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>` : '';
+  return `<span class="cs-trfx">${dots}${rest}${plus}</span>`;
+}
+
+/** Each effect on a unit's creatures this person may see, with whether they may change it. */
+function unitEffects(combat, unit, order) {
+  const user = game.user;
+  const out = [];
+  if (!unit || (unit.hidden && !user.isGM)) return out;
+  for (const m of unit.members) {
+    if (m.defeated || (m.hidden && !user.isGM) || !m.actor) continue;
+    const owns = !!m.actor.testUserPermission?.(user, 'OWNER');
+    for (const c of circlesFor(m.actor, combat)) {
+      const effect = m.actor.effects?.get?.(c.id);
+      const may = user.isGM || owns || !!sourceActor(effect)?.testUserPermission?.(user, 'OWNER');
+      const left = ringLeft(c.end, order, unit.id);
+      const who = unit.members.length > 1 ? m.name : '';
+      out.push({ key: `${m.id}:${c.id}`, member: m, circle: c, may, left, label: circleLabel(c, fxT, who) });
+    }
+  }
+  return out;
 }
 
 function panelHtml(combat, v, face) {
@@ -125,9 +177,8 @@ function panelHtml(combat, v, face) {
     + `<span class="r" data-explain="surges"><b>${esc(hero.sheet.surges)}</b> ${esc(game.i18n.localize(`CHRONICLE.Fight.${hero.sheet.surges === 1 ? 'Surge' : 'Surges'}`))}</span>`
     + `<span class="r" data-explain="recoveries"><b>${esc(hero.sheet.rec)}/${esc(hero.sheet.recMax)}</b> ${esc(game.i18n.localize('CHRONICLE.Fight.Recoveries'))}</span>`
     + `<span class="r" data-explain="victories"><b>${esc(hero.sheet.vic)}</b> ${esc(game.i18n.localize('CHRONICLE.Fight.Victories'))}</span></div>` : '';
-  const conds = hero?.conditions ? `<div class="cs-fconds">${esc(hero.conditions)}</div>` : '';
   const why = ability ? `<div class="cs-fmuted">${esc(t('AbilityLets', { ability: ability.name }))}</div>` : '';
-  return `<div class="cs-trpanel" role="dialog" aria-label="${esc(face.name)}">${head}${sheet}${conds}${why}`
+  return `<div class="cs-trpanel" role="dialog" aria-label="${esc(face.name)}">${head}${sheet}${why}`
     + (acts.length ? `<div class="cs-facts">${acts.join('')}</div>` : '') + `</div>`;
 }
 
@@ -167,6 +218,7 @@ function ribbonHtml(combat, place) {
   const veiled = (u) => !!u?.hidden && !user.isGM;
   const faces = order.map((o) => {
     const u = units.find((x) => x.id === o.id);
+    const fx = unitEffects(combat, u, order);
     const n = (counts.get(o.id) ?? 0) + 1;
     counts.set(o.id, n);
     const owns = ownsUnit(user, u);
@@ -179,6 +231,7 @@ function ribbonHtml(combat, place) {
       img: veiled(u) ? '' : (u?.lead?.img || u?.lead?.actor?.img || ''),
       hp: owns && st ? { value: st.value ?? 0, max: st.max ?? 0 } : null,
       hand: fight.hands.includes(o.id), armed: fight.armed?.id === o.id,
+      fx, canAdd: !veiled(u) && mayAddOn({ gm: user.isGM, ownsTarget: owns, side: u?.side }),
     };
   });
   const pick = v.acting ? t('Turn', { name: v.acting.name })
@@ -200,7 +253,23 @@ function ribbonHtml(combat, place) {
     + `<button type="button" class="cs-trq" data-tr="bar" aria-expanded="${barOpen ? 'true' : 'false'}" title="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}" aria-label="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}"><i class="fa-solid fa-arrow-${barOpen ? 'up' : 'down'}" aria-hidden="true"></i></button>`
     + `${rail(place)}</div>`
     + (open ? panelHtml(combat, v, open) : '')
+    + (openFx ? fxBar(combat, units, faces) : '')
     + (barOpen ? barHtml(combat, v) : '');
+}
+
+/** The open face's effects bar, and its picker while adding. */
+function fxBar(combat, units, faces) {
+  const face = faces.find((f) => f.key === openFx.key) ?? faces.find((f) => f.id === openFx.id);
+  const unit = units.find((u) => u.id === openFx.id);
+  if (!face || !unit) { openFx = null; return ''; }
+  const rows = face.fx.map((f) => ({ creature: f.member.name, circle: f.circle, may: f.may, effectKey: f.key }));
+  const members = unit.members.filter((m) => !m.defeated && (game.user.isGM || !m.hidden)).map((m) => ({ id: m.id, name: m.name }));
+  const adding = openFx.adding && face.canAdd ? {
+    ...openFx.adding, members, statuses: pickableStatuses(),
+    member: members.length === 1 ? members[0].id : openFx.adding.member,
+  } : null;
+  const small = faces.map((f) => ({ id: f.id, when: f.when, img: f.img, name: f.name }));
+  return fxBarHtml({ name: face.name, unitId: face.id, rows, faces: small, sel: openFx.sel, adding }, fxT);
 }
 
 function rail(place) {
@@ -216,7 +285,7 @@ function rail(place) {
 export function renderTurnRibbon() {
   const combat = fightTabOn() && getSetting('turnRibbon') ? shownCombat() : null;
   if (!combat) {
-    wid?.remove(); wid = null; openFace = null; barOpen = false;
+    wid?.remove(); wid = null; openFace = null; openFx = null; barOpen = false;
     return;
   }
   const fresh = !wid;
@@ -241,7 +310,8 @@ export function renderTurnRibbon() {
   restoreRailFocus(wid, focused);
   // Keep whoever is acting (or next) in view in the carousel.
   const track = wid.querySelector('.cs-trtrack');
-  const now = track?.querySelector('.is-now') ?? track?.querySelector('.is-next');
+  const nowFace = track?.querySelector('.is-now') ?? track?.querySelector('.is-next');
+  const now = nowFace?.closest('.cs-trcol') ?? nowFace;
   if (track && now) track.scrollLeft = Math.max(0, now.offsetLeft - 70);
   else if (track && scroll != null) track.scrollLeft = scroll;
   if (fresh && currentMotion() !== 'off') {
@@ -263,7 +333,38 @@ async function onClick(ev) {
   try {
     switch (b.dataset.tr) {
       case 'grow': savePlace({ mini: false }); return;
-      case 'face': openFace = openFace === b.dataset.key ? null : b.dataset.key; break;
+      case 'face': openFace = openFace === b.dataset.key ? null : b.dataset.key; openFx = null; break;
+      case 'fxopen': {
+        const same = openFx?.key === b.dataset.key;
+        openFx = { key: b.dataset.key, id: b.dataset.id, sel: b.dataset.fx ?? (same ? openFx.sel : null), adding: same ? openFx.adding : null };
+        openFace = null;
+        break;
+      }
+      case 'fxadd':
+        openFx = { key: b.dataset.key, id: b.dataset.id, sel: null, adding: { member: null, status: null, end: 'save' } };
+        openFace = null;
+        break;
+      case 'fxsel': if (openFx) openFx.sel = openFx.sel === b.dataset.fx ? null : b.dataset.fx; break;
+      case 'fxclose': openFx = null; break;
+      case 'fxmember': if (openFx?.adding) openFx.adding.member = b.dataset.id; break;
+      case 'fxpick': if (openFx?.adding) openFx.adding.status = b.dataset.status; break;
+      case 'fxpickend': if (openFx?.adding) openFx.adding.end = b.dataset.end; break;
+      case 'fxput': {
+        const a = openFx?.adding;
+        if (!a?.status) break;
+        const unit = unitsOf(combat).find((u) => u.id === openFx.id);
+        const member = unit?.members.length === 1 ? unit.members[0].id : a.member;
+        await ask(combat, 'fxon', { id: openFx.id, member, status: a.status, end: a.end });
+        openFx = { ...openFx, adding: null };
+        break;
+      }
+      case 'fxoff':
+      case 'fxend': {
+        const [member, effect] = String(b.dataset.fx ?? '').split(':');
+        await ask(combat, b.dataset.tr, { member, effect, end: b.dataset.end });
+        if (b.dataset.tr === 'fxoff' && openFx) openFx.sel = null;
+        break;
+      }
       case 'bar': barOpen = !barOpen; break;
       case 'explain': toggleExplain(); break;
       case 'scroll': {
@@ -356,15 +457,17 @@ export function registerTurnRibbon() {
   if (!fightTabOn()) return;
   const redraw = foundry.utils.debounce(renderTurnRibbon, 60);
   for (const hook of ['createCombat', 'updateCombat', 'deleteCombat', 'combatStart', 'createCombatant', 'updateCombatant',
-    'deleteCombatant', 'updateCombatantGroup', 'canvasReady', 'updateActor']) {
+    'deleteCombatant', 'updateCombatantGroup', 'canvasReady', 'updateActor',
+    'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) {
     Hooks.on(hook, redraw);
   }
   Hooks.on('updateSetting', (s) => { if (['draw-steel.malice', 'draw-steel.heroTokens'].includes(s?.key)) redraw(); });
   Hooks.on('chronicleTurnRibbonChanged', redraw);
-  // A click outside an open face closes it.
+  // A click outside an open face, or its effects bar, closes it.
   document.addEventListener('pointerdown', (ev) => {
-    if (!openFace || !wid || ev.target.closest?.('.cs-trpanel, .cs-trface')) return;
+    if ((!openFace && !openFx) || !wid || ev.target.closest?.('.cs-trpanel, .cs-trface, .cs-trfxbar, .cs-trfx')) return;
     openFace = null;
+    openFx = null;
     redraw();
   });
   window.addEventListener('resize', foundry.utils.debounce(applyPlace, 100));

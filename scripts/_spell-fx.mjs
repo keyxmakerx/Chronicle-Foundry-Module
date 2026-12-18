@@ -103,6 +103,23 @@ export function spellFor({ distanceType, damageTypes = [], name = '', keywords =
 }
 
 /**
+ * Whether this person may see a chat card, and so the spell it plays. A
+ * whispered or blind card from the GM must not draw its spell on a screen
+ * that can't read the card. Foundry's own answer wins; without one, a card
+ * whispered to others is hidden.
+ * @param {{visible?: boolean, isContentVisible?: boolean, whisper?: string[], author?: {id?: string}}|null} message
+ * @param {string} [userId]
+ * @returns {boolean}
+ */
+export function cardVisible(message, userId) {
+  if (!message) return false;
+  if (message.visible === false || message.isContentVisible === false) return false;
+  if (typeof message.visible === 'boolean') return true;
+  const whisper = message.whisper ?? [];
+  return !whisper.length || whisper.includes(userId) || message.author?.id === userId;
+}
+
+/**
  * The uuid of the ability a Draw Steel chat card is about. The card keeps it
  * on its parts: the `abilityUse` part, and the result parts, each carry
  * `abilityUuid`. A card with none (a roll that isn't an ability) gives null.

@@ -20,7 +20,7 @@ import { loadStandalone } from './vendor-chronicle.mjs';
 import { EFFECT_LOOKS_FLAG } from './_condition-variants.mjs';
 import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
-import { ELEMENTS, LOOKS, abilityUuidOf, backingScale, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore } from './_spell-fx.mjs';
+import { ELEMENTS, LOOKS, abilityUuidOf, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
@@ -107,6 +107,7 @@ const shown = (t) => !!t && t.visible && !t.document?.isSecret;
 
 function onMessage(message) {
   if (!globalThis.canvas?.ready || !FXPossible()) return;
+  if (!cardVisible(message, game.user?.id)) return;
   const item = abilityOf(message);
   if (!item) return;
   const level = spellLevel(setting(CLIENT_SETTING), currentMotion());
@@ -144,12 +145,18 @@ async function next() {
   if (!cast) return;
   playing = true;
   try {
-    await play(cast);
-  } catch (err) {
-    // A computer that can't run it shows no spells, and doesn't try each time.
-    engineFailed = true;
-    waiting.length = 0;
-    console.warn('Chronicle Sync | spell effects unavailable on this computer', err);
+    let s;
+    try {
+      s = await ensureStage();
+    } catch (err) {
+      // A computer that can't start the engine shows no spells, and doesn't try each time.
+      engineFailed = true;
+      waiting.length = 0;
+      console.warn('Chronicle Sync | spell effects unavailable on this computer', err);
+      return;
+    }
+    // One spell that throws is only that spell.
+    try { await play(cast, s); } catch (err) { console.warn('Chronicle Sync | spell effect not played', err); s.canvas.style.display = 'none'; }
   } finally {
     playing = false;
     if (waiting.length) next(); else scheduleRelease();
@@ -169,9 +176,14 @@ async function ensureStage() {
   const feather = (dir) => `linear-gradient(to ${dir}, transparent, #000 48px, #000 calc(100% - 48px), transparent)`;
   canvas.style.cssText = `position:fixed;pointer-events:none;display:none;mask-image:${feather('right')},${feather('bottom')};mask-composite:intersect;-webkit-mask-composite:source-in;`;
   (document.getElementById('board') ?? document.body).insertAdjacentElement(document.getElementById('board') ? 'afterend' : 'beforeend', canvas);
-  const fx = new FX(canvas, { alpha: true });
-  if (!fx.float) throw new Error('no float targets');
-  stage = { canvas, fx, prog: fx.prog(spellShader(FX.NOISE)), hdr: null, size: '', scores: new Map(), idle: 0 };
+  try {
+    const fx = new FX(canvas, { alpha: true });
+    if (!fx.float) throw new Error('no float targets');
+    stage = { canvas, fx, prog: fx.prog(spellShader(FX.NOISE)), hdr: null, size: '', scores: new Map(), idle: 0 };
+  } catch (err) {
+    canvas.remove();
+    throw err;
+  }
   return stage;
 }
 
@@ -218,8 +230,7 @@ function geometry(cast, scale, rect) {
   });
 }
 
-async function play(cast) {
-  const s = await ensureStage();
+async function play(cast, s) {
   const { spell, level } = cast;
   const first = geometry(cast, 1);
   const { width, height, left, top } = first.rect;

@@ -1,8 +1,8 @@
 /**
  * Chronicle Sync - shared rolls, the Foundry side. On the active GM's client
  * only (so there is one copy): a Chronicle roll arriving as WS `roll.made` is
- * posted to chat as a real Roll carrying Chronicle's dice, so Dice So Nice
- * animates it; and a roll made in Foundry chat is posted to Chronicle. The
+ * posted to chat as a real Roll carrying Chronicle's dice, which Chronicle's
+ * dice engine throws on every client; and a roll made in Foundry chat is posted to Chronicle. The
  * rules are in _roll-relay.mjs.
  *
  * Loop guard: messages made here carry the roll flag and are created with
@@ -13,6 +13,7 @@
  */
 
 import { log } from './logger.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { FLAG_SCOPE, syncOptions } from './constants.mjs';
 import { findLinked } from './_link-fence.mjs';
 import {
@@ -26,13 +27,21 @@ import {
   judgeIncoming,
   postBodies,
 } from './_roll-relay.mjs';
-import { chronicleRollAppearance } from './dice-so-nice.mjs';
 import { feedDiceMat } from './dice-mat.mjs';
 import { learnRollerLook } from './chronicle-dice.mjs';
 
 /** True on the one client that should relay: the active GM. */
 function _isActiveGM() {
   return !!game.user?.isGM && !!game.users?.activeGM?.isSelf;
+}
+
+function practiceSpeaker(message) {
+  try {
+    const actor = message?.speakerActor ?? ChatMessage.getSpeakerActor?.(message?.speaker);
+    return !!actor && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE, { setUp: true });
+  } catch {
+    return false;
+  }
 }
 
 /** SyncManager module for `roll.made` plus the chat hook for the other way. */
@@ -98,7 +107,6 @@ export const rollRelay = {
         fallbackAlias: game.i18n.localize('CHRONICLE.Rolls.FallbackName'),
         authorId: game.user.id,
         speaker: this._heroSpeaker(payload),
-        appearance: chronicleRollAppearance(payload.rollerDice),
         powerRolls: game.system?.id === 'draw-steel',
       });
       // The Roll class rebuilds each term from its saved results, so nothing is rolled again.
@@ -133,6 +141,8 @@ export const rollRelay = {
     if (!this._api || this._routeMissing) return;
     if (!_isActiveGM() || this._api.state !== 'connected') return;
     if (!message?.rolls?.length) return;
+    // A practice fight's rolls stay out of Chronicle even if a client missed marking one.
+    if (practiceSpeaker(message)) return;
     const author = game.users.get(userId);
     const bodies = postBodies(message, {
       isGM: (id) => !!game.users.get(id)?.isGM,

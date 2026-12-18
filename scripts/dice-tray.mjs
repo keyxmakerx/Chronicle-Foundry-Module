@@ -3,7 +3,7 @@
  * the /roll syntax open a small tray, pick dice and a modifier (or, in a
  * Draw Steel world, a power roll on one of their hero's characteristics) and
  * roll. Every roll is an ordinary Foundry roll posted in the chat's current
- * roll mode, so Dice So Nice, the shared-rolls relay and whispers all treat
+ * roll mode, so the thrown dice, the shared-rolls relay and whispers all treat
  * it like a typed /roll. The rules are in _dice-tray.mjs.
  *
  * Works without a Chronicle connection: it is a Foundry convenience, shown

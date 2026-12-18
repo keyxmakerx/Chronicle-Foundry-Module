@@ -107,7 +107,8 @@ body.cs-explaining .cs-fq[data-fight="explain"] { background: var(--cs-accent); 
 .cs-trhead span { font-size: 11.5px; opacity: .75; }
 .cs-trtrack { display: flex; gap: 6px; max-width: 520px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 14px 2px 2px; mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
 .cs-trtrack::-webkit-scrollbar { display: none; }
-.cs-trface { all: unset; cursor: pointer; scroll-snap-align: center; position: relative; flex: none; width: 62px; display: grid; justify-items: center; gap: 2px; padding: 4px 2px 3px; border-radius: 12px; transition: background 160ms, transform 200ms cubic-bezier(.2, .9, .25, 1.2), opacity 200ms; }
+.cs-trcol { flex: none; display: grid; justify-items: center; gap: 3px; scroll-snap-align: center; }
+.cs-trface { all: unset; cursor: pointer; position: relative; flex: none; width: 62px; display: grid; justify-items: center; gap: 2px; padding: 4px 2px 3px; border-radius: 12px; transition: background 160ms, transform 200ms cubic-bezier(.2, .9, .25, 1.2), opacity 200ms; }
 .cs-trface:hover { background: rgba(255, 255, 255, .08); transform: translateY(-2px); }
 .cs-trface:focus-visible { outline: 2px solid var(--cs-accent); }
 .cs-trnoface { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--cs-surface-2, rgba(255, 255, 255, .08)); color: var(--cs-text-muted, #aaa); }
@@ -152,6 +153,67 @@ body.cs-explaining .cs-fq[data-fight="explain"] { background: var(--cs-accent); 
 .cs-trafter select { width: auto; height: auto; padding: 2px 4px; font-size: 12px; }
 #chronicle-turn-ribbon .cs-fbtn { background: rgba(255, 255, 255, .06); color: inherit; border-color: rgba(255, 255, 255, .18); }
 #chronicle-turn-ribbon .cs-fbtn.go { background: var(--cs-accent); border-color: var(--cs-accent); color: var(--cs-on-accent); }
+
+/* Effects: a circle per effect, its icon inside and a ring for the time it has left. */
+.cs-fxdot { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; background: rgba(14, 13, 20, .78); color: #f2eee6; }
+.cs-fxring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; }
+.cs-fxring .rt { stroke: rgba(255, 255, 255, .16); stroke-width: 2.4; }
+.cs-fxring .rf { stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; transition: stroke-dasharray 400ms ease; }
+.cs-fxring .rs { stroke: var(--c); stroke-width: 2; stroke-dasharray: 3.2 2.6; }
+.cs-fxring .rn { stroke: rgba(255, 255, 255, .4); stroke-width: 1.2; }
+.cs-fxico { position: relative; display: grid; place-items: center; width: 11px; height: 11px; font: 700 9px/1 system-ui, sans-serif; font-style: normal; color: var(--c); }
+i.cs-fxico { background: var(--c); -webkit-mask: var(--cs-fxmask) center / contain no-repeat; mask: var(--cs-fxmask) center / contain no-repeat; }
+.cs-trfx { display: flex; gap: 2px; min-height: 20px; align-items: center; justify-content: center; max-width: 62px; }
+.cs-trfx .cs-fxdot { width: 18px; height: 18px; }
+.cs-fxbtn, .cs-fxadd, .cs-fxmore { all: unset; cursor: pointer; border-radius: 50%; display: inline-grid; place-items: center; transition: transform 140ms cubic-bezier(.2, .9, .25, 1.2); }
+.cs-fxbtn:hover, .cs-fxadd:hover, .cs-fxmore:hover { transform: scale(1.12); }
+.cs-fxbtn:focus-visible, .cs-fxadd:focus-visible, .cs-fxmore:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+#chronicle-turn-ribbon .cs-fxadd { width: 16px; height: 16px; font-size: 9px; color: #f2eee6; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); opacity: .55; }
+.cs-trcol:hover .cs-fxadd, .cs-fxadd:focus-visible, .cs-trcol.is-fx .cs-fxadd { opacity: 1; }
+#chronicle-turn-ribbon .cs-fxmore { min-width: 18px; height: 18px; padding: 0 3px; border-radius: 999px; font-size: 10px; background: rgba(14, 13, 20, .78); color: #f2eee6; }
+.cs-trcol.is-fx .cs-trfx { background: color-mix(in srgb, var(--cs-accent) 24%, transparent); border-radius: 10px; }
+.cs-fxdots { display: inline-flex; gap: 3px; flex-wrap: wrap; vertical-align: middle; margin-left: 6px; }
+.cs-fxdots .cs-fxdot { background: var(--cs-surface-2, rgba(0, 0, 0, .2)); color: var(--cs-text); }
+.cs-fxdots .cs-fxring .rt { stroke: var(--cs-line); }
+.cs-fxdots .cs-fxring .rn { stroke: var(--cs-text-muted, #888); }
+.cs-fconds .cs-fxdots { margin-left: 0; }
+
+/* The effects bar: one row per effect, with a band across the turns it lasts. */
+.cs-trfxbar { width: min(560px, calc(100vw - 24px)); display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; color: var(--cs-text); border: 1px solid var(--cs-line); box-shadow: 0 14px 30px -8px rgba(0, 0, 0, .6); background: rgba(24, 22, 32, .96); font-size: 12.5px; animation: cs-trdrop 260ms cubic-bezier(.2, .9, .25, 1.1); }
+.cs-fxtop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.cs-fxx { all: unset; cursor: pointer; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; opacity: .7; }
+.cs-fxx:hover, .cs-fxx:focus-visible { opacity: 1; background: rgba(255, 255, 255, .08); }
+.cs-fxrow { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 84px; align-items: center; gap: 8px; padding: 3px 4px; border-top: 1px solid color-mix(in srgb, var(--cs-line) 55%, transparent); }
+.cs-fxrow.on { background: color-mix(in srgb, var(--cs-accent) 10%, transparent); border-radius: 8px; }
+.cs-fxhdr { border-top: 0; padding-bottom: 0; }
+.cs-fxname { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cs-fxname:focus-visible { outline: 2px solid var(--cs-accent); border-radius: 6px; }
+.cs-fxname > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cs-text-2); }
+.cs-fxname b { color: var(--cs-text); font-weight: 600; }
+.cs-fxtrack { position: relative; height: 14px; }
+.cs-fxhdr .cs-fxtrack { height: 22px; }
+.cs-fxhead { position: absolute; top: 0; transform: translateX(-50%); }
+.cs-fxhead img, .cs-fxhead i { display: block; width: 20px; height: 20px; border-radius: 50%; border: 0; opacity: .65; box-shadow: 0 0 0 1px var(--cs-line); background: rgba(255, 255, 255, .08); }
+.cs-fxhead.me img, .cs-fxhead.me i { opacity: 1; box-shadow: 0 0 0 2px var(--cs-accent); }
+.cs-fxband { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--c); opacity: .85; }
+.cs-fxband.end-save { background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 9px); }
+.cs-fxband.end-encounter { border-radius: 3px 0 0 3px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.cs-fxband.end-none { opacity: .4; }
+.cs-fxcap { position: absolute; top: 1px; font: 700 9px/12px system-ui, sans-serif; font-style: normal; transform: translateX(-50%); }
+.cs-fxcap.end { width: 3px; height: 12px; border-radius: 2px; background: var(--cs-text); }
+.cs-fxcap.save { padding: 0 4px; border-radius: 999px; background: var(--cs-text); color: #18161f; }
+.cs-fxend { font-size: 11px; color: var(--cs-text-muted, #aaa); text-align: right; }
+.cs-fxdet { grid-column: 1 / -1; display: grid; gap: 6px; padding: 2px 4px 6px 28px; }
+.cs-fxends, .cs-fxchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-fxchip { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid rgba(255, 255, 255, .16); transition: border-color 150ms, background 150ms; }
+.cs-fxchip:hover, .cs-fxchip:focus-visible { border-color: var(--cs-accent); }
+.cs-fxchip.on { background: var(--cs-accent); border-color: var(--cs-accent); color: var(--cs-on-accent); }
+.cs-fxchip.pick.on i.cs-fxico { background: currentColor; }
+.cs-fxpick { display: grid; gap: 5px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--cs-line); }
+.cs-fxh { font: 700 10px/1.4 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--cs-text-muted, #aaa); }
+.cs-fxgo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
+#chronicle-turn-ribbon .cs-fxgo .cs-fbtn:disabled { opacity: .45; cursor: default; }
+html[data-cs-motion="calm"] .cs-trfxbar { animation: cs-trfade 160ms ease-out; }
 
 /* Explain mode: what can be explained is outlined, and the cursor asks. */
 body.cs-explaining [data-explain], body.cs-explaining [data-document-uuid], body.cs-explaining [data-status-id] { cursor: help; outline: 1px dashed color-mix(in srgb, var(--cs-accent) 80%, transparent); outline-offset: 2px; border-radius: 4px; }
