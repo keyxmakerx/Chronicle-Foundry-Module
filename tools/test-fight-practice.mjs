@@ -31,12 +31,13 @@ test('a real fight, an unstarted practice, or someone not in it is not', () => {
   assert.equal(inPracticeFight(tyne, [], 'chronicle-sync'), false);
 });
 
-test('a practice fight is known by its flag, set up or running, and its chat by its mark', async () => {
-  const { isPractice, practiceUnderway, practiceMessage } = await import('../scripts/_fight-practice.mjs');
+test('a practice fight is known by its flag, and its chat by its mark', async () => {
+  const { isPractice, practiceMessage } = await import('../scripts/_fight-practice.mjs');
   assert.equal(isPractice(combat(true, false, []), 'chronicle-sync'), true);
   assert.equal(isPractice(combat(false, true, []), 'chronicle-sync'), false);
-  assert.equal(practiceUnderway([combat(false, true, []), combat(true, false, [])], 'chronicle-sync'), true);
-  assert.equal(practiceUnderway([combat(false, true, [])], 'chronicle-sync'), false);
+  // What players are shown counts a practice set up but not begun.
+  const tyne = actor('t');
+  assert.equal(inPracticeFight(tyne, [combat(true, false, [tyne])], 'chronicle-sync', { setUp: true }), true);
   assert.equal(practiceMessage({ flags: { 'chronicle-sync': { practice: true } } }, 'chronicle-sync'), true);
   assert.equal(practiceMessage({ flags: {} }, 'chronicle-sync'), false);
 });

@@ -34,7 +34,7 @@ import { toggleExplain } from './fight-explain.mjs';
 import {
   automaticStatus, circlesOf, effectEndFor, ENDINGS, expiryFor, mayAddOn, mayChangeEffect,
 } from './_fight-effects.mjs';
-import { effectRestorePlan, isPractice, practiceUnderway } from './_fight-practice.mjs';
+import { effectRestorePlan, inPracticeFight, isPractice, practiceMessage } from './_fight-practice.mjs';
 
 const FIGHT_FLAG = 'fight';
 const MSG_ASK = 'fight:ask';
@@ -172,6 +172,36 @@ function heroSheet(actor) {
 function stamina(actor) {
   const st = actor?.system?.stamina;
   return st && Number.isFinite(Number(st.max)) ? { value: st.value ?? 0, max: st.max } : null;
+}
+
+// ---- Practice is the Director's alone -------------------------------------------------
+
+/** Is a chat message part of a practice fight: marked, or spoken by a creature in one? */
+export function practiceChat(message) {
+  if (practiceMessage(message, FLAG_SCOPE)) return true;
+  let actor = null;
+  try { actor = message?.speakerActor ?? ChatMessage.getSpeakerActor?.(message?.speaker) ?? null; } catch { actor = null; }
+  return !!actor && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE, { setUp: true });
+}
+
+/**
+ * The system hands a "save ends" save to the hero's player at the end of the
+ * hero's turn, which would open its dialog on their screen. In practice the
+ * Director rolls it, as the system does when no player is online.
+ */
+function holdPracticeSaves() {
+  const manager = globalThis.ds?.applications?.apps?.SavingThrowManager;
+  if (!game.user?.isGM || typeof manager?.delegateSavingThrow !== 'function' || manager._csPractice) return;
+  const original = manager.delegateSavingThrow;
+  manager.delegateSavingThrow = async function delegateSavingThrow(effect, ...rest) {
+    const actor = effect?.target ?? effect?.parent;
+    if (actor && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE)) {
+      const message = await effect.system.rollSave();
+      return !!message?.rolls?.[0]?.product;
+    }
+    return original.call(this, effect, ...rest);
+  };
+  manager._csPractice = true;
 }
 
 // ---- Effects ------------------------------------------------------------------
@@ -527,14 +557,16 @@ export function registerFightSocket() {
   Hooks.on('updateSetting', (setting) => { if ([`${DS}.malice`, `${DS}.heroTokens`].includes(setting?.key)) redraw(); });
   Hooks.on('createActiveEffect', redraw);
   Hooks.on('updateActiveEffect', redraw);
-  // While a practice is set up or running, the Director's chat (rolls, ability
-  // cards, the d10 for who goes first) is whispered to Directors and marked,
-  // so players never see the practice and nothing of it reaches Chronicle.
-  Hooks.on('preCreateChatMessage', (message, _data, _options, userId) => {
-    if (userId !== game.user?.id || !game.user?.isGM || !practiceUnderway(game.combats, FLAG_SCOPE)) return;
+  // A message spoken by a creature in a practice fight (its rolls, ability
+  // cards, saves), and the practice's d10 for who goes first, is whispered to
+  // Directors and marked, on whichever client makes it, so players never see
+  // it and nothing of it reaches Chronicle.
+  Hooks.on('preCreateChatMessage', (message, _data, options, userId) => {
+    if (userId !== game.user?.id || options?.chronicleSync || !practiceChat(message)) return;
     const gms = game.users.filter((u) => u.isGM).map((u) => u.id);
-    message.updateSource({ whisper: gms, flags: { [FLAG_SCOPE]: { practice: true } } });
+    message.updateSource({ whisper: gms, blind: false, flags: { [FLAG_SCOPE]: { practice: true } } });
   });
+  holdPracticeSaves();
   Hooks.on('deleteActiveEffect', redraw);
 }
 
@@ -560,7 +592,8 @@ async function rollFirst(combat) {
   const heroes = combat.combatants.filter((c) => c.actor?.type === 'hero').map((c) => c.actor);
   const threshold = heroes.reduce((n, a) => Math.min(n, Number(a.system?.combat?.initiativeThreshold) || 10), 10);
   const first = roll.total >= threshold ? 'heroes' : 'foes';
-  await roll.toMessage({ flavor: t(first === 'heroes' ? 'RolledHeroes' : 'RolledDirector') }, { messageMode: 'public' });
+  const flags = isPractice(combat, FLAG_SCOPE) ? { [FLAG_SCOPE]: { practice: true } } : undefined;
+  await roll.toMessage({ flavor: t(first === 'heroes' ? 'RolledHeroes' : 'RolledDirector'), flags }, { messageMode: 'public' });
   await setFight(combat, { ...fightOf(combat), first });
 }
 

@@ -114,8 +114,6 @@ function later(fn) { globalThis.setTimeout(() => safely(fn), 0); }
 
 function syncActor(actor, effect) {
   if (!actor?.getActiveTokens || !globalThis.canvas?.ready) return;
-  // Players are shown nothing of a practice fight.
-  if (!game.user?.isGM && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE)) return;
   const end = effect && saved.has(effect.id) ? 'save' : 'time';
   for (const token of actor.getActiveTokens()) sync(token, { end, effect });
   if (effect) saved.delete(effect.id);
@@ -124,6 +122,8 @@ function syncActor(actor, effect) {
 
 /** Bring one token's looks in line with its actor's statuses. */
 function sync(token, { loading = false, end = 'time', effect = null } = {}) {
+  // Players are shown nothing of a practice fight: its creatures keep the looks they had.
+  if (!game.user?.isGM && inPracticeFight(token.actor, game.combats ?? [], FLAG_SCOPE)) return;
   const want = lookedStatuses(token.actor?.statuses);
   let s = shown.get(token.id);
   if (!s && !want.length) return;

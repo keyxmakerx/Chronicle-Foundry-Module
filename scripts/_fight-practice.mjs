@@ -11,11 +11,12 @@
  * @param {{id?: string}|null} actor
  * @param {Iterable<object>} combats  Foundry Combat documents (or stand-ins).
  * @param {string} scope  The module's flag scope.
+ * @param {{setUp?: boolean}} [opts]  Count a practice set up but not begun (for what players are shown).
  */
-export function inPracticeFight(actor, combats, scope) {
+export function inPracticeFight(actor, combats, scope, { setUp = false } = {}) {
   if (!actor?.id) return false;
   for (const combat of combats ?? []) {
-    if (!combat?.started) continue;
+    if (!combat?.started && !setUp) continue;
     const fight = combat.getFlag?.(scope, 'fight');
     if (!fight?.practice) continue;
     for (const c of combat.combatants ?? []) {
@@ -62,12 +63,6 @@ export function effectRestorePlan(before, now) {
 /** Is this combat a practice fight? Practice is the Director's alone: players are shown none of it. */
 export function isPractice(combat, scope) {
   return !!combat?.getFlag?.(scope, 'fight')?.practice;
-}
-
-/** Is any practice fight set up or running? While one is, the Director's chat is for Directors only. */
-export function practiceUnderway(combats, scope) {
-  for (const c of combats ?? []) if (isPractice(c, scope)) return true;
-  return false;
 }
 
 /** A chat message made during practice, which never reaches players or Chronicle. */
