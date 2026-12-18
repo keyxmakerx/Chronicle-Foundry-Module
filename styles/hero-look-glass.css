@@ -1119,3 +1119,8 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"].cs-move-
 /* Nothing scales under Calm, hovered or pressed. */
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"] :is(.cs-glass-hx, .cs-glass-resp, .cs-glass-lvlup, .cs-glass-mini, .cs-card-chr, .cs-card-actions .cs-btn, .cs-card-art, .cs-menu-item, .item-list-container .item-row, .window-content > nav.tabs > [data-tab], .cs-glass-pt .cs-portrait-btn):is(:hover, :active) { transform: none !important; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-pt .cs-portrait-btn:hover .cs-portrait { transform: none !important; }
+
+/* Quick minus and plus: round frosted lenses with a teal rim, lit on their own hover. */
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-step { border-radius: var(--cs-hero-pill); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-step:hover { border-color: var(--cs-hero-line); background: var(--cs-hero-accent-soft); color: var(--cs-glass-mint); box-shadow: 0 0 12px var(--cs-hero-accent-soft), inset 0 0 0 1px var(--cs-hero-accent-soft); backdrop-filter: blur(6px); }
+.chronicle-hero-sheet[data-cs-look="glass"] > .cs-step-note { border-color: var(--cs-hero-line); background: color-mix(in srgb, var(--cs-glass-panel-a) 88%, transparent); backdrop-filter: blur(10px); }

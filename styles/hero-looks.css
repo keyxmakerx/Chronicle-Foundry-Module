@@ -1040,3 +1040,82 @@
 .chronicle-hero-sheet .cs-test-panel :is(button, select):focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 1px; }
 .chronicle-hero-sheet .cs-test-panel .cs-ab-bar { gap: 6px; padding-bottom: 0; }
 .chronicle-hero-sheet .cs-test-panel .cs-ab-nudge output { min-width: 72px; }
+
+/* The quick minus and plus beside Stamina, Recoveries, the heroic resource and
+   Surges (scripts/vital-steps.mjs). Icon weight: no frame at rest, shown while
+   the pointer rests on the number, framed only on their own hover. They float
+   over whatever is beside the number, so the row never moves. Each look sets
+   the frame, face and glow in its own stylesheet. */
+.chronicle-hero-sheet .cs-step-cell { position: relative; display: inline-flex; align-items: baseline; }
+.chronicle-hero-sheet .cs-step {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  margin: -13px 0 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: min(8px, var(--cs-hero-radius));
+  background: transparent;
+  color: var(--cs-hero-muted);
+  font: 500 18px/1 var(--cs-hero-face);
+  box-shadow: none;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--cs-hero-ease), color 120ms var(--cs-hero-ease), border-color 120ms var(--cs-hero-ease), background-color 120ms var(--cs-hero-ease);
+}
+.chronicle-hero-sheet .cs-step[data-cs-step="-1"] { right: calc(100% + 2px); }
+.chronicle-hero-sheet .cs-step[data-cs-step="1"] { left: calc(100% + 2px + var(--cs-step-past, 0px)); }
+@media (hover: hover) {
+  .chronicle-hero-sheet .cs-step-cell:hover .cs-step { opacity: 1; pointer-events: auto; }
+  .chronicle-hero-sheet .cs-step:hover { border-color: var(--cs-hero-accent); background: var(--cs-hero-panel); color: var(--cs-hero-accent); }
+}
+.chronicle-hero-sheet .cs-step:active { box-shadow: var(--cs-hero-shadow-pressed); }
+
+/* "Recoveries 6 → 3" with Undo, at the foot of the window for a few seconds. */
+.chronicle-hero-sheet > .cs-step-note {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: var(--cs-hero-pill);
+  background: var(--cs-hero-panel);
+  color: var(--cs-hero-text);
+  box-shadow: var(--cs-hero-shadow-raised);
+  font: 14px/1.3 var(--cs-hero-face);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: cs-step-note-in 160ms var(--cs-hero-ease);
+}
+@keyframes cs-step-note-in { from { opacity: 0; transform: translate(-50%, 4px); } }
+.chronicle-hero-sheet > .cs-step-note span { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* Undo is a quiet word: no frame, the accent colour, underlined on hover. */
+.chronicle-hero-sheet > .cs-step-note button {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: min(4px, var(--cs-hero-radius));
+  background: none;
+  color: var(--cs-hero-accent);
+  font: inherit;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+.chronicle-hero-sheet > .cs-step-note button:hover { text-decoration: underline; }
+.chronicle-hero-sheet > .cs-step-note button:focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 1px; }
