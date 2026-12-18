@@ -144,6 +144,6 @@ test('wiring: every client throws, Dice So Nice is told to skip in both its hook
   // A failed start is said once, and Off keeps Dice So Nice from throwing too.
   assert.match(src, /if \(warned\) return;/);
   assert.match(src, /throwMessage\(message\)\.catch\(warnOnce\)/);
-  assert.match(src, /mode\(\) === 'off' \|\| throwsHere/);
+  assert.match(src, /diceMode\(\) === 'off' \|\| throwsHere/);
   assert.match(src, /await engine\.libs\(\)/);
 });
