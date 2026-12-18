@@ -40,3 +40,9 @@ test('enemies only for an enemy ability, allies only for an ally one, and reach 
   assert.equal(aimLook(ally, { self: true, sameSide: true, neutral: false, squares: 0 }), 'pick');
   assert.equal(aimLook(ally, { self: false, sameSide: false, neutral: false, squares: 1 }), null);
 });
+
+test('an area hits a creature through any square it takes up', async () => {
+  const { squareCentres } = await import('../scripts/_aim.mjs');
+  assert.deepEqual(squareCentres({ x: 1, y: 2, w: 1, h: 1 }, 100), [{ x: 150, y: 250 }]);
+  assert.equal(squareCentres({ x: 0, y: 0, w: 2, h: 2 }, 100).length, 4);
+});

@@ -9,12 +9,16 @@
  * dialog, roll and chat card read the targets), and the targets clear after.
  * Esc or Cancel stops; Without a target uses it as before.
  *
+ * An area this person places for an ability (the system's grid-aligned
+ * template) also targets every creature with any square inside it, not only
+ * those whose centre is.
+ *
  * Targets show as a ring on the ground in the targeting person's colour,
  * not Foundry's arrows and pips. Every client draws its own rings; nothing
  * here writes a document.
  */
 
-import { aimLook, aimPlan, squaresBetween } from './_aim.mjs';
+import { aimLook, aimPlan, squareCentres, squaresBetween } from './_aim.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { currentMotion } from './motion.mjs';
 import { log } from './logger.mjs';
@@ -218,6 +222,24 @@ function onBar(ev) {
   else { stop(); game.user.updateTokenTargets?.([]); }
 }
 
+// ---- Areas ---------------------------------------------------------------------------
+
+/** Target each creature with a square inside an ability's area, as the ability allows. */
+function targetArea(region) {
+  const source = region?.flags?.['draw-steel']?.abilitySource;
+  if (!source || !canvas?.ready || region.parent !== canvas.scene) return;
+  const ability = fromUuidSync(source);
+  const size = canvas.grid?.size || 100;
+  const ids = [];
+  for (const token of canvas.tokens?.placeables ?? []) {
+    if (!token.actor || !token.visible) continue;
+    if (typeof ability?.system?.validTarget === 'function' && !ability.system.validTarget(token.document)) continue;
+    const elevation = token.document.elevation ?? 0;
+    if (squareCentres(spaceOf(token), size).some((p) => region.testPoint({ ...p, elevation }))) ids.push(token.id);
+  }
+  if (ids.length) canvas.tokens.setTargets(ids, { mode: 'acquire' });
+}
+
 // ---- Wiring ----------------------------------------------------------------------------
 
 /**
@@ -245,4 +267,9 @@ export function registerAim(on) {
   Hooks.on('refreshToken', (token) => safely(() => drawRings(token)));
   Hooks.on('targetToken', (_user, token) => safely(() => { drawRings(token); if (aim) redrawAll(); }));
   Hooks.on('canvasTearDown', () => stop());
+  // After the system's own targeting of the area, so this only adds to it.
+  Hooks.on('createRegion', (region, _options, userId) => {
+    if (userId !== game.user.id) return;
+    setTimeout(() => safely(() => targetArea(region)), 50);
+  });
 }

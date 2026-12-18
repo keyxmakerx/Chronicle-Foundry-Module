@@ -63,3 +63,20 @@ export function aimLook(plan, c) {
   if (plan.others === 'ally' && !c.sameSide) return null;
   return c.squares <= plan.reach ? 'pick' : 'far';
 }
+
+/**
+ * The centre of every square a creature takes up, in pixels. An area hits a
+ * creature when any of these lies inside it, so a big creature with one
+ * square in a burst is in the burst.
+ * @param {{x: number, y: number, w: number, h: number}} space  As for squaresBetween.
+ * @param {number} size  Pixels per square.
+ */
+export function squareCentres(space, size) {
+  const out = [];
+  for (let i = 0; i < Math.max(1, space.w); i += 1) {
+    for (let j = 0; j < Math.max(1, space.h); j += 1) {
+      out.push({ x: (space.x + i + 0.5) * size, y: (space.y + j + 0.5) * size });
+    }
+  }
+  return out;
+}
