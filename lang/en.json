@@ -1922,6 +1922,20 @@
       "Failed": "That didn't work. Try again.",
       "ExplainHint": "Explain: click this, then click anything",
       "ArmedNote": "{name} goes straight after {after}'s turn ends.",
+      "Aim": {
+        "Pick": "pick {n}",
+        "Picked": "{n} of {count} picked",
+        "UseIt": "Use it",
+        "Without": "Without a target",
+        "Cancel": "Cancel"
+      },
+      "Apply": {
+        "Ask": "Your Director's connection applies this for you",
+        "Done": "Applied",
+        "Refused": "That could not be applied for you. Ask your Director to press it.",
+        "Told": "{player} applied {what} to {target} ({ability}).",
+        "What": { "applyDamage": "damage", "applyEffect": "an effect", "gainResource": "a resource gain" }
+      },
       "Effects": {
         "By": "by {name}",
         "End": { "turn": "EoT", "save": "Save ends", "encounter": "Encounter", "none": "Until removed" },
