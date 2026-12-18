@@ -346,6 +346,7 @@ export function buildView(combat) {
 
 const FEATURES_PATH = '/systems/drawsteel/data/malice-features.json';
 const FEATURES_CACHE_MS = 30_000;
+const FEATURES_RETRY_MS = 600_000;
 let getChronicleApi = () => null;
 let maliceOpen = false;
 let featuresRead = null;
@@ -360,10 +361,13 @@ function loadMaliceFeatures() {
   featuresLoading = true;
   api.get(FEATURES_PATH)
     .then((raw) => (Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : [])))
-    .catch(() => [])
-    .then((list) => {
+    .catch(() => null)
+    .then((read) => {
+      // A failed read (an older Chronicle has no route) waits ten minutes, not 30 s.
+      const list = read ?? [];
+      const at = read ? Date.now() : Date.now() + FEATURES_RETRY_MS - FEATURES_CACHE_MS;
       const changed = JSON.stringify(list) !== JSON.stringify(featuresRead?.list ?? []);
-      featuresRead = { at: Date.now(), list };
+      featuresRead = { at, list };
       featuresLoading = false;
       if (changed && fightTabOn()) ui.combat?.render();
     });
