@@ -619,6 +619,11 @@
       "Back": "Chronicle: Reconnected.",
       "ReconnectingNow": "Chronicle: Reconnecting…"
     },
+    "SocketFailure": {
+      "Notice": "Chronicle Sync can't open its live connection to Chronicle, so nothing syncs yet. {reason} It keeps trying, and says so when it's back.",
+      "SocketRefused": "Chronicle answers and accepts the key, but refuses the live connection. If Chronicle sits behind a proxy (Nginx, Caddy, Traefik, Cloudflare), make sure it passes WebSocket connections through at /ws.",
+      "Back": "Chronicle Sync is connected to Chronicle again."
+    },
     "KeyLocked": {
       "Notice": "Chronicle: this key is locked to another Foundry world. Open Chronicle's Foundry settings and press Allow."
     },
@@ -2601,6 +2606,22 @@
         "net": "A soft net",
         "lines": "Plain lines",
         "spectral": "Bound by the caster"
+      }
+    },
+    "SpellFx": {
+      "Client": {
+        "Name": "Spell effects on my screen",
+        "Hint": "Draw Steel spells drawn between the caster and the target. Low draws them smaller and softer; Off shows none. This is only your screen, and a reduced Motion level turns them down further.",
+        "on": "Full",
+        "low": "Low",
+        "off": "Off"
+      },
+      "Look": {
+        "Name": "Spell look",
+        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero: as matter (flame, ice, arcs, smoke), as crisp light, or written first as a sigil at the caster.",
+        "matter": "Matter",
+        "light": "Crisp light",
+        "sigil": "Sigil first"
       }
     },
     "ThrownDice": {
