@@ -163,6 +163,7 @@
 }
 .chronicle-dm-screen .dms-en { display: grid; font-weight: 600; }
 .chronicle-dm-screen .dms-en small, .chronicle-dm-screen .dms-est small { font-size: .8em; font-weight: 400; color: var(--dms-ink-muted); }
+.chronicle-dm-screen .dms-egeneric { border-bottom: 1px dashed currentColor; cursor: help; }
 .chronicle-dm-screen .dms-en em { font-style: normal; color: var(--dms-warn); }
 .chronicle-dm-screen .dms-est { display: grid; font-weight: 600; color: var(--dms-ink-muted); }
 .chronicle-dm-screen .dms-est-seen { color: var(--dms-ok); }
