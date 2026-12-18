@@ -22,7 +22,7 @@ import { getSetting, setSetting, isConfigured, getSyncDirections, getExcludedTag
 import { memberKey } from './_member-mapping.mjs';
 import { planMemberMatches } from './_member-match.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
-import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
+import { EFFECT_LOOKS_SETTING, EFFECT_LOOKS_WS } from './condition-looks.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { LINK_FLAGS } from './_set-aside.mjs';
 import LinkRecord from './link-record.mjs';
@@ -450,7 +450,8 @@ export class SyncManager {
 
   /**
    * Copy the campaign's effect looks (Chronicle's `effect_looks` setting) into
-   * the world, where every client's condition looks read them. A failure
+   * the world, where every client's condition looks read them: on connect and
+   * whenever Chronicle says they were saved. A failure
    * keeps the last copy: the looks are cosmetic and never hold up a sync.
    */
   async fetchEffectLooks() {
@@ -1152,6 +1153,9 @@ export class SyncManager {
    * @private
    */
   _routeMessage(msg) {
+    // The looks are read again whatever the sync directions: they only change
+    // how conditions are drawn, as on connect.
+    if (msg?.type === EFFECT_LOOKS_WS) { this.fetchEffectLooks(); return; }
     const started = Date.now();
     const runs = [];
     let waiting = false;
