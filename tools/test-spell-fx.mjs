@@ -183,6 +183,8 @@ test("a card this person can't read plays no spell", () => {
   assert.equal(cardVisible({ whisper: ['gm', 'u1'], author: { id: 'gm' } }, 'u1'), true, 'a whisper to this person');
   assert.equal(cardVisible({ whisper: ['gm'], author: { id: 'u1' } }, 'u1'), true, 'their own whisper');
   assert.equal(cardVisible({ whisper: [], blind: true, visible: false }, 'u1'), false, 'a blind card, as Foundry reports it');
+  assert.equal(cardVisible({ blind: true }, 'u1'), false, 'a blind card with no visible field is hidden from a player');
+  assert.equal(cardVisible({ blind: true }, 'gm', true), true, 'and shown to a GM');
   assert.equal(cardVisible({}, 'u1'), true, 'a public card');
   assert.equal(cardVisible(null, 'u1'), false);
 });

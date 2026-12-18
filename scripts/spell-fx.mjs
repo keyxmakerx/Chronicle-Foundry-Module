@@ -107,7 +107,7 @@ const shown = (t) => !!t && t.visible && !t.document?.isSecret;
 
 function onMessage(message) {
   if (!globalThis.canvas?.ready || !FXPossible()) return;
-  if (!cardVisible(message, game.user?.id)) return;
+  if (!cardVisible(message, game.user?.id, !!game.user?.isGM)) return;
   const item = abilityOf(message);
   if (!item) return;
   const level = spellLevel(setting(CLIENT_SETTING), currentMotion());

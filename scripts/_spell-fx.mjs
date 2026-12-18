@@ -107,14 +107,16 @@ export function spellFor({ distanceType, damageTypes = [], name = '', keywords =
  * whispered or blind card from the GM must not draw its spell on a screen
  * that can't read the card. Foundry's own answer wins; without one, a card
  * whispered to others is hidden.
- * @param {{visible?: boolean, isContentVisible?: boolean, whisper?: string[], author?: {id?: string}}|null} message
+ * @param {{visible?: boolean, isContentVisible?: boolean, blind?: boolean, whisper?: string[], author?: {id?: string}}|null} message
  * @param {string} [userId]
+ * @param {boolean} [isGM]
  * @returns {boolean}
  */
-export function cardVisible(message, userId) {
+export function cardVisible(message, userId, isGM = false) {
   if (!message) return false;
   if (message.visible === false || message.isContentVisible === false) return false;
   if (typeof message.visible === 'boolean') return true;
+  if (message.blind && !isGM) return false;
   const whisper = message.whisper ?? [];
   return !whisper.length || whisper.includes(userId) || message.author?.id === userId;
 }
