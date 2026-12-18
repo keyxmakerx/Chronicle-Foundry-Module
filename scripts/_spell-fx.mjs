@@ -7,6 +7,9 @@
  * A spell is a shape (where it is) in an element (what it is made of) in a
  * look (matter, crisp light, or matter written first as a sigil), so six
  * shapes, four elements and three looks make 72 spells from the same pieces.
+ * Two more looks, the comet and the lance, are whole spells of their own
+ * (_spell-fx-strike-shader.mjs) in fire, frost and shadow, thrown or held
+ * from the caster to the target; they are the guess for a bolt and a beam.
  *
  * Looks follow the order condition looks use (_condition-variants.mjs), the
  * closest choice winning field by field: the ability's own guess, the world's
@@ -21,6 +24,14 @@ import { abilityLookKey, offered } from './_condition-variants.mjs';
 export const SHAPES = Object.freeze(['bolt', 'beam', 'cone', 'ring', 'burst', 'aura']);
 export const ELEMENTS = Object.freeze(['fire', 'frost', 'lightning', 'shadow']);
 export const LOOKS = Object.freeze(['matter', 'light', 'sigil']);
+/** The looks that are whole spells of their own, between the caster and one target. */
+export const STRIKE_LOOKS = Object.freeze(['comet', 'lance']);
+/** Every look a pick may name. */
+export const ALL_LOOKS = Object.freeze([...LOOKS, ...STRIKE_LOOKS]);
+/** The elements the comet and the lance are drawn in, by their number in the shader. */
+export const STRIKE_ELEMENTS = Object.freeze({ fire: 0, frost: 1, shadow: 2 });
+/** Shapes a comet or a lance can stand for: each goes from the caster to a target. */
+const STRIKE_SHAPES = ['bolt', 'beam', 'burst'];
 
 /** The key a spell pick is kept under in a look map, beside the condition keys. */
 export const SPELL_KEY = 'spell';
@@ -175,7 +186,7 @@ export function parseSpellPick(value) {
   for (const word of value.toLowerCase().split('-')) {
     if (SHAPES.includes(word) && !out.shape) out.shape = word;
     else if (ELEMENTS.includes(word) && !out.element) out.element = word;
-    else if (LOOKS.includes(word) && !out.look) out.look = word;
+    else if (ALL_LOOKS.includes(word) && !out.look) out.look = word;
     else return null;
   }
   return Object.keys(out).length ? out : null;
@@ -192,14 +203,14 @@ export function parseSpellPick(value) {
  * @returns {{shape: string, element: string, look: string}}
  */
 export function pickSpell(base, { abilityNames = [], caster = null, campaign = null, worldLook } = {}) {
-  const out = { shape: base.shape, element: base.element, look: LOOKS.includes(base.look) ? base.look : 'matter' };
+  const out = { shape: base.shape, element: base.element, look: ALL_LOOKS.includes(base.look) ? base.look : guessLook(base.shape, base.element) };
   const apply = (pick) => {
     if (!pick) return;
     if (pick.shape) out.shape = pick.shape;
     if (pick.element) out.element = pick.element;
     if (pick.look) out.look = pick.look;
   };
-  if (LOOKS.includes(worldLook)) out.look = worldLook;
+  if (ALL_LOOKS.includes(worldLook)) out.look = worldLook;
   apply(parseSpellPick(campaign?.defaults?.[SPELL_KEY]));
   const keys = abilityNames.map(abilityLookKey).filter(Boolean);
   for (const key of keys) apply(parseSpellPick(campaign?.abilities?.[key]?.[SPELL_KEY]));
@@ -210,7 +221,102 @@ export function pickSpell(base, { abilityNames = [], caster = null, campaign = n
       if (parseSpellPick(v) && (!caster.hero || offered(campaign, SPELL_KEY, v))) apply(parseSpellPick(v));
     }
   }
+  if (!strikeFits(out.shape, out.element, out.look)) out.look = 'matter';
   return out;
+}
+
+/**
+ * The look an ability's shape and element suggest before anyone chooses:
+ * a thrown bolt is a comet, a beam a lance, where that element has one;
+ * everything else is matter.
+ * @param {string} shape
+ * @param {string} element
+ * @returns {string}
+ */
+export function guessLook(shape, element) {
+  if (!(element in STRIKE_ELEMENTS)) return 'matter';
+  if (shape === 'bolt') return 'comet';
+  if (shape === 'beam') return 'lance';
+  return 'matter';
+}
+
+/**
+ * Whether a look can be drawn for this shape and element. The comet and the
+ * lance need a target to reach and an element they are drawn in, so a pick
+ * of `comet` on a ring, or on lightning, plays matter instead of nothing.
+ */
+function strikeFits(shape, element, look) {
+  if (!STRIKE_LOOKS.includes(look)) return true;
+  return element in STRIKE_ELEMENTS && STRIKE_SHAPES.includes(shape);
+}
+
+/**
+ * What actually plays at a motion level. The comet and the lance hold the
+ * picture still on the hit and throw sparks and smoke about, so below Full
+ * motion (Calm, which a computer asking for reduced motion starts on) they
+ * play their stand-in: the same shape and element as matter, the calmer
+ * spell the board played before them.
+ * @param {{shape: string, element: string, look: string}} spell
+ * @param {'full'|'calm'|'off'} motion
+ */
+export function standIn(spell, motion) {
+  return STRIKE_LOOKS.includes(spell.look) && motion !== 'full' ? { ...spell, look: 'matter' } : spell;
+}
+
+/** How long a comet or a lance plays, in seconds: the gather, the hit, the linger and the fade. */
+export const STRIKE_LENGTH = 2.8;
+const COMET_HIT = 0.92;
+const COMET_HOLD = 0.1;
+const LANCE_HIT = 0.58;
+
+/**
+ * When the spell reaches the target: the comet lands, the lance's beam arrives.
+ * @param {'comet'|'lance'} look
+ */
+export function strikeHitAt(look) {
+  return look === 'lance' ? LANCE_HIT : COMET_HIT;
+}
+
+/**
+ * The spell's own clock at a moment of real time. The comet's stands almost
+ * still for a beat on the hit (a hit-stop) and then catches up; the lance's
+ * runs straight.
+ * @param {'comet'|'lance'} look
+ * @param {number} t  seconds since it began
+ */
+export function strikeClock(look, t) {
+  if (look !== 'comet') return t;
+  const h = t - COMET_HIT;
+  if (h < 0) return t;
+  return h < COMET_HOLD ? COMET_HIT + h * 0.12 : t - COMET_HOLD * 0.88;
+}
+
+/** A token's radius in the comet and lance's own units, the size they were drawn at. */
+export const STRIKE_TOKEN = 34;
+/** Where the caster sits in those units: where it stood on the approved page, so its noise falls the same. */
+const STRIKE_CASTER = [170, 185];
+
+/**
+ * The numbers a comet or a lance needs to sit on the board, from the
+ * spell's geometry (spellGeometry) and the height of its canvas in backing
+ * pixels. Its units run down the screen, as the page's did.
+ * @param {{org: number[], ppu: number, B: number[]}} geo
+ * @param {number} height  the canvas height in backing pixels
+ * @param {{caster?: number, target?: number}} [radii]  each token's radius over half a grid square (1 for a one-square token)
+ */
+export function strikeFrame(geo, height, radii = {}) {
+  const k = STRIKE_TOKEN / TOKEN_RADIUS;
+  const uPx = geo.ppu / k;
+  const A = STRIKE_CASTER;
+  const B = [A[0] + geo.B[0] * k, A[1] - geo.B[1] * k];
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  const D = len > 1e-6 ? [(B[0] - A[0]) / len, (B[1] - A[1]) / len] : [1, 0];
+  // The hand sits just off the caster's edge, nearer on a short throw so it never passes the target.
+  const reach = Math.min(46, len * 0.3);
+  const F = [A[0] + D[0] * reach, A[1] + D[1] * reach];
+  const uOrg = [geo.org[0] - A[0] * uPx, height - geo.org[1] - A[1] * uPx];
+  const size = (r) => STRIKE_TOKEN * (Number.isFinite(r) && r > 0 ? r : 1);
+  return { A, B, D, F, uOrg, uPx, rA: size(radii.caster), rB: size(radii.target) };
 }
 
 /**

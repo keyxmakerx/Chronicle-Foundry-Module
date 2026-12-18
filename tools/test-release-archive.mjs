@@ -39,7 +39,7 @@ test('archive leaves out dev-only folders', () => {
 });
 
 test('archive keeps what Foundry and Chronicle load', () => {
-  for (const f of ['module.json', 'chronicle-package.json', 'scripts/module.mjs', 'lang/en.json']) {
+  for (const f of ['module.json', 'chronicle-package.json', 'scripts/module.mjs', 'lang/en.json', 'assets/fx/README.md']) {
     assert.ok(files.includes(f), `${f} missing from the release archive`);
   }
 });
