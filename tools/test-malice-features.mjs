@@ -95,3 +95,9 @@ test('the tab shows the word and drawer for the Director only, escaped', () => {
   const player = liveHtml({ ...base, gm: false, title: 'F', round: 1, pick: 'foes', heroes: [], foes: [], notes: [], maliceOpen: true }, t);
   assert.ok(!player.includes('cs-fmalice'));
 });
+
+test('camel-case keyword keys match spaced group names', () => {
+  const items = [{ properties: { group: 'Voiceless Talkers' } }, { properties: { group: 'High Elves' } }];
+  assert.equal(groupOf(['voicelessTalker'], items), 'Voiceless Talkers');
+  assert.equal(groupOf(['highElf'], items), 'High Elves');
+});

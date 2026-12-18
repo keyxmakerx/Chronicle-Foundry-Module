@@ -7,7 +7,8 @@
  * affordable. Director knowledge: the callers show it to the GM only.
  */
 
-const slug = (v) => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+// The system's keyword keys are camel case (voicelessTalker), group names are words.
+const slug = (v) => String(v ?? '').trim().replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 /** The spellings a keyword can take in a group's plural name: Goblin, Goblins, Dwarf, Dwarves. */
 export function keywordForms(keyword) {
