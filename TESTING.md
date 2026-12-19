@@ -1035,6 +1035,17 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] End the fight with minions still on the map (**End fight**, or delete the combat in the system's tracker) -> the Director gets one box listing them. **Keep them** leaves everything; **Remove their tokens** takes only those tokens off the scene and the actors stay in the Actors tab. A player never sees the box, and it does not appear when no minion is left, when the fight never reached round 1, or after a practice fight. A summons placed on the scene but never added to this fight is not listed
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
 
+### The Summoner's Minions tab (Draw Steel, Chronicle hero sheet)
+
+Needs a Summoner hero with a circle picked (so it has a portfolio) on the Chronicle hero sheet, and a second player login that owns another hero.
+
+- [ ] Open the Summoner's sheet in each look (the Sheet look button in the title bar) -> a Minions tab sits right after Abilities in every look, in that look's own style. Open a hero of another class -> no Minions tab, and nothing breaks
+- [ ] Outside a fight, with no minions out: the chips read the hero's formation (for example "Platoon Formation"), "Minions 0", "Range N · 5 + Reason" (N is 5 plus the hero's Reason) and "Act on your turn"; the Squads area says no minions are out; the Portfolio shows one picture card for every minion in the hero's Call Forth portfolio with "1 each" on signature minions and "3 for 2" style tags on the rest, and the line "Essence N · press a card to call forth"
+- [ ] Press a card -> Draw Steel's own Call Forth dialog opens with that minion already picked (if another one is showing, that is a miss to report), asks how many and what to spend, and places the tokens. The Essence goes down by the cost; the Minions tab redraws by itself with the new minions grouped by creature, their Stamina as "x / y Stamina" and a bar with a segment for each minion
+- [ ] Add the Summoner and the new minions to a fight (Add who's here) -> the same minions now show as squads with "x / y squad Stamina". Damage the squad -> the bar drains from the right; when it passes a notch Draw Steel asks which minion falls, and after you pick, that face dims and "1 fallen" appears
+- [ ] A card the hero can't afford is dimmed and its hover text says it needs more Essence; as a player whose account may not create actors (Foundry's permissions, "Create New Actors" off) every card is dimmed and the hover text says so
+- [ ] As the other player (not the owner of the Summoner): the tab shows the chips, the faces and the portfolio, but no Stamina numbers or bars, and pressing a card does nothing
+
 ## Character claims
 
 Needs the Player Character Claiming addon on in Chronicle, a character linked to an actor, and two players linked to Chronicle members (Chronicle Sync → Settings → Players). Run as the GM.

@@ -1182,3 +1182,44 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-
 .chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-medal::before {
   background: url("../assets/looks/gold-coin.webp") 50% 50% / 124% auto, var(--cs-gilded-gold);
 }
+
+/* ---- The Minions tab in gilded ------------------------------------------- */
+/* Cards in a gold frame on navy, names in Cinzel; the pool is a gold bar
+   drawn in square segments, the Essence tag violet like the Essence pips. */
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-minions {
+  --cs-mk-fill: linear-gradient(180deg, var(--cs-gilded-gold-pale), var(--cs-gilded-gold) 55%, var(--cs-gilded-gold-dark));
+  --cs-mk-tag: linear-gradient(180deg, var(--cs-gilded-violet-mid), var(--cs-gilded-violet-deep));
+  --cs-mk-on-tag: var(--cs-gilded-violet-hi);
+  font-family: var(--cs-gilded-display);
+}
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-chip {
+  border-color: var(--cs-gilded-line-hi);
+  background: var(--cs-gilded-well);
+  color: var(--cs-gilded-gold-pale);
+  font-family: var(--cs-gilded-display);
+  letter-spacing: 0.08em;
+}
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-chip b { color: var(--cs-gilded-gold-warm); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-k { font-family: var(--cs-gilded-display); color: var(--cs-gilded-gold-warm); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-squad {
+  border: 1px solid var(--cs-gilded-line-hi);
+  border-radius: min(6px, var(--cs-hero-radius));
+  background: var(--cs-gilded-card);
+  box-shadow: inset 0 0 0 3px var(--cs-gilded-navy), inset 0 0 0 4px var(--cs-gilded-line);
+}
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-name { font-family: var(--cs-gilded-display); color: var(--cs-gilded-ink); letter-spacing: 0.06em; }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-fell { background: var(--cs-gilded-blood); color: var(--cs-gilded-rose); border-radius: 2px; }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-pool { font-family: var(--cs-gilded-display); color: var(--cs-gilded-gold-pale); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-faces img { border-radius: 50%; box-shadow: 0 0 0 1px var(--cs-gilded-gold), 0 0 0 3px var(--cs-gilded-navy), 0 0 0 4px var(--cs-gilded-line-hi); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-faces img.down { box-shadow: 0 0 0 1px var(--cs-gilded-line); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-seg { border-radius: 1px; background: var(--cs-gilded-pip); box-shadow: inset 0 0 0 1px var(--cs-gilded-line-hi); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-card {
+  border: 1px solid var(--cs-gilded-line-hi);
+  border-radius: min(6px, var(--cs-hero-radius));
+  background: var(--cs-gilded-card);
+  box-shadow: inset 0 0 0 3px var(--cs-gilded-navy), inset 0 0 0 4px var(--cs-gilded-line);
+}
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-card img { margin: 5px 5px 0; width: calc(100% - 10px); border-radius: 2px; }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-cardname { font-family: var(--cs-gilded-display); color: var(--cs-gilded-gold-pale); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-cost { top: 11px; right: 11px; border-radius: 999px; box-shadow: 0 0 0 1px var(--cs-gilded-gold); font-family: var(--cs-gilded-display); }
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-mk-card:hover:not(:disabled) { border-color: var(--cs-gilded-gold); box-shadow: inset 0 0 0 3px var(--cs-gilded-navy), inset 0 0 0 4px var(--cs-gilded-gold), var(--cs-gilded-shadow-deep); }

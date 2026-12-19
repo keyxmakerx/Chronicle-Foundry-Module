@@ -24,6 +24,7 @@
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { closeHeroMenu, openHeroMenu } from './hero-menu.mjs';
 import { abilityFigures, nudge, pickedNetOf, refreshOdds, rollFromList, syncInert } from './hero-abilities.mjs';
+import { callForth, hasMinionsTab, minionsContext, registerMinionsRedraw } from './hero-minions.mjs';
 import { rollTest, skillChoices, testFigures, testPanelHtml } from './hero-tests.mjs';
 import { closeVitalSteps, wireVitalSteps } from './vital-steps.mjs';
 import { applyClassGlow } from './_hero-class.mjs';
@@ -155,6 +156,7 @@ export function makeChronicleHeroSheet(Base) {
         csLookPicker: ChronicleHeroSheet.#onLookPicker,
         csFold: ChronicleHeroSheet.#onFold,
         csUnfold: ChronicleHeroSheet.#onUnfold,
+        csCallForth: ChronicleHeroSheet.#onCallForth,
         csRollAbility: ChronicleHeroSheet.#onRollAbility,
         csAbilityOdds: ChronicleHeroSheet.#onAbilityOdds,
         csAbilityNudge: ChronicleHeroSheet.#onAbilityNudge,
@@ -178,6 +180,8 @@ export function makeChronicleHeroSheet(Base) {
           templates: [...(Base.PARTS?.stats?.templates ?? [])],
         },
       }),
+      // Summoners only (dropped in _configureRenderParts for anyone else).
+      minions: { template: 'modules/chronicle-sync/templates/hero-looks/chronicle/minions.hbs', scrollable: [''] },
       // The folded sheet. Never drawn with the others.
       card: { template: 'modules/chronicle-sync/templates/hero-looks/chronicle/card.hbs' },
     };
@@ -346,8 +350,35 @@ export function makeChronicleHeroSheet(Base) {
       };
       if (this.folded) return { card: inLook('card', parts.card ?? { ...this.constructor.PARTS.card }) };
       delete parts.card;
+      if (!this.#hasMinions()) delete parts.minions;
       for (const id of Object.keys(parts)) parts[id] = inLook(id, parts[id]);
       return parts;
+    }
+
+    /** Only a Summoner gets the Minions tab. */
+    #hasMinions() {
+      try {
+        return hasMinionsTab(this.document);
+      } catch (err) {
+        console.warn('Chronicle Sync | could not tell whether the hero is a Summoner', err);
+        return false;
+      }
+    }
+
+    /** @override */
+    _prepareTabs(group) {
+      const tabs = super._prepareTabs(group);
+      if (group !== 'primary' || !tabs.minions || this.#hasMinions()) return tabs;
+      delete tabs.minions;
+      if (this.tabGroups?.primary === 'minions') {
+        const first = tabs.abilities ?? Object.values(tabs)[0];
+        if (first) {
+          this.tabGroups.primary = first.id;
+          first.active = true;
+          first.cssClass = [first.cssClass, 'active'].filter(Boolean).join(' ');
+        }
+      }
+      return tabs;
     }
 
     /** @override */
@@ -378,6 +409,14 @@ export function makeChronicleHeroSheet(Base) {
         // The row's own figures: whether it rolls, and the odds' bonus and Draw Steel's edges.
         for (const group of Object.values(context.abilities ?? {})) {
           for (const entry of group?.abilities ?? []) entry.cs = abilityFigures(entry.item);
+        }
+      }
+      if (partId === 'minions') {
+        try {
+          context.minions = await minionsContext(this.document);
+        } catch (err) {
+          console.warn('Chronicle Sync | the Minions tab could not be read', err);
+          context.minions = { chips: [], squads: [], portfolio: [], broken: true };
         }
       }
       if (partId === 'card') {
@@ -677,6 +716,13 @@ export function makeChronicleHeroSheet(Base) {
     static async #onAbilityOpen(event, target) {
       const chevron = target?.closest?.('li.cs-ab')?.querySelector('a[data-action="toggleDocumentDescription"]');
       if (chevron) await ChronicleHeroSheet.#onToggleDescription.call(this, event, chevron);
+    }
+
+    /** A portfolio card: Draw Steel's own Call Forth, which asks how many and places them. */
+    static async #onCallForth(event, target) {
+      const uuid = target?.dataset?.uuid;
+      if (!uuid || target.disabled || !this.document?.isOwner) return;
+      await callForth(this.document, uuid);
     }
 
     static async #onRollAbility(event, target) {
@@ -1004,6 +1050,7 @@ export function registerHeroLooks() {
   const Base = globalThis.ds?.applications?.sheets?.DrawSteelHeroSheet;
   if (typeof Base !== 'function') return false;
   registerHeroLookSettings();
+  registerMinionsRedraw();
   const Sheet = makeChronicleHeroSheet(Base);
   const options = { types: ['hero'], makeDefault: false, label: 'CHRONICLE.HeroSheet.Name' };
   const Actors = globalThis.foundry?.documents?.collections?.Actors;

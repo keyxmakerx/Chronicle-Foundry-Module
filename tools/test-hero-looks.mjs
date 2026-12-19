@@ -150,16 +150,16 @@ test('the parts keep every Draw Steel id, header and boxes first, then the tabs'
   assert.equal(parts.abilities, Base.PARTS.abilities);
 });
 
-test('the boxes leave the tab row, abilities come first, and a new Draw Steel tab still shows', () => {
+test('the boxes leave the tab row, abilities then the Summoner\'s Minions come first, and a new Draw Steel tab still shows', () => {
   const Base = fakeBase();
   const tabs = chronicleTabs(Base.TABS);
-  assert.deepEqual(tabs.primary.tabs.map((t) => t.id), ['abilities', 'features', 'equipment', 'projects', 'effects', 'biography']);
+  assert.deepEqual(tabs.primary.tabs.map((t) => t.id), ['abilities', 'minions', 'features', 'equipment', 'projects', 'effects', 'biography']);
   assert.equal(tabs.primary.initial, 'abilities');
   assert.equal(tabs.primary.labelPrefix, 'DRAW_STEEL.Actor.Tabs');
   // Draw Steel's own TABS are left as they were.
   assert.equal(Base.TABS.primary.tabs.length, 7);
   const later = chronicleTabs({ primary: { tabs: [{ id: 'companions' }, { id: 'biography' }, { id: 'abilities' }] } });
-  assert.deepEqual(later.primary.tabs.map((t) => t.id), ['abilities', 'biography', 'companions']);
+  assert.deepEqual(later.primary.tabs.map((t) => t.id), ['abilities', 'minions', 'biography', 'companions']);
   assert.deepEqual(chronicleTabs(undefined).primary.tabs, []);
 });
 

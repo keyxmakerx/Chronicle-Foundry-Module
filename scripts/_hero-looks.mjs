@@ -10,7 +10,7 @@
  * parts a look draws with its own templates; the rest are the first look's.
  */
 export const HERO_LOOKS = Object.freeze([
-  Object.freeze({ id: 'chronicle', label: 'CHRONICLE.HeroSheet.Looks.chronicle', parts: Object.freeze(['header', 'stats', 'card', 'abilities']) }),
+  Object.freeze({ id: 'chronicle', label: 'CHRONICLE.HeroSheet.Looks.chronicle', parts: Object.freeze(['header', 'stats', 'card', 'abilities', 'minions']) }),
   Object.freeze({ id: 'hall', label: 'CHRONICLE.HeroSheet.Looks.hall', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'steel', label: 'CHRONICLE.HeroSheet.Looks.steel', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'glass', label: 'CHRONICLE.HeroSheet.Looks.glass', parts: Object.freeze(['header', 'stats']) }),
@@ -259,7 +259,10 @@ export function chronicleParts(baseParts, own) {
 }
 
 /** Tab order on the Chronicle sheet; tabs Draw Steel adds later go last. */
-const TAB_ORDER = ['abilities', 'features', 'equipment', 'projects', 'effects', 'biography'];
+const TAB_ORDER = ['abilities', 'minions', 'features', 'equipment', 'projects', 'effects', 'biography'];
+
+/** The Summoner's own tab; the sheet takes it away for a hero with no minions. */
+export const MINIONS_TAB = Object.freeze({ id: 'minions', label: 'CHRONICLE.HeroSheet.Minions.Tab' });
 
 /**
  * Draw Steel's tab group without the Stats tab, whose boxes sit above the
@@ -273,7 +276,9 @@ export function chronicleTabs(baseTabs) {
     const i = TAB_ORDER.indexOf(id);
     return i === -1 ? TAB_ORDER.length : i;
   };
-  const tabs = (primary.tabs ?? [])
+  const have = primary.tabs ?? [];
+  const own = !have.length || have.some((t) => t.id === 'minions') ? [] : [MINIONS_TAB];
+  const tabs = [...have, ...own]
     .filter((t) => t.id !== 'stats')
     .map((t, i) => ({ t, i }))
     .sort((a, b) => rank(a.t.id) - rank(b.t.id) || a.i - b.i)
