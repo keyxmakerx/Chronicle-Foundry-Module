@@ -7,7 +7,7 @@ import {
   DEFAULT_LOOK, DRAW_STEEL_PLUS_SHEET, DRAW_STEEL_SHEET, FOLD_KEEP, HERO_LOOKS, LOOK_FLAG, MIN_DRAW_STEEL, allLookTemplates,
   chronicleParts, chroniclePageUrl, chronicleTabs, conditionList, drawSteelSupported, fitRenderParts, menuFocus,
   pickerRows, portraitRows, recoveryDots, resolveLook, staminaView, withFold,
-  countDiamonds, lookTemplate, plaqueMetal, ringSegments, sheetChanges, skillNames,
+  countDiamonds, lookTemplate, plaqueMetal, ringSegments, suitRanks, sheetChanges, skillNames,
 } from '../scripts/_hero-looks.mjs';
 import {
   FOLD_SETTING, HERO_SHEET_CLASS, LOOK_DEFAULT_SETTING, LOOK_LOCK_SETTING, forceDarkTheme, makeChronicleHeroSheet, registerHeroLooks,
@@ -749,6 +749,14 @@ test('plaques: gold at +2 or more, bronze at +1, iron at 0 or below', () => {
   for (const [v, metal] of [[5, 'gold'], [2, 'gold'], [1, 'bronze'], [0, 'iron'], [-1, 'iron'], [undefined, 'iron'], ['2', 'iron']]) {
     assert.equal(plaqueMetal(v), metal, String(v));
   }
+});
+
+test('gilded suits go by rank: one weakest and one best, ties share, all equal is steady', () => {
+  const c = (m, a, r, i, p) => ({ might: { value: m }, agility: { value: a }, reason: { value: r }, intuition: { value: i }, presence: { value: p } });
+  assert.deepEqual(suitRanks(c(2, 1, -1, 0, 1)), { might: 'gold', agility: 'bronze', reason: 'iron', intuition: 'bronze', presence: 'bronze' });
+  assert.deepEqual(suitRanks(c(3, 3, 0, 0, 1)), { might: 'gold', agility: 'gold', reason: 'iron', intuition: 'iron', presence: 'bronze' });
+  assert.deepEqual(suitRanks(c(1, 1, 1, 1, 1)), { might: 'bronze', agility: 'bronze', reason: 'bronze', intuition: 'bronze', presence: 'bronze' });
+  assert.deepEqual(suitRanks(undefined), {});
 });
 
 test('the recovery ring: one arc per recovery, round the whole circle, lit while unspent', () => {

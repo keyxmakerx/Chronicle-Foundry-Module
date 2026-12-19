@@ -29,7 +29,7 @@ import { closeVitalSteps, wireVitalSteps } from './vital-steps.mjs';
 import {
   DEFAULT_LOOK, DRAW_STEEL_PLUS_MODULE, DRAW_STEEL_PLUS_SHEET, DRAW_STEEL_SHEET, HERO_LOOKS, LOOK_FLAG,
   allLookTemplates, chronicleParts, chroniclePageUrl, chronicleTabs, conditionList, countDiamonds, drawSteelSupported,
-  fitRenderParts, lookTemplate, pickerRows, plaqueMetal, portraitRows, recoveryDots, resolveLook, ringSegments,
+  fitRenderParts, lookTemplate, pickerRows, plaqueMetal, portraitRows, suitRanks, recoveryDots, resolveLook, ringSegments,
   sheetChanges, skillNames, staminaView, withFold,
 } from './_hero-looks.mjs';
 import * as glassLook from './_hero-look-glass.mjs';
@@ -960,6 +960,7 @@ export function makeChronicleHeroSheet(Base) {
         showEpic: (sys.level ?? 0) >= 10,
         // The portrait hall's plaques, ring and diamonds.
         metals: Object.fromEntries(Object.entries(sys.characteristics ?? {}).map(([key, c]) => [key, plaqueMetal(c?.value)])),
+        suits: suitRanks(sys.characteristics),
         ring: ringSegments(sys.recoveries?.value, sys.recoveries?.max),
         primaryDiamonds: countDiamonds(sys.hero?.primary?.value),
         surgeDiamonds: countDiamonds(sys.hero?.surges),

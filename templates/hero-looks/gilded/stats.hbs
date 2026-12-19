@@ -131,7 +131,7 @@ active-effect locks work. Edit: Draw Steel's own stat editors. --}}
         <span class="cs-gc-coin" aria-hidden="true"><b>{{numberFormat chr.value sign=true}}</b></span>
         <span class="cs-gc-rt">
           <span class="cs-gc-nm">{{chr.field.label}}</span>
-          <i class="cs-gc-rk" aria-hidden="true">{{localize (concat "CHRONICLE.HeroSheet.Suit." (lookup @root.chronicle.metals key))}}</i>
+          <i class="cs-gc-rk" aria-hidden="true">{{localize (concat "CHRONICLE.HeroSheet.Suit." (lookup @root.chronicle.suits key))}}</i>
         </span>
         <span class="cs-hidden-label">{{numberFormat chr.value sign=true}}</span>
       </button>

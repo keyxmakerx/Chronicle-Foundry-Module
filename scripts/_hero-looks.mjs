@@ -362,6 +362,24 @@ export function plaqueMetal(value) {
   return v >= 1 ? 'bronze' : 'iron';
 }
 
+/**
+ * The gilded look's words under each characteristic, by rank among the five
+ * rather than by value: only the highest reads as a master's gift and only
+ * the lowest as the weakest suit, so a hero with Reason -1 and Intuition +0
+ * has one weakest suit, not two. Ties share a word; five equal values are all
+ * a steady hand.
+ * @param {Record<string, {value?: unknown}>} characteristics
+ * @returns {Record<string, 'gold'|'bronze'|'iron'>}
+ */
+export function suitRanks(characteristics) {
+  const vals = Object.entries(characteristics ?? {}).map(([key, c]) => [key, num(c?.value) ?? 0]);
+  if (!vals.length) return {};
+  const nums = vals.map(([, v]) => v);
+  const hi = Math.max(...nums);
+  const lo = Math.min(...nums);
+  return Object.fromEntries(vals.map(([key, v]) => [key, hi === lo ? 'bronze' : v === hi ? 'gold' : v === lo ? 'iron' : 'bronze']));
+}
+
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
