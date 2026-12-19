@@ -5,9 +5,10 @@
  * runs all of it. The pictures are _spell-fx-level1-shader.mjs; spell-fx.mjs
  * plays them.
  *
- * Four looks stand for the families of ability that no spell or blow draws:
- * mend (a Recovery spent on an ally), rally (an edge or a surge given to an
- * ally), judge (a mark or a judgment on an enemy) and mind (a psionic strike).
+ * Seven looks stand for the families of ability that no spell or blow draws:
+ * mend (a Recovery spent on an ally), ward (temporary Stamina), rally (an edge
+ * or a surge given to an ally), curse (a bane or a weakness on an enemy),
+ * judge (a mark or a judgment), ash (a teleport) and mind (a psionic strike).
  * An ability is read by its name, then its words, and only when it plays no
  * spell and no blow; a psionic strike is the one exception, since psychic
  * damage would otherwise draw a shadow comet. Picks follow the order spells
@@ -22,9 +23,11 @@ import { strikeFrame } from './_spell-fx.mjs';
 import { KNOCK_MAX, SHAKE_KEPT } from './_spell-fx-blow.mjs';
 
 /** Every look a pick may name. */
-export const LEVEL1_LOOKS = Object.freeze(['mend', 'rally', 'judge', 'mind']);
+export const LEVEL1_LOOKS = Object.freeze(['mend', 'ward', 'rally', 'curse', 'judge', 'ash', 'mind']);
 /** The looks that land on an ally; the rest land on an enemy. */
-export const ALLY_LOOKS = Object.freeze(['mend', 'rally']);
+export const ALLY_LOOKS = Object.freeze(['mend', 'ward', 'rally']);
+/** The looks that need no target: a teleport is played from where the caster stood to where it lands. */
+export const MOVE_LOOKS = Object.freeze(['ash']);
 /** The key a pick is kept under in a look map, beside `spell` and `blow`. */
 export const LEVEL1_KEY = 'level1';
 /** How long a look plays, in seconds; each fades out by 2.8 on its own clock. */
@@ -36,14 +39,17 @@ const ELEMENTAL_DAMAGE = /\b(?:fire|cold|lightning|sonic|holy|acid|poison|corrup
 /** Words, first match winning, that name a family. Order matters: a mark outranks a rider's bane. */
 const WORDS = [
   ['judge', /\bjudg(?:e|es|ed|ment)\b|\bmark(?:s|ed)?\b|\boverwatch\b/i],
+  ['ward', /\btemporary stamina\b|\bhalf damage\b|\bhalves? (?:all )?damage\b/i],
   ['mend', /\bspends? (?:a |an |one |their |his |her |its |your )?recover(?:y|ies)\b|\bregains? (?:\d+|[a-z]+) stamina\b|\bheals?\b/i],
+  ['ash', /\bteleport/i],
   ['rally', /\b(?:gains?|has|have|gets?) an edge\b|\bsurges?\b|\bfree strike\b/i],
+  ['curse', /\bbane\b|\bweakened\b|\bslowed\b|\bdazed\b|\bcurse[ds]?\b/i],
 ];
 
 /**
  * The look an ability plays, or null when it plays none. The ability must
  * play no spell and no blow (the caller asks those first), except a psionic
- * strike, which is the mind look. The caller finds the target.
+ * strike, which is the mind look. The caller finds the target; ash needs none, since it is played from where the caster stood to where it lands.
  * @param {{keywords?: Iterable<string>, name?: unknown, text?: unknown, distanceType?: unknown}} info
  * @returns {string|null}
  */
@@ -95,7 +101,10 @@ export function pickLevel1(base, { abilityNames = [], caster = null, campaign = 
  */
 export const LEVEL1_CLOCKS = Object.freeze({
   mend: { hit: 0.86 },
+  ward: { hit: 0.74, shake: 2.2, shakeRate: 10 },
   rally: { hit: 0.69 },
+  curse: { hit: 0.78, shake: 2.5, shakeRate: 10, press: 3 },
+  ash: { hit: 0.95, shake: 1.8, shakeRate: 10, leaves: 0.68 },
   judge: { hit: 0.82, shake: 3, shakeRate: 11, push: 4, pushRate: 7, wobble: 18 },
   mind: { hit: 0.6, shake: 2.4, shakeRate: 9, push: 6, pushRate: 6, wobble: 21 },
 });
@@ -107,14 +116,17 @@ const clampKnock = (kb) => Math.max(-KNOCK_MAX, Math.min(KNOCK_MAX, kb));
  * how far what it draws on the target is driven back, and the shake.
  * @param {string} look  one of LEVEL1_LOOKS
  * @param {number} t  seconds since it began
- * @returns {{t: number, kb: number, shk: number[]}}
+ * @returns {{t: number, kb: number, shk: number[], moved: boolean}} moved: the caster has gone (ash)
  */
 export function level1Clock(look, t) {
   const o = LEVEL1_CLOCKS[look];
   const h = t - (o?.hit ?? 0);
-  if (!o?.shake || h <= 0) return { t, kb: 0, shk: [0, 0] };
+  const moved = o?.leaves !== undefined && t >= o.leaves;
+  if (!o?.shake || h <= 0) return { t, kb: 0, shk: [0, 0], moved };
   const s = o.shake * Math.exp(-h * o.shakeRate) * SHAKE_KEPT;
-  return { t, kb: clampKnock(o.push * Math.exp(-h * o.pushRate) * Math.sin(h * o.wobble)), shk: [s * Math.sin(t * 97), s * Math.cos(t * 113)] };
+  // A curse presses what it draws on the target down and lets it up; the rest rock and settle.
+  const kb = o.press ? -o.press * Math.exp(-h * 4) * (1 - Math.exp(-h * 30)) : (o.push ?? 0) * Math.exp(-h * (o.pushRate ?? 0)) * Math.sin(h * (o.wobble ?? 0));
+  return { t, kb: clampKnock(kb), shk: [s * Math.sin(t * 97), s * Math.cos(t * 113)], moved };
 }
 
 /**
@@ -136,5 +148,8 @@ export function level1Frame(geo, height, radii) {
  * @param {ReturnType<typeof level1Clock>} clock
  */
 export function level1Uniforms(frame, clock) {
-  return { A: frame.A, B: frame.B, D: frame.D, F: frame.F, Ar: frame.Ar, uOrg: frame.uOrg, uPx: frame.uPx, rA: frame.rA, rB: frame.rB, t: clock.t, kb: clock.kb, shk: clock.shk };
+  // Ash step: once the caster has gone the picture's caster stands where it lands, hand and all.
+  const A = clock.moved ? frame.B : frame.A;
+  const F = clock.moved ? [A[0] + frame.D[0] * 46, A[1] + frame.D[1] * 46] : frame.F;
+  return { A, B: frame.B, D: frame.D, F, Ar: frame.Ar, uOrg: frame.uOrg, uPx: frame.uPx, rA: frame.rA, rB: frame.rB, t: clock.t, kb: clock.kb, shk: clock.shk };
 }

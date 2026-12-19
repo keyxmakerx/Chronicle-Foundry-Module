@@ -11,14 +11,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ALLY_LOOKS, LEVEL1_CLOCKS, LEVEL1_KEY, LEVEL1_LENGTH, LEVEL1_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from '../scripts/_spell-fx-level1.mjs';
+import { ALLY_LOOKS, MOVE_LOOKS, LEVEL1_CLOCKS, LEVEL1_KEY, LEVEL1_LENGTH, LEVEL1_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from '../scripts/_spell-fx-level1.mjs';
 import { KNOCK_MAX } from '../scripts/_spell-fx-blow.mjs';
 import { spellGeometry } from '../scripts/_spell-fx.mjs';
 import { LEVEL1_PREFIX, strikeShaders } from '../scripts/_spell-fx-strike-shader.mjs';
 import { LEVEL1_TEXTURES } from '../scripts/_spell-fx-level1-shader.mjs';
 import { texturePaths } from '../scripts/_spell-fx-textures.mjs';
 
-test('a Recovery spent, a boon to an ally and a mark each have their look', () => {
+test('temporary Stamina, a bane and a teleport have their looks', () => {
+  assert.equal(level1For({ keywords: ['Magic', 'Ranged'], distanceType: 'ranged', name: 'Faith Is Our Armor', text: 'Four allies The target gains 10 temporary Stamina.' }), 'ward');
+  assert.equal(level1For({ keywords: ['Magic', 'Ranged'], distanceType: 'ranged', name: 'Staggering Curse', text: 'One creature The target is slowed (save ends).' }), 'curse');
+  assert.equal(level1For({ keywords: ['Magic', 'Ranged'], distanceType: 'ranged', name: 'Black Ash Teleport', text: 'Self You teleport up to 3 squares.' }), 'ash');
+  assert.equal(level1For({ keywords: ['Magic'], distanceType: 'ranged', name: 'Word of Judgment', text: 'The target is judged and weakened.' }), 'judge', 'a mark outranks a bane');
+});
+
+test('a recovery is a heal, not a ward, even with temporary Stamina elsewhere', () => {
+  assert.equal(level1For({ keywords: ['Magic'], distanceType: 'ranged', name: 'Aid', text: 'The target can spend a recovery.' }), 'mend');
+});
+
+test('ash step moves the caster to where it lands, and the rest never do', () => {
+  const geo = spellGeometry({ gridSize: 68, caster: { x: 170, y: 185 }, target: { x: 300, y: 185 }, stage: { a: 1, d: 1, tx: 0, ty: 0 }, view: { w: 640, h: 360 }, rect: { left: 0, top: 0, width: 640, height: 360 } });
+  const f = level1Frame(geo, 360, {});
+  assert.deepEqual(level1Uniforms(f, level1Clock('ash', 0.3)).A, f.A);
+  assert.deepEqual(level1Uniforms(f, level1Clock('ash', 1.2)).A, f.B);
+  assert.deepEqual(level1Uniforms(f, level1Clock('mind', 1.2)).A, f.A);
+  assert.ok(MOVE_LOOKS.includes('ash') && !ALLY_LOOKS.includes('ash'));
+});
+
+test('a recovery spent, a boon to an ally and a mark each have their look', () => {
   const healing = { keywords: ['Magic', 'Ranged'], distanceType: 'ranged', name: 'Healing Grace', text: 'Self or one ally The target can spend a recovery.' };
   assert.equal(level1For(healing), 'mend');
   assert.equal(level1For({ ...healing, name: 'Heal', text: 'One ally regains 5 stamina.' }), 'mend');
@@ -60,7 +80,7 @@ test('the clocks keep what is drawn on the token', () => {
       assert.ok(Math.abs(c.kb) <= KNOCK_MAX, `${look} ${t}`);
       assert.ok(Math.hypot(...c.shk) <= 6, `${look} shake ${t}`);
     }
-    assert.deepEqual(level1Clock(look, 0.1), { t: 0.1, kb: 0, shk: [0, 0] }, `${look} waits for its hit`);
+    assert.deepEqual(level1Clock(look, 0.1), { t: 0.1, kb: 0, shk: [0, 0], moved: false }, `${look} waits for its hit`);
   }
   assert.ok(Math.abs(level1Clock('mind', 0.7).kb) > 0.5, 'a mind spike drives its target back');
   assert.equal(level1Clock('mend', 1.5).kb, 0, 'mending shakes nothing');
@@ -90,12 +110,15 @@ test('every look builds from its own pieces and reads the one atlas', () => {
 });
 
 test('the shaders keep the clocks the module times them by', () => {
-  const hitOf = { mend: /TA=\.86/, rally: /tl\(i\)\+\.27|TG=\.42/, judge: /TS=\.82/, mind: /TH=\.6/ };
+  const hitOf = { mend: /TA=\.86/, ward: /TL=\.74/, rally: /TG=\.42/, curse: /TS=\.78/, judge: /TS=\.82/, ash: /TN=\.95/, mind: /TH=\.6/ };
   for (const look of LEVEL1_LOOKS) assert.match(strikeShaders(`${LEVEL1_PREFIX}${look}`, '').scene, new RegExp('.'), look);
   for (const [look, re] of Object.entries(hitOf)) assert.match(strikeShaders(`${LEVEL1_PREFIX}${look}`, '').partVS + strikeShaders(`${LEVEL1_PREFIX}${look}`, '').scene, re, look);
   assert.equal(LEVEL1_CLOCKS.mend.hit, 0.86);
   assert.equal(LEVEL1_CLOCKS.judge.hit, 0.82);
   assert.equal(LEVEL1_CLOCKS.mind.hit, 0.6);
+  assert.equal(LEVEL1_CLOCKS.ward.hit, 0.74);
+  assert.equal(LEVEL1_CLOCKS.curse.hit, 0.78);
+  assert.equal(LEVEL1_CLOCKS.ash.hit, 0.95);
 });
 
 test('the atlas ships, under a name the loader accepts', () => {

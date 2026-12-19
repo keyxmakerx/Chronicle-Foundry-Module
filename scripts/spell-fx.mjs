@@ -31,7 +31,7 @@ import SpellStrike from './spell-fx-strike.mjs';
 import { spellImpact } from './hit-feel.mjs';
 import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
 import { BLOW_PREFIX, LEVEL1_PREFIX } from './_spell-fx-strike-shader.mjs';
-import { ALLY_LOOKS, LEVEL1_LENGTH, LEVEL1_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
+import { ALLY_LOOKS, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
 import { ALL_LOOKS, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
@@ -45,11 +45,15 @@ const MAX_WAITING = 4;
 const GIVE_UP_S = 9;
 /** The shared canvas and its graphics context are let go this long after the last spell. */
 const IDLE_MS = 10000;
+/** How long after a teleport's card its caster may still be moved for the look to follow it. */
+const MOVE_WAIT_MS = 10000;
 
 let stage = null;
 const waiting = [];
 let playing = false;
 let engineFailed = false;
+/** Teleports waiting for their token to move, by token id: where it stood, and the look to play. */
+const moves = new Map();
 /** Strike programs (strikeProgram) this computer can't build; each look plays its fallback (strikeFallback) there from then on. */
 const strikeBroken = new Set();
 /** How long a cast waits for its pictures on first use: the painted bolt then throws a comet, the rest play without. */
@@ -109,7 +113,8 @@ export function registerSpellFx() {
     choices: Object.fromEntries(['auto', ...LEVEL1_LOOKS].map((l) => [l, `CHRONICLE.SpellFx.Level1.${l}`])),
   });
   Hooks.on('createChatMessage', (message) => safely(() => onMessage(message)));
-  Hooks.on('canvasTearDown', () => { waiting.length = 0; safely(release); });
+  Hooks.on('updateToken', (doc, changes) => safely(() => onMoved(doc, changes)));
+  Hooks.on('canvasTearDown', () => { waiting.length = 0; moves.clear(); safely(release); });
 }
 
 /** The ability a chat card is about, or null when it is not an ability's card. */
@@ -214,10 +219,11 @@ function queueBlow(item, caster, target, motion, level) {
  * A level 1 look (mend, rally, judge, mind) for an ability no spell or blow
  * draws, landed on the first target. Like a blow it plays at Full motion
  * only. An ally's look needs another token of the caster's own side; one on
- * the caster alone plays nothing.
+ * the caster alone plays nothing. A teleport (ash) needs no target: it
+ * is played when the caster's token moves.
  */
 function queueLevel1(item, guess, caster, target, motion, level) {
-  if (!guess || motion !== 'full' || !target || target === caster) return false;
+  if (!guess || motion !== 'full') return false;
   const owner = item.actor;
   const look = pickLevel1(guess, {
     abilityNames: [item.name],
@@ -226,6 +232,12 @@ function queueLevel1(item, guess, caster, target, motion, level) {
     worldLook: setting(LEVEL1_SETTING),
   });
   if (!look) return false;
+  // A teleport follows its caster: the card doesn't say where it lands, so wait for the token to move.
+  if (MOVE_LOOKS.includes(look)) {
+    moves.set(caster.id, { from: { x: caster.center.x, y: caster.center.y }, look, level, until: Date.now() + MOVE_WAIT_MS });
+    return true;
+  }
+  if (!target || target === caster) return false;
   const friendly = target.document?.disposition === caster.document?.disposition;
   if (ALLY_LOOKS.includes(look) !== friendly) return false;
   waiting.push({ level1: look, caster, target, level, at: Date.now() });
@@ -484,6 +496,22 @@ async function playBlow(cast, s) {
     globalThis.requestAnimationFrame((now) => { last = now; frame(now); });
   });
   s.canvas.style.display = 'none';
+}
+
+/** The caster of a waiting teleport has moved: play its look from where it stood to where it landed. */
+function onMoved(doc, changes) {
+  const m = moves.get(doc.id);
+  if (!m) return;
+  if (Date.now() > m.until) { moves.delete(doc.id); return; }
+  if (changes?.x === undefined && changes?.y === undefined) return;
+  moves.delete(doc.id);
+  const grid = canvas.grid?.size ?? 100;
+  const w = (doc.width ?? 1) * grid, h = (doc.height ?? 1) * grid;
+  const to = { x: doc.x + w / 2, y: doc.y + h / 2 };
+  if (Math.hypot(to.x - m.from.x, to.y - m.from.y) < grid * 0.75) return;
+  waiting.push({ level1: m.look, caster: { center: m.from, w, h }, target: { center: to, w, h }, level: m.level, at: Date.now() });
+  while (waiting.length > MAX_WAITING) waiting.shift();
+  if (!playing) next();
 }
 
 /** A level 1 look: the blow player's passes with the look's own clock. */

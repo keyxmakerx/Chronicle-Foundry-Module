@@ -1,6 +1,7 @@
 /**
  * The level 1 hero abilities' looks: Mending (a Recovery spent on an ally),
- * Rally (an edge or a surge given), Judgment (a mark), and Mind spike (a
+ * Ward (temporary Stamina), Rally (an edge or a surge given), Curse (a bane
+ * on an enemy), Judgment (a mark), Ash step (a teleport) and Mind spike (a
  * psionic strike), approved on the "Level 1 hero abilities" page and made
  * into see-through overlays the way the blows were (_spell-fx-blow-shader.mjs,
  * whose head, sprites, tail shape and dust they share). The page's floor,
@@ -274,6 +275,151 @@ void body(vec2 p){
 `, part: PHYS_PART + MOTE + `
 // Nothing is drawn as a sprite: the air does it all.
 void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){pos=vec2(0.);ax=vec2(1.,0.);hw=0.;kind=0.;col=vec4(0.);prm=vec4(0.);}
+` }),
+  ward: Object.freeze({ count: 44, common: COMMON + `
+
+const float TG=.5,TL=.74,TO=1.75,AMB=.42;
+float g,h,sk;
+void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);g=seg(t,0.,TG);h=t-TL;sk=seg(t,TO,TO+.55);}
+vec3 pc(){return vec3(.9,.8,.62);}
+void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
+ l1p=vec3(B+vec2(-30.,-40.),60.);l1c=pc()*(.25*g+1.1*exp(-max(h,0.)*8.)*step(0.,h)+.35*(1.-sk)*step(0.,h))*fd;
+ l2p=vec3(F,20.);l2c=pc()*.9*g*g*exp(-max(t-TG,0.)*6.);}
+`, scene: LIB + `
+
+// How far out a shard at angle an still is: each comes in at its own moment, so the ring never moves as one.
+float reach(float an){float k=nt(vec2(an*.45+seed,.3)).r;float ts=mix(TG-.06,TL-.03,k);float x=sat((t-ts)/(TL-ts+.001));
+ float o2=t<TL?1.+.45*(1.-x*x):1.;return o2+.06*exp(-max(h,0.)*14.)*step(0.,h)*sin(h*60.);}
+// The shard ring at q: x its paint (0 to 1), y cover.
+vec2 shards(vec2 r,float lift){float d=length(r);float an=atan(r.y,r.x);float sc=reach(an)*lift;float a=seed*1.7+.25*seg(t,TL,TO)+(1.-sc)*.4;
+ if(hasTex5<.5){float cell=nt(vec2(an*1.1,d*.02)+seed).b;float band=smoothstep(36.,40.,d/sc)*smoothstep(76.,70.,d/sc);return vec2(.45+.3*cell,band*step(.25,cell));}
+ float v=m5(2,r/sc,84.,a);return vec2(v,smoothstep(.07,.17,v));}
+void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout float wet){
+ // A faint pale circle where the shards will stand, while the ward is called.
+ vec2 r=q-B;float d=length(r);float er=nt(q*.015+seed).g;
+ gem+=pc()*exp(-pow((d-58.)/14.,2.))*g*g*(1.-step(TL,t))*.05*smoothstep(.3,.6,er);
+ // Scuffs where the shards bit into the floor.
+ float sc=smoothstep(.62,.72,nt(q*.05+seed).r)*exp(-pow((d-74.)/7.,2.))*seg(h,0.,.05);alb*=1.-sc*.45*fd;}
+void body(vec2 p){
+ vec2 r=p-B;float d=length(r);
+ // The caster's lifted hand: a small cold-pale light.
+ vec2 rf=p-F;g_em+=pc()*exp(-dot(rf,rf)/60.)*g*g*exp(-max(t-TG,0.)*8.)*.7;
+ if(d<130.&&t>.08){
+  // Lifted shards hang low and see-through; they firm up as they come in.
+  float rise=seg(t,.08,TG);float er=nt(p*.02+seed*.3).r*.7+nt(p*.07+seed).g*.3;float keep=smoothstep(sk,sk+.12,er+.06)*(1.-step(.999,sk));
+  vec2 s0=shards(r-vec2(4.,6.)*(1.+.6*(t<TL?1.:0.)),1.);shade(s0.y*.55*rise*keep);
+  vec2 s=shards(r,1.);float firm=t<TL?.35+.45*rise*rise:1.;float cv=s.y*keep*firm*rise;
+  float lit=smoothstep(.62,.9,s.x);vec3 c=mix(vec3(.018,.019,.022),vec3(.09,.088,.085),smoothstep(.15,.6,s.x))+vec3(.26,.24,.21)*lit;
+  smoke(c,cv);
+  // The lock: one pale glint along the seams, and the seams keep a low warm line while it holds.
+  float seamv=smoothstep(.17,.07,s.x)*smoothstep(.0,.04,s.x)*smoothstep(34.,40.,d)*smoothstep(80.,70.,d);
+  g_em+=pc()*(lit*cv*1.3*exp(-max(h,0.)*16.)*step(0.,h)+seamv*.1*seg(h,0.,.06)*(1.-sk)*keep);}
+ // What stays: a thin pale band round the token, broken where it faces away from the light.
+ float lt=sat(dot(-r/(d+1e-3),vec2(.5,.866))*.7+.45);float bb=nt(vec2(atan(r.y,r.x)*2.+seed,.7)).g;
+ g_em+=pc()*exp(-pow((d-TR-2.5)/1.4,2.))*smoothstep(.25,.55,bb)*lt*seg(t,TO+.2,TO+.6)*.55*fd;}
+`, part: PHYS_PART + MOTE + `
+
+void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
+ vec4 r=h4(id+1.),r2=h4(id+71.);prm=vec4(0.);kind=1.;pos=vec2(0.);ax=vec2(1.,0.);hw=0.;col=vec4(0.);
+ float an=r.z*TAU;vec2 dv=vec2(cos(an),sin(an));
+ if(id<26.){// Dust kicked out where the shards bite the floor.
+  dustP(r,B+dv*(66.+10.*r.w),dv*(18.+40.*r2.y),t-TL-r.x*.05,.6+.5*r.y,3.+4.*r2.x,pos,ax,hw,col,prm);col.a*=.8;return;}
+ // A few chips of iron struck off on the lock.
+ vec2 vel;dropP(r,r2,B+dv*54.,dv,.6,t-TL,140.,pos,vel);float age=t-TL;if(age<0.||age>.9)return;
+ kind=6.;hw=1.4+1.6*r2.z;ax=normalize(vel+1e-3)*hw*1.3;col=vec4(vec3(.16,.155,.15),1.-seg(age,.6,.9));prm=vec4(r.y*6.,vec3(.02));}
+` }),
+  curse: Object.freeze({ count: 0, common: COMMON + `
+
+const float TG=.5,TS=.78,AMB=.4;
+float g,h;vec2 Bk;
+void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);g=seg(t,0.,TG);h=t-TS;Bk=B+D*kb;}
+vec3 bc(){return vec3(.3,.035,.05);}
+void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
+ l1p=vec3(B,26.);l1c=bc()*(1.1*exp(-max(h,0.)*5.)*step(0.,h)+.2*seg(h,0.,.3)*exp(-max(h,0.)*.8))*fd;
+ l2p=vec3(F,18.);l2c=bc()*.5*g*exp(-max(t-TG,0.)*6.);}
+`, scene: LIB + `
+
+// The seep: a crooked line of black from the caster's feet to the target's, wider and wetter as it goes.
+float seep(vec2 q){vec2 a=A+D*(TR+2.),b=Bk-D*(TR-2.);vec2 ba=b-a;float L=length(ba);float x=dot(q-a,ba/L);float y=dot(q-a,vec2(-ba.y,ba.x)/L);
+ float k=x/L;if(k<-.02||k>1.02)return 0.;float run=seg(t,TG,TS+.02);if(k>run)return 0.;
+ float wig=(nt(vec2(x*.012,seed)).r-.5)*22.+(nt(vec2(x*.05,seed+.4)).g-.5)*6.;float w=2.+3.5*k+(nt(vec2(x*.09,seed+.8)).b-.5)*1.6;
+ return smoothstep(w,w*.3,abs(y-wig*sin(PI*k)))*(1.-seg(t,TS+.3,TS+1.4)*(1.-k*.6));}
+void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout float wet){
+ float s=seep(q);alb=mix(alb,vec3(.006,.003,.006),s*.9);gem+=bc()*s*.05*exp(-max(h,0.)*2.)*step(.0,t-TG);
+ // The stain the thorns leave, soaked in from their ring and lasting.
+ if(h>0.){vec2 r=q-B;float d=length(r);float er=nt(q*.017+seed).r*.7+nt(q*.05).g*.3;
+  float st=smoothstep(TR+26.*seg(h,0.,.4)+4.,TR+2.,d+(er-.5)*24.);alb=mix(alb,vec3(.01,.004,.008),st*.75*seg(h,.05,.5)*fd);}}
+// The thorns at r: two reads of one painted ring, turned and sized apart and pulled about unevenly.
+vec2 thorns(vec2 r,float sc){vec2 w=(vec2(nt(r*.02+seed).r,nt(r*.02+seed+.5).g)-.5)*9.;
+ float v1=m5(1,(r+w)/sc,74.,seed*2.1),v2=m5(1,(r-w*.7)/(sc*.9),74.,seed*2.1+2.4)*.75;
+ if(hasTex5<.5){float an=atan(r.y,r.x),d=length(r)/sc;v1=smoothstep(.55,.7,nt(vec2(an*3.,d*.08)+seed).r)*smoothstep(26.,32.,d)*smoothstep(50.,42.,d);v2=0.;}
+ return vec2(max(v1,v2),max(v1,v2));}
+void body(vec2 p){
+ vec2 rf=p-F;float dk=g*exp(-max(t-TG,0.)*5.);
+ // The caster's hand drinks the light: a hollow of black, a bruised edge.
+ float rr=length(rf);smoke(vec3(.004,.002,.005),exp(-rr*rr/90.)*dk*.85);g_em+=bc()*exp(-pow((rr-7.-4.*dk)/2.5,2.))*dk*.16*smoothstep(.3,.7,nt(vec2(atan(rf.y,rf.x)*1.5,rt)).r+.2);
+ if(h<-.06)return;vec2 r=p-Bk;float d=length(r);if(d>95.)return;
+ // Snaps shut from outside with a little give, then tightens and sinks in.
+ float x=max(h,0.);float sc=1.+.8*exp(-x*22.)-.08*seg(x,.1,.9);float er=nt(p*.025+seed).r*.75+nt(p*.09+seed).b*.25;
+ float sink=seg(t,1.35,2.2);float keep=smoothstep(sink,sink+.14,er)*(1.-step(.999,sink))*seg(h,-.06,0.);
+ vec2 th=thorns(r,sc);float cv=smoothstep(.12,.3,th.x)*keep;
+ shade(smoothstep(.1,.3,thorns(r-vec2(3.,4.),sc).x)*keep*.5);
+ vec3 c=mix(vec3(.008,.006,.007),vec3(.05,.03,.035),smoothstep(.4,.9,th.x));smoke(c,cv);
+ g_em+=bc()*smoothstep(.78,1.,th.x)*cv*(1.6*exp(-x*8.)+.1);
+ // The token is dimmed: a bruised dark soaks in from the thorns and stays.
+ float dim=smoothstep(TR+1.,TR-10.,d+(er-.5)*14.)*seg(h,.05,.6)*(1.-.35*seg(t,2.2,2.8))*fd;smoke(vec3(.012,.004,.01),dim*.42);}
+`, part: PHYS_PART + MOTE + `
+// Nothing is drawn as a sprite.
+void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){pos=vec2(0.);ax=vec2(1.,0.);hw=0.;kind=0.;col=vec4(0.);prm=vec4(0.);}
+` }),
+  ash: Object.freeze({ count: 72, common: COMMON + `
+
+const float TD=.3,TO=.64,TJ=.68,TI=.72,TN=.95,AMB=.42;
+const vec2 A0=vec2(170.,185.);
+// Where it arrives: the second token's place.
+#define Q B
+float dv,av,TKV;
+void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);dv=seg(t,TD,TO);av=seg(t,TI,TN);TKV=t<TJ?1.-dv*dv:av;}
+vec3 ac(){return vec3(1.,.33,.08);}
+void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
+ l1p=vec3(A0,26.);l1c=ac()*.5*sin(PI*dv)*fd;
+ l2p=vec3(Q,26.);l2c=ac()*(.45*sin(PI*av)+.5*exp(-max(t-TN,0.)*9.)*step(TN,t))*fd;}
+`, scene: LIB + `
+
+// Eaten from the rim in on leaving, grown from the middle out on arriving; n is how deep in a point sits.
+float depth(vec2 r){return nt(r*.045+seed).r*.55+nt(r*.13+seed+.3).g*.15+(1.-length(r)/TR)*.5;}
+float front(){return t<TJ?dv*1.2-.08:(1.-av)*1.2-.08;}
+float tokVis(vec2 r){return smoothstep(front(),front()+.06,depth(r));}
+// A ring of soot where the caster stood, with a few embers dying in it.
+void soot(vec2 q,vec2 c,float x,inout vec3 alb,inout vec3 gem){if(x<0.)return;vec2 r=q-c;float d=length(r);
+ float er=nt(q*.02+c*.01).r*.7+nt(q*.06).g*.3;float m=smoothstep(TR+10.+14.*sat(x*3.),TR-6.,d+(er-.5)*22.)*sat(x*4.);alb=mix(alb,vec3(.012,.011,.011),m*.8);
+ float em=smoothstep(.72,.8,nt(q*.09+c).b)*m*smoothstep(TR-8.,TR+4.,d);gem+=ac()*em*.5*exp(-x*2.2)*fd;}
+void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout float wet){soot(q,A0,t-TO+.1,alb,gem);soot(q,Q,t-TN+.05,alb,gem);}
+void body(vec2 p){
+ vec2 r=p-A;float d=length(r);
+ // The line of embers where the token is being eaten, or grown back.
+ if(d<TR+2.&&((t>TD&&t<TJ)||(t>TI&&t<TN+.05))){float fr=front();float n=depth(r);float b=exp(-pow((n-fr-.015)/.018,2.));float inr=step(length(r),TR+1.);g_em+=ac()*b*.75*inr;smoke(vec3(.015,.012,.011),smoothstep(fr+.13,fr+.03,n)*smoothstep(fr-.01,fr+.02,n)*.85*inr);}
+ // Ash hangs in the air between the two spots for a moment: a dark, torn smear.
+ vec2 ad=arcD(p,A0+D*0.,Q,-10.);float sm=seg(t,TO-.12,TJ)*(1.-seg(t,TI,TN+.3));
+ if(sm>0.){float n=nt(vec2(ad.y*6.-t*2.,ad.x*.12)+seed).r;smoke(vec3(.02,.018,.018),smoothstep(13.,0.,ad.x)*smoothstep(.35,.7,n)*sm*.85);}
+}
+`, part: PHYS_PART + MOTE + `
+
+void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
+ vec4 r=h4(id+1.),r2=h4(id+71.);prm=vec4(0.);kind=6.;pos=vec2(0.);ax=vec2(1.,0.);hw=0.;col=vec4(0.);
+ vec2 dq=normalize(Q-A0);
+ if(id<26.){// Flakes lift off the caster as it is eaten and stream off toward where it is going.
+  float tb=mix(TD,TO,r.x);float age=t-tb;float life=.35+.3*r.y;if(age<0.||age>life)return;float k=age/life;float an=r.z*TAU;
+  vec2 o=A0+vec2(cos(an),sin(an))*TR*(.6+.4*r.w);pos=o+(dq*(90.+140.*r2.x)+vec2(cos(an),sin(an))*20.)*age*age*2.+vec2(0.,-12.)*age;
+  hw=(2.2+3.2*r2.y)*(1.-k*.6);ax=vec2(cos(r2.z*9.+age*8.),sin(r2.z*9.+age*8.))*hw*1.4;col=vec4(vec3(.07,.064,.06),1.-k*k);prm=vec4(r2.w*6.,vec3(.012));
+  if(r2.x>.75){kind=0.;hw=.6;ax=dq*3.;col=vec4(ac()*1.2,(1.-k));}return;}
+ if(id<52.){// And pull in where it arrives, out of nothing.
+  float tb=mix(TO-.04,TN-.12,r.x);float life=.22+.12*r.y;float age=t-tb;if(age<0.||age>life)return;float k=age/life;float an=r.z*TAU;
+  vec2 o=Q+vec2(cos(an),sin(an))*(40.+40.*r.w)-dq*30.*r2.x;pos=mix(o,Q+vec2(cos(an),sin(an))*8.*r2.y,k*k);
+  hw=(2.+3.*r2.y)*(.4+.6*k);ax=vec2(cos(r2.z*9.),sin(r2.z*9.))*hw*1.4;col=vec4(vec3(.07,.064,.06),sat(k*3.));prm=vec4(r2.w*6.,vec3(.012));return;}
+ // Puffs of ash: as it goes, and thrown out as it lands; eaten away, not faded.
+ bool land=id>=62.;vec2 c=land?Q:A0;float tb=land?TN+r.x*.04:mix(TD,TO,r.x);float an=r.z*TAU;vec2 dv=vec2(cos(an),sin(an));
+ dustP(r,c+dv*TR*.8,dv*(land?70.:20.)+vec2(0.,land?0.:-10.),t-tb,.6+.5*r.y,4.+5.*r2.x,pos,ax,hw,col,prm);kind=1.;col.rgb=vec3(.03,.028,.027);col.a*=land?1.1:.8;}
 ` }),
 });
 

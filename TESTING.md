@@ -956,6 +956,9 @@ Weapon blows (same world; Motion on Full; "Weapon blow look" (GM) on **Best for 
 First-level ability looks (same world; Motion on Full; "First-level ability look" (GM) on **Best for each ability**). `node tools/render-spell-fx.mjs` writes their frames (`-level1`); only a real board shows how they sit on a map.
 
 - [ ] A hero's Healing Grace (or any "spend a Recovery" ability) on an ally token -> a warm thread of light crosses from the hand, the ally's wounds close along a pale seam, a few warm motes rise. Broken: nothing, or a spell. On yourself alone it plays nothing
+- [ ] Faith Is Our Armor (temporary Stamina) on an ally -> a broken ring of dark iron shards rushes in, locks with one pale glint and sinks, leaving a thin pale band on the token
+- [ ] A curse or slowed rider on a monster (Staggering Curse) -> a seep of black runs to it, a ring of thorns snaps shut and sinks into it, the floor under it stays stained a while
+- [ ] Black Ash Teleport: use it, then move the caster's token within 10 seconds -> black ash lifts off where it stood and is dragged to where it landed, which puffs ash. Moving the token with no ability used plays nothing
 - [ ] Word of Guidance or Battle Cry on an ally -> three embers are thrown one after another and burn into the ally's edge, then a glint runs once round it. Used on a monster it plays nothing
 - [ ] Judgment or Mark on a monster -> a thin line from the hand, a sigil is written over the token, drops onto it and burns in; the brand smoulders until the effect ends. The token itself does not move
 - [ ] A Talent's Mind Spike on a monster -> rings of pale air draw in to the caster, a spike crosses, two pale doubles of the target's outline shudder and pull together, and rings run out. A cold or fire psionic strike (Hoarfrost, Smolder if fire) still plays its comet, and a weapon psionic strike (Stunning Blow) still plays a blow
