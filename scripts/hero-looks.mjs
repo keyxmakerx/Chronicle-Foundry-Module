@@ -26,6 +26,8 @@ import { closeHeroMenu, openHeroMenu } from './hero-menu.mjs';
 import { abilityFigures, nudge, pickedNetOf, refreshOdds, rollFromList, syncInert } from './hero-abilities.mjs';
 import { rollTest, skillChoices, testFigures, testPanelHtml } from './hero-tests.mjs';
 import { closeVitalSteps, wireVitalSteps } from './vital-steps.mjs';
+import { ensureClothFilter } from './_look-motion.mjs';
+import { startMotionRest } from './_map-motion-rest.mjs';
 import {
   DEFAULT_LOOK, DRAW_STEEL_PLUS_MODULE, DRAW_STEEL_PLUS_SHEET, DRAW_STEEL_SHEET, HERO_LOOKS, LOOK_FLAG,
   allLookTemplates, chronicleParts, chroniclePageUrl, chronicleTabs, conditionList, countDiamonds, drawSteelSupported,
@@ -201,6 +203,9 @@ export function makeChronicleHeroSheet(Base) {
 
     /** What the window holds now, "card" or "full", so a change of state clears it first. */
     #drawn = null;
+
+    /** Stops the idle rest of this window's looping scenery, and the window it watches. */
+    #rest = null;
 
     /** The menu button that had focus when a redraw closed its menu. */
     #refocus = null;
@@ -402,6 +407,16 @@ export function makeChronicleHeroSheet(Base) {
       this.element.classList.toggle('cs-own-opening', OWN_OPENING_LOOKS.has(this.look) && !this.folded);
       forceDarkTheme(this.element, DARK_LOOKS.has(this.look));
       this.#drawn = this.folded ? 'card' : 'full';
+      try {
+        // The steel banner's ripple needs its filter in the page; the loops rest when idle.
+        if (this.look === 'steel') ensureClothFilter();
+        if (this.#rest?.el !== this.element) {
+          this.#rest?.stop();
+          this.#rest = { el: this.element, stop: startMotionRest(this.element) };
+        }
+      } catch (err) {
+        console.warn('Chronicle Sync | look scenery not started', err);
+      }
       try {
         this.#playMoves(options);
       } catch (err) {
@@ -752,6 +767,8 @@ export function makeChronicleHeroSheet(Base) {
     /** A panel left open doesn't come back when the sheet is opened again. */
     _onClose(options) {
       this.#testOpen = null;
+      this.#rest?.stop();
+      this.#rest = null;
       try {
         closeVitalSteps(this);
       } catch (err) {

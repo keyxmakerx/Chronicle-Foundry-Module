@@ -1184,3 +1184,43 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="sky"] .item-list
     url("../assets/looks/sky-night.webp") 50% 100% / cover no-repeat,
     var(--cs-sky-gradient);
 }
+
+/* ---- Gentle ambient motion ------------------------------------------------
+   High cloud drifts across the sky and low mist rolls over the ridges: a
+   transform-only slide of a tiled picture, faded top and bottom by a mask.
+   Stopped by Calm and Off motion and reduced motion; rests with the window. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::before,
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: calc(100% + 1600px);
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-size: 1600px 100%;
+    mix-blend-mode: screen;
+    -webkit-mask: linear-gradient(transparent, black 30%, black 65%, transparent);
+    mask: linear-gradient(transparent, black 30%, black 65%, transparent);
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::before {
+    top: 4%;
+    height: 280px;
+    z-index: 0;
+    opacity: 0.58;
+    background-image: url("../assets/looks/clouds-a.webp");
+    animation: cs-sky-drift 95s linear infinite;
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::after {
+    bottom: -30px;
+    height: 250px;
+    z-index: 2;
+    opacity: 0.75;
+    background-image: url("../assets/looks/clouds-b.webp");
+    animation: cs-sky-drift 70s linear infinite reverse;
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-hills { z-index: 1; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"].cs-motion-rest .cs-sky-sky::before,
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"].cs-motion-rest .cs-sky-sky::after { animation-play-state: paused; }
+}
+@keyframes cs-sky-drift { from { transform: translateX(0); } to { transform: translateX(-1600px); } }
