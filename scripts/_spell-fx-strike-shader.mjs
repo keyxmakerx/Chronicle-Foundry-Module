@@ -23,6 +23,7 @@ import { PAINTED_PART, PAINTED_SCENE, PAINTED_TEXTURES, paintedCommon } from './
 import { BLOW_PIECES, BLOW_TAIL, DUST_LIB } from './_spell-fx-blow-shader.mjs';
 import { AREA_PIECES } from './_spell-fx-area-shader.mjs';
 import { lightningPieces } from './_spell-fx-lightning-shader.mjs';
+import { LEVEL1_PIECES, LEVEL1_TAIL, LEVEL1_TEXTURES } from './_spell-fx-level1-shader.mjs';
 
 /** The noise plate every part reads: two smooth noises and a cell pattern, tiling. */
 export const NOISE_BAKE = `
@@ -682,10 +683,13 @@ const BLOW_PART_VS_TAIL = PART_VS_TAIL.replace('n*hw*c.y)*uPx', 'n*hw*c.y+shk)*u
 /** The prefix a weapon blow's look carries here, so `blow-claw` never meets a spell's name. */
 export const BLOW_PREFIX = 'blow-';
 
+/** The prefix a level 1 look's program carries here, so `level1-mend` never meets a spell's name. */
+export const LEVEL1_PREFIX = 'level1-';
+
 /**
  * The shaders for one program: a strike spell (strikeProgram names it), or a
  * weapon blow as `blow-<name>`.
- * @param {string} look  'comet', 'lance', 'painted', 'painted-comet', 'blast', 'spray', 'comet-lightning', 'lance-lightning' or `blow-` and one of BLOWS
+ * @param {string} look  'comet', 'lance', 'painted', 'painted-comet', 'blast', 'spray', 'comet-lightning', 'lance-lightning', `blow-` and one of BLOWS, or `level1-` and one of LEVEL1_LOOKS
  * @param {string} NOISE  the engine's shared noise functions (FX.NOISE)
  * @returns {{scene: string, partVS: string, partFS: string, count: number, textures: Array<string|{name: string, clamp: boolean}>, voidFix: boolean}}
  *   `textures` is the recipe's picture parts, for fxTex0..5; `voidFix` whether its dark marks a hole that must stay black
@@ -696,6 +700,12 @@ export function strikeShaders(look, NOISE) {
     const b = Object.hasOwn(BLOW_PIECES, name) ? BLOW_PIECES[name] : null;
     if (!b) throw new Error(`no blow ${name}`);
     return { scene: NOISE + HEAD + b.common + b.scene + BLOW_TAIL, partVS: PART_VS_HEAD + b.common + b.part + BLOW_PART_VS_TAIL, partFS: PART_FS, count: b.count, textures: b.textures, voidFix: false };
+  }
+  if (typeof look === 'string' && look.startsWith(LEVEL1_PREFIX)) {
+    const name = look.slice(LEVEL1_PREFIX.length);
+    const l = Object.hasOwn(LEVEL1_PIECES, name) ? LEVEL1_PIECES[name] : null;
+    if (!l) throw new Error(`no level 1 look ${name}`);
+    return { scene: NOISE + HEAD + l.common + l.scene + LEVEL1_TAIL, partVS: PART_VS_HEAD + l.common + l.part + BLOW_PART_VS_TAIL, partFS: PART_FS, count: l.count, textures: LEVEL1_TEXTURES, voidFix: false };
   }
   const p = Object.hasOwn(PIECES, look) ? PIECES[look] : null;
   if (!p) throw new Error(`no strike look ${look}`);

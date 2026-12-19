@@ -75,7 +75,7 @@ vec3 limb(vec2 p,vec2 S,vec2 W,float rs,float rw,float bend){vec2 d=W-S;float L=
  float l1=length(p-c1),l2=length(p-c2);float e1=l1-mix(rs,rm,h1),e2=l2-mix(rm,rw,h2);float e=min(e1,e2);vec2 nr=e1<e2?(p-c1)/(l1+1e-3):(p-c2)/(l2+1e-3);
  return vec3(smoothstep(.6,-.6,e),litEdge(e,nr,1.5),smoothstep(6.,-2.,e));}
 `;
-const PHYS_PART=`
+export const PHYS_PART=`
 // A spark of struck steel: quick, short, slowed hard by the air.
 void sparkP(vec4 r,vec4 r2,vec2 o,vec2 dir,float spread,float age,float sp,out vec2 pos,out vec2 ax,out float hw,out vec4 col){
  float life=.07+.36*r.y*r.y;hw=0.;col=vec4(0.);pos=o;ax=vec2(1.,0.);if(age<0.||age>life)return;float k=age/life;
