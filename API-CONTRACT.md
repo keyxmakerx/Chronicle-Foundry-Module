@@ -792,7 +792,7 @@ only; rules in `scripts/_fight-record.mjs`).
 
 | Method | Path | Notes |
 |---|---|---|
-| PUT | `/fights/:fightKey` | Replaces the record for that fight. `fightKey` is the Foundry Combat id (`^[A-Za-z0-9]{1,40}$`). The module sends once the fight starts (round 1), when each round ends and when the Combat is deleted (`status` `ended`); sends never overlap for one fight, a failed one is logged and the next send carries everything, and a finished record is tried twice before it is let go. A 404 stops sending for the session (an older Chronicle). |
+| PUT | `/fights/:fightKey` | Replaces the record for that fight. `fightKey` is the Foundry Combat id (`^[A-Za-z0-9]{1,40}$`). The module sends once the fight starts (round 1), when each round ends and when the Combat is deleted (`status` `ended`); sends never overlap for one fight, a failed one is logged and the next send carries everything, and a finished record is tried twice before it is let go. A 404 stops sending for the session (an older Chronicle). The roster and each combatant's `hidden` are refreshed right before every send. A finished record that fails twice is kept in the GM's client setting (the newest 5) and sent again when the recorder next starts. |
 
 Body (camelCase JSON):
 
@@ -826,6 +826,18 @@ Caps and what is in it:
 - The module marks nothing GM-only. It sets `hidden` truthfully at each send
   (token or combatant hidden); Chronicle's server removes Malice, hidden
   creatures and non-hero Stamina before a player sees any of it.
+- Every combatant always carries an explicit boolean `hidden`. A combatant
+  that left the table (a token deleted mid-fight) stays in `combatants` with
+  its last name, side, `hidden` and `down`, so its events are not orphaned
+  (current ones first, within the 200).
+- One client records a fight. If the active GM changes mid-fight, or a client
+  first sees a Combat already past round 1, that client records nothing for
+  it rather than send a partial record over the real one; the earlier client's
+  record stays as last sent (a fight that then ends is not marked ended).
+- `ability` events are made only from chat cards that carry a Draw Steel
+  ability; a plain roll is already in Chronicle's roll log. A linked actor
+  shared by several tokens gets one `damage`/`heal`/`condition` event, on its
+  first combatant.
 - Never recorded: practice fights, whispered or blind chat messages, and fights
   while the world setting `fightRecords` is off.
 

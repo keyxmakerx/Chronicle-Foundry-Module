@@ -120,7 +120,7 @@ export class FightRecord {
     this.scene = plain(meta.scene, MAX_NAME);
     this.encounterId = typeof meta.encounterId === 'string' ? meta.encounterId.slice(0, 64) : '';
     this.startedAt = meta.startedAt || new Date().toISOString();
-    this.endedAt = '';
+    this.endedAt = typeof meta.endedAt === 'string' ? meta.endedAt : '';
     this.status = 'running';
     this.round = 0;
     this.turn = '';
@@ -129,10 +129,20 @@ export class FightRecord {
     this.cut = false;
   }
 
-  /** Rebuild a record saved with toJSON; null when it is not one. */
+  /** Rebuild a running record saved with toJSON; null when it is not one. */
   static from(raw) {
-    if (!raw || typeof raw !== 'object' || !validFightKey(raw.id) || raw.status === 'ended') return null;
+    return raw?.status === 'ended' ? null : FightRecord._rebuild(raw);
+  }
+
+  /** Rebuild a finished record that was never delivered; null when it is not one. */
+  static fromEnded(raw) {
+    return raw?.status === 'ended' && raw.endedAt ? FightRecord._rebuild(raw) : null;
+  }
+
+  static _rebuild(raw) {
+    if (!raw || typeof raw !== 'object' || !validFightKey(raw.id)) return null;
     const rec = new FightRecord(raw);
+    if (raw.status === 'ended') rec.status = 'ended';
     rec.round = Number.isInteger(raw.round) && raw.round > 0 ? raw.round : 0;
     rec.turn = typeof raw.turn === 'string' ? raw.turn : '';
     rec.combatants = (Array.isArray(raw.combatants) ? raw.combatants : []).map(cleanCombatant).filter(Boolean).slice(0, MAX_COMBATANTS);
@@ -144,19 +154,24 @@ export class FightRecord {
   toJSON() {
     return {
       id: this.id, name: this.name, scene: this.scene, encounterId: this.encounterId, startedAt: this.startedAt,
-      status: this.status, round: this.round, turn: this.turn, combatants: this.combatants, events: this.events, cut: this.cut,
+      endedAt: this.endedAt, status: this.status, round: this.round, turn: this.turn, combatants: this.combatants, events: this.events, cut: this.cut,
     };
   }
 
   /**
    * Replace the combatants with what the table has now, keeping the `down`
    * the record already knows (a combatant that went down stays down until an
-   * `up` says otherwise). Hidden is always the fresh answer.
+   * `up` says otherwise). Hidden is always the fresh answer. A combatant that
+   * has left the table stays with its last state, after the current ones, so
+   * Chronicle keeps the events that name it; the cap drops those first.
    */
   setCombatants(list) {
     const was = new Map(this.combatants.map((c) => [c.key, c]));
-    this.combatants = (list ?? []).map(cleanCombatant).filter(Boolean).slice(0, MAX_COMBATANTS)
+    const now = (list ?? []).map(cleanCombatant).filter(Boolean)
       .map((c) => ({ ...c, down: was.get(c.key)?.down ?? c.down }));
+    const here = new Set(now.map((c) => c.key));
+    const gone = this.combatants.filter((c) => !here.has(c.key));
+    this.combatants = [...now, ...gone].slice(0, MAX_COMBATANTS);
   }
 
   combatant(key) {
@@ -285,19 +300,21 @@ export class FightSender {
       this._again = true;
       return this._chain;
     }
+    // The chain is cleared in the same synchronous step that sees no send
+    // waiting, so a send asked for can never land on a chain already finished.
     this._chain = (async () => {
-      let ok = false;
-      do {
-        this._again = false;
-        ok = await this._attempt(record);
-      } while (this._again && !this.stopped);
-      return ok;
+      try {
+        let ok = false;
+        do {
+          this._again = false;
+          ok = await this._attempt(record);
+        } while (this._again && !this.stopped);
+        return ok;
+      } finally {
+        this._chain = null;
+      }
     })();
-    try {
-      return await this._chain;
-    } finally {
-      this._chain = null;
-    }
+    return this._chain;
   }
 
   async _attempt(record) {
@@ -329,4 +346,24 @@ export class FightSender {
       return false;
     }
   }
+}
+
+/** Most finished records kept for a later retry. */
+export const MAX_KEPT_ENDED = 5;
+
+/**
+ * The setting's drafts: every running record, and at most `max` finished but
+ * undelivered ones, the newest by end time.
+ * @param {Record<string, object>} drafts
+ */
+export function trimDrafts(drafts, max = MAX_KEPT_ENDED) {
+  const out = {};
+  const ended = [];
+  for (const [id, d] of Object.entries(drafts ?? {})) {
+    if (d?.status === 'ended') ended.push([id, d]);
+    else out[id] = d;
+  }
+  ended.sort((a, b) => String(b[1].endedAt ?? '').localeCompare(String(a[1].endedAt ?? '')));
+  for (const [id, d] of ended.slice(0, max)) out[id] = d;
+  return out;
 }

@@ -21,7 +21,7 @@ import { ENCOUNTER_TOKEN_FLAG, parseEncounter, tokenRef } from './_encounter-ros
 import { encounterPath } from './_encounter-list.mjs';
 import { abilityUuidOf } from './_spell-fx.mjs';
 import {
-  FightRecord, FightSender, plain, sideFor, tierOf, staminaChange, validFightKey,
+  FightRecord, FightSender, plain, sideFor, tierOf, staminaChange, trimDrafts, validFightKey,
 } from './_fight-record.mjs';
 
 const DRAFTS = 'fightRecordDrafts';
@@ -83,6 +83,11 @@ export const fightRecorder = {
   _api: null,
   _hooks: [],
   _entries: new Map(),
+  // Finished records Chronicle has not accepted yet, retried when the recorder starts again.
+  _unsent: new Map(),
+  _retrying: new Set(),
+  // Fights this client joined past round 1: the record before it is not here, so none is made.
+  _skipped: new Set(),
   _routeMissing: false,
   _draftTimer: null,
 
@@ -96,6 +101,7 @@ export const fightRecorder = {
     on('createCombatant', (c) => this._onRoster(c.parent));
     on('deleteCombatant', (c) => this._onRoster(c.parent));
     on('updateCombatant', (c, changed) => this._onUpdateCombatant(c, changed));
+    on('updateToken', (token, changed) => this._onUpdateToken(token, changed));
     on('createChatMessage', (message) => this._onChat(message));
     on('updateActor', (actor) => this._onUpdateActor(actor));
     on('createActiveEffect', (effect) => this._onEffect(effect, 'condition'));
@@ -107,8 +113,13 @@ export const fightRecorder = {
   destroy() {
     for (const [name, id] of this._hooks) Hooks.off(name, id);
     this._hooks = [];
+    // Written now, not after the delay, so a restart finds the latest record.
+    if (this._entries.size || this._unsent.size) this._writeDrafts();
     for (const e of this._entries.values()) clearTimeout(e.timer);
     this._entries.clear();
+    this._unsent.clear();
+    this._retrying.clear();
+    this._skipped.clear();
     clearTimeout(this._draftTimer);
     this._draftTimer = null;
     this._api = null;
@@ -123,7 +134,39 @@ export const fightRecorder = {
 
   /** Pick up fights already under way (a reload, or Chronicle connecting mid-fight). */
   _resume() {
+    try {
+      for (const raw of Object.values(game.settings.get(MODULE_ID, DRAFTS) ?? {})) {
+        const rec = FightRecord.fromEnded(raw);
+        if (rec) this._unsent.set(rec.id, rec);
+      }
+    } catch { /* no drafts to read */ }
     for (const combat of game.combats ?? []) this._ensure(combat);
+    this._retryUnsent();
+  },
+
+  /** Send again the finished records an earlier run could not deliver. */
+  async _retryUnsent() {
+    for (const [id, rec] of [...this._unsent]) {
+      if (!this._enabled() || this._api.state !== 'connected' || this._retrying.has(id)) continue;
+      this._retrying.add(id);
+      const api = this._api;
+      try {
+        const sender = new FightSender({
+          put: (body) => api.put(`/fights/${encodeURIComponent(id)}`, body),
+          ready: () => api.state === 'connected',
+          onError: (err) => log.warn('Could not send a finished fight record to Chronicle; will try again later', err),
+          onMissing: () => this._missing(),
+        });
+        if (await sender.send(rec) && this._unsent.get(id) === rec) {
+          this._unsent.delete(id);
+          this._saveDrafts();
+        }
+      } catch (err) {
+        log.warn('Could not send a finished fight record', err);
+      } finally {
+        this._retrying.delete(id);
+      }
+    }
   },
 
   /** The entry for a combat that is being played for real, made when it first is; else null. */
@@ -135,12 +178,18 @@ export const fightRecorder = {
       return null;
     }
     if (have) return this._enabled() ? have : null;
-    if (!this._enabled() || !validFightKey(combat.id) || !(combat.round >= 1)) return null;
+    if (!this._enabled() || !validFightKey(combat.id) || !(combat.round >= 1) || this._skipped.has(combat.id)) return null;
 
     const scene = combat.scene ?? game.scenes?.get(combat._source?.scene) ?? null;
     let rec = null;
     try { rec = FightRecord.from(game.settings.get(MODULE_ID, DRAFTS)?.[combat.id]); } catch { rec = null; }
     const fresh = !rec;
+    if (fresh && combat.round > 1) {
+      // Sending a record that starts here would replace the real one Chronicle may hold.
+      this._skipped.add(combat.id);
+      log.info('A fight was already past round 1 when this client began recording; it is not recorded.');
+      return null;
+    }
     rec ??= new FightRecord({ id: combat.id, name: scene?.name || t('AFight'), scene: scene?.name });
     const api = this._api;
     const entry = {
@@ -227,9 +276,25 @@ export const fightRecorder = {
 
   _onUpdateCombatant(c, changed) {
     const entry = this._entries.get(c.parent?.id);
-    if (!entry || !this._enabled() || !('defeated' in changed)) return;
+    if (!entry || !this._enabled()) return;
+    if ('hidden' in changed) {
+      this._refresh(entry, c.parent);
+      this._touch(entry, SEND_DELAY);
+    }
+    if (!('defeated' in changed)) return;
     this._setDown(entry, c, !!changed.defeated);
     this._touch(entry);
+  },
+
+  /** A token hidden or shown in a recorded fight changes its combatant's `hidden`. */
+  _onUpdateToken(token, changed) {
+    if (!('hidden' in changed) || !this._entries.size || !this._enabled()) return;
+    for (const entry of this._entries.values()) {
+      const combat = game.combats?.get(entry.rec.id);
+      if (!combat?.combatants.some((c) => c.tokenId === token.id)) continue;
+      this._refresh(entry, combat);
+      this._touch(entry, SEND_DELAY);
+    }
   },
 
   /** One `down` or `up` event, however many things said so. */
@@ -246,7 +311,9 @@ export const fightRecorder = {
     try {
       this._refresh(entry, combat);
       entry.rec.end();
-      await entry.sender.send(entry.rec);
+      const sent = await entry.sender.send(entry.rec);
+      // A record that could not be delivered is kept to try again at the next start.
+      if (!sent && !this._routeMissing) this._unsent.set(entry.rec.id, entry.rec);
     } catch (err) {
       log.warn('Could not finish a fight record', err);
     } finally {
@@ -266,6 +333,10 @@ export const fightRecorder = {
     this._routeMissing = true;
     this._api?.dropLastErrorLogEntry?.({ status: 404, path: /\/fights\// });
     log.info('This Chronicle keeps no fight records yet; fights stay in Foundry.');
+    this._dropAll();
+  },
+
+  _dropAll() {
     for (const e of this._entries.values()) clearTimeout(e.timer);
     this._entries.clear();
     this._saveDrafts();
@@ -276,19 +347,40 @@ export const fightRecorder = {
     this._saveDrafts();
     if (sendIn == null) return;
     clearTimeout(entry.timer);
-    entry.timer = setTimeout(() => {
-      entry.sender.send(entry.rec).catch((err) => log.warn('Could not send a fight record', err));
-    }, sendIn);
+    entry.timer = setTimeout(() => this._sendNow(entry), sendIn);
+  },
+
+  /**
+   * The send, with the roster and hidden state as they are at this moment.
+   * A client that is no longer the active GM sends nothing and lets go of its
+   * records; the one that is now active has its own.
+   */
+  _sendNow(entry) {
+    if (this._entries.get(entry.rec.id) !== entry) return;
+    if (!this._enabled()) {
+      if (!isActiveGM()) this._dropAll();
+      return;
+    }
+    const combat = game.combats?.get(entry.rec.id);
+    if (combat) this._refresh(entry, combat);
+    entry.sender.send(entry.rec).catch((err) => log.warn('Could not send a fight record', err));
   },
 
   /** The running records, kept in this GM's own client setting so a reload continues them. */
   _saveDrafts() {
     clearTimeout(this._draftTimer);
-    this._draftTimer = setTimeout(() => {
-      const drafts = {};
-      for (const [id, e] of this._entries) drafts[id] = e.rec.toJSON();
-      game.settings.set(MODULE_ID, DRAFTS, drafts).catch((err) => log.debug('Could not keep fight drafts', err?.message));
-    }, DRAFT_DELAY);
+    this._draftTimer = setTimeout(() => this._writeDrafts(), DRAFT_DELAY);
+  },
+
+  _writeDrafts() {
+    const drafts = {};
+    for (const [id, rec] of this._unsent) drafts[id] = rec.toJSON();
+    for (const [id, e] of this._entries) drafts[id] = e.rec.toJSON();
+    try {
+      game.settings.set(MODULE_ID, DRAFTS, trimDrafts(drafts)).catch((err) => log.debug('Could not keep fight drafts', err?.message));
+    } catch (err) {
+      log.debug('Could not keep fight drafts', err?.message);
+    }
   },
 
   /** The entry and combatants for an actor (and token, when known) in a fight being recorded. */
@@ -319,11 +411,10 @@ export const fightRecorder = {
     const found = this._find((c, actor) => (speaker.token && c.tokenId === speaker.token) || (!speaker.token && speaker.actor && actor?.id === speaker.actor))[0];
     if (!found) return;
     const uuid = abilityUuidOf(message);
-    if (!uuid && !message.rolls?.length) return;
+    // A plain roll is already in Chronicle's roll log; only an ability's card is a fight event.
+    if (!uuid) return;
     let name = '';
-    if (uuid) {
-      try { name = globalThis.fromUuidSync?.(uuid)?.name ?? ''; } catch { name = ''; }
-    }
+    try { name = globalThis.fromUuidSync?.(uuid)?.name ?? ''; } catch { name = ''; }
     const label = name || plain(message.flavor, 120) || t('ARoll');
     const roll = message.rolls?.[0] ?? null;
     const { entry, combat, hits } = found;
@@ -336,7 +427,7 @@ export const fightRecorder = {
     }
     const base = {
       kind: 'ability', who: hits[0].id, label,
-      total: roll ? roll.total : null, tier: uuid && roll ? tierOf(roll) : null,
+      total: roll ? roll.total : null, tier: roll ? tierOf(roll) : null,
     };
     for (const target of targets.length ? targets : ['']) entry.rec.add({ ...base, target });
     this._touch(entry);
@@ -350,13 +441,12 @@ export const fightRecorder = {
       entry.stamina.set(actor.uuid, now);
       const change = staminaChange(was, now);
       if (!change) continue;
-      for (const c of hits) {
-        entry.rec.add({
-          kind: change.kind, who: c.id, amount: change.amount, left: change.left,
-          label: `${combatantName(c)}: Stamina ${was} to ${now}`,
-        });
-        this._setDown(entry, c, isDefeated({ marked: c.isDefeated ?? c.defeated, hp: now }));
-      }
+      // One Stamina change per actor, however many tokens share it.
+      entry.rec.add({
+        kind: change.kind, who: hits[0].id, amount: change.amount, left: change.left,
+        label: `${combatantName(hits[0])}: Stamina ${was} to ${now}`,
+      });
+      for (const c of hits) this._setDown(entry, c, isDefeated({ marked: c.isDefeated ?? c.defeated, hp: now }));
       this._touch(entry);
     }
   },
@@ -367,11 +457,10 @@ export const fightRecorder = {
     const statuses = [...(effect?.statuses ?? [])].filter((s) => s !== 'dead');
     if (!actor || !statuses.length) return;
     for (const { entry, hits } of this._find((c, a) => sameActor(a, actor))) {
-      for (const c of hits) {
-        for (const id of statuses) {
-          const label = statuses.length === 1 ? (effect.name || id) : (game.i18n.localize(CONFIG.statusEffects?.find?.((s) => s.id === id)?.name ?? '') || id);
-          entry.rec.add({ kind, who: c.id, label });
-        }
+      // Once per actor, on its first combatant, however many tokens share it.
+      for (const id of statuses) {
+        const label = statuses.length === 1 ? (effect.name || id) : (game.i18n.localize(CONFIG.statusEffects?.find?.((s) => s.id === id)?.name ?? '') || id);
+        entry.rec.add({ kind, who: hits[0].id, label });
       }
       this._touch(entry);
     }
@@ -383,7 +472,8 @@ export const fightRecorder = {
     if (typeof value === 'string') { try { value = JSON.parse(value); } catch { value = null; } }
     const n = Number(typeof value === 'object' && value ? value.value : value);
     if (!Number.isFinite(n)) return;
-    const entry = this._entries.get(game.combats?.active?.id) ?? [...this._entries.values()][0];
+    // Malice belongs to the active Combat; with a practice fight active it is nobody's here.
+    const entry = this._entries.get(game.combats?.active?.id);
     if (!entry || entry.malice === n) return;
     entry.malice = n;
     entry.rec.add({ kind: 'malice', amount: n, label: `Malice ${n}` });

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
   FightRecord, FightSender, MAX_COMBATANTS, MAX_EVENTS, cleanCombatant, cleanEvent, outcomeOf, plain, sideFor,
-  staminaChange, tierFromTotal, tierOf, validFightKey,
+  staminaChange, tierFromTotal, tierOf, trimDrafts, validFightKey,
 } from '../scripts/_fight-record.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -124,6 +124,45 @@ test('a refreshed roster keeps who went down and takes the new hidden state', ()
   rec.setCombatants([hero, { ...orc, hidden: false, down: false }]);
   assert.equal(rec.combatant('o1').down, true);
   assert.equal(rec.combatant('o1').hidden, false);
+});
+
+test('a combatant that left the table stays with its last state, after the current ones', () => {
+  const rec = made();
+  rec.setDown('o1', true);
+  rec.setCombatants([hero]);
+  assert.deepEqual(rec.combatants.map((c) => c.key), ['h1', 'o1']);
+  assert.equal(rec.combatant('o1').down, true);
+  assert.equal(rec.combatant('o1').hidden, true);
+  rec.setCombatants(Array.from({ length: 200 }, (_, i) => ({ key: `c${i}`, name: 'x' })));
+  assert.equal(rec.combatants.length, MAX_COMBATANTS);
+  assert.ok(!rec.combatant('h1') && !rec.combatant('o1'));
+});
+
+test('every combatant in a body carries an explicit boolean hidden', () => {
+  const rec = FightRecord.from({ id: 'abc', combatants: [{ key: 'a', name: 'A' }, { key: 'b', hidden: 1 }, { key: 'c', hidden: 'no' }] });
+  assert.ok(rec.body().combatants.every((c) => typeof c.hidden === 'boolean'));
+  rec.setCombatants([{ key: 'd' }]);
+  assert.ok(rec.body().combatants.every((c) => typeof c.hidden === 'boolean'));
+});
+
+test('a finished record that was never delivered comes back; a running or endless one does not', () => {
+  const rec = made();
+  rec.add({ kind: 'note', label: 'x' });
+  rec.end('2026-01-01T01:00:00.000Z');
+  const back = FightRecord.fromEnded(JSON.parse(JSON.stringify(rec)));
+  assert.equal(back.status, 'ended');
+  assert.equal(back.endedAt, '2026-01-01T01:00:00.000Z');
+  assert.deepEqual(back.body(), rec.body());
+  assert.equal(FightRecord.fromEnded(made().toJSON()), null);
+  assert.equal(FightRecord.fromEnded({ ...rec.toJSON(), endedAt: '' }), null);
+  assert.equal(FightRecord.from(rec.toJSON()), null);
+});
+
+test('drafts keep every running record and only the newest five finished ones', () => {
+  const drafts = { run1: { status: 'running' }, run2: { status: 'running' } };
+  for (let i = 0; i < 8; i += 1) drafts[`end${i}`] = { status: 'ended', endedAt: `2026-01-0${i + 1}T00:00:00Z` };
+  const kept = Object.keys(trimDrafts(drafts)).sort();
+  assert.deepEqual(kept, ['end3', 'end4', 'end5', 'end6', 'end7', 'run1', 'run2']);
 });
 
 test('at most 200 combatants are kept', () => {
@@ -257,6 +296,25 @@ test('one send is in flight at a time; a send asked for meanwhile goes out after
   assert.deepEqual(seen, [0, 1]);
 });
 
+test('a send asked for just as one settles is still made', async () => {
+  const rec = made();
+  const seen = [];
+  const { s } = sender({ put: async (b) => { seen.push(b.events.length); } });
+  const a = s.send(rec);
+  let b;
+  // Runs on the microtask queue right behind the send finishing.
+  a.then(() => {});
+  await Promise.resolve();
+  rec.add({ kind: 'note', label: 'late' });
+  b = s.send(rec);
+  assert.equal(await a, true);
+  assert.equal(await b, true);
+  assert.equal(seen[seen.length - 1], 1);
+  rec.add({ kind: 'note', label: 'later' });
+  assert.equal(await s.send(rec), true);
+  assert.equal(seen[seen.length - 1], 2);
+});
+
 test('nothing is sent while the connection is down', async () => {
   const rec = made();
   let calls = 0;
@@ -272,6 +330,11 @@ test('wiring: sent to the fights route, practice and the off switch skip, hooks 
   assert.match(src, /isPractice\(combat, FLAG_SCOPE\)/);
   assert.match(src, /game\.settings\.get\(MODULE_ID, 'fightRecords'\)/);
   assert.match(src, /game\.users\?\.activeGM\?\.isSelf/);
+  assert.match(src, /on\('updateToken'/);
+  assert.match(src, /if \(!uuid\) return;/);
+  assert.match(src, /_entries\.get\(game\.combats\?\.active\?\.id\);/);
+  assert.match(src, /who: hits\[0\]\.id/);
+  assert.match(src, /this\._refresh\(entry, combat\);\n    entry\.sender\.send/);
   assert.match(src, /message\?\.blind \|\| message\?\.whisper\?\.length/);
   for (const hook of ['updateCombat', 'deleteCombat', 'createChatMessage', 'updateActor', 'createActiveEffect', 'deleteActiveEffect', 'updateSetting']) {
     assert.ok(src.includes(`'${hook}'`), hook);
