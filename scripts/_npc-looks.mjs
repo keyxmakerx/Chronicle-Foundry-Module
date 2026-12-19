@@ -97,6 +97,7 @@ export const SHARED_TEMPLATES = Object.freeze({
   people: `${NPC_LOOK_DIR}/people.hbs`,
   edit: `${NPC_LOOK_DIR}/edit-stats.hbs`,
   onlyYou: `${NPC_LOOK_DIR}/only-you.hbs`,
+  companion: `${NPC_LOOK_DIR}/companion-lines.hbs`,
 });
 
 /** The partials each look's templates include, by name in the look's folder. */

@@ -22,10 +22,12 @@ handlers and active-effect locks work. Edit: Draw Steel's own stat editors. --}}
 
   <div class="cs-sky-nums" data-band="{{npc.chronicle.stamina.band}}">
     {{> "modules/chronicle-sync/templates/npc-looks/sky/stamina-num.hbs"}}
+    {{#unless npc.companion}}
     <div class="cs-sky-num cs-sn-ev">
       <b class="cs-sky-big">{{system.evLabel}}</b>
       <span class="cs-sky-k">{{localize "DRAW_STEEL.Actor.base.EVLabel.Label"}}</span>
     </div>
+    {{/unless}}
     {{> "modules/chronicle-sync/templates/npc-looks/sky/combat-nums.hbs"}}
 
     <p class="cs-sky-facts">

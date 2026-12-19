@@ -38,10 +38,12 @@ Malice only to the Director, with the amber edge, the mark and the words. --}}
         <dt>{{systemFields.monster.fields.level.label}}</dt>
         <dd>{{system.monster.level}}</dd>
       </div>
+      {{#unless npc.companion}}
       <div>
         <dt>{{localize "DRAW_STEEL.Actor.base.EVLabel.Label"}}</dt>
         <dd>{{system.evLabel}}</dd>
       </div>
+      {{/unless}}
       {{#if showMalice}}
       <div class="cs-dm-only" data-tooltip="CHRONICLE.NpcSheet.MaliceTip">
         <dt><span class="cs-dm-mark">{{malice.label}}</span></dt>
