@@ -144,6 +144,7 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       'pages-toggle-type': SyncDashboard.#onPagesToggleTypeAction,
       'pages-copy-details': SyncDashboard.#onPagesCopyDetailsAction,
       'pages-journal-menu': SyncDashboard.#onPagesJournalMenuAction,
+      'open-journal': SyncDashboard.#onOpenJournalAction,
       'pages-journal-sync': SyncDashboard.#onPagesJournalSyncAction,
       'pages-copy-journal': SyncDashboard.#onPagesCopyJournalAction,
       'pages-link': SyncDashboard.#onPagesLinkAction,
@@ -1870,6 +1871,11 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onPagesCopyDetailsAction(_event, target) {
     this._copyPageDetails(target.dataset.entityId);
+  }
+
+  /** Open a Foundry-only journal's sheet so the GM can see where it lives. */
+  static #onOpenJournalAction(_event, target) {
+    game.journal.get(target.dataset.journalId)?.sheet?.render({ force: true });
   }
 
   /** An "Only in Foundry" row's "more" button. */
