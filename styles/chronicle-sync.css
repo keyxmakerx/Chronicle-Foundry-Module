@@ -2421,11 +2421,13 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 #chronicle-calendar-bar.ccal-hourglass:not(.ccal-locked) .ccal-glass { cursor: grab; }
 #chronicle-calendar-bar.ccal-hourglass:not(.ccal-locked) .ccal-glass:active { cursor: grabbing; }
 #chronicle-calendar-bar.ccal-hourglass .ccal-glass:focus-visible { outline: 2px solid var(--cs-accent, #c9a14a); outline-offset: -8px; }
-#chronicle-calendar-bar.ccal-hourglass canvas { display: block; width: 150px; height: 150px; }
+#chronicle-calendar-bar.ccal-hourglass canvas { position: relative; z-index: 1; display: block; width: 150px; height: 150px; }
 #chronicle-calendar-bar.ccal-hourglass .ccal-hg-frame {
   position: absolute; width: auto; max-width: none; height: 0; border: 0; visibility: hidden; translate: -50% 0;
-  pointer-events: none; user-select: none; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.55));
+  pointer-events: none; user-select: none;
 }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-back { z-index: 0; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.55)); }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-front { z-index: 2; }
 #chronicle-calendar-bar.ccal-hourglass .ccal-hg-frame.ccal-fit { visibility: visible; }
 #chronicle-calendar-bar.ccal-hourglass .ccal-hg-tag {
   position: absolute; display: flex; align-items: flex-start; transform: translateY(-9px);

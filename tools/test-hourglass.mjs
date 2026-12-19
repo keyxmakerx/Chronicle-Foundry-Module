@@ -174,9 +174,11 @@ test('only a GM who may change the time moves it with the wheel, one hour a notc
 
 test('the painted frame ships with the module and turns with the glass', () => {
   assert.ok(existsSync(join(ROOT, 'assets/hourglass/frame.webp')));
+  assert.ok(existsSync(join(ROOT, 'assets/hourglass/frame-front.webp')), 'the layer that passes in front of the glass');
   const bar = read('scripts/calendar-bar.mjs');
+  assert.match(bar, /<img class="ccal-hg-frame ccal-hg-back"[^>]*><canvas[^>]*><\/canvas><img class="ccal-hg-frame ccal-hg-front"/, 'back layer, glass, front layer');
   assert.match(bar, /new URL\('\.\.\/assets\/hourglass\/frame\.webp', import\.meta\.url\)/);
-  assert.match(bar, /f\.style\.rotate = `\$\{-a\}rad`; return;/);
+  assert.match(bar, /f\.style\.rotate = `\$\{-a\}rad`; continue;/);
   assert.match(bar, /const over = frameAngle > Math\.PI \/ 2 && a === 0;/, 'once over, the frame fades upright');
   assert.match(read('scripts/hourglass.mjs'), /this\.o\.onAngle\?\.\(ang\)/);
 });

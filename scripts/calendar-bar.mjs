@@ -242,14 +242,20 @@ const GLASS_PX = 150;
 
 /**
  * The painted frame: rows of its picture, from the top, where the glass's two
- * ends tuck in (under the top cap's collar, inside the bottom cap's bowl).
+ * ends tuck in (under the top cap's collar, down to the front lip of the
+ * bottom cap's bowl). The frame comes in two layers: all of it behind the
+ * glass, and the parts that pass in front of it (the top cap and the bowl's
+ * front lip) over it, so the glass sits inside the bowl rather than on it.
  */
 const FRAME_TOP = 0.21;
-const FRAME_BOTTOM = 0.77;
+const FRAME_BOTTOM = 0.8;
 /** The glass's half-height in scene units (`L` in `_hourglass.mjs`). */
 const GLASS_HALF = 1.34;
-/** While a turned-over frame fades out, its upright copy follows it: always lay out the newest. */
-const NEWEST_FRAME = '.ccal-hg-frame:last-of-type';
+/** The frame's two layers, newest of each: while a turned-over frame fades out, its upright copy is laid out. */
+function frameLayers() {
+  const newest = (cls) => [...(wid?.querySelectorAll(cls) || [])].pop();
+  return [newest('.ccal-hg-back'), newest('.ccal-hg-front')].filter(Boolean);
+}
 /** A notch of the wheel moves the hour once in this long, so a fast spin is not twenty hours. */
 const WHEEL_MS = 180;
 
@@ -267,7 +273,7 @@ function hourglassTools(v) {
  */
 function placeLevelTag() {
   const tag = wid?.querySelector('.ccal-hg-tag');
-  const frame = wid?.querySelector(NEWEST_FRAME);
+  const [frame] = frameLayers();
   if (!tag || !glass || !frame) return;
   const box = frame.getBoundingClientRect();
   const fanRight = window.innerWidth - box.right >= box.left;
@@ -285,16 +291,18 @@ function placeLevelTag() {
 
 /** Lay the painted frame over the glass, its caps on the glass's ends. */
 function fitFrame() {
-  const frame = wid?.querySelector(NEWEST_FRAME);
+  const layers = frameLayers();
   const n = glass?.neckPx?.();
-  if (!frame || !n) return false;
+  if (!layers.length || !n) return false;
   const h = (2 * GLASS_HALF * n.unit) / (FRAME_BOTTOM - FRAME_TOP);
   const mid = (FRAME_TOP + FRAME_BOTTOM) / 2;
-  frame.style.height = `${h}px`;
-  frame.style.top = `${n.y - h * mid}px`;
-  frame.style.left = `${n.x}px`;
-  frame.style.transformOrigin = `50% ${mid * 100}%`;
-  frame.classList.add('ccal-fit');
+  for (const frame of layers) {
+    frame.style.height = `${h}px`;
+    frame.style.top = `${n.y - h * mid}px`;
+    frame.style.left = `${n.x}px`;
+    frame.style.transformOrigin = `50% ${mid * 100}%`;
+    frame.classList.add('ccal-fit');
+  }
   return true;
 }
 
@@ -304,18 +312,18 @@ function fitFrame() {
  * lower cap is a bowl), so it fades to upright instead of jumping.
  */
 function turnFrame(a) {
-  const f = wid?.querySelector(NEWEST_FRAME);
-  if (!f) return;
   const over = frameAngle > Math.PI / 2 && a === 0;
   frameAngle = a;
-  if (!over || typeof f.animate !== 'function') { f.style.rotate = `${-a}rad`; return; }
-  const up = f.cloneNode();
-  up.style.rotate = '0rad';
-  f.after(up);
-  f.removeAttribute('data-rail-fit');
-  const fade = { duration: FRAME_SETTLE_MS, easing: 'ease-out' };
-  up.animate([{ opacity: 0 }, { opacity: 1 }], fade);
-  f.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, fill: 'forwards' }).finished.then(() => f.remove(), () => f.remove());
+  for (const f of frameLayers()) {
+    if (!over || typeof f.animate !== 'function') { f.style.rotate = `${-a}rad`; continue; }
+    const up = f.cloneNode();
+    up.style.rotate = '0rad';
+    f.after(up);
+    f.removeAttribute('data-rail-fit');
+    const fade = { duration: FRAME_SETTLE_MS, easing: 'ease-out' };
+    up.animate([{ opacity: 0 }, { opacity: 1 }], fade);
+    f.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, fill: 'forwards' }).finished.then(() => f.remove(), () => f.remove());
+  }
 }
 let frameAngle = 0;
 /** How long the turned-over frame takes to fade to upright. */
@@ -361,9 +369,10 @@ function renderHourglass(v) {
     wid.setAttribute('role', 'group');
     wid.setAttribute('aria-label', t('Label'));
     const frameSrc = new URL('../assets/hourglass/frame.webp', import.meta.url).href;
+    const frontSrc = new URL('../assets/hourglass/frame-front.webp', import.meta.url).href;
     frameAngle = 0;
     // The frame marks the fan's reach (data-rail-fit): the canvas is square, the hourglass is not.
-    wid.innerHTML = `<button type="button" class="ccal-open ccal-glass" aria-haspopup="dialog" aria-expanded="false"><canvas width="${GLASS_PX}" height="${GLASS_PX}" aria-hidden="true"></canvas><img class="ccal-hg-frame" data-rail-fit src="${esc(frameSrc)}" alt="" draggable="false"></button>
+    wid.innerHTML = `<button type="button" class="ccal-open ccal-glass" aria-haspopup="dialog" aria-expanded="false"><img class="ccal-hg-frame ccal-hg-back" data-rail-fit src="${esc(frameSrc)}" alt="" draggable="false"><canvas width="${GLASS_PX}" height="${GLASS_PX}" aria-hidden="true"></canvas><img class="ccal-hg-frame ccal-hg-front" src="${esc(frontSrc)}" alt="" draggable="false"></button>
       <div class="ccal-hg-tools"></div><div class="ccal-hg-tip" aria-hidden="true"></div>`;
     document.body.appendChild(wid);
     wid.addEventListener('click', onClick);

@@ -102,5 +102,5 @@ test('a widget can mark the shape its fan hugs, inside a larger element', () => 
   const src = read('scripts/widget-rail.mjs');
   assert.match(src, /host\.querySelector\('\[data-rail-fit\]'\)/);
   assert.match(src, /const x = fit\.left - box\.left \+ spot\.x;/);
-  assert.match(read('scripts/calendar-bar.mjs'), /<img class="ccal-hg-frame" data-rail-fit /);
+  assert.match(read('scripts/calendar-bar.mjs'), /<img class="ccal-hg-frame ccal-hg-back" data-rail-fit /);
 });
