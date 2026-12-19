@@ -27,7 +27,7 @@ import { cleanScreen } from './_deck-view.mjs';
 import { deckErrorFrom } from './_decks-relay.mjs';
 import { DECKS_CHANGED_HOOK, askDecks } from './decks-relay.mjs';
 import {
-  FAN, SIZES, arrivals, deckLayout, directorView, fanDepth, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
+  SIZES, arrivals, deckLayout, directorView, fanDepth, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from './_card-hand.mjs';
 import { loadVendored, loadVendoredStyles } from './vendor-chronicle.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
@@ -308,16 +308,16 @@ function render() {
   wid.classList.toggle('is-locked', !!place.locked);
   const focused = railFocus(wid);
   const cardW = Math.round(CARD_W * SCALE);
-  const fanW = fanWidth(Math.max(view.fan.length, 1), cardW);
-  const room = fanWidth(FAN.most, cardW);
-  wid.style.setProperty('--cs-ch-fan', `${Math.max(fanW, room)}px`);
+  // The fan is only as wide as the cards in it, so the rail stays beside the
+  // cards; an empty fan takes no room at all.
+  wid.style.setProperty('--cs-ch-fan', `${fanWidth(view.fan.length, cardW)}px`);
   wid.style.setProperty('--cs-ch-card', `${cardW}px`);
   const lay = deckLayout(view.piles, chosenDeck);
   const depth = Math.max(fanDepth(view.fan.length, cardW), lay.mode === 'fan' ? fanDepth(lay.piles.length, cardW) : 0);
   wid.style.setProperty('--cs-ch-depth', `${depth}px`);
   wid.innerHTML = place.mini
     ? `${miniHtml()}${rail(place)}`
-    : `${decksHtml()}<div class="cs-ch-fan">${fanHtml(view.fan)}</div>${rail(place)}`;
+    : `${decksHtml()}${view.fan.length ? `<div class="cs-ch-fan">${fanHtml(view.fan)}</div>` : ''}${rail(place)}`;
   wid.style.setProperty('--cs-ch-gap', `${PILE_GAP}px`);
   applyPlace();
   armRail(wid);
