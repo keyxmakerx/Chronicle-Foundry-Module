@@ -263,11 +263,13 @@
         "steel": "Steel and banner",
         "glass": "Arcane glass",
         "gilded": "The gilded card",
-        "sky": "Night sky"
+        "sky": "Night sky",
+        "instrument": "The instrument"
       },
       "Remove": "Remove",
       "StillToChoose": "Still to choose",
       "LevelN": "Level {level}",
+      "LevelWord": "Level",
       "HeroToken": "Hero token",
       "Thresholds": "Winded {winded} · Dying 0 · Dead {dead}",
       "Winded": "Winded",
