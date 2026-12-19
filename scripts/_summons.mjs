@@ -146,11 +146,11 @@ export function minionCount(rows) {
 /**
  * Is the strip open? A person's click holds only until the summoner's next
  * turn starts (`stamp` changes then); until then, or without a click, it is
- * open exactly while the summoner is acting.
- * @param {{acting: boolean, pin?: {open: boolean, stamp: string}|null, stamp: string}} s
+ * open while the summoner is acting or one of its minions is pointed at.
+ * @param {{acting: boolean, pin?: {open: boolean, stamp: string}|null, stamp: string, peek?: boolean}} s
  */
-export function stripOpen({ acting, pin, stamp }) {
-  return pin && pin.stamp === stamp ? !!pin.open : !!acting;
+export function stripOpen({ acting, pin, stamp, peek = false }) {
+  return pin && pin.stamp === stamp ? !!pin.open : !!acting || !!peek;
 }
 
 /** What changes when the summoner's next turn starts: the round and how many turns they have taken in it. */

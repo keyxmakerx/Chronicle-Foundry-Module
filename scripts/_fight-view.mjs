@@ -58,7 +58,7 @@ function minionDots(q, t) {
 function minionChips(q, t) {
   return `<span class="cs-fmn-chips">${q.members.map((m) => (m.down
     ? `<i class="cs-fmn-chip is-down" title="${esc(t('MinionDown', { name: m.name }))}"></i>`
-    : `<button type="button" class="cs-fmn-chip" data-fight="minion" data-token="${esc(m.tokenId)}" data-scene="${esc(m.sceneId)}" title="${esc(t('MinionShow', { name: m.name }))}">`
+    : `<button type="button" class="cs-fmn-chip${m.peek ? ' is-peek' : ''}" data-fight="minion" data-token="${esc(m.tokenId)}" data-scene="${esc(m.sceneId)}" title="${esc(t('MinionShow', { name: m.name }))}">`
       + `<img src="${esc(m.img)}" alt="${esc(m.name)}"></button>`)).join('')}</span>`;
 }
 

@@ -140,6 +140,9 @@ test('the strip opens on the summoner\'s turn and a click holds until its next t
   assert.equal(stripOpen({ acting: false, pin: null, stamp }), false);
   assert.equal(stripOpen({ acting: true, pin: { open: false, stamp }, stamp }), false);
   assert.equal(stripOpen({ acting: false, pin: { open: true, stamp }, stamp }), true);
+  // Pointing at a minion opens it, and a click's hold still wins.
+  assert.equal(stripOpen({ acting: false, pin: null, stamp, peek: true }), true);
+  assert.equal(stripOpen({ acting: false, pin: { open: false, stamp }, stamp, peek: true }), false);
   // The summoner's next turn starts: the click no longer holds.
   const next = stripStamp(2, ['a', 'b', 'a', 'a'], 'a');
   assert.equal(stripOpen({ acting: true, pin: { open: false, stamp }, stamp: next }), true);

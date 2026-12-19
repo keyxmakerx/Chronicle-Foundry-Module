@@ -116,6 +116,9 @@ const stripShown = new Map();
 
 const stripKey = (combat, unitId) => `${combat.id}:${unitId}`;
 
+/** The minion this person is pointing at on the map, and whose strip that opens (local, never written). */
+let peek = null;
+
 /** The minions of a unit as this person may see them. */
 export function minionsFor(unit) {
   return visibleMinions(unit?.minions, !!game.user?.isGM);
@@ -136,15 +139,44 @@ function stripView(combat, unit, fight, acting, mine) {
     count,
     // Draw Steel's rules data gives no cap on how many a summoner may have.
     limit: null,
-    open: stripOpen({ acting: acting?.id === unit.id, pin, stamp }),
+    open: stripOpen({ acting: acting?.id === unit.id, pin, stamp, peek: peek?.key === stripKey(combat, unit.id) }),
     stamp,
     seen,
     squads: squads.map((r) => ({
       id: r.id, name: r.name, standing: r.standing, total: r.total,
       stamina: seen ? r.stamina : null,
-      members: r.members.map((m) => ({ id: m.id, name: m.name, img: m.img, tokenId: m.tokenId, sceneId: m.sceneId, down: m.defeated })),
+      members: r.members.map((m) => ({ id: m.id, name: m.name, img: m.img, tokenId: m.tokenId, sceneId: m.sceneId, down: m.defeated, peek: peek?.key === stripKey(combat, unit.id) && peek.tokenId === m.tokenId })),
     })),
   };
+}
+
+/**
+ * Open a summoner's strip because one of its minions is pointed at on the map
+ * (or let go, with no token). A click's hold still wins. Only the strip on
+ * screen is touched; a redraw reads the same state.
+ */
+export function peekStrip(combat, unitId, tokenId) {
+  const was = peek;
+  peek = unitId && tokenId ? { key: stripKey(combat, unitId), tokenId } : null;
+  const root = ui.combat?.element?.querySelector?.('.cs-fight');
+  if (!root || (!was && !peek)) return;
+  for (const chip of root.querySelectorAll('.cs-fmn-chip.is-peek')) chip.classList.remove('is-peek');
+  if (peek) {
+    const chip = [...root.querySelectorAll(`.cs-fmn[data-unit="${CSS.escape(unitId)}"] .cs-fmn-chip[data-token]`)].find((c) => c.dataset.token === tokenId);
+    chip?.classList.add('is-peek');
+  }
+  // Fold what was opened by pointing only; the rest keep to their own state.
+  const keys = new Set([was?.key, peek?.key].filter(Boolean));
+  const fight = fightOf(combat);
+  const acting = actingUnit(combat, unitsOf(combat));
+  for (const key of keys) {
+    const id = key.slice(combat.id.length + 1);
+    const strip = root.querySelector(`.cs-fmn[data-unit="${CSS.escape(id)}"]`);
+    if (!strip) continue;
+    const open = stripOpen({ acting: acting?.id === id, pin: stripPins.get(key), stamp: stripStamp(combat.round, fight.taken, id), peek: peek?.key === key });
+    setStrip(strip, open);
+    stripShown.set(key, open);
+  }
 }
 
 /** Hold a unit's strip open or shut until the summoner's next turn starts. */

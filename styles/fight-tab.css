@@ -301,7 +301,8 @@ html[data-cs-motion="calm"] .cs-trpanel { animation: cs-trfade 160ms ease-out; }
 .cs-fmn-chips { display: flex; gap: 3px; flex: none; }
 .cs-fmn-chip { all: unset; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; display: block; }
 .cs-fmn-chip img { width: 100%; height: 100%; border-radius: 50%; display: block; object-fit: cover; opacity: .85; }
-.cs-fmn-chip:hover img { opacity: 1; }
+.cs-fmn-chip:hover img, .cs-fmn-chip.is-peek img { opacity: 1; }
+.cs-fmn-chip.is-peek { box-shadow: 0 0 0 2px var(--cs-minion); }
 .cs-fmn-chip:focus-visible { outline: 2px solid var(--cs-accent); }
 .cs-fmn-chip.is-down { box-shadow: inset 0 0 0 1px var(--cs-text-muted); opacity: .5; cursor: default; }
 /* On the ribbon, the count on the summoner's face. */

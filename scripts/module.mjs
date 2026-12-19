@@ -30,6 +30,7 @@ import { registerCraftingButton } from './crafting-button.mjs';
 import { registerRuleCards } from './rule-cards.mjs';
 import { registerSpoilsPrompt } from './spoils-prompt.mjs';
 import { registerSummonCleanup } from './summon-cleanup.mjs';
+import { registerMinionMarks } from './minion-marks.mjs';
 import { registerStashChat } from './stash-chat.mjs';
 import { PlayerAsks } from './player-asks.mjs';
 import { registerPlayerAsksChat } from './player-asks-chat.mjs';
@@ -350,6 +351,7 @@ Hooks.once('ready', async () => {
     registerAim(fightTabOn());
     registerTurnRibbon();
     registerSummonCleanup();
+    registerMinionMarks();
     // With Chronicle's Combat tab off, the world carries none of its listeners.
     if (fightTabOn()) {
       registerExplain();
