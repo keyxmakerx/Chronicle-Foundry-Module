@@ -1,7 +1,7 @@
 /**
- * Draws a comet, a lance or the painted bolt (_spell-fx-strike-shader.mjs) through Chronicle's
+ * Draws a comet, a lance, the painted bolt, a blast or a spray (_spell-fx-strike-shader.mjs) through Chronicle's
  * effects engine: one picture pass, one pass of instanced sprites for embers,
- * smoke and chips laid over it, the dark lance's hole kept black against its
+ * smoke and chips laid over it, a dark hole kept black against its
  * own glow, then the engine's finish with the alpha kept, so the board shows
  * through. Nothing here knows Foundry: spell-fx.mjs places it on the board,
  * and tools/render-spell-fx.mjs draws it the same way in a headless browser.
@@ -62,7 +62,7 @@ export default class SpellStrike {
     }
     if (!this.progs[look]) {
       const s = strikeShaders(look, this.NOISE);
-      this.progs[look] = { scene: fx.prog(s.scene), parts: fx.prog(s.partFS, s.partVS), count: s.count, textures: s.textures };
+      this.progs[look] = { scene: fx.prog(s.scene), parts: fx.prog(s.partFS, s.partVS), count: s.count, textures: s.textures, voidFix: s.voidFix };
       this.loadPictures(look, s.textures);
     }
     return this.progs[look];
@@ -138,7 +138,7 @@ export default class SpellStrike {
 
   /**
    * One frame into `hdr`, then finished onto the canvas.
-   * @param {string} look  one of STRIKE_LOOKS
+   * @param {string} look  a program strikeShaders knows (strikeProgram names a spell's)
    * @param {object} u  the frame's uniforms: strikeFrame's, plus t, rt, seed, el and res
    * @param {{w: number, h: number}} hdr  a float target the canvas's size
    */
@@ -154,11 +154,11 @@ export default class SpellStrike {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pr.count);
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.BLEND);
-    if (look === 'lance' && u.el === 2) this.keepHoleBlack(hdr);
+    if (pr.voidFix && u.el === 2) this.keepHoleBlack(hdr);
     fx.finish(hdr, { ...FINISH, t: u.rt });
   }
 
-  /** The dark lance's hole: take out the glow its bright rim would bloom into it. */
+  /** A dark hole (the lance's, the blast's, the spray's): take out the glow its bright rim would bloom into it. */
   keepHoleBlack(hdr) {
     const fx = this.fx;
     if (!this.cut) { this.cut = fx.prog(VOID_CUT); this.fix = fx.prog(VOID_FIX); }

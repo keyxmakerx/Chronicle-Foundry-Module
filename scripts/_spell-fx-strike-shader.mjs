@@ -12,13 +12,17 @@
  * the spell's own colours (grimEm, cold). Positions are the page's own
  * pixels (a token's radius is TR); uOrg and uPx place them on the canvas.
  * The painted bolt (_spell-fx-painted-shader.mjs) shares this head, tail and
- * sprite pass; the weapon blows (_spell-fx-blow-shader.mjs) share the head and
- * the sprites, with a tail of their own. spell-fx-strike.mjs draws it; tools/render-spell-fx.mjs checks it.
+ * sprite pass, and so do the blast and the spray (_spell-fx-area-shader.mjs)
+ * and the lightning comet and lance (_spell-fx-lightning-shader.mjs); the
+ * weapon blows (_spell-fx-blow-shader.mjs) share the head and the sprites,
+ * with a tail of their own. spell-fx-strike.mjs draws it; tools/render-spell-fx.mjs checks it.
  */
 
 import { TEXTURE_UNIFORMS } from './_spell-fx-textures.mjs';
 import { PAINTED_PART, PAINTED_SCENE, PAINTED_TEXTURES, paintedCommon } from './_spell-fx-painted-shader.mjs';
-import { BLOW_PIECES, BLOW_TAIL } from './_spell-fx-blow-shader.mjs';
+import { BLOW_PIECES, BLOW_TAIL, DUST_LIB } from './_spell-fx-blow-shader.mjs';
+import { AREA_PIECES } from './_spell-fx-area-shader.mjs';
+import { lightningPieces } from './_spell-fx-lightning-shader.mjs';
 
 /** The noise plate every part reads: two smooth noises and a cell pattern, tiling. */
 export const NOISE_BAKE = `
@@ -664,9 +668,12 @@ export const VOID_FIX = 'uniform sampler2D s,b;uniform float bloom;void main(){v
 
 const PIECES = {
   comet: { common: COMET_COMMON, scene: GRIM + COMET_SCENE.replace('/*ICE*/', ICE).replace('/*ARC*/', COMET_FROST_DARK), part: COMET_PART, count: 560 },
-  lance: { common: LANCE_COMMON, scene: GRIM + ICE + LANCE_SCENE, part: LANCE_PART, count: 620 },
+  lance: { common: LANCE_COMMON, scene: GRIM + ICE + LANCE_SCENE, part: LANCE_PART, count: 620, voidFix: true },
   painted: { common: paintedCommon(0), scene: PAINTED_SCENE, part: PAINTED_PART, count: 520, textures: PAINTED_TEXTURES },
   'painted-comet': { common: paintedCommon(1), scene: PAINTED_SCENE, part: PAINTED_PART, count: 520, textures: PAINTED_TEXTURES },
+  blast: { ...AREA_PIECES.blast, scene: GRIM + ICE + AREA_PIECES.blast.scene },
+  spray: { ...AREA_PIECES.spray, scene: GRIM + ICE + AREA_PIECES.spray.scene },
+  ...Object.fromEntries(Object.entries(lightningPieces(DUST_LIB)).map(([k, v]) => [k, { ...v, scene: GRIM + v.scene }])),
 };
 
 // A blow's sprites shake with its picture.
@@ -676,18 +683,19 @@ const BLOW_PART_VS_TAIL = PART_VS_TAIL.replace('n*hw*c.y)*uPx', 'n*hw*c.y+shk)*u
 export const BLOW_PREFIX = 'blow-';
 
 /**
- * The shaders for one look: a strike spell, or a weapon blow as `blow-<name>`.
- * @param {string} look  'comet', 'lance', 'painted', 'painted-comet' or `blow-` and one of BLOWS
+ * The shaders for one program: a strike spell (strikeProgram names it), or a
+ * weapon blow as `blow-<name>`.
+ * @param {string} look  'comet', 'lance', 'painted', 'painted-comet', 'blast', 'spray', 'comet-lightning', 'lance-lightning' or `blow-` and one of BLOWS
  * @param {string} NOISE  the engine's shared noise functions (FX.NOISE)
- * @returns {{scene: string, partVS: string, partFS: string, count: number, textures: Array<string|{name: string, clamp: boolean}>}}
- *   `textures` is the recipe's picture parts, for fxTex0..5 (only the painted bolt has any)
+ * @returns {{scene: string, partVS: string, partFS: string, count: number, textures: Array<string|{name: string, clamp: boolean}>, voidFix: boolean}}
+ *   `textures` is the recipe's picture parts, for fxTex0..5; `voidFix` whether its dark marks a hole that must stay black
  */
 export function strikeShaders(look, NOISE) {
   if (typeof look === 'string' && look.startsWith(BLOW_PREFIX)) {
     const name = look.slice(BLOW_PREFIX.length);
     const b = Object.hasOwn(BLOW_PIECES, name) ? BLOW_PIECES[name] : null;
     if (!b) throw new Error(`no blow ${name}`);
-    return { scene: NOISE + HEAD + b.common + b.scene + BLOW_TAIL, partVS: PART_VS_HEAD + b.common + b.part + BLOW_PART_VS_TAIL, partFS: PART_FS, count: b.count, textures: b.textures };
+    return { scene: NOISE + HEAD + b.common + b.scene + BLOW_TAIL, partVS: PART_VS_HEAD + b.common + b.part + BLOW_PART_VS_TAIL, partFS: PART_FS, count: b.count, textures: b.textures, voidFix: false };
   }
   const p = Object.hasOwn(PIECES, look) ? PIECES[look] : null;
   if (!p) throw new Error(`no strike look ${look}`);
@@ -697,5 +705,6 @@ export function strikeShaders(look, NOISE) {
     partFS: PART_FS,
     count: p.count,
     textures: p.textures ?? [],
+    voidFix: !!p.voidFix,
   };
 }

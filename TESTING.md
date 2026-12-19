@@ -916,17 +916,29 @@ Comet and lance (same world; Motion on Full; "Spell look" left on **Best for eac
 - [ ] A cold ranged ability -> an ice lance flies, frost feathers grow under its path, and a crown of ice spikes rises round the monster, under the token, then shatters. A psychic or corruption one -> a black orb with a bright rim that throws out spikes of shadow
 - [ ] A fire "line" ability -> a lance: a held beam pours into the monster for about a second and leaves a glowing groove. Cold -> ferns of frost beside the beam; corruption -> a truly black hole opens where the beam lands (black, not purple-grey) and snaps shut
 - [ ] The map under the spell keeps its own colours: no darkening of the whole map, no coloured rectangle round the spell, and when it ends nothing is left on the map
-- [ ] A lightning ranged ability still plays the old forked bolt; a "burst" ability still plays the ring
+- [ ] A "burst" ability still plays the ring spreading from the hero
 - [ ] "Spell look" set to Matter -> every spell is the old look again; set to Comet -> bolts, beams and blasts on a target are comets, rings and auras stay as they were. A `spell` pick of `lance` under an ability name in Chronicle wins over the world setting, the same as `frost-sigil`
 - [ ] Motion on Calm (or a computer set to reduce motion) -> the same ability plays the old matter bolt or beam instead, small, with no rock. Motion Off -> nothing
 - [ ] "Spell effects on my screen" on Low -> the comet still plays, a little softer (drawn at a lower resolution)
+
+Blast, spray and lightning (same world; Motion on Full; "Spell look" on **Best for each ability**). `node tools/render-spell-fx.mjs` draws them aimed two ways and without their pictures; only a real board shows how they sit on a map.
+
+- [ ] A fire "cube" ability on the monster -> a blast on the monster: the stone round it heats and a thin line of embers creeps out to where it will reach, then a ball of fire goes up, its billows cool to black soot with fire left in the creases, a low ring of flame runs out along the floor, and a scorch with glowing cracks is left that fades out. Broken: the old flame burst, or nothing
+- [ ] A cold "cube" ability -> a ring of mist closes on the monster, then a broken wall of ice blades all leaning one way stands up round it over a dark frozen sheet, and crazes and falls. A psychic or corruption one -> a hole opens on the monster and drags the light in, caves in, then splashes out as black ink with a hollow middle (black, not purple-grey) and leaves a stain
+- [ ] The monster's token rocks back as the blast lands; the scorch, ice and stain never cover either token, and when it ends the map is as it was
+- [ ] Put a `spell` pick of `cone-fire` under an ability name on a creature page's `token_effects` in Chronicle -> a spray: a gout of flame from the creature's hand opens to about a quarter circle, parts round the target and leaves the floor burnt in streaks. `cone-frost` -> thin mist with frost ferns and blades of ice racing over the floor; `cone-shadow` -> black tendrils that reach, writhe and wither from the root. Aim it up, down or diagonally: it always opens toward the target
+- [ ] A lightning ranged ability -> a lightning comet: a knot of white-violet plasma drags forked arcs, lands as one short heavy strike with a second weaker stroke, a web of thin arcs crawls over the monster and dies, and a branching burn is left. A lightning "line" ability -> an arc held from the hero to the monster, struck again along a new path, with a burn creeping out round the monster. Nothing turns the whole screen white, and the big flashes come no more than about three in a second
+- [ ] A lightning "cube" ability still plays the old forked blast; a "burst" (ring) ability still plays the ring, in every element
+- [ ] Settings -> "Spell look" on **Matter** (or **Crisp light**, **Sigil first**) -> cube blasts and cones are the old look again. On **Blast** -> cube blasts are blasts and bolts are still comets
+- [ ] Delete or rename `assets/fx/area-b.png` in the installed module and reload -> the fire blast still plays, with its billows and the spray's flames drawn in code; no error toast
+- [ ] Motion on Calm -> a cube blast plays the old matter blast, small, with no rock
 
 Painted bolt (same world; Motion on Full). It only plays when chosen; `node tools/render-spell-fx.mjs` draws it from the real pictures beside the comets.
 
 - [ ] Settings -> Chronicle Sync -> "Spell look" (GM): **Painted**. Use the fire ranged ability on the monster -> a painted bolt: bold strokes wind onto a bead at the hero, a pale cracked-lava teardrop in a see-through flame shell flies with clumps of rust smoke, a hard star flashes on the hit, an orange cloud bursts and turns to purple-grey smoke that breaks up, and a dark splash is left round the monster that fades out. Broken: a comet (pictures didn't load; the browser console says so), or nothing
 - [ ] **Painted, long comet** -> the same, but the fire flies thin and fast with a long brushed tail. A cold ability -> a dark steel ice lance in a torn mist wake, then a star of ice crystals that holds, cracks and breaks away, with frost on the floor round the monster. A corruption or psychic one -> a black orb with a bright rim trailing whips of ink, then an ink splatter whose edge burns and cools, with runes hanging in the air
 - [ ] The monster's token rocks back as the bolt lands; the splash, frost and ink marks never cover either token, and when it ends the map is as it was
-- [ ] Still on Painted: a "line" ability is still a lance, a "burst" ability still plays the ring, and a lightning bolt the old forked bolt
+- [ ] Still on Painted: a "line" ability is still a lance, a "burst" ability still plays the ring, and a lightning bolt the lightning comet
 - [ ] Back on **Best for each ability**, a bolt is a comet again. Put a `spell` pick of `painted` (or `frost-painted-comet`) under an ability name on a creature page's `token_effects` in Chronicle -> only that ability plays painted
 
 Weapon blows (same world; Motion on Full; "Weapon blow look" (GM) on **Best for each ability**). `node tools/render-spell-fx.mjs` writes their frames; only a real board shows how they sit on a map.

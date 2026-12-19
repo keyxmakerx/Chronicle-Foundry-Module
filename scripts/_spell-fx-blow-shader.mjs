@@ -34,8 +34,8 @@ const PHYS_COMMON = `
 uniform vec2 shk;uniform float kb;
 const float AMB=.46,TF=2.2;
 `;
-// Dust seen from above.
-const DUST_LIB=`
+/** Dust seen from above; the lightning comet's strike lifts the same ring. */
+export const DUST_LIB=`
 // A ring of dust seen from above, two turned copies so it never repeats. R is its outer radius, er how
 // far it has been eaten away (0 fresh, 1 gone). x is its shade (bright tops), y its cover.
 vec2 dustRing(vec2 r,float R,float er,float sd){float d=length(r);if(d>R*1.08)return vec2(0.);

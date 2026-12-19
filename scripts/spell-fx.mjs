@@ -11,11 +11,12 @@
  * so a quiet board costs nothing. Spells play one at a time; a crowd waits
  * its turn. Which spell plays is _spell-fx.mjs. A person turns spells down
  * or off for their own screen in settings; the Motion level turns them down
- * further; a computer without WebGL2 shows none. The comet, the lance and
- * the painted bolt (spell-fx-strike.mjs) play on the same canvas; below Full
- * motion they play their stand-in, and on the hit the target rocks the way a
- * hit rocks it. The painted bolt waits a moment for its pictures and plays a
- * comet when they aren't there. A weapon ability that plays no spell plays a
+ * further; a computer without WebGL2 shows none. The comet, the lance, the
+ * painted bolt, the blast and the spray (spell-fx-strike.mjs) play on the
+ * same canvas; below Full motion they play their stand-in, and on the hit
+ * the target rocks the way a hit rocks it. The painted bolt waits a moment for its pictures and plays a
+ * comet when they aren't there; the others wait the same moment and then
+ * play their code-only version. A weapon ability that plays no spell plays a
  * blow (_spell-fx-blow.mjs) on the same canvas, at Full motion only; its
  * hit-stop, shake and knock-back are drawn, and no token moves.
  */
@@ -30,7 +31,7 @@ import SpellStrike from './spell-fx-strike.mjs';
 import { spellImpact } from './hit-feel.mjs';
 import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
 import { BLOW_PREFIX } from './_spell-fx-strike-shader.mjs';
-import { ALL_LOOKS, ELEMENTS, LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
+import { ALL_LOOKS, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
@@ -47,9 +48,9 @@ let stage = null;
 const waiting = [];
 let playing = false;
 let engineFailed = false;
-/** Strike looks this computer can't build; each plays its fallback (strikeFallback) from then on. */
+/** Strike programs (strikeProgram) this computer can't build; each look plays its fallback (strikeFallback) there from then on. */
 const strikeBroken = new Set();
-/** How long a cast waits for the painted pictures on first use before throwing a comet instead. */
+/** How long a cast waits for its pictures on first use: the painted bolt then throws a comet, the rest play without. */
 const PICTURE_WAIT_MS = 600;
 
 function setting(key) {
@@ -287,7 +288,7 @@ function geometry(cast, scale, rect) {
 async function play(cast, s) {
   if (cast.blow) return playBlow(cast, s);
   let chosen = cast.spell.look;
-  while (STRIKE_LOOKS.includes(chosen) && strikeBroken.has(chosen)) chosen = strikeFallback(chosen);
+  while (STRIKE_LOOKS.includes(chosen) && strikeBroken.has(strikeProgram(chosen, cast.spell.element))) chosen = strikeFallback(chosen);
   if (chosen !== cast.spell.look) cast = { ...cast, spell: { ...cast.spell, look: chosen } };
   if (STRIKE_LOOKS.includes(chosen)) return playStrike(cast, s);
   const { spell, level } = cast;
@@ -330,9 +331,10 @@ function tokenSize(token) {
   return Math.max(token.w ?? grid, token.h ?? grid) / grid;
 }
 
-/** A comet, a lance or the painted bolt: its own clock and picture, on the same canvas and placed the same way. */
+/** A strike look: its own clock and picture, on the same canvas and placed the same way. */
 async function playStrike(cast, s) {
   const { spell, level } = cast;
+  const program = strikeProgram(spell.look, spell.element);
   const first = geometry(cast, 1);
   const { width, height, left, top } = first.rect;
   if (width < 8 || height < 8) return;
@@ -341,14 +343,16 @@ async function playStrike(cast, s) {
   resize(s, w, h);
   try {
     s.strike ??= new SpellStrike(s.fx, globalThis.FX.NOISE);
-    s.strike.prepare(spell.look);
+    s.strike.prepare(program);
   } catch (err) {
-    strikeBroken.add(spell.look);
-    console.warn(`Chronicle Sync | spell look ${spell.look} unavailable on this computer; playing ${strikeFallback(spell.look)}`, err);
+    strikeBroken.add(program);
+    console.warn(`Chronicle Sync | spell look ${program} unavailable on this computer; playing ${strikeFallback(spell.look)}`, err);
     return play(cast, s);
   }
-  // A look drawn from pictures never plays without them: missing, broken or slow files throw a comet this time.
-  if (!(await s.strike.whenPicturesReady(spell.look, PICTURE_WAIT_MS))) {
+  // The painted bolt never plays without its pictures: missing, broken or slow files throw a comet this time.
+  // Every other look draws its code-only version instead.
+  const pictures = await s.strike.whenPicturesReady(program, PICTURE_WAIT_MS);
+  if (!pictures && PAINTED_LOOKS.includes(spell.look)) {
     return play({ ...cast, spell: { ...spell, look: strikeFallback(spell.look) } }, s);
   }
   Object.assign(s.canvas.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, display: 'block' });
@@ -368,7 +372,7 @@ async function playStrike(cast, s) {
       try {
         // The token may have moved or the board been panned: put the spell back where they are.
         const geo = geometry(cast, scale, rect);
-        s.strike.draw(spell.look, { ...strikeFrame(geo, s.hdr.h, radii), t: strikeClock(spell.look, t), rt: t, seed, el, res: [s.hdr.w, s.hdr.h] }, s.hdr);
+        s.strike.draw(program, { ...strikeFrame(geo, s.hdr.h, radii), t: strikeClock(spell.look, t), rt: t, seed, el, res: [s.hdr.w, s.hdr.h] }, s.hdr);
       } catch (err) {
         // A frame that throws ends this spell, never the queue behind it.
         console.warn('Chronicle Sync | spell effect not played', err);
