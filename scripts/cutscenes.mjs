@@ -39,13 +39,19 @@ import { shouldStoreVerdict } from './_stash-probe.mjs';
 import { makeAskLimiter } from './_quest-relay.mjs';
 import { currentMotion } from './motion.mjs';
 import { loadStandalone } from './vendor-chronicle.mjs';
+import { HINT_DELAY_FOLDED_MS, HINT_DELAY_MS, HINT_MS, centreOf, hintPlace, hintPlan } from './_cutscene-hint.mjs';
 import {
   CUTSCENE_MSG,
   CUTSCENE_WS,
+  ROLL_WAY,
+  answerBody,
   answerPath,
   answerRefusal,
   cleanAnswer,
   cleanLines,
+  cleanRolled,
+  isNaturalCrit,
+  rollSpecOf,
   cleanShowing,
   cleanShowingList,
   cutscenesVerdict,
@@ -129,6 +135,92 @@ function remember(showing) {
   Hooks.callAll(CHANGED_HOOK);
 }
 
+// --- The way back to a scene -------------------------------------------------
+
+/** The Satchel's scene-control button, or null when it is not on screen. */
+function satchelButton() {
+  const el = document.querySelector('[data-tool="satchel"]');
+  return el && centreOf(el.getBoundingClientRect()) ? el : null;
+}
+
+/** Where a scene ending by waiting folds to: the button's centre, else nothing. */
+function satchelPoint() {
+  const el = satchelButton();
+  return el ? centreOf(el.getBoundingClientRect()) : null;
+}
+
+let hint = null;
+let hintSoon = 0;
+
+function dropHint() {
+  clearTimeout(hintSoon);
+  hintSoon = 0;
+  if (!hint) return;
+  clearTimeout(hint.timer);
+  hint.el.remove();
+  hint = null;
+}
+
+/** After a live showing closes: say where to watch it again, unless another scene took over. */
+function hintLater(why) {
+  clearTimeout(hintSoon);
+  const { show, ring } = hintPlan({ live: true, why, hasButton: !!satchelButton() });
+  if (!show) return;
+  hintSoon = setTimeout(() => {
+    hintSoon = 0;
+    if (!current) showHint(ring);
+  }, why === 'wait' ? HINT_DELAY_FOLDED_MS : HINT_DELAY_MS);
+}
+
+/** A status note, never focused, that fades by itself; a click anywhere clears it. */
+function showHint(ring) {
+  const button = satchelButton();
+  if (!button) return;
+  dropHint();
+  const motion = currentMotion();
+  const el = document.createElement('div');
+  el.className = 'cs-cut-hint';
+  el.setAttribute('role', 'status');
+  const arrow = document.createElement('span');
+  arrow.className = 'cs-cut-hint-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  const bold = (text) => Object.assign(document.createElement('b'), { textContent: text });
+  el.append(arrow, t('HintLead'), bold(t('HintSatchel')), ` ${t('HintSep')} `, bold(t('HintTab')));
+  document.body.appendChild(el);
+  const r = button.getBoundingClientRect();
+  const place = hintPlace(r, { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
+  el.style.left = `${place.left}px`;
+  el.style.top = `${place.top}px`;
+  arrow.style.top = `${place.arrowTop}px`;
+  const mine = { el, timer: 0 };
+  hint = mine;
+  const gone = () => { if (hint === mine) dropHint(); };
+  const fade = () => {
+    if (hint !== mine) return;
+    document.removeEventListener('pointerdown', gone, true);
+    el.classList.add('cs-out');
+    setTimeout(gone, motion === 'off' ? 0 : 520);
+  };
+  document.addEventListener('pointerdown', gone, { capture: true, once: true });
+  mine.timer = setTimeout(fade, HINT_MS);
+  requestAnimationFrame(() => { if (hint === mine) el.classList.add('cs-in'); });
+  if (ring && motion === 'full') pulseRing(r);
+}
+
+/** One 0.6 s ring round the button; it never loops and is gone afterwards. */
+function pulseRing(r) {
+  const ring = document.createElement('div');
+  ring.className = 'cs-cut-hint-ring';
+  ring.setAttribute('aria-hidden', 'true');
+  Object.assign(ring.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  document.body.appendChild(ring);
+  const done = () => ring.remove();
+  if (typeof ring.animate !== 'function') { setTimeout(done, 600); return; }
+  const a = ring.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 600, easing: 'ease-out', fill: 'forwards' });
+  a.onfinish = done;
+  setTimeout(done, 800);
+}
+
 // --- Playing ---------------------------------------------------------------
 
 function stopCurrent(showingId = null) {
@@ -145,14 +237,16 @@ function stopCurrent(showingId = null) {
 /**
  * Play a showing full screen over everything, replacing one already playing.
  * @param {{showingId: string, scene: object}} showing
- * @param {{label?: string, failed?: string, canContinue?: boolean, answering?: boolean, past?: object}} [opts] -
+ * @param {{label?: string, failed?: string, canContinue?: boolean, answering?: boolean, past?: object, live?: boolean}} [opts] -
  *   the screen reader's name for it, the warning when it cannot play,
  *   whether a moment offers its own Continue (the Director's preview only),
- *   whether its moments can be answered (a real showing), and what a
- *   reloaded screen catches up on (`pastOf`)
+ *   whether its moments can be answered (a real showing), what a
+ *   reloaded screen catches up on (`pastOf`), and whether it is a live
+ *   showing, which says where to watch it again once it closes (a preview
+ *   or a replay from the Satchel does not)
  * @returns {Promise<boolean>} whether it started
  */
-export async function playShowing(showing, { label, failed, canContinue = false, answering = false, past = null } = {}) {
+export async function playShowing(showing, { label, failed, canContinue = false, answering = false, past = null, live = false } = {}) {
   let engine = null;
   try {
     await loadStandalone([ENGINE_FILE]);
@@ -169,6 +263,7 @@ export async function playShowing(showing, { label, failed, canContinue = false,
     return false;
   }
   stopCurrent();
+  dropHint();
   const mine = { showingId: showing.showingId, scene: showing.scene, who: {}, run: null };
   current = mine;
   const caught = past ? pastOf(past) : { released: [], answers: [] };
@@ -182,8 +277,13 @@ export async function playShowing(showing, { label, failed, canContinue = false,
       canContinue,
       words: momentWords(),
       released: caught.released,
-      ...(answering ? { onAnswer: (i, ans) => sendAnswer(showing.showingId, i, ans) } : {}),
-      onClose: () => { if (current === mine) current = null; },
+      // Folds into the Satchel's button when it is on screen, else fades.
+      foldTo: satchelPoint,
+      ...(answering ? { onAnswer: (i, ans) => sendAnswer(showing.showingId, i, ans, showing.scene) } : {}),
+      onClose: (why) => {
+        if (current === mine) current = null;
+        if (live) hintLater(why);
+      },
     });
     for (const a of caught.answers) mine.run?.answered?.(a.moment, a);
     return true;
@@ -212,6 +312,10 @@ function momentWords() {
     failed: t('MomentFailed'),
     sent: t('MomentSent'),
     leftIt: t('MomentLeftIt'),
+    roll: t('MomentRoll'),
+    test: t('MomentTest'),
+    tier: t('MomentTier'),
+    crit: t('MomentCrit'),
     change: t('MomentChange'),
     joined: t('MomentJoined'),
     from: t('MomentFrom'),
@@ -227,28 +331,34 @@ function plain(message) {
 
 /**
  * Send this player's answer at a moment: to Chronicle straight away on the
- * GM's own screen, otherwise sealed to the active GM's answer key. Rejects
- * with words the scene shows.
+ * GM's own screen, otherwise sealed to the active GM's answer key. A roll
+ * is made here first, on the player's own hero, and resolves with what
+ * Chronicle made of it. Rejects with words the scene shows.
  */
-async function sendAnswer(showingId, moment, raw) {
-  const ans = cleanAnswer(raw);
+async function sendAnswer(showingId, moment, raw, scene) {
+  const ans = raw?.way === ROLL_WAY ? await rollMoment(scene, moment) : cleanAnswer(raw);
   if (!ans) throw plain(t('MomentEmpty'));
   if (isActiveGM() && instance) {
     const r = await instance.answerFor(game.user.id, showingId, moment, ans);
     if (!r.ok) throw plain(r.error?.message || t('MomentFailed'));
-    return;
+    return r.rolled;
   }
   if (!game.users.activeGM) throw plain(t('MomentNoGM'));
   for (let attempt = 0; attempt < 2; attempt++) {
     if (!isPublicJwk(answerKey)) throw plain(t('MomentNoGM'));
     let envelope;
     try {
-      envelope = await encryptReply(answerKey, { showingId, moment, way: ans.way, text: ans.text });
+      envelope = await encryptReply(answerKey, { showingId, moment, way: ans.way, text: ans.text, total: ans.total, crit: ans.crit });
     } catch {
       throw plain(t('MomentFailed'));
     }
     const reply = await ask(CUTSCENE_MSG.ANSWER, { envelope });
-    if (reply?.ok) return;
+    if (reply?.ok) {
+      if (ans.way !== ROLL_WAY) return undefined;
+      const rolled = cleanRolled(reply.rolled);
+      if (!rolled) throw plain(t('MomentFailed'));
+      return rolled;
+    }
     // The GM's Foundry reloaded since the scene came: take its new key once.
     if (reply?.error?.code === 'stale_key' && isPublicJwk(reply.answerKey)) {
       answerKey = reply.answerKey;
@@ -258,6 +368,52 @@ async function sendAnswer(showingId, moment, raw) {
     throw plain(msg || (reply?.error?.code === 'timeout' ? t('MomentNoGM') : t('MomentFailed')));
   }
   throw plain(t('MomentFailed'));
+}
+
+/** How long to wait, after Draw Steel's roll call returns, for its chat message. */
+const ROLL_MESSAGE_WAIT_MS = 1500;
+
+/**
+ * Roll a moment's test with Draw Steel's own on this player's own hero and
+ * return the total and crit to send. The roll's chat message is tagged so
+ * this roll is picked out from any other. A closed roll window leaves the
+ * moment open: it rejects with words that say so.
+ * @returns {Promise<{way: 'roll', text: '', total: number, crit: boolean}>}
+ */
+async function rollMoment(scene, moment) {
+  const spec = rollSpecOf(scene, moment);
+  if (!spec) throw plain(t('MomentFailed'));
+  // The system's own roll: the actor's wrapper drops the message options that tag the roll.
+  const actor = game.user?.character;
+  if (!actor || typeof actor.system?.rollCharacteristic !== 'function') throw plain(t('MomentNoHero'));
+  const key = foundry.utils.randomID();
+  let message = null;
+  let wake = null;
+  const hook = Hooks.on('createChatMessage', (m) => {
+    if (m?.flags?.[MODULE_ID]?.cutsceneRoll?.key !== key) return;
+    message = m;
+    wake?.();
+  });
+  try {
+    try {
+      await actor.system.rollCharacteristic(spec.test, { difficulty: spec.difficulty }, {}, {
+        data: { flags: { [MODULE_ID]: { cutsceneRoll: { key } } } },
+      });
+    } catch (err) {
+      console.warn('Chronicle: a cut scene roll failed', err);
+      throw plain(t('MomentRollFailed'));
+    }
+    if (!message) await new Promise((resolve) => { wake = resolve; setTimeout(resolve, ROLL_MESSAGE_WAIT_MS); });
+  } finally {
+    Hooks.off('createChatMessage', hook);
+  }
+  const roll = message?.rolls?.[0];
+  if (!roll) throw plain(t('MomentRollCancelled'));
+  const total = Number(roll.total);
+  if (!Number.isInteger(total)) throw plain(t('MomentRollFailed'));
+  const ans = cleanAnswer({ way: ROLL_WAY, total, crit: isNaturalCrit(roll) });
+  if (!ans) throw plain(t('MomentRollFailed'));
+  return ans;
 }
 
 /** Who else is answering a moment of the scene playing here. */
@@ -310,7 +466,7 @@ async function onKnock(showingId) {
   if (!showing || showing.showingId !== showingId) return;
   if (isPublicJwk(reply.answerKey)) answerKey = reply.answerKey;
   remember(showing);
-  await playShowing(showing, { answering: true, past: reply.past });
+  await playShowing(showing, { answering: true, past: reply.past, live: true });
 }
 
 /**
@@ -367,7 +523,7 @@ function pastFor(entry, member) {
   const answers = [];
   for (const [key, a] of entry.answers || []) {
     const [m, i] = key.split('\n');
-    if (m === member) answers.push({ moment: Number(i), way: a.way, text: a.text });
+    if (m === member) answers.push({ ...a, moment: Number(i) });
   }
   return { released: [...(entry.released || [])], answers };
 }
@@ -507,7 +663,7 @@ export class CutsceneRelay {
   /**
    * One Foundry user's answer at a moment, sent to Chronicle for the member
    * they are matched to; Chronicle checks that member is a viewer.
-   * @returns {Promise<{ok: true}|{ok: false, error: {code: string, message: string}}>}
+   * @returns {Promise<{ok: true, rolled?: object}|{ok: false, error: {code: string, message: string}}>}
    */
   async answerFor(foundryUserId, showingId, moment, raw) {
     const member = chronicleUserFor(getUserMappings(), foundryUserId);
@@ -516,15 +672,19 @@ export class CutsceneRelay {
     const ans = cleanAnswer(raw);
     if (!id || !ans || !Number.isInteger(moment) || moment < 0 || moment > 30) return { ok: false, error: { code: 'bad', message: t('MomentFailed') } };
     if (!this._api) return { ok: false, error: { code: 'gm_not_ready', message: t('MomentNoGM') } };
+    let posted;
     try {
-      await this._api.post(answerPath(id, moment), { user: member, way: ans.way, text: ans.text });
+      posted = await this._api.post(answerPath(id, moment), answerBody(member, ans));
     } catch (err) {
       const r = answerRefusal(err?.status, err?.serverMessage || err?.data?.message);
       return { ok: false, error: { code: 'refused', message: r ? (r.key ? t(r.key) : r.text) : t('MomentFailed') } };
     }
+    // A roll is Chronicle's to read: it works out the tier and the line.
+    const rolled = ans.way === ROLL_WAY ? (cleanRolled(posted) || cleanRolled(posted?.data)) : null;
+    if (ans.way === ROLL_WAY && !rolled) return { ok: false, error: { code: 'bad_reply', message: t('MomentFailed') } };
     const entry = this._showings.get(id);
-    if (entry) (entry.answers || (entry.answers = new Map())).set(`${member}\n${moment}`, ans);
-    return { ok: true };
+    if (entry) (entry.answers || (entry.answers = new Map())).set(`${member}\n${moment}`, rolled || ans);
+    return rolled ? { ok: true, rolled } : { ok: true };
   }
 
   /**
@@ -584,7 +744,7 @@ export class CutsceneRelay {
       if (userId === game.user.id) {
         // The Director picked the member this GM is matched to.
         remember(forPlayer(entry));
-        playShowing(entry, { answering: true });
+        playShowing(entry, { answering: true, live: true });
       } else {
         knock(userId, entry.showingId);
       }
@@ -674,7 +834,7 @@ export class CutsceneRelay {
       if (!entry.viewers.includes(member)) entry.viewers = [...entry.viewers, member];
       entry.released = new Set([...(entry.released || []), ...past.released]);
       entry.answers = entry.answers || new Map();
-      for (const a of past.answers) entry.answers.set(`${member}\n${a.moment}`, { way: a.way, text: a.text });
+      for (const a of past.answers) entry.answers.set(`${member}\n${a.moment}`, a);
       this._showings.set(entry.showingId, entry);
       entry.delivered.add(userId);
       knock(userId, entry.showingId);
