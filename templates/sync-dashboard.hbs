@@ -238,6 +238,42 @@
       {{/if}}
 
       <div class="cs-pages-list" data-pages-list>
+        {{!-- Journals with no Chronicle page --}}
+        {{#if foundryOnlyJournals.length}}
+        <section class="cs-pages-group" data-page-group data-folded="false" {{#if pages.foundryOnlyHidden}}hidden{{/if}}>
+          <div class="cs-pages-cap">
+            <span class="cs-pages-fold"><i class="fa-solid fa-file-pen" aria-hidden="true"></i><span>{{localize "CHRONICLE.Dashboard.Entities.FoundryOnlyJournals"}}</span></span>
+            <small>{{localize "CHRONICLE.Dashboard.Pages.NotLinked" count=foundryOnlyJournals.length}}</small>
+            {{#if setAsideCount}}
+            <button type="button" class="cs-quiet cs-quiet-danger" data-action="delete-set-aside">{{localize "CHRONICLE.Dashboard.Entities.DeleteSetAside" count=setAsideCount}}</button>
+            {{/if}}
+          </div>
+          <p class="cs-pages-note">{{localize "CHRONICLE.Dashboard.Pages.WhereJournals"}}</p>
+          <div class="cs-pages-rows" data-page-rows>
+            {{#each foundryOnlyJournals}}
+            <div class="cs-page-row is-{{state}}" data-page-row data-journal-row="{{id}}" data-page-name="{{name}}" {{#if hidden}}hidden{{/if}}>
+              <span class="cs-page-dot" aria-hidden="true"></span>
+              <button type="button" class="cs-quiet cs-page-name" data-action="open-journal" data-journal-id="{{id}}" title="{{localize 'CHRONICLE.Dashboard.Pages.OpenJournalHint'}}">{{name}}</button>
+              <span class="cs-page-state" {{#if stateTitle}}title="{{stateTitle}}"{{/if}}>{{stateLabel}}</span>
+              {{#if action}}
+              <button type="button" class="cs-page-btn" data-action="{{action.action}}" data-journal-id="{{id}}">{{action.label}}</button>
+              {{/if}}
+              {{#unless sending}}
+              <button type="button" class="cs-row-icon cs-row-icon-danger" data-action="delete-journal" data-journal-id="{{id}}"
+                      title="{{localize 'CHRONICLE.Dashboard.Entities.Delete'}}" aria-label="{{localize 'CHRONICLE.Dashboard.Entities.Delete'}}">
+                <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="cs-row-icon" data-action="pages-journal-menu" data-journal-id="{{id}}"
+                      aria-haspopup="menu" aria-expanded="false" title="{{menuLabel}}" aria-label="{{menuLabel}}">
+                <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
+              </button>
+              {{/unless}}
+            </div>
+            {{/each}}
+          </div>
+        </section>
+        {{/if}}
+
         {{#each entityGroups}}
         <section class="cs-pages-group" data-page-group data-type-id="{{typeId}}" data-folded="{{#if isCollapsed}}true{{else}}false{{/if}}" {{#if hidden}}hidden{{/if}}>
           <div class="cs-pages-cap">
@@ -277,41 +313,6 @@
           </div>
         </section>
         {{/each}}
-
-        {{!-- Journals with no Chronicle page --}}
-        {{#if foundryOnlyJournals.length}}
-        <section class="cs-pages-group" data-page-group data-folded="false" {{#if pages.foundryOnlyHidden}}hidden{{/if}}>
-          <div class="cs-pages-cap">
-            <span class="cs-pages-fold"><i class="fa-solid fa-file-pen" aria-hidden="true"></i><span>{{localize "CHRONICLE.Dashboard.Entities.FoundryOnlyJournals"}}</span></span>
-            <small>{{localize "CHRONICLE.Dashboard.Pages.NotLinked" count=foundryOnlyJournals.length}}</small>
-            {{#if setAsideCount}}
-            <button type="button" class="cs-quiet cs-quiet-danger" data-action="delete-set-aside">{{localize "CHRONICLE.Dashboard.Entities.DeleteSetAside" count=setAsideCount}}</button>
-            {{/if}}
-          </div>
-          <div class="cs-pages-rows" data-page-rows>
-            {{#each foundryOnlyJournals}}
-            <div class="cs-page-row is-{{state}}" data-page-row data-journal-row="{{id}}" data-page-name="{{name}}" {{#if hidden}}hidden{{/if}}>
-              <span class="cs-page-dot" aria-hidden="true"></span>
-              <span class="cs-page-name">{{name}}</span>
-              <span class="cs-page-state" {{#if stateTitle}}title="{{stateTitle}}"{{/if}}>{{stateLabel}}</span>
-              {{#if action}}
-              <button type="button" class="cs-page-btn" data-action="{{action.action}}" data-journal-id="{{id}}">{{action.label}}</button>
-              {{/if}}
-              {{#unless sending}}
-              <button type="button" class="cs-row-icon cs-row-icon-danger" data-action="delete-journal" data-journal-id="{{id}}"
-                      title="{{localize 'CHRONICLE.Dashboard.Entities.Delete'}}" aria-label="{{localize 'CHRONICLE.Dashboard.Entities.Delete'}}">
-                <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
-              </button>
-              <button type="button" class="cs-row-icon" data-action="pages-journal-menu" data-journal-id="{{id}}"
-                      aria-haspopup="menu" aria-expanded="false" title="{{menuLabel}}" aria-label="{{menuLabel}}">
-                <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
-              </button>
-              {{/unless}}
-            </div>
-            {{/each}}
-          </div>
-        </section>
-        {{/if}}
 
         <p class="cs-pages-note" data-pages-nomatch {{#unless pages.noMatch}}hidden{{/unless}}>{{localize "CHRONICLE.Dashboard.Pages.NoMatch"}}</p>
         {{#if pages.truncatedText}}
