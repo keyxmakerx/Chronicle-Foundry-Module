@@ -400,3 +400,6 @@ html[data-cs-motion="calm"] .chronicle-npc-sheet[data-cs-look="sky"].cs-move-rev
   .chronicle-npc-sheet[data-cs-look="sky"] .cs-sn-motives .cs-sky-link,
   .chronicle-npc-sheet[data-cs-look="sky"] .cs-sky-disc::before { animation: none !important; transition: none !important; }
 }
+
+/* The companion lines follow the thresholds, at their size. */
+.chronicle-npc-sheet[data-cs-look="sky"] .cs-comp-lines { margin: 4px 0 0; font-size: 11px; }

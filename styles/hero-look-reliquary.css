@@ -1,0 +1,983 @@
+/* The reliquary look on the Chronicle hero sheet
+   (scripts/hero-looks.mjs, templates/hero-looks/reliquary/): a hero as a
+   candle-lit shrine. Dark stone, old bone and pale wax, painted
+   (assets/looks/reliquary-*.webp). The picture stands in a carved bone frame
+   among dripping candles; the characteristics hang on bone tags from chains;
+   Stamina is a rack of ten votive candles, the lit ones being what is left,
+   with a red thread where the hero becomes winded; Recoveries are prayer
+   beads, the heroic resource drops of blood-red wax, Surges an ember;
+   abilities are written on strips of old linen.
+
+   Always dark: the sheet puts the window in Foundry's dark theme. Every
+   colour is in the token block below; rules below it read the tokens.
+   Unlayered and scoped to [data-cs-look="reliquary"], like hero-looks.css,
+   which it follows. */
+
+/* Cinzel, EB Garamond: the same files the portrait hall loads. */
+@font-face {
+  font-family: "Chronicle Cinzel";
+  src: url("../fonts/Cinzel-600-latin.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Garamond";
+  src: url("../fonts/EBGaramond-400-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Garamond";
+  src: url("../fonts/EBGaramond-400-italic-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Garamond";
+  src: url("../fonts/EBGaramond-600-latin.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The look's values for the sheet's tokens, then its own --cs-rel-* ones.
+   Corners are 0px, not 0: the sheet's radii are min(…, var(--cs-hero-radius)),
+   which needs a length. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] {
+  --cs-hero-bg: #080707;
+  --cs-hero-panel: #151312;
+  --cs-hero-tert: color-mix(in srgb, #d6c8ab 8%, transparent);
+  --cs-hero-line: color-mix(in srgb, #d6c8ab 22%, transparent);
+  --cs-hero-text: #ece2cf;
+  --cs-hero-body: #cfc3ad;
+  --cs-hero-muted: #a79a84;
+  --cs-hero-accent: #f0b65a;
+  --cs-hero-accent-strong: #ffd58a;
+  --cs-hero-accent-soft: color-mix(in srgb, #f0b65a 14%, transparent);
+  --cs-hero-on-accent: #1e1710;
+  --cs-hero-shadow: none;
+  --cs-hero-shadow-raised: 0 14px 30px #000000ee;
+  --cs-hero-shadow-pressed: inset 0 0 0 1px color-mix(in srgb, #f0b65a 35%, transparent);
+  --cs-hero-ok: #7ee08a;
+  --cs-hero-warn: #f2b84b;
+  --cs-hero-bad: #ff7a5c;
+  --cs-hero-face: "Chronicle Garamond", "EB Garamond", Georgia, serif;
+  --cs-hero-radius: 0px;
+  --cs-hero-pill: 0px;
+  --cs-rel-carved: "Chronicle Cinzel", Cinzel, Georgia, serif;
+  --cs-rel-book: "Chronicle Garamond", "EB Garamond", Georgia, serif;
+  --cs-rel-black: #000000;
+  --cs-rel-white: #ffffff;
+  --cs-rel-stone-lo: #080707;
+  --cs-rel-stone: #151312;
+  --cs-rel-stone-mid: #24201d;
+  --cs-rel-stone-hi: #3b352f;
+  --cs-rel-bone-hi: #efe5d0;
+  --cs-rel-bone: #d6c8ab;
+  --cs-rel-bone-mid: #a89a7f;
+  --cs-rel-bone-lo: #5b5040;
+  --cs-rel-text: #ece2cf;
+  --cs-rel-body: #cfc3ad;
+  --cs-rel-muted: #a79a84;
+  --cs-rel-ink: #1e1710;
+  --cs-rel-ink-soft: #3d3124;
+  --cs-rel-flame: #ffd58a;
+  --cs-rel-candle: #f0b65a;
+  --cs-rel-candle-lo: #8a4b12;
+  --cs-rel-blood-hi: #c23a2a;
+  --cs-rel-blood: #7e1912;
+  --cs-rel-blood-lo: #3b0906;
+  --cs-rel-blood-text: #ff9c8a;
+  --cs-rel-ember: #ff9a3c;
+  --cs-rel-pearl-hi: #e9defc;
+  --cs-rel-pearl: #9a82d6;
+  --cs-rel-pearl-lo: #3d2c73;
+  --cs-rel-shade: color-mix(in srgb, #000000 66%, transparent);
+  --cs-rel-shade-soft: color-mix(in srgb, #000000 40%, transparent);
+  --cs-rel-glow: color-mix(in srgb, #f0b65a 34%, transparent);
+  --cs-rel-glow-soft: color-mix(in srgb, #f0b65a 12%, transparent);
+  --cs-rel-hair: color-mix(in srgb, #d6c8ab 22%, transparent);
+  color-scheme: dark;
+  background: var(--cs-rel-stone-lo);
+  color: var(--cs-rel-body);
+  font-family: var(--cs-rel-book);
+  border: 1px solid var(--cs-rel-stone-hi);
+  box-shadow: 0 0 0 1px var(--cs-rel-black), 0 18px 40px var(--cs-rel-black);
+}
+
+/* ---- The window: a stone title bar, a thin candle-coloured scrollbar ----- */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .window-header {
+  background: linear-gradient(var(--cs-rel-stone-mid), var(--cs-rel-stone));
+  border-bottom: 1px solid var(--cs-rel-black);
+  box-shadow: inset 0 1px 0 var(--cs-rel-hair);
+  color: var(--cs-rel-muted);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .window-header .window-title { font: 600 12px/1 var(--cs-rel-carved); letter-spacing: 0.18em; text-transform: uppercase; color: var(--cs-rel-text); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .window-header :is(button, a):hover { color: var(--cs-rel-flame); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .window-content {
+  position: relative;
+  font-size: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-rel-candle) 50%, transparent) transparent;
+}
+
+/* ---- The full sheet: shrine | name, vigil, beads, tabs --------------------- */
+/* The niche: painted dark stone under a scrim that keeps the figures legible. */
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto auto 1fr;
+  align-content: start;
+  padding: 0;
+  container: cs-rel / size;
+  background:
+    radial-gradient(60% 55% at 12% 40%, var(--cs-rel-glow-soft), transparent 70%),
+    linear-gradient(var(--cs-rel-shade-soft), var(--cs-rel-shade) 55%, var(--cs-rel-shade)),
+    url("../assets/looks/reliquary-niche.webp") center 30% / cover no-repeat,
+    var(--cs-rel-stone-lo);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] :is(.cs-rel-head, .cs-rel-stats) { display: contents; }
+
+/* ---- The shrine: picture, candles, class, level, skills, respite ------------ */
+/* Two sticky layers share the first column (the header's and the boxes'), so
+   the shrine holds still while the page scrolls. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rail,
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-railstats {
+  position: sticky;
+  top: 0;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  align-self: start;
+  width: 300px;
+  height: 100cqh;
+  pointer-events: none;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rail > *,
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-railstats > * { pointer-events: auto; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rail { z-index: 3; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-railstats { z-index: 4; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-shrine { position: absolute; left: 0; top: 0; width: 300px; height: 400px; pointer-events: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-shrine > .cs-rel-frame { pointer-events: auto; }
+/* The room's warm light, behind the frame. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-shrine::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 420px;
+  height: 600px;
+  pointer-events: none;
+  background: radial-gradient(50% 45% at 30% 55%, var(--cs-rel-glow-soft), transparent 70%);
+  opacity: 0.8;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-frame {
+  position: absolute;
+  left: 22px;
+  top: 8px;
+  width: 256px;
+  height: 357px;
+  filter: drop-shadow(0 12px 16px var(--cs-rel-black));
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("../assets/looks/reliquary-frame.webp") center / 100% 100% no-repeat;
+  filter: sepia(0.45) brightness(0.92);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-portrait-btn {
+  position: absolute;
+  inset: 29.2% 23.9% 16.6% 23%;
+  overflow: hidden;
+  display: block;
+  background: var(--cs-rel-stone-lo);
+  border-radius: 0;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-portrait {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  object-fit: var(--avatar-object-fit, cover);
+  object-position: var(--avatar-object-position, 50% 16%);
+  display: block;
+  filter: sepia(0.25) saturate(0.7) brightness(0.86) contrast(1.06);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-portrait-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(90% 70% at 30% 85%, var(--cs-rel-glow-soft), transparent 60%), radial-gradient(120% 100% at 50% 40%, transparent 55%, var(--cs-rel-shade));
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-portrait-btn:hover .cs-portrait { box-shadow: none; filter: sepia(0.2) saturate(0.8) brightness(0.98) contrast(1.06); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-portrait-btn:focus-visible { outline: 2px solid var(--cs-rel-flame); outline-offset: 2px; }
+
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles { position: absolute; background: center bottom / contain no-repeat; pointer-events: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles-a { left: -14px; top: 236px; width: 140px; height: 145px; background-image: url("../assets/looks/reliquary-candles-a.webp"); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles-b { left: 222px; top: 268px; width: 88px; height: 100px; background-image: url("../assets/looks/reliquary-candles-b.webp"); }
+/* A warm halo over each painted flame; it flickers in the ambient block. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles b {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 46px;
+  height: 58px;
+  margin: -36px 0 0 -23px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--cs-rel-flame), var(--cs-rel-glow) 35%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles s {
+  position: absolute;
+  left: 70%;
+  bottom: 66%;
+  width: 40px;
+  height: 90px;
+  margin-left: -20px;
+  background: url("../assets/looks/reliquary-smoke.webp") center bottom / contain no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-ledge {
+  position: absolute;
+  left: 14px;
+  top: 392px;
+  width: 276px;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 18px;
+  background: linear-gradient(var(--cs-rel-stone-hi), var(--cs-rel-stone-mid) 12%, var(--cs-rel-stone) 80%, var(--cs-rel-stone-lo));
+  box-shadow: inset 0 1px 0 var(--cs-rel-hair), 0 10px 16px var(--cs-rel-black);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-cls {
+  margin: 0;
+  font: 600 25px/1 var(--cs-rel-carved);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cs-rel-bone-hi);
+  text-shadow: 0 -1px 0 var(--cs-rel-black), 0 0 18px var(--cs-rel-glow);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-subcls { margin: 4px 0 0; font: italic 400 16px/1 var(--cs-rel-book); color: var(--cs-rel-body); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-subcls span + span::before { content: "·"; padding: 0 0.5em; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] :is(.cs-rel-cls, .cs-rel-subcls) a { color: inherit; text-decoration: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] :is(.cs-rel-cls, .cs-rel-subcls) a:hover { color: var(--cs-rel-flame); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-level { position: relative; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-lvl {
+  width: 58px;
+  height: 58px;
+  margin: 0;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: radial-gradient(circle at 40% 35%, var(--cs-rel-bone), var(--cs-rel-bone-mid) 60%, var(--cs-rel-bone-lo));
+  box-shadow: inset 0 0 0 3px var(--cs-rel-bone-lo), inset 0 -4px 8px var(--cs-rel-shade-soft), 0 5px 8px var(--cs-rel-black);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-lvl small { font: 600 7.5px/1 var(--cs-rel-carved); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-rel-ink-soft); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-lvl b { font: 600 25px/1 var(--cs-rel-carved); color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-lvlup {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: var(--cs-rel-ink);
+  background: radial-gradient(circle at 40% 35%, var(--cs-rel-flame), var(--cs-rel-candle) 50%, var(--cs-rel-candle-lo));
+  box-shadow: 0 0 12px var(--cs-rel-candle), 0 2px 4px var(--cs-rel-black);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-lvlup:hover:not(:disabled) { filter: brightness(1.15); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-lvlup:active:not(:disabled) { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-lvlup:disabled { cursor: default; }
+
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-k {
+  margin: 0;
+  font: 600 11px/1 var(--cs-rel-carved);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cs-rel-candle);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] button.cs-rel-k {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-decoration: underline 1px var(--cs-rel-hair);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] button.cs-rel-k:hover { color: var(--cs-rel-flame); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-skills { position: absolute; left: 30px; top: 492px; width: 250px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-skilllist { margin: 8px 0 0; font: italic 400 17px/1.35 var(--cs-rel-book); color: var(--cs-rel-text); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-skilllist i { color: var(--cs-rel-muted); font-style: normal; padding: 0 3px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0 0 0 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--cs-rel-hair);
+  border-radius: 0;
+  background: var(--cs-rel-stone-mid);
+  color: var(--cs-rel-flame);
+  font: 600 10px/1.3 var(--cs-rel-carved);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-mini:hover { background: var(--cs-rel-candle); color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-mini:active { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-btn {
+  position: absolute;
+  left: 28px;
+  bottom: 24px;
+  width: 246px;
+  height: 44px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  font: 600 13px/1 var(--cs-rel-carved);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cs-rel-bone-hi);
+  text-shadow: none;
+  background: linear-gradient(var(--cs-rel-stone-mid), var(--cs-rel-stone));
+  border: 1px solid var(--cs-rel-bone-lo);
+  box-shadow: inset 0 1px 0 var(--cs-rel-hair), 0 0 18px var(--cs-rel-glow-soft), 0 6px 10px var(--cs-rel-black);
+  transition: transform 120ms ease-out;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-btn i { margin-right: 8px; color: var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-btn:hover { border-color: var(--cs-rel-candle); color: var(--cs-rel-white); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-btn:active { transform: translateY(2px); }
+
+/* ---- The name on its stone lintel ------------------------------------------- */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-id {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0 20px 0 16px;
+  padding-top: 12px;
+  container: cs-rel-id / inline-size;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-slab {
+  height: 84px;
+  display: flex;
+  align-items: center;
+  padding: 0 34px;
+  border-style: solid;
+  border-width: 22px 52px;
+  border-image: url("../assets/looks/reliquary-slab.webp") 44 110 fill / 22px 52px / 0 stretch;
+  filter: drop-shadow(0 10px 12px var(--cs-rel-black));
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-slab .cs-name {
+  margin: -22px -52px;
+  padding: 0 0 0 24px;
+  font: 600 clamp(24px, 4.6cqi, 35px)/1 var(--cs-rel-carved);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cs-rel-bone);
+  text-shadow: 0 -1px 0 var(--cs-rel-black), 0 1px 0 var(--cs-rel-hair), 0 0 22px var(--cs-rel-glow-soft);
+  overflow-wrap: break-word;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-name-edit input {
+  height: 56px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cs-rel-stone-lo);
+  box-shadow: inset 0 3px 6px var(--cs-rel-black), inset 0 0 0 1px var(--cs-rel-hair), inset 0 -2px 0 var(--cs-rel-candle);
+  color: var(--cs-rel-bone);
+  font: 600 clamp(22px, 4.2cqi, 32px) var(--cs-rel-carved);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-name-edit input:focus { outline: none; box-shadow: inset 0 3px 6px var(--cs-rel-black), inset 0 0 0 1px var(--cs-rel-candle), inset 0 -3px 0 var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-sub { display: flex; flex-wrap: wrap; align-items: center; margin: 8px 0 0; padding: 0; list-style: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-sub li { font: italic 400 17px/1.3 var(--cs-rel-book); color: var(--cs-rel-text); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-sub li + li::before { content: "·"; padding: 0 9px; color: var(--cs-rel-muted); font-style: normal; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-vit { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-vit span { font: italic 400 17px/1 var(--cs-rel-book); color: var(--cs-rel-text); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-vit b { font: 600 14px var(--cs-rel-carved); color: var(--cs-rel-candle); font-style: normal; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-origin a { color: inherit; text-decoration: none; background: linear-gradient(var(--cs-rel-candle), var(--cs-rel-candle)) 0 100% / 0 1px no-repeat; padding-bottom: 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-origin a:hover { color: var(--cs-rel-white); background-size: 100% 1px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-origin a:focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-kind { margin-right: 6px; font: 600 10px var(--cs-rel-carved); font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-del { margin-left: 0.4em; font-size: 12px; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-del:hover { color: var(--cs-rel-white); background: var(--cs-rel-blood); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-todo { color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-todo a { color: var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-prog-edit { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-prog-edit label { font: 600 11px var(--cs-rel-carved); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-prog-edit input { width: 72px; height: 28px; border: 0; border-radius: 0; background: var(--cs-rel-stone-lo); box-shadow: inset 0 2px 4px var(--cs-rel-black), inset 0 0 0 1px var(--cs-rel-hair); color: var(--cs-rel-text); font: 600 15px var(--cs-rel-carved); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-prog-edit input:focus { outline: none; box-shadow: inset 0 2px 4px var(--cs-rel-black), inset 0 0 0 1px var(--cs-rel-candle), inset 0 -2px 0 var(--cs-rel-candle); }
+
+/* Number fields: dark wells, a candle-coloured edge at once on focus. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-field input[type="number"] {
+  height: 30px;
+  color: var(--cs-rel-bone-hi);
+  font-family: var(--cs-rel-carved);
+  font-weight: 600;
+  transition: none;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-field input[type="number"]:hover { border-color: transparent; background: var(--cs-rel-stone-lo); box-shadow: inset 0 0 0 1px var(--cs-rel-hair); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-field input[type="number"]:focus { border-color: transparent; background: var(--cs-rel-stone-lo); box-shadow: inset 0 0 0 1px var(--cs-rel-candle), inset 0 -2px 0 var(--cs-rel-candle); outline: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-field input[type="number"]:disabled { color: var(--cs-hero-muted); }
+
+/* ---- Stamina vigil and the hanging tags ---------------------------------------- */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-upper {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  gap: 26px;
+  min-width: 0;
+  height: 190px;
+  margin: 4px 20px 0 16px;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-vigil { position: relative; flex: 0 0 316px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-read { display: flex; align-items: baseline; gap: 12px; padding-top: 6px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-stam { display: flex; align-items: baseline; font: 600 34px/1 var(--cs-rel-carved); color: var(--cs-rel-bone-hi); text-shadow: 0 0 16px var(--cs-rel-glow); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-stam .cs-field input[type="number"] { height: auto; width: 2ch; padding: 0; border: 0; background: none; box-shadow: none; text-align: right; font: inherit; color: inherit; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-stam .cs-field input[type="number"]:focus { box-shadow: inset 0 -2px 0 var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-stam small { font-size: 18px; color: var(--cs-rel-muted); margin-left: 6px; text-shadow: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-state { font: 600 11px var(--cs-rel-carved); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-rel-blood-text); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 5px 0 0; font: italic 400 16px/1 var(--cs-rel-book); color: var(--cs-rel-body); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-note em { border-bottom: 2px solid var(--cs-rel-blood); padding-bottom: 1px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-temp { display: flex; gap: 6px; align-items: baseline; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-temp input[type="number"] { width: 3ch; height: auto; padding: 0 2px; border: 0; background: none; box-shadow: none; font: 600 15px var(--cs-rel-carved); color: var(--cs-rel-bone-hi); }
+
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 96px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 10px 14px;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  background: linear-gradient(var(--cs-rel-stone-hi), var(--cs-rel-stone-mid) 25%, var(--cs-rel-stone-lo));
+  box-shadow: inset 0 1px 0 var(--cs-rel-hair), 0 8px 12px var(--cs-rel-black);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i { position: relative; width: 28px; background: center bottom / contain no-repeat; transform-origin: 50% 100%; transform: scaleY(var(--h)); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i.lit { height: 66px; background-image: url("../assets/looks/reliquary-candle-lit.webp"); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i.out { height: 40px; background-image: url("../assets/looks/reliquary-candle-out.webp"); filter: brightness(0.6); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i.lit::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -12px;
+  width: 34px;
+  height: 40px;
+  margin-left: -17px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--cs-rel-flame), var(--cs-rel-glow) 40%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-windmark {
+  position: absolute;
+  bottom: 0;
+  left: calc(10px + (100% - 20px) * var(--winded, 0));
+  width: 2px;
+  height: 86px;
+  background: linear-gradient(transparent, var(--cs-rel-blood-hi) 30%, var(--cs-rel-blood));
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-windmark::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 18px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, var(--cs-rel-blood-hi), var(--cs-rel-blood-lo));
+}
+/* A hero who is dying has every candle out, and the rack's stone turns cold. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-vigil:is([data-band="dying"], [data-band="dead"]) .cs-rel-stam { text-shadow: none; color: var(--cs-rel-blood-text); }
+
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tags { flex: 1; display: flex; justify-content: flex-end; gap: 8px; margin-top: -40px; min-width: 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag {
+  position: relative;
+  isolation: isolate;
+  width: 72px;
+  height: 190px;
+  min-height: 0;
+  padding: 46px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform-origin: 50% 0;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 13px;
+  height: 56px;
+  margin-left: -6.5px;
+  background: url("../assets/looks/reliquary-chain.webp") center top / 13px auto repeat-y;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 44px;
+  width: 72px;
+  height: 132px;
+  z-index: -1;
+  background: url("../assets/looks/reliquary-tag.webp") center top / 100% 100% no-repeat;
+  filter: drop-shadow(0 8px 8px var(--cs-rel-black));
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag b { margin-top: 38px; font: 600 28px/1 var(--cs-rel-carved); color: var(--cs-rel-ink); text-shadow: 0 1px 0 var(--cs-rel-bone-hi); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag span { margin-top: 8px; font: 600 10px/1 var(--cs-rel-carved); letter-spacing: -0.02em; text-transform: uppercase; color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag:hover:not(:disabled)::after { filter: drop-shadow(0 8px 8px var(--cs-rel-black)) brightness(1.1); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag:active:not(:disabled) { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag:focus-visible { outline: 2px solid var(--cs-rel-flame); outline-offset: 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag:disabled { cursor: default; }
+
+/* ---- Beads, wax and embers; movement and combat -------------------------------- */
+/* The row sizes to the slip only when its height is stated: a wrapping flex
+   item otherwise leaves the extra line hanging over the tabs. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-res { grid-column: 2; grid-row: 3; height: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 30px; min-width: 0; margin: 10px 20px 0 16px; min-height: 34px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-grp { display: flex; align-items: center; gap: 10px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-beads { position: relative; display: flex; gap: 3px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-beads::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 1px; background: var(--cs-rel-bone-lo); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-beads i {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, var(--cs-rel-stone-hi), var(--cs-rel-stone-lo));
+  box-shadow: 0 2px 3px var(--cs-rel-black);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-beads i.on { background: radial-gradient(circle at 38% 32%, var(--cs-rel-bone-hi), var(--cs-rel-bone-mid) 55%, var(--cs-rel-bone-lo)); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-drops { display: flex; flex-wrap: wrap; gap: 5px; max-width: 90px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-drops i {
+  width: 12px;
+  height: 16px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 40% 40%;
+  background: radial-gradient(circle at 40% 60%, var(--cs-rel-blood-hi), var(--cs-rel-blood) 50%, var(--cs-rel-blood-lo));
+  box-shadow: 0 2px 3px var(--cs-rel-black);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-embers i {
+  border-radius: 50%;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 40% 40%, var(--cs-rel-flame), var(--cs-rel-ember) 45%, var(--cs-rel-candle-lo));
+  box-shadow: 0 0 10px var(--cs-rel-ember);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-pearls i {
+  border-radius: 50%;
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 38% 32%, var(--cs-rel-pearl-hi), var(--cs-rel-pearl) 50%, var(--cs-rel-pearl-lo));
+  box-shadow: 0 0 8px var(--cs-rel-pearl);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-n { display: flex; align-items: baseline; font: 600 22px/1 var(--cs-rel-carved); color: var(--cs-rel-bone-hi); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-n .cs-field input[type="number"] { height: auto; width: 2ch; padding: 0; border: 0; background: none; box-shadow: none; text-align: right; font: inherit; color: inherit; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-n .cs-field input[type="number"]:focus { box-shadow: inset 0 -2px 0 var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-n small { font-size: 13px; color: var(--cs-rel-muted); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-traits {
+  grid-column: 2;
+  grid-row: 4;
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 8px 20px 0 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cs-rel-hair);
+  font: italic 400 16px/1.2 var(--cs-rel-book);
+  color: var(--cs-rel-text);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-traits span + span::before { content: "·"; padding: 0 9px; color: var(--cs-rel-muted); font-style: normal; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-traits b { font: 600 16px var(--cs-rel-carved); font-style: normal; color: var(--cs-rel-bone-hi); }
+
+/* ---- The tabs: ruled lines, the open one lit by a candle ------------------------ */
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  grid-column: 2;
+  grid-row: 5;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  height: 34px;
+  margin: 12px 20px 0 16px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--cs-rel-hair);
+  border-bottom: 1px solid var(--cs-rel-hair);
+  background:
+    linear-gradient(90deg, transparent, var(--cs-rel-shade-soft) 20%, var(--cs-rel-shade-soft) 80%, transparent),
+    var(--cs-rel-stone-lo);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs > [data-tab] {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font: 600 12px/1 var(--cs-rel-carved);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--cs-rel-muted);
+  transition: color 160ms ease-out;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs > [data-tab]:hover { color: var(--cs-rel-text); }
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs > [data-tab]:active { translate: 0 1px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs > [data-tab].active { color: var(--cs-rel-flame); text-shadow: 0 0 12px var(--cs-rel-glow); box-shadow: inset 0 -2px 0 var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs > [data-tab]:focus-visible { outline: none; color: var(--cs-rel-white); box-shadow: inset 0 -2px 0 var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > section.tab {
+  grid-column: 2;
+  grid-row: 6;
+  min-width: 0;
+  margin: 0 20px 0 16px;
+  padding: 4px 0 24px;
+}
+
+/* ---- Draw Steel's tabs on linen ----------------------------------------------------- */
+/* Each group's heading is a candle-coloured caption; each entry a strip of
+   old linen with a ragged edge, written in dark ink. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-header { height: 26px; padding: 0 30px; margin-bottom: 2px; border-radius: 0; font: 600 10px/1 var(--cs-rel-carved); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-rel-muted); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-header .item-name { color: var(--cs-rel-candle); font: 600 11px/1 var(--cs-rel-carved); letter-spacing: 0.16em; text-transform: uppercase; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container + .item-list-container { margin-top: 4px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-list { display: grid; gap: 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-list .item { border: 0; background: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-list .item:nth-child(even) { background: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-row {
+  min-height: 52px;
+  margin: 0 -8px;
+  padding: 0 22px 0 26px;
+  border-style: solid;
+  border-width: 10px 30px;
+  border-image: url("../assets/looks/reliquary-linen.webp") 44 120 fill / 10px 30px / 0 stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 5px var(--cs-rel-black));
+  font: 500 15px/1.15 var(--cs-rel-book);
+  color: var(--cs-rel-ink);
+  transition: filter 160ms ease-out;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item:nth-child(2n) .item-row { transform: rotate(-0.3deg); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-row:hover { filter: drop-shadow(0 4px 5px var(--cs-rel-black)) brightness(1.08); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item:has(> .document-description.expanded) > .item-row,
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item:has(.document-description.expanded) .item-row { filter: drop-shadow(0 4px 5px var(--cs-rel-black)) brightness(1.12); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-row .item-name img { border: 0; border-radius: 0; filter: sepia(0.6) brightness(0.7); box-shadow: 0 0 0 1px var(--cs-rel-ink-soft); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-row .item-name .label { font: 600 15px/1.1 var(--cs-rel-carved); letter-spacing: 0.04em; text-transform: uppercase; color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-row .item-name.rollable:hover .label { color: var(--cs-rel-blood); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-row .item-name .keywords { font: italic 400 15px/1.1 var(--cs-rel-book); color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-cost { color: var(--cs-rel-blood); font-weight: 600; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-controls a { color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-controls a:hover { color: var(--cs-rel-blood); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .item-controls a:focus-visible { outline: 2px solid var(--cs-rel-ink); outline-offset: 1px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab { border-top: 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab-tag { border-color: var(--cs-rel-ink-soft); border-radius: 0; color: var(--cs-rel-ink); font: italic 400 14px/1.3 var(--cs-rel-book); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab-cost { border-color: var(--cs-rel-blood); background: none; color: var(--cs-rel-blood); font-style: normal; font-weight: 600; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities :is(.cs-ab-roll, .cs-ab-go) { border-radius: 0; border-color: var(--cs-rel-ink-soft); background: color-mix(in srgb, var(--cs-rel-ink) 8%, transparent); color: var(--cs-rel-ink); font-family: var(--cs-rel-carved); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab-roll:hover:not(:disabled) { background: var(--cs-rel-ink); color: var(--cs-rel-bone-hi); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab-name:focus-visible, .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab-row button:focus-visible { outline-color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab-name .label { color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-abilities .cs-ab-row .item-controls { color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .item-list-container .document-description.expanded { padding: 8px 12px 12px; font-size: 16.5px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] section.tab :is(fieldset legend, h3, h4) { font: 600 11.5px var(--cs-rel-carved); letter-spacing: 0.18em; text-transform: uppercase; color: var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] section.tab fieldset { border-color: var(--cs-rel-hair); border-radius: 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] section.tab :is(a, button):focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 2px; }
+
+/* Edit mode: Draw Steel's editors on dark stone. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-edit { grid-column: 2; grid-row: 2 / 5; min-width: 0; margin: 0 20px 0 16px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-edit fieldset { border: 0; border-radius: 0; background: color-mix(in srgb, var(--cs-rel-stone-lo) 70%, transparent); box-shadow: inset 0 0 0 1px var(--cs-rel-hair); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-edit legend { padding: 4px 14px 3px 10px; font: 600 11.5px var(--cs-rel-carved); letter-spacing: 0.18em; text-transform: uppercase; color: var(--cs-rel-candle); background: linear-gradient(var(--cs-rel-stone-hi), var(--cs-rel-stone-mid)); box-shadow: inset 3px 0 0 var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-edit :is(input, select):not([type="checkbox"]):not([type="radio"]) { border: 0; border-radius: 0; background-color: var(--cs-rel-stone-lo); box-shadow: inset 0 2px 4px var(--cs-rel-black), inset 0 0 0 1px var(--cs-rel-hair); color: var(--cs-rel-text); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-edit :is(input, select):not([type="checkbox"]):not([type="radio"]):focus { outline: none; box-shadow: inset 0 2px 4px var(--cs-rel-black), inset 0 0 0 1px var(--cs-rel-candle), inset 0 -2px 0 var(--cs-rel-candle); }
+
+/* ---- Narrower windows ------------------------------------------------------------------ */
+@container cs-hero (max-width: 1040px) {
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-upper { gap: 14px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-vigil { flex-basis: 290px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tags { gap: 2px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag { width: 66px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag::after { width: 66px; }
+}
+/* Too narrow for the shrine beside the vigil: the shrine becomes a strip
+   across the top, the small frame on its left, the class and level beside it. */
+@container cs-hero (max-width: 860px) {
+  .chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto auto 1fr;
+  }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rail { position: relative; grid-column: 1; grid-row: 1; width: auto; height: 172px; border-bottom: 1px solid var(--cs-rel-hair); }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-railstats { position: relative; grid-column: 1; grid-row: 2; width: auto; height: auto; padding: 10px 20px 0; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-skills { position: static; width: auto; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-shrine { width: 200px; height: 172px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-shrine::before { display: none; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-frame { left: 12px; top: 8px; width: 112px; height: 156px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles-a { left: -8px; top: 96px; width: 70px; height: 72px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles-b { left: 104px; top: 112px; width: 44px; height: 50px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles b, .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles s { display: none; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-ledge { left: 170px; top: 20px; width: calc(100% - 190px); max-width: 330px; height: 64px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-cls { font-size: 20px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-btn { left: 170px; bottom: 16px; width: calc(100% - 190px); max-width: 330px; height: 38px; font-size: 12px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-id { grid-column: 1; grid-row: 3; margin: 0 20px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-upper { grid-column: 1; grid-row: 4; margin: 4px 20px 0; flex-wrap: wrap; height: auto; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-vigil { flex: 1 1 290px; height: 170px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tags { flex: 1 1 100%; margin-top: 0; justify-content: space-around; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-res { grid-column: 1; grid-row: 5; margin: 10px 20px 0; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-traits { grid-column: 1; grid-row: 6; margin: 8px 20px 0; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-edit { grid-column: 1; grid-row: 3 / 7; margin: 0 20px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs { grid-column: 1; grid-row: 7; margin: 12px 20px 0; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > section.tab { grid-column: 1; grid-row: 8; margin: 0 20px; }
+}
+@container cs-hero (max-width: 640px) {
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-ledge, .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-btn { left: 140px; width: calc(100% - 156px); }
+  .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-slab { padding: 0 8px; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs { height: auto; flex-wrap: wrap; }
+  .chronicle-hero-sheet[data-cs-look="reliquary"]:not(.cs-folded) .window-content > nav.tabs > [data-tab] { flex: 1 1 30%; padding: 9px 4px; letter-spacing: 0.1em; }
+}
+
+/* ---- Folded: the card on dark stone, its picture in a plain frame ---------- */
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-folded .window-content {
+  background: linear-gradient(160deg, var(--cs-rel-stone-hi), var(--cs-rel-stone) 55%, var(--cs-rel-stone-lo));
+  box-shadow: inset 0 0 0 1px var(--cs-rel-hair);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-art { border-radius: 0; box-shadow: 0 0 0 2px var(--cs-rel-bone-lo), 0 0 0 4px var(--cs-rel-stone-lo), 0 6px 14px var(--cs-rel-black); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-art img { object-position: var(--avatar-object-position, 50% 20%); filter: sepia(0.25) saturate(0.75) brightness(0.9) contrast(1.05); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-art:hover img { transform: none; filter: sepia(0.2) saturate(0.85) brightness(1.02) contrast(1.05); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-art:focus-visible { outline: 2px solid var(--cs-rel-flame); outline-offset: 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-name { font: 600 22px/1.15 var(--cs-rel-carved); letter-spacing: 0.1em; text-transform: uppercase; color: var(--cs-rel-bone); text-shadow: 0 0 16px var(--cs-rel-glow-soft); overflow-wrap: break-word; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-sub { font: italic 400 15px var(--cs-rel-book); color: var(--cs-rel-body); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-stam .cs-bar { height: 8px; border-radius: 0; background: var(--cs-rel-stone-lo); box-shadow: inset 0 2px 3px var(--cs-rel-black), 0 0 0 1px var(--cs-rel-bone-lo); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-stam .cs-bar i { background: linear-gradient(var(--cs-rel-flame), var(--cs-rel-candle)); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-stam[data-band="winded"] .cs-bar i { background: linear-gradient(var(--cs-rel-candle), var(--cs-rel-candle-lo)); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-stam:is([data-band="dying"], [data-band="dead"]) .cs-bar i { background: linear-gradient(var(--cs-rel-blood-hi), var(--cs-rel-blood)); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-stam .cs-bar u { display: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-num b { font-family: var(--cs-rel-carved); font-weight: 600; color: var(--cs-rel-bone-hi); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-rec { gap: 4px; padding: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-rec i { height: 9px; border-radius: 50%; background: var(--cs-rel-stone-lo); box-shadow: inset 0 0 0 1px var(--cs-rel-hair); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-rec i.on { background: radial-gradient(circle at 38% 32%, var(--cs-rel-bone-hi), var(--cs-rel-bone-mid) 55%, var(--cs-rel-bone-lo)); box-shadow: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-chr { padding: 4px 1px 5px; border: 0; border-radius: 0; background: var(--cs-rel-bone); box-shadow: 0 2px 4px var(--cs-rel-black); transition: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-chr b { font-family: var(--cs-rel-carved); font-weight: 600; color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-chr span { font: 600 8px var(--cs-rel-carved); letter-spacing: 0.02em; text-transform: uppercase; color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-chr:hover:not(:disabled) { background: var(--cs-rel-bone-hi); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-chr:active:not(:disabled) { translate: 0 1px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-actions .cs-btn { margin: 0; padding: 7px 4px; border: 1px solid var(--cs-rel-bone-lo); border-radius: 0; background: linear-gradient(var(--cs-rel-stone-mid), var(--cs-rel-stone)); color: var(--cs-rel-bone-hi); box-shadow: inset 0 1px 0 var(--cs-rel-hair); font: 600 10.5px var(--cs-rel-carved); letter-spacing: 0.1em; text-transform: uppercase; transition: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-actions .cs-btn:hover { border-color: var(--cs-rel-candle); color: var(--cs-rel-flame); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-actions .cs-btn:active { translate: 0 1px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-actions .cs-btn-main { background: linear-gradient(var(--cs-rel-candle), var(--cs-rel-candle-lo)); border-color: var(--cs-rel-candle); color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-card-actions .cs-btn-main:hover { background: linear-gradient(var(--cs-rel-flame), var(--cs-rel-candle)); color: var(--cs-rel-ink); filter: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-fold .cs-card { animation: cs-reliquary-card-in 420ms ease-out both; }
+
+/* ---- Menus: a stone slab under a candle-coloured rule ------------------------ */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu {
+  padding: 5px;
+  border: 1px solid var(--cs-rel-bone-lo);
+  border-radius: 0;
+  background: linear-gradient(var(--cs-rel-stone-hi), var(--cs-rel-stone-mid) 60%, var(--cs-rel-stone));
+  box-shadow: 0 22px 44px var(--cs-rel-shade), 0 0 0 1px var(--cs-rel-black), inset 0 2px 0 var(--cs-rel-candle);
+  font: 400 16px/1.25 var(--cs-rel-book);
+  animation: cs-reliquary-menu-in 180ms ease-out both;
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu.cs-menu-out { animation: cs-reliquary-menu-out 120ms ease-in both; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-head { font: 600 10px var(--cs-rel-carved); letter-spacing: 0.2em; color: var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu hr { height: 1px; border: 0; background: var(--cs-rel-hair); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-item { padding: 7px 12px 7px 10px; border-radius: 0; transition: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-item:is(:hover, :focus-visible) { background: var(--cs-rel-bone); color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-item:focus-visible { outline: none; box-shadow: inset 4px 0 0 var(--cs-rel-blood); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-item:active:not([aria-disabled="true"]) { background: var(--cs-rel-bone-mid); color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-item:is(:hover, :focus-visible) :is(.cs-menu-icon, .cs-menu-text small, .cs-menu-tag) { color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-label { font-weight: 600; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-tag { font-family: var(--cs-rel-carved); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu-item[aria-checked="true"] .cs-menu-icon { color: var(--cs-rel-candle); }
+
+/* ---- The Minions tab on linen and stone ------------------------------------------- */
+/* Chips are bone tags; a squad is a strip of linen with a row of small candles
+   (one segment for each minion); the portfolio is picture cards under a wax-red tag. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-minions {
+  --cs-mk-fill: linear-gradient(var(--cs-rel-blood-hi), var(--cs-rel-blood));
+  --cs-mk-tag: linear-gradient(var(--cs-rel-blood-hi), var(--cs-rel-blood));
+  --cs-mk-on-tag: var(--cs-rel-bone-hi);
+  font-family: var(--cs-rel-book);
+}
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-chips { gap: 8px; margin-top: 6px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-chip { padding: 3px 12px; border: 0; border-radius: 0; background: var(--cs-rel-bone); color: var(--cs-rel-ink); box-shadow: 0 2px 4px var(--cs-rel-black); font: italic 400 16px/1.3 var(--cs-rel-book); letter-spacing: 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-chip b { color: var(--cs-rel-blood); font: 600 14px var(--cs-rel-carved); font-style: normal; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-head { gap: 4px 12px; margin: 16px 0 8px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-k { font: 600 11px/1.5 var(--cs-rel-carved); letter-spacing: 0.18em; color: var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-head small { font: italic 400 15px var(--cs-rel-book); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-empty { font: italic 400 16px/1.4 var(--cs-rel-book); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-squad { padding: 12px 18px 14px; border: 0; border-radius: 0; background: color-mix(in srgb, var(--cs-rel-stone-lo) 70%, transparent); box-shadow: inset 0 0 0 1px var(--cs-rel-hair), 0 3px 6px var(--cs-rel-shade); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-faces img { border-radius: 0; box-shadow: 0 0 0 1px var(--cs-rel-bone-mid); filter: sepia(0.3); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-faces img.down { box-shadow: 0 0 0 1px var(--cs-rel-black); filter: grayscale(1) brightness(0.35); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-name { font: 600 16px/1.25 var(--cs-rel-carved); letter-spacing: 0.08em; text-transform: uppercase; color: var(--cs-rel-bone-hi); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-name small { font: italic 400 15px/1.5 var(--cs-rel-book); letter-spacing: 0; text-transform: none; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-fell { margin-left: 8px; padding: 1px 7px; border-radius: 0; font-family: var(--cs-rel-carved); color: var(--cs-rel-bone-hi); background: var(--cs-rel-blood); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-pool { font: 600 22px/1.1 var(--cs-rel-carved); color: var(--cs-rel-bone-hi); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-pool small { font: italic 400 15px var(--cs-rel-book); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-blade { gap: 4px; height: 18px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-seg { border-radius: 0; background: var(--cs-rel-stone-lo); box-shadow: inset 0 2px 3px var(--cs-rel-black), 0 0 0 1px var(--cs-rel-bone-lo); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-port { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-card { border: 0; border-radius: 0; background: var(--cs-rel-bone); color: var(--cs-rel-ink); box-shadow: 0 3px 6px var(--cs-rel-black); transition: none; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-cardname { font: 600 12px/1.2 var(--cs-rel-carved); letter-spacing: 0.06em; color: var(--cs-rel-ink); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-card small { font: italic 400 15px var(--cs-rel-book); color: var(--cs-rel-ink-soft); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-cost { border-radius: 0; font: 600 14px/1.3 var(--cs-rel-carved); box-shadow: 0 0 0 1px var(--cs-rel-black); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-card:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--cs-rel-candle), 0 3px 6px var(--cs-rel-black); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-card:active:not(:disabled) { translate: 0 1px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--cs-rel-candle); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-mk-card.dim { opacity: 0.55; }
+
+/* Quick minus and plus: small bone keys beside the numbers. The Stamina number
+   is large, so its keys hang under it. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-step { width: 24px; font: 600 17px/1 var(--cs-rel-carved); color: var(--cs-hero-body); background: linear-gradient(var(--cs-rel-stone-hi), var(--cs-rel-stone)); border-radius: 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-step:hover { border-color: transparent; background: linear-gradient(var(--cs-rel-stone-hi), var(--cs-rel-stone-mid)); color: var(--cs-hero-accent); box-shadow: inset 0 -2px 0 var(--cs-hero-accent); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-step:active { background: var(--cs-rel-stone-lo); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-stam .cs-step { top: calc(100% + 4px); right: auto; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-stam .cs-step[data-cs-step="-1"] { left: 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-stam .cs-step[data-cs-step="1"] { left: 28px; }
+.chronicle-hero-sheet[data-cs-look="reliquary"] > .cs-step-note { border-color: var(--cs-hero-line); background: linear-gradient(var(--cs-rel-stone-hi), var(--cs-rel-stone)); }
+.chronicle-hero-sheet[data-cs-look="reliquary"] > .cs-step-note button { font-family: var(--cs-rel-carved); letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; }
+
+/* ---- Moves: slow and soft, like candlelight -------------------------------------
+   The sheet puts a cs-move-* class on the window for each (scripts/hero-looks.mjs):
+   opening, a hit, a heal, a level gained, Edit mode entered. Off and
+   reduced motion stop them with the rest of Chronicle's windows
+   (styles/chronicle-sync.css); Calm, below, keeps only the fades. */
+
+/* Opening: the candles catch one after another from the left, the tags drop
+   on their chains, the lintel fades in. */
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i.lit { animation: cs-reliquary-catch 700ms calc(var(--n, 0) * 90ms) ease-out both; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(1) { --n: 0; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(2) { --n: 1; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(3) { --n: 2; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(4) { --n: 3; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(5) { --n: 4; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(6) { --n: 5; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(7) { --n: 6; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(8) { --n: 7; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(9) { --n: 8; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-rack > i:nth-child(10) { --n: 9; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open .cs-rel-tag { animation: cs-reliquary-hang 700ms calc(var(--i, 0) * 80ms + 200ms) cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-open :is(.cs-rel-slab, .cs-rel-shrine) { animation: cs-reliquary-fade 600ms ease-out both; }
+
+/* A hit: the flames gutter, the rack shudders and the candles that were lit and
+   are now out smoulder; the thread glows. */
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-hit .cs-rel-rack { animation: cs-reliquary-gutter 1100ms ease-out; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-hit .cs-rel-rack > i.out { animation: cs-reliquary-smoulder 1400ms ease-out; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-hit .cs-rel-candles b { animation: cs-reliquary-gutter 1100ms ease-out; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-hit .cs-rel-windmark { animation: cs-reliquary-thread 1100ms ease-out; }
+
+/* A heal: the flames flare and a warm light washes up the rack. */
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-heal .cs-rel-rack > i.lit::after { animation: cs-reliquary-flare 1500ms ease-out; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-heal .cs-rel-shrine::before { animation: cs-reliquary-wash 1600ms ease-out; }
+
+/* A level gained: the level seal turns once in the light and the tags swing. */
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-level .cs-rel-lvl { animation: cs-reliquary-turn 1400ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-level .cs-rel-tag { animation: cs-reliquary-swing 1800ms calc(var(--i, 0) * 100ms) ease-out; }
+
+/* Edit mode: the editors fade in one after another. */
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-editin .cs-edit > * { animation: cs-reliquary-fade 400ms ease-out both; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-editin .cs-edit > :nth-child(2) { animation-delay: 60ms; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-editin .cs-edit > :nth-child(3) { animation-delay: 120ms; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-editin .cs-edit > :nth-child(4) { animation-delay: 180ms; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-editin .cs-edit > :nth-child(n + 5) { animation-delay: 240ms; }
+.chronicle-hero-sheet[data-cs-look="reliquary"].cs-move-editin .cs-name-edit input { animation: cs-reliquary-fade 400ms ease-out both; }
+
+@keyframes cs-reliquary-fade { from { opacity: 0; } }
+@keyframes cs-reliquary-catch { from { opacity: 0.2; filter: brightness(0.5); } 40% { filter: brightness(1.5); } }
+@keyframes cs-reliquary-hang { from { opacity: 0; transform: translateY(-40px) rotate(-5deg); } 60% { transform: rotate(2.5deg); } }
+@keyframes cs-reliquary-gutter { 0% { filter: none; } 20% { filter: brightness(0.45); transform: translateX(-3px); } 45% { filter: brightness(0.7); transform: translateX(2px); } 100% { filter: none; transform: none; } }
+@keyframes cs-reliquary-smoulder { 0% { filter: brightness(1.4) sepia(1) saturate(4); } 100% { filter: brightness(0.6); } }
+@keyframes cs-reliquary-thread { 30% { box-shadow: 0 0 14px 4px var(--cs-rel-blood-hi); } }
+@keyframes cs-reliquary-flare { 0% { opacity: 0.7; transform: scale(1); } 30% { opacity: 1; transform: scale(1.8, 1.9); } 100% { opacity: 0.7; transform: scale(1); } }
+@keyframes cs-reliquary-wash { 0% { opacity: 0.8; } 30% { opacity: 1; filter: brightness(2.2); } 100% { opacity: 0.8; filter: none; } }
+@keyframes cs-reliquary-turn { to { transform: rotate(360deg); } }
+@keyframes cs-reliquary-swing { 0% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 55% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } 100% { transform: rotate(0); } }
+@keyframes cs-reliquary-card-in { from { opacity: 0; transform: translateY(-16px); } }
+@keyframes cs-reliquary-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes cs-reliquary-menu-out { to { opacity: 0; } }
+
+/* Calm: every move becomes a fade. Nothing travels, turns or swings, and the
+   flames hold at an even glow. */
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="reliquary"] :is(.cs-rel-slab, .cs-rel-shrine, .cs-rel-tag, .cs-edit > *, .cs-card, .cs-menu, .window-content > nav.tabs > [data-tab]) { animation-name: cs-reliquary-fade; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-menu.cs-menu-out { animation-name: cs-reliquary-fade; animation-direction: reverse; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="reliquary"] :is(.cs-rel-rack, .cs-rel-rack > i, .cs-rel-candles b, .cs-rel-windmark, .cs-rel-lvl) { animation: none; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i::after,
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-shrine::before { animation: none; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="reliquary"] :is(button, a, [data-tab], .item-row, .cs-menu-item):active { translate: none !important; transform: none !important; }
+
+/* ---- Gentle ambient motion ----------------------------------------------------------
+   The flames flicker, the room's glow breathes, the tags sway on their chains
+   at different speeds and smoke rises from the snuffed candle: every loop is a
+   transform or opacity. None of it runs under Calm or Off motion or reduced
+   motion, and it rests with the window (cs-motion-rest) when the person steps
+   away. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles b,
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i.lit::after { animation: cs-reliquary-flicker 2.3s ease-in-out infinite alternate; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles b:nth-child(2n),
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i.lit:nth-child(2n)::after { animation-duration: 1.7s; animation-delay: -0.6s; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles b:nth-child(3n),
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-rack > i.lit:nth-child(3n)::after { animation-duration: 2.9s; animation-delay: -1.3s; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-candles s { animation: cs-reliquary-smoke 6.5s ease-out infinite; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag { animation: cs-reliquary-sway 5.6s ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -1.7s); }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag:nth-child(2n) { animation-duration: 6.9s; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag:nth-child(3) { animation-duration: 4.8s; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-shrine::before { animation: cs-reliquary-room 3.1s ease-in-out infinite alternate; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"].cs-motion-rest :is(.cs-rel-candles b, .cs-rel-candles s, .cs-rel-tag),
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"].cs-motion-rest .cs-rel-rack > i.lit::after,
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="reliquary"].cs-motion-rest .cs-rel-shrine::before { animation-play-state: paused; }
+}
+@keyframes cs-reliquary-flicker {
+  0% { opacity: 0.5; transform: scale(0.94); }
+  35% { opacity: 0.78; transform: scale(1.04, 1.08); }
+  55% { opacity: 0.58; transform: scale(0.98); }
+  100% { opacity: 0.72; transform: scale(1.02, 1.05); }
+}
+@keyframes cs-reliquary-room { from { opacity: 0.6; } to { opacity: 1; } }
+@keyframes cs-reliquary-sway { from { transform: rotate(-1.4deg); } to { transform: rotate(1.2deg); } }
+@keyframes cs-reliquary-smoke {
+  0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+  30% { opacity: 0.4; }
+  100% { opacity: 0; transform: translate(6px, -46px) scale(1.15); }
+}

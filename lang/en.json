@@ -21,6 +21,10 @@
     },
     "NpcSheet": {
       "Name": "Chronicle NPC and monster sheet",
+      "Companion": {
+        "Follows": "Maximum follows {hero}",
+        "Recoveries": "Spends {hero}'s Recoveries"
+      },
       "Tabs": {
         "talk": "Talk",
         "people": "People"
@@ -263,11 +267,15 @@
         "steel": "Steel and banner",
         "glass": "Arcane glass",
         "gilded": "The gilded card",
-        "sky": "Night sky"
+        "sky": "Night sky",
+        "instrument": "The instrument",
+        "reliquary": "The reliquary",
+        "wartable": "The war table"
       },
       "Remove": "Remove",
       "StillToChoose": "Still to choose",
       "LevelN": "Level {level}",
+      "LevelWord": "Level",
       "HeroToken": "Hero token",
       "Thresholds": "Winded {winded} · Dying 0 · Dead {dead}",
       "Winded": "Winded",

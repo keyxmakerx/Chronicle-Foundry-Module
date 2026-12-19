@@ -493,7 +493,7 @@ Needs Draw Steel 1.1.0 or later; on an older Draw Steel the sheet is not offered
 - [ ] Click a characteristic on the card -> Draw Steel's roll dialog for it; Respite -> Draw Steel's respite
 - [ ] Abilities on the card -> the full sheet, on the Abilities tab; Open -> the full sheet at the size and place it had before folding
 - [ ] Close the card and open the hero again -> it opens as the card, where it was left. A second player on another computer still gets the full sheet until they fold it themselves
-- [ ] Sheet look -> a menu headed "Sheet look for <hero>": "Chronicle", ticked and marked "now", "The portrait hall", "Steel and banner", "Arcane glass", "The gilded card", "Night sky", a line, then "Draw Steel's own sheet". With Draw Steel Plus switched on, "Draw Steel Plus", marked "found installed", sits above it. Arrow keys move, Escape closes it and puts focus back on the palette button, a click elsewhere closes it. In every look the menu is solid: nothing of the sheet shows through it
+- [ ] Sheet look -> a menu headed "Sheet look for <hero>": "Chronicle", ticked and marked "now", "The portrait hall", "Steel and banner", "Arcane glass", "The gilded card", "Night sky", "The instrument", "The reliquary", "The war table", a line, then "Draw Steel's own sheet". With Draw Steel Plus switched on, "Draw Steel Plus", marked "found installed", sits above it. Arrow keys move, Escape closes it and puts focus back on the palette button, a click elsewhere closes it. In every look the menu is solid: nothing of the sheet shows through it
 - [ ] Pick "Draw Steel's own sheet" -> the window closes and the hero opens in Draw Steel's sheet (come back through Sheet configuration). With Draw Steel Plus on, pick it -> the hero opens in Draw Steel Plus's sheet
 - [ ] Click the portrait -> a menu: "See the full picture" (the GM can show it to everyone from there), "See the token" (for owners, when the hero has its own token picture), and "Change picture or token", which opens the hero's Chronicle page in a pop-up window. That last row shows only on a hero linked to Chronicle, for the GM or a player whose Foundry user is linked to a Chronicle account
 - [ ] In Edit mode, the portrait menu starts with "Choose a picture file" -> Foundry's file picker; the picked picture becomes the portrait
@@ -598,6 +598,65 @@ Open a hero in the Chronicle hero sheet, then palette button in the title bar ->
 - [ ] Press Tab through the sheet -> a thin gold ring shows on each star, button, tab and field
 - [ ] A Limited viewer sees the moon with the picture (no Stamina ring), name, class, origins, level, XP and victories, the tab row and Biography, and nothing else; when the GM damages or heals the hero, nothing flashes or falls for them
 - [ ] Picking the night sky changes nothing in Chronicle: the hero's history in Chronicle shows no new entry
+
+#### The instrument look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The instrument". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to blackened iron and brass: an iron rail down the left with the hero's picture in a riveted frame, a brass level dial over its corner, the class on an engraved plate with the subclass under it, the skills as small iron tags and Take Respite at the foot; on the right the name in iron capitals over the origins, XP and Victories, a round pressure gauge, five brass dials for the characteristics, an iron strip for Recoveries, the heroic resource and Surges, then Movement and Combat plates and the tab row
+- [ ] The gauge: the needle rests at 21 on a dial printed 0, 8, 16, 24, 33, with a red band from 0 to 16 (the winded figure); the Stamina number sits in a box under the needle with "/33", and "Winded 16" and "Temporary" are under the gauge. The warning lamp above the gauge is dark glass
+- [ ] On first opening, the needle sweeps up and settles on its value in about two seconds and then trembles a little; the cogs turn slowly and steam rises off the gauge. Set Motion (module settings) to Calm -> the needle just rests on its value, no cogs or steam, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Type 16 into Stamina -> the needle drops into the red band, the lamp lights red and "Winded" is printed on the dial. Type 0, then -4 -> the needle rests on 0 and the dial says "Dying", the lamp stays lit; -16 or less says "Dead". Type 60 -> the needle stops at the end of the dial. Type 21 again -> lamp dark, "Winded" gone
+- [ ] Damage the hero (its token on the map) -> the needle is knocked past its mark and settles back and the window shudders for a moment; heal it -> the needle climbs and a puff of steam goes up. A hero level 10 or more also shows an Epic group (violet lamps) in the iron strip
+- [ ] A hero with a different maximum (say 90 and winded 45) -> the dial is printed 0, 40, 90 with fewer ticks and the red band to 45; the needle matches the number
+- [ ] Recoveries are brass rivets, lit while unspent; spend one with its label -> one rivet goes dark. The heroic resource and Surges show one amber lamp each (up to ten) beside their numbers; type in any of them and the number saves
+- [ ] Click a brass dial -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the dials are inert
+- [ ] Click the portrait -> the portrait menu; click the level dial's arrow button (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1000 wide the dials shrink; under about 860 the rail becomes a strip across the top with everything else in one column; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as iron strips with a brass edge; scrolling keeps the tab row at the top and the rail still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards in iron and amber
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, sliding in one after another
+- [ ] Fold -> the card on an iron plate with a brass Stamina bar and rivet dots, all five characteristic names readable; Open -> the instrument again, at its size
+- [ ] Press Tab through the sheet -> a thin brass ring shows on each dial, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no gauge, no skills)
+- [ ] Picking the instrument changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look (NPC sheets have no instrument version)
+
+#### The reliquary look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The reliquary". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to a dark chapel: on the left the hero's picture in a gilded frame with candle clusters at its feet, the class on a stone ledge with a pale level medal, the skills under it and Take Respite at the foot; on the right the name cut into a stone lintel, the origins, XP and Victories, a rack of ten candles, five parchment tags hanging on chains for the characteristics, a strip for Recoveries, the heroic resource and Surges, then Movement and Combat and the tab row
+- [ ] The candle rack: 21 of 33 shows 6 candles lit (the others are snuffed stubs), with a red thread over the rack at the winded figure (16, between the 5th and 6th candle) and "Winded 16" and "Temporary" under the number
+- [ ] Type 16 -> 5 lit, "Winded" beside the Stamina label; 1 -> one candle still lit; 0 and -4 -> every candle out and the label says "Dying"; -16 or less says "Dead". Type 60 -> all ten lit. Type 21 again -> 6 lit, no state label. A hero with a different maximum (90, winded 45) lights the same ten candles in proportion with the thread halfway
+- [ ] On first opening the candles light up and the flames settle in about two seconds, then flicker softly and the room glow breathes. Set Motion (module settings) to Calm -> no flicker or glow, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Damage the hero (its token on the map) -> the flames gutter and the window shudders for a moment; heal it -> the candles brighten. A hero level 10 or more also shows an Epic group (pearls) beside the resource
+- [ ] Recoveries are pearls, one dark for each spent; the heroic resource shows red drops and Surges an amber one. Type in any of them and the number saves
+- [ ] Click a parchment tag -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the tags are inert
+- [ ] Click the portrait -> the portrait menu; click the level medal's arrow (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1040 wide the tags shrink; under about 860 the picture column becomes a strip across the top; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as torn parchment strips; scrolling keeps the tab row at the top and the left column still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards in parchment and gold
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, sliding in one after another
+- [ ] Fold -> the card on dark stone with a candle-gold Stamina bar and pearl dots, all five characteristic names readable; Open -> the reliquary again, at its size
+- [ ] Press Tab through the sheet -> a thin gold ring shows on each tag, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no candles, no skills)
+- [ ] Picking the reliquary changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look
+
+#### The war table look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The war table". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to a general's campaign table: worn leather with a campaign map under the papers; on the left the hero's picture in a pinned wooden frame with the level on a dark wax seal over its corner, the class and subclass on a paper slip, the skills and the speed and size notes on two more slips, and Take Respite at the foot; on the right the name on a pinned label over the origins, XP and Victories, five red wax seals for the characteristics, the Stamina rope, one paper slip for Recoveries, the heroic resource and Surges, then the tab row
+- [ ] The Stamina rope: a brass pin on the rope at 21 of the strip printed 0, 8, 24, 33 with a red thread tied at 16 and "16 Winded" under it; the rope past the pin is in shadow; the number sits on a paper tag with "/33" and "Stamina", "Temporary" is to the right of the strip
+- [ ] On first opening the papers drop onto the table one after another, the seals are stamped and the pin is pushed in, in about a second and a half; afterwards the lantern light breathes and a few specks of dust drift. Set Motion (module settings) to Calm -> no light or dust, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Type 16 into Stamina -> the pin moves onto the thread and "Winded" is written on the tag. Type 0, then -4 -> the pin rests at 0 and the tag says "Dying"; -16 or less says "Dead". Type 60 -> the pin stops at the end of the strip. Type 21 again -> the label is gone
+- [ ] A hero with a different maximum (say 90 and winded 45) -> the strip is printed 0, 22, 67, 90 with the thread halfway, and the pin matches the number
+- [ ] Damage the hero (its token on the map) -> the rope jolts, the pin is knocked and the thread glows; heal it -> the lantern flares and a warm light runs over the rope. A hero level 10 or more also shows an Epic group on the slip
+- [ ] Recoveries are map pins, brass while unspent; spend one with its label -> one pin goes to a dark hole. The heroic resource and Surges show one drop of wax each (up to ten) beside their numbers; type in any of them and the number saves
+- [ ] Click a wax seal -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the seals are inert
+- [ ] Click the portrait -> the portrait menu; click the level seal's arrow button (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1000 wide the seals shrink; under about 860 the rail becomes a strip across the top with everything else in one column; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as paper orders each held by a brass pin; scrolling keeps the tab row at the top and the left column still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards on paper and leather
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, fading in one after another
+- [ ] Fold -> the card on worn leather with a brass Stamina bar and pearl dots, all five characteristic names readable; Open -> the war table again, at its size
+- [ ] Press Tab through the sheet -> a thin brass ring shows on each seal, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no rope, no skills)
+- [ ] Picking the war table changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look
 
 ### Chronicle NPC and monster sheet (Draw Steel)
 Needs Draw Steel 1.1.0 or later and a Chronicle connection. Pick it on an NPC: open the NPC, title bar menu (three dots) -> Sheet -> Sheet: "Chronicle NPC and monster sheet" -> Save. Draw Steel's sheet stays the world's default. Have one NPC from a Chronicle character page with a negotiation tracker (Orsen Vey), and one creature from a Chronicle creature page with villain actions (a goblin war chief).
@@ -1323,6 +1382,7 @@ Needs a creature page that players can see, owned by a player whose user is assi
 - [ ] As that player, right-click your hero's token -> a paw button "Bring out <name>"; press it -> the companion appears in the free square to the hero's right (or the nearest free one), even when players may not create tokens
 - [ ] Right-click the hero again -> "Tuck away <name>" removes it; another player sees neither button on your hero
 - [ ] A Tiny companion sits in one square drawn at half size
+- [ ] Companion sheet: as the GM, open a companion's actor (Actors tab -> its sheet menu -> Chronicle NPC and monster sheet) -> the same creature sheet as any monster, with a small line under the Stamina bar reading "Spends <hero>'s Recoveries" (heart icon), no EV and, for the GM, no Malice box. Working: those two things are gone and the line shows the hero's name. Broken: EV or Malice still showing, or no line. A creature that is not a companion still shows EV and Malice and no such line. "Maximum follows <hero>" is not shown for these companions (their maximum is the page's own number); that line appears only for a companion whose maximum the data ties to the hero
 - [ ] Move your hero next to the size 2 mount and right-click -> "Mount <mount>"; press it -> your token sits smaller on the mount's top-left square, drawn above the mount
 - [ ] Move the mount -> the rider moves with it, on every client
 - [ ] Right-click the rider or the mount -> "Dismount <rider>" puts the rider on a free square beside the mount at its full size again; dragging the rider off on its own also climbs down
