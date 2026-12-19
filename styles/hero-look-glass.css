@@ -1124,3 +1124,14 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"] .cs-glas
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-step { border-radius: var(--cs-hero-pill); color: var(--cs-hero-muted); }
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-step:hover { border-color: var(--cs-hero-line); background: var(--cs-hero-accent-soft); color: var(--cs-glass-mint); box-shadow: 0 0 12px var(--cs-hero-accent-soft), inset 0 0 0 1px var(--cs-hero-accent-soft); backdrop-filter: blur(6px); }
 .chronicle-hero-sheet[data-cs-look="glass"] > .cs-step-note { border-color: var(--cs-hero-line); background: color-mix(in srgb, var(--cs-glass-panel-a) 88%, transparent); backdrop-filter: blur(10px); }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   Smoked glass, tiled, under the two soft lights and the panels. It paints
+   the field's sky (the window's own fill is covered by it); the scrim keeps
+   the glow readable. */
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-sky {
+  background:
+    linear-gradient(color-mix(in srgb, var(--cs-glass-black) 40%, transparent), color-mix(in srgb, var(--cs-glass-black) 55%, transparent)),
+    url("../assets/looks/glass-smoke.webp") 0 0 / 560px auto repeat,
+    linear-gradient(160deg, var(--cs-glass-wine), var(--cs-glass-night));
+}

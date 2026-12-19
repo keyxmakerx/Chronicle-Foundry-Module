@@ -1163,3 +1163,22 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-
 .chronicle-hero-sheet[data-cs-look="gilded"] .cs-step:hover { border-color: var(--cs-gilded-gold); background: radial-gradient(circle at 35% 30%, var(--cs-gilded-navy-hi), var(--cs-gilded-navy-lo)); color: var(--cs-gilded-gold-pale); box-shadow: 0 0 0 1px var(--cs-gilded-gold-deep), 0 2px 6px var(--cs-gilded-shade); }
 .chronicle-hero-sheet[data-cs-look="gilded"] > .cs-step-note { border-color: var(--cs-gilded-gold-dark); background: var(--cs-gilded-navy); color: var(--cs-gilded-ink); }
 .chronicle-hero-sheet[data-cs-look="gilded"] > .cs-step-note button { color: var(--cs-gilded-gold-warm); font-family: var(--cs-gilded-display); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   Only fills change; the card's shapes, rings and numbers stay. */
+.chronicle-hero-sheet[data-cs-look="gilded"]:not(.cs-folded) .window-content {
+  background:
+    radial-gradient(70% 60% at 50% 35%, color-mix(in srgb, var(--cs-gilded-navy-hi) 30%, transparent), transparent),
+    linear-gradient(color-mix(in srgb, var(--cs-gilded-navy-lo) 62%, transparent), color-mix(in srgb, var(--cs-gilded-navy-lo) 72%, transparent)),
+    url("../assets/looks/gilded-ground.webp") 50% 50% / cover no-repeat,
+    var(--cs-gilded-bg);
+}
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-coin {
+  background:
+    radial-gradient(circle, var(--cs-gilded-navy-hi) 55%, transparent 57%),
+    url("../assets/looks/gilded-ring.webp") 50% 52% / 128% auto,
+    var(--cs-gilded-gold);
+}
+.chronicle-hero-sheet[data-cs-look="gilded"] .cs-gc-medal::before {
+  background: url("../assets/looks/gold-coin.webp") 50% 50% / 124% auto, var(--cs-gilded-gold);
+}

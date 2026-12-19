@@ -560,3 +560,14 @@ html[data-cs-motion="calm"] .chronicle-npc-sheet[data-cs-look="steel"].cs-move-h
 @media (prefers-reduced-motion: reduce) {
   .chronicle-npc-sheet[data-cs-look="steel"] :is(*, *::before, *::after) { animation: none !important; }
 }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   The plate, medal and shields take the hero look's painting. The war camp's
+   banner swaps its flat crimson and black side panels for the painted war
+   cloth; the guild's brown and amber stripes have no painting and stay. */
+.chronicle-npc-sheet[data-cs-look="steel"] .cs-steel-banner[data-cloth="war"] .cs-steel-cloth {
+  background:
+    linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--cs-steel-black) 35%, transparent)),
+    url("../assets/looks/banner-war.webp") 50% 0 / cover,
+    var(--cs-npc-war-mid);
+}

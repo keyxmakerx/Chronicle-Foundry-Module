@@ -1054,3 +1054,41 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="steel"] :is(butt
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-stam .cs-step[data-cs-step="1"] { left: calc(100% + 32px + var(--cs-step-past, 0px)); }
 .chronicle-hero-sheet[data-cs-look="steel"] > .cs-step-note { border-color: var(--cs-hero-line); background: linear-gradient(180deg, var(--cs-steel-raise), var(--cs-steel-plate-lo)); }
 .chronicle-hero-sheet[data-cs-look="steel"] > .cs-step-note button { font-family: var(--cs-steel-display); letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   The painting replaces only fills; every shape, number and layout above
+   stays. The gradients under the pictures are kept as the fallback and the
+   scrim that holds text legible. */
+.chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .window-content {
+  background:
+    radial-gradient(60% 40% at 80% 10%, color-mix(in srgb, var(--cs-steel-white) 6%, transparent), transparent),
+    linear-gradient(color-mix(in srgb, var(--cs-steel-ink) 45%, transparent), color-mix(in srgb, var(--cs-steel-ink) 62%, transparent)),
+    url("../assets/looks/steel-plate.webp") 50% 0 / cover no-repeat,
+    var(--cs-steel-plate-lo);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cloth {
+  background:
+    linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--cs-steel-black) 35%, transparent)),
+    url("../assets/looks/banner-cloth.webp") 50% 0 / cover,
+    var(--cs-steel-cloth-mid);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl {
+  background: url("../assets/looks/gold-coin.webp") 50% 50% / 124% auto, var(--cs-steel-gold);
+  color: var(--cs-steel-cloth-lo);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--cs-steel-gold-hi) 55%, transparent);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::before {
+  background: url("../assets/looks/steel-plate.webp") 20% 30% / 420px auto, linear-gradient(160deg, var(--cs-steel-pale), var(--cs-steel-rim-mid) 40%, var(--cs-steel-raise-hi));
+  background-blend-mode: overlay;
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh:hover:not(:disabled)::before,
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh:focus-visible::before {
+  background: url("../assets/looks/steel-plate.webp") 20% 30% / 420px auto, linear-gradient(160deg, var(--cs-steel-gold-hi), var(--cs-steel-gold) 45%, var(--cs-steel-gold-lo));
+  background-blend-mode: overlay;
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::after {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-steel-ink) 55%, transparent), color-mix(in srgb, var(--cs-steel-ink) 78%, transparent)),
+    url("../assets/looks/steel-plate.webp") 30% 20% / 300px auto,
+    var(--cs-steel-face-lo);
+}
