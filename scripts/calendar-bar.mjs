@@ -440,9 +440,13 @@ const LOOKS = [['strip', 'fa-grip-lines'], ['globe', 'fa-globe'], ['hourglass', 
 const LOOK_NAMES = { strip: 'Strip', globe: 'Globe', hourglass: 'Hourglass' };
 /** @type {HTMLElement|null} the open look menu */
 let lookMenu = null;
+/** The widget whose fan opened the menu: its controls stay out while the menu is open. */
+let lookHost = null;
 
 function closeLookMenu() {
   if (!lookMenu) return;
+  lookHost?.classList.remove('cs-rail-on');
+  lookHost = null;
   document.removeEventListener('pointerdown', onLookOutside, true);
   lookMenu.remove();
   lookMenu = null;
@@ -470,6 +474,10 @@ function openLookMenu(anchor) {
     return `<button type="button" role="menuitemradio" data-look="${id}" aria-checked="${id === current}"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${esc(name)}</span></button>`;
   }).join('');
   document.body.appendChild(lookMenu);
+  // The pointer leaves the widget for the menu; without this its fan would fold
+  // and leave the menu hanging from nothing.
+  lookHost = anchor.closest('.cs-rail-host');
+  lookHost?.classList.add('cs-rail-on');
   // Under the button (over it near the bottom), its right edge on the button's, kept on screen.
   const at = anchor.getBoundingClientRect();
   const w = lookMenu.offsetWidth; const h = lookMenu.offsetHeight;

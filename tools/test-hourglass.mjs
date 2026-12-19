@@ -180,3 +180,9 @@ test('the painted frame ships with the module and turns with the glass', () => {
   assert.match(bar, /const over = frameAngle > Math\.PI \/ 2 && a === 0;/, 'once over, the frame fades upright');
   assert.match(read('scripts/hourglass.mjs'), /this\.o\.onAngle\?\.\(ang\)/);
 });
+
+test('the fan stays out while the look menu it opened is open', () => {
+  const bar = read('scripts/calendar-bar.mjs');
+  assert.match(bar, /lookHost = anchor\.closest\('\.cs-rail-host'\);\s*lookHost\?\.classList\.add\('cs-rail-on'\);/);
+  assert.match(bar, /function closeLookMenu\(\) \{\s*if \(!lookMenu\) return;\s*lookHost\?\.classList\.remove\('cs-rail-on'\);/);
+});
