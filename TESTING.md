@@ -896,7 +896,7 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 Needs a Draw Steel world with a scene, a hero with a fire or cold ranged ability, and a monster token in view. Everything is checked on a real board; `node tools/render-spell-fx.mjs` only proves the picture compiles and draws all 72 spells.
 
 - [ ] With "Spell look" (GM setting) on **Matter**, use a ranged ability that deals fire damage on the monster: a charge gathers at the hero, a flame bolt flies to the monster and bursts there. A cold ability draws ice, a lightning one forked arcs, a psychic or poison one shadow
-- [ ] Use a "line" ability -> a beam; a "burst" ability -> a ring spreading from the hero; a "cube" ability -> a blast on the target. A melee blow draws no spell (the hit flash still plays)
+- [ ] Use a "line" ability -> a beam; a "burst" ability -> a ring spreading from the hero; a "cube" ability -> a blast on the target. A melee weapon blow draws no spell (it plays a weapon blow, below)
 - [ ] The spell is the same size as the tokens: zoom the board in and out between two casts and a bolt is always about as wide as a token
 - [ ] Pan the board while a spell plays -> it stays on the hero and monster
 - [ ] No rectangle shows where the effect's canvas ends, even with lightning
@@ -928,6 +928,16 @@ Painted bolt (same world; Motion on Full). It only plays when chosen; `node tool
 - [ ] The monster's token rocks back as the bolt lands; the splash, frost and ink marks never cover either token, and when it ends the map is as it was
 - [ ] Still on Painted: a "line" ability is still a lance, a "burst" ability still plays the ring, and a lightning bolt the old forked bolt
 - [ ] Back on **Best for each ability**, a bolt is a comet again. Put a `spell` pick of `painted` (or `frost-painted-comet`) under an ability name on a creature page's `token_effects` in Chronicle -> only that ability plays painted
+
+Weapon blows (same world; Motion on Full; "Weapon blow look" (GM) on **Best for each ability**). `node tools/render-spell-fx.mjs` writes their frames; only a real board shows how they sit on a map.
+
+- [ ] A hero's melee weapon ability with a sword in its name (or no weapon named) on an adjacent monster -> a steel blade swings round in one arc, a white cut flashes once, sparks and blood fly the way of the cut, the blood stays on the floor and fades by about 3 seconds. The monster token itself does not move or shrink. Broken: nothing, or a spell
+- [ ] A monster's Bite, Claw and a hammer or fist ability -> jaws snap shut and leave tooth marks; a paw rakes three gashes; a hammer falls, the floor cracks under the target and a low ring of dust runs out. The floor marks stay off both tokens
+- [ ] A ranged weapon ability with a bow (or no weapon named) -> an arrow crosses to the target and stands in it, quivering. A javelin or a hand axe flies as a spear or a turning axe. Aimed up, down or diagonally, each still faces its target
+- [ ] A magic ability with no element (Magic keyword) plays no blow; a magic fire bolt still plays its comet
+- [ ] Settings -> "Weapon blow look" on **Claw** -> every weapon blow is a claw. Back on Best for each ability, put a `blow` pick of `bite` under an ability name in a creature page's `token_effects` in Chronicle -> only that ability bites
+- [ ] Motion on Calm -> no blows (the hit flash still plays). "Spell effects on my screen" on Off -> none
+- [ ] Delete or rename `assets/fx/marks-b.png` in the installed module and reload -> blows still play, with plainer blood and smears drawn in code; no error toast
 - [ ] Motion on Calm -> the same plain bolt the comet plays there, small, with no rock
 - [ ] First cast after loading the world -> the painted bolt plays (it may wait a blink for its pictures), not a comet. In the browser's network panel the five `modules/chronicle-sync/assets/fx/painted-*.png` load once, and not again on the next cast
 

@@ -1,7 +1,7 @@
 # Spell picture textures
 
-Images the strike spells paint with. The comet and the lance draw fine
-without them; the painted bolt needs all five `painted-*.png`, and plays as a
+Images the strike spells and weapon blows paint with. The comet, the lance
+and the blows draw fine without them; the painted bolt needs all five `painted-*.png`, and plays as a
 comet when any of them is missing, broken or not loaded yet.
 
 - Path: `assets/fx/<effect>-<part>.png`, for example `painted-a.png`.
@@ -30,6 +30,15 @@ The painted bolt's atlases (slots in order; the channel layout is in
 
 They are painted greyscale pictures made with an image AI from written
 prompts, packed one picture per channel.
+
+The weapon blows' atlases, both clamped (channels in
+`scripts/_spell-fx-blow-shader.mjs`). The blows draw code-only marks when
+either is missing:
+
+| File | Slot | Red | Green | Blue |
+|---|---|---|---|---|
+| `marks-a.png` | `fxTex0` | burn figure A | burn figure B | impact cracks in stone |
+| `marks-b.png` | `fxTex1` | blood spatter, root at the left | ring of dust, hollow middle | dry-brush smear, head at the right |
 
 Rules live in `scripts/_spell-fx-textures.mjs`; the release zip carries this
 folder.

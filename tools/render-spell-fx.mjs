@@ -15,6 +15,10 @@
  * fails if any of them doesn't load.
  * Their sheet is written beside the first (`-strike` before the extension),
  * and every frame on its own into a folder beside it.
+ *
+ * Then the nine weapon blows, the same way, with their pictures (which must
+ * load) and once more without (their code-only stand-ins), each also aimed
+ * up and to the left so a turned blow is seen; `-blow` sheet and frames.
  *   node tools/render-spell-fx.mjs [sheet.png]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -24,6 +28,8 @@ import { createRequire } from 'node:module';
 import { MODULE_ID } from '../scripts/constants.mjs';
 import { TEXTURE_DIR } from '../scripts/_spell-fx-textures.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
+import { BLOWS, BLOW_LENGTH, RANGED_BLOWS, blowClock, blowFrame, blowHitAt, blowUniforms } from '../scripts/_spell-fx-blow.mjs';
+import { BLOW_PREFIX } from '../scripts/_spell-fx-strike-shader.mjs';
 import { ELEMENTS, LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, partUniforms, spellGeometry, spellScore, strikeClock, strikeFrame } from '../scripts/_spell-fx.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -188,5 +194,86 @@ for (const f of strike.frames) writeFileSync(resolve(frameDir, `${f.name}.png`),
 const sBlank = strike.report.filter((r) => r.best < 200), sLeaky = strike.report.filter((r) => r.corner > 12), sStays = strike.report.filter((r) => r.last > 20);
 const noPictures = Object.entries(strike.pictures).filter(([, ok]) => !ok).map(([look]) => look);
 console.log(`${strike.report.length} comets, lances and painted bolts drawn; blank: ${sBlank.map((r) => r.name).join(', ') || 'none'}; reaching the far corner: ${sLeaky.map((r) => r.name).join(', ') || 'none'}; left on the map at the end: ${sStays.map((r) => r.name).join(', ') || 'none'}; pictures missing: ${noPictures.join(', ') || 'none'}; sheet ${strikeOut}, frames ${frameDir}`);
+
+// The weapon blows: struck beside the target one square away, or flown four squares.
+const blowOut = out.replace(/(\.png)?$/, '-blow.png');
+const blowDir = out.replace(/(\.png)?$/, '-blow-frames');
+mkdirSync(blowDir, { recursive: true });
+const blowJobs = [];
+const place = (caster, target) => spellGeometry({ gridSize: 68, caster, target, stage: { a: 1, d: 1, tx: 0, ty: 0 }, view: { w: 640, h: 360 }, rect: { left: 0, top: 0, width: 640, height: 360 } });
+for (const blow of BLOWS) {
+  if (only.length && !only.includes(`blow/${blow}`)) continue;
+  const ranged = RANGED_BLOWS.includes(blow);
+  const TH = blowHitAt(blow);
+  const times = [0.25, TH - 0.03, TH + 0.04, TH + 0.2, 1.0, 1.9, BLOW_LENGTH - 0.01];
+  const aims = ranged
+    ? [['right', { x: 140, y: 185 }, { x: 480, y: 185 }], ['turned', { x: 520, y: 300 }, { x: 230, y: 90 }]]
+    : [['right', { x: 280, y: 185 }, { x: 348, y: 185 }], ['turned', { x: 360, y: 230 }, { x: 312, y: 182 }]];
+  for (const [aim, caster, target] of aims) for (const pictures of [true, false]) {
+    if (aim === 'turned' && !pictures) continue;
+    const frame = blowFrame(place(caster, target), 360, {}, blow);
+    blowJobs.push({ blow, aim, pictures, caster, target, look: `${BLOW_PREFIX}${blow}`, frames: times.map((rt) => ({ rt, u: blowUniforms(frame, blowClock(blow, rt)) })) });
+  }
+}
+const blows = await page.evaluate(async ({ jobs }) => {
+  const W = 640, H = 360, canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const fx = new FX(canvas, { alpha: true, keep: true });
+  const withPics = new SpellStrike(fx, FX.NOISE), noPics = new SpellStrike(fx, FX.NOISE), hdr = fx.target(W, H);
+  // The stand-in path: this one never loads a picture, so every slot reads as missing.
+  noPics.loadPictures = (look) => { noPics.slots[look] = []; };
+  const maps = new Map();
+  const mapFor = (a, b) => {
+    const key = `${a.x},${a.y},${b.x},${b.y}`;
+    if (maps.has(key)) return maps.get(key);
+    const map = document.createElement('canvas'); map.width = W; map.height = H;
+    const m = map.getContext('2d'); m.fillStyle = '#6b665c'; m.fillRect(0, 0, W, H);
+    m.strokeStyle = 'rgba(0,0,0,.35)'; for (let x = 0; x < W; x += 68) { m.beginPath(); m.moveTo(x + 0.5, 0); m.lineTo(x + 0.5, H); m.stroke(); } for (let y = 15; y < H; y += 68) { m.beginPath(); m.moveTo(0, y + 0.5); m.lineTo(W, y + 0.5); m.stroke(); }
+    for (const [p, c] of [[a, '#4a5c84'], [b, '#6e463c']]) { m.fillStyle = c; m.beginPath(); m.arc(p.x, p.y, 34, 0, 7); m.fill(); m.lineWidth = 5; m.strokeStyle = '#d8d2c4'; m.stroke(); }
+    const data = m.getImageData(0, 0, W, H).data;
+    maps.set(key, data);
+    return data;
+  };
+  const pictures = {};
+  for (const look of new Set(jobs.map((j) => j.look))) {
+    withPics.prepare(look); noPics.prepare(look);
+    pictures[look] = await withPics.whenPicturesReady(look, 15000);
+  }
+  const cols = 7, div = 2, sheet = document.createElement('canvas');
+  sheet.width = cols * W / div; sheet.height = jobs.length * H / div;
+  const sctx = sheet.getContext('2d');
+  const report = [], frames = [];
+  jobs.forEach((job, row) => {
+    const strikes = job.pictures ? withPics : noPics;
+    const base = mapFor(job.caster, job.target);
+    let best = 0, corner = 0, last = 0;
+    job.frames.forEach((f, i) => {
+      strikes.draw(job.look, { ...f.u, rt: f.rt, seed: 7.3, el: 0, res: [W, H] }, hdr);
+      const gl = fx.gl, px = new Uint8Array(W * H * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let lit = 0; for (let p = 3; p < px.length; p += 16) if (px[p] > 24) lit++;
+      if (i < job.frames.length - 1) best = Math.max(best, lit); else last = lit;
+      for (let y = H - 10; y < H; y++) for (let x = W - 10; x < W; x++) corner = Math.max(corner, px[(y * W + x) * 4 + 3]);
+      const img = new ImageData(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const s = ((H - 1 - y) * W + x) * 4, o = (y * W + x) * 4, a = px[s + 3] / 255;
+        for (let c = 0; c < 3; c++) img.data[o + c] = Math.min(255, px[s + c] + base[o + c] * (1 - a));
+        img.data[o + 3] = 255;
+      }
+      const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(img, 0, 0);
+      sctx.drawImage(tmp, i * W / div, row * H / div, W / div, H / div);
+      frames.push({ name: `${job.blow}-${job.aim}${job.pictures ? '' : '-code'}-${f.rt.toFixed(2)}`, url: tmp.toDataURL('image/png') });
+    });
+    report.push({ name: `${job.blow}/${job.aim}${job.pictures ? '' : '/code'}`, best, corner, last });
+  });
+  withPics.free(); noPics.free();
+  return { report, frames, pictures, sheet: sheet.toDataURL('image/png') };
+}, { jobs: blowJobs });
+writeFileSync(blowOut, Buffer.from(blows.sheet.split(',')[1], 'base64'));
+for (const f of blows.frames) writeFileSync(resolve(blowDir, `${f.name}.png`), Buffer.from(f.url.split(',')[1], 'base64'));
+const bBlank = blows.report.filter((r) => r.best < 60), bLeaky = blows.report.filter((r) => r.corner > 12), bStays = blows.report.filter((r) => r.last > 20);
+const bNoPictures = Object.entries(blows.pictures).filter(([, ok]) => !ok).map(([look]) => look);
+console.log(`${blows.report.length} weapon blows drawn; blank: ${bBlank.map((r) => r.name).join(', ') || 'none'}; reaching the far corner: ${bLeaky.map((r) => r.name).join(', ') || 'none'}; left on the map at the end: ${bStays.map((r) => r.name).join(', ') || 'none'}; pictures missing: ${bNoPictures.join(', ') || 'none'}; sheet ${blowOut}, frames ${blowDir}`);
+if (process.env.DBG) console.log(blows.report);
 await browser.close();
-process.exit(blank.length || sBlank.length || sLeaky.length || sStays.length || noPictures.length ? 1 : 0);
+process.exit(blank.length || sBlank.length || sLeaky.length || sStays.length || noPictures.length || bBlank.length || bLeaky.length || bStays.length || bNoPictures.length ? 1 : 0);

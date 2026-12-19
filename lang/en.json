@@ -2641,6 +2641,20 @@
         "lance": "Lance",
         "painted": "Painted",
         "painted-comet": "Painted, long comet"
+      },
+      "Blow": {
+        "Name": "Weapon blow look",
+        "Hint": "How weapon abilities that aren't magic are drawn, unless Chronicle chooses a blow for an ability, a creature or a hero. Best for each ability reads the ability's name and words: a sword or an axe slashes, a hammer or a fist smashes, a bow shoots an arrow, and so on; anything else slashes in melee and shoots an arrow at range. Blows play only with Motion on Full and never move a token.",
+        "auto": "Best for each ability",
+        "blade": "Blade slash",
+        "dagger": "Dagger",
+        "blunt": "Blunt smash",
+        "claw": "Claw",
+        "bite": "Bite",
+        "arrow": "Arrow",
+        "javelin": "Javelin",
+        "thrown": "Thrown axe",
+        "grab": "Grab"
       }
     },
     "Crit": {

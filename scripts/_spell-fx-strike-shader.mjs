@@ -12,11 +12,13 @@
  * the spell's own colours (grimEm, cold). Positions are the page's own
  * pixels (a token's radius is TR); uOrg and uPx place them on the canvas.
  * The painted bolt (_spell-fx-painted-shader.mjs) shares this head, tail and
- * sprite pass. spell-fx-strike.mjs draws it; tools/render-spell-fx.mjs checks it.
+ * sprite pass; the weapon blows (_spell-fx-blow-shader.mjs) share the head and
+ * the sprites, with a tail of their own. spell-fx-strike.mjs draws it; tools/render-spell-fx.mjs checks it.
  */
 
 import { TEXTURE_UNIFORMS } from './_spell-fx-textures.mjs';
 import { PAINTED_PART, PAINTED_SCENE, PAINTED_TEXTURES, paintedCommon } from './_spell-fx-painted-shader.mjs';
+import { BLOW_PIECES, BLOW_TAIL } from './_spell-fx-blow-shader.mjs';
 
 /** The noise plate every part reads: two smooth noises and a cell pattern, tiling. */
 export const NOISE_BAKE = `
@@ -667,14 +669,26 @@ const PIECES = {
   'painted-comet': { common: paintedCommon(1), scene: PAINTED_SCENE, part: PAINTED_PART, count: 520, textures: PAINTED_TEXTURES },
 };
 
+// A blow's sprites shake with its picture.
+const BLOW_PART_VS_TAIL = PART_VS_TAIL.replace('n*hw*c.y)*uPx', 'n*hw*c.y+shk)*uPx');
+
+/** The prefix a weapon blow's look carries here, so `blow-claw` never meets a spell's name. */
+export const BLOW_PREFIX = 'blow-';
+
 /**
- * The shaders for one look.
- * @param {'comet'|'lance'|'painted'|'painted-comet'} look
+ * The shaders for one look: a strike spell, or a weapon blow as `blow-<name>`.
+ * @param {string} look  'comet', 'lance', 'painted', 'painted-comet' or `blow-` and one of BLOWS
  * @param {string} NOISE  the engine's shared noise functions (FX.NOISE)
  * @returns {{scene: string, partVS: string, partFS: string, count: number, textures: Array<string|{name: string, clamp: boolean}>}}
  *   `textures` is the recipe's picture parts, for fxTex0..5 (only the painted bolt has any)
  */
 export function strikeShaders(look, NOISE) {
+  if (typeof look === 'string' && look.startsWith(BLOW_PREFIX)) {
+    const name = look.slice(BLOW_PREFIX.length);
+    const b = Object.hasOwn(BLOW_PIECES, name) ? BLOW_PIECES[name] : null;
+    if (!b) throw new Error(`no blow ${name}`);
+    return { scene: NOISE + HEAD + b.common + b.scene + BLOW_TAIL, partVS: PART_VS_HEAD + b.common + b.part + BLOW_PART_VS_TAIL, partFS: PART_FS, count: b.count, textures: b.textures };
+  }
   const p = Object.hasOwn(PIECES, look) ? PIECES[look] : null;
   if (!p) throw new Error(`no strike look ${look}`);
   return {

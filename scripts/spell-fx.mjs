@@ -15,7 +15,9 @@
  * the painted bolt (spell-fx-strike.mjs) play on the same canvas; below Full
  * motion they play their stand-in, and on the hit the target rocks the way a
  * hit rocks it. The painted bolt waits a moment for its pictures and plays a
- * comet when they aren't there.
+ * comet when they aren't there. A weapon ability that plays no spell plays a
+ * blow (_spell-fx-blow.mjs) on the same canvas, at Full motion only; its
+ * hit-stop, shake and knock-back are drawn, and no token moves.
  */
 
 import { MODULE_ID } from './constants.mjs';
@@ -26,10 +28,13 @@ import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
 import SpellStrike from './spell-fx-strike.mjs';
 import { spellImpact } from './hit-feel.mjs';
+import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
+import { BLOW_PREFIX } from './_spell-fx-strike-shader.mjs';
 import { ALL_LOOKS, ELEMENTS, LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
+const BLOW_SETTING = 'blowLook';
 const ENGINE_FILES = ['core.js', 'score.js'];
 /** Spells waiting behind the one playing; a crowd past this drops its oldest. */
 const MAX_WAITING = 4;
@@ -82,6 +87,15 @@ export function registerSpellFx() {
     default: 'auto',
     choices: Object.fromEntries(['auto', ...ALL_LOOKS].map((l) => [l, `CHRONICLE.SpellFx.Look.${l}`])),
   });
+  game.settings.register(MODULE_ID, BLOW_SETTING, {
+    name: 'CHRONICLE.SpellFx.Blow.Name',
+    hint: 'CHRONICLE.SpellFx.Blow.Hint',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: 'auto',
+    choices: Object.fromEntries(['auto', ...BLOWS].map((b) => [b, `CHRONICLE.SpellFx.Blow.${b}`])),
+  });
   Hooks.on('createChatMessage', (message) => safely(() => onMessage(message)));
   Hooks.on('canvasTearDown', () => { waiting.length = 0; safely(release); });
 }
@@ -125,14 +139,14 @@ function onMessage(message) {
   const level = spellLevel(setting(CLIENT_SETTING), motion);
   if (level === 'off') return;
   const base = spellFor({ distanceType: item.system?.distance?.type, damageTypes: damageTypesIn(item.system), name: item.name, keywords: item.system?.keywords });
-  if (!base) return;
-  const { shape, element } = base;
 
   const caster = tokenOf(message.speaker?.token ? canvas.tokens.get(message.speaker.token) : item.actor);
   if (!shown(caster)) return;
   const targets = targetsOf(message).filter(shown);
   // A spell aimed at something needs something to aim at; one that fills the space round the caster does not.
   const target = targets[0] ?? null;
+  if (!base) return queueBlow(item, caster, target, motion, level);
+  const { shape, element } = base;
   const ownArea = shape === 'ring' || shape === 'aura';
   if (!target && !ownArea) return;
 
@@ -144,6 +158,34 @@ function onMessage(message) {
     worldLook: setting(LOOK_SETTING),
   });
   waiting.push({ spell: standIn(spell, motion), caster, target: ownArea ? caster : target, level, at: Date.now() });
+  while (waiting.length > MAX_WAITING) waiting.shift();
+  if (!playing) next();
+}
+
+/** How far apart two tokens' edges are, in grid squares. */
+function gapBetween(a, b) {
+  const grid = canvas.grid?.size ?? 100;
+  return Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y) / grid - (tokenSize(a) + tokenSize(b)) / 2;
+}
+
+/**
+ * A weapon ability with no spell: its blow, struck at the first target. It
+ * holds still on the hit and shakes, so it plays at Full motion only; below
+ * that the hit's own flash is the whole of it.
+ */
+function queueBlow(item, caster, target, motion, level) {
+  if (motion !== 'full' || !target || target === caster) return;
+  const system = item.system?.toObject?.() ?? item.system;
+  const guess = blowFor({ distanceType: item.system?.distance?.type, keywords: item.system?.keywords, name: item.name, text: abilityText(system), near: gapBetween(caster, target) < 0.6 });
+  const owner = item.actor;
+  const blow = pickBlow(guess, {
+    abilityNames: [item.name],
+    caster: { looks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: owner.type === 'hero' },
+    campaign: setting(EFFECT_LOOKS_SETTING) || null,
+    worldBlow: setting(BLOW_SETTING),
+  });
+  if (!blow) return;
+  waiting.push({ blow, caster, target, level, at: Date.now() });
   while (waiting.length > MAX_WAITING) waiting.shift();
   if (!playing) next();
 }
@@ -243,6 +285,7 @@ function geometry(cast, scale, rect) {
 }
 
 async function play(cast, s) {
+  if (cast.blow) return playBlow(cast, s);
   let chosen = cast.spell.look;
   while (STRIKE_LOOKS.includes(chosen) && strikeBroken.has(chosen)) chosen = strikeFallback(chosen);
   if (chosen !== cast.spell.look) cast = { ...cast, spell: { ...cast.spell, look: chosen } };
@@ -335,6 +378,58 @@ async function playStrike(cast, s) {
         struck = true;
         // The target rocks back as a hit rocks it; the token itself never moves.
         if (cast.target !== cast.caster) safely(() => spellImpact(cast.target, cast.caster.center));
+      }
+      globalThis.requestAnimationFrame(frame);
+    };
+    globalThis.requestAnimationFrame((now) => { last = now; frame(now); });
+  });
+  s.canvas.style.display = 'none';
+}
+
+/**
+ * A weapon blow: the strike player's picture and sprite passes with the
+ * blow's own clock. Its pictures get a moment to load on first use; without
+ * them it draws its code-only marks. A computer that can't build a blow
+ * shows none of that blow from then on.
+ */
+async function playBlow(cast, s) {
+  const { blow, level } = cast;
+  const look = `${BLOW_PREFIX}${blow}`;
+  if (strikeBroken.has(look)) return;
+  const first = geometry(cast, 1);
+  const { width, height, left, top } = first.rect;
+  if (width < 8 || height < 8) return;
+  const scale = backingScale(width, height, globalThis.devicePixelRatio || 1, level);
+  const w = Math.max(2, Math.round(width * scale)), h = Math.max(2, Math.round(height * scale));
+  resize(s, w, h);
+  try {
+    s.strike ??= new SpellStrike(s.fx, globalThis.FX.NOISE);
+    s.strike.prepare(look);
+  } catch (err) {
+    strikeBroken.add(look);
+    console.warn(`Chronicle Sync | weapon blow ${blow} unavailable on this computer`, err);
+    return;
+  }
+  await s.strike.whenPicturesReady(look, PICTURE_WAIT_MS);
+  Object.assign(s.canvas.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, display: 'block' });
+
+  const radii = { caster: tokenSize(cast.caster), target: tokenSize(cast.target) };
+  const seed = 1 + Math.random() * 40;
+  const rect = first.rect;
+  let last = performance.now(), t = 0;
+
+  await new Promise((resolve) => {
+    const frame = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now; t += dt;
+      if (!canvas.ready || t >= BLOW_LENGTH || t > GIVE_UP_S) return resolve();
+      try {
+        // The tokens may have moved or the board been panned: put the blow back where they are.
+        const frameAt = blowFrame(geometry(cast, scale, rect), s.hdr.h, radii, blow);
+        s.strike.draw(look, { ...blowUniforms(frameAt, blowClock(blow, t)), rt: t, seed, el: 0, res: [s.hdr.w, s.hdr.h] }, s.hdr);
+      } catch (err) {
+        console.warn('Chronicle Sync | weapon blow not played', err);
+        return resolve();
       }
       globalThis.requestAnimationFrame(frame);
     };
