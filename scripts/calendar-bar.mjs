@@ -247,7 +247,7 @@ const GLASS_PX = 150;
  * glass, and the parts that pass in front of it (the top cap and the bowl's
  * front lip) over it, so the glass sits inside the bowl rather than on it.
  */
-const FRAME_TOP = 0.21;
+const FRAME_TOP = 0.18;
 const FRAME_BOTTOM = 0.8;
 /** The glass's half-height in scene units (`L` in `_hourglass.mjs`). */
 const GLASS_HALF = 1.34;
