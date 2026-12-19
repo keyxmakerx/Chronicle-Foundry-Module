@@ -2407,29 +2407,42 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 #chronicle-calendar-month .ccal-tools { display: flex; gap: 6px; margin-top: 4px; }
 #chronicle-calendar-month .ccal-tools button { width: auto; flex: 0 0 auto; border: 1px solid #6b5a2b; background: #3a3426; color: inherit; border-radius: 4px; padding: 2px 6px; font-size: 11px; line-height: 1.4; }
 .ccal-form .form-fields input[type="number"] { max-width: 6em; }
-/* The hourglass look: just the timepiece, no card behind it. The row of tools
-   shows on hover or focus and the lock, shrink and put away fan out as on every
-   widget, so the glass stands alone on the table.
-   A column of flex, not grid, so a GM's wider row of tools overhangs both
-   sides evenly instead of pushing the glass off centre. */
+/* The hourglass look: just the timepiece, no card behind it. The glass is
+   drawn in 3D on the canvas and its painted frame is laid over it. At rest
+   nothing else shows: on hover or focus the time and date hang off the sand
+   line, on the side away from the fan of controls. The words sit straight on
+   the table, so a dark halo keeps them readable on any map. */
 #chronicle-calendar-bar.ccal-hourglass {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; height: auto; padding: 0; border: 0; border-radius: 0;
-  box-shadow: none; overflow: visible; background: none; color: var(--cs-text);
+  --ccal-hg-ink: #f4ead2;
+  display: block; width: 150px; height: 150px; padding: 0; border: 0; border-radius: 0;
+  box-shadow: none; overflow: visible; background: none; color: var(--ccal-hg-ink);
 }
-#chronicle-calendar-bar.ccal-hourglass .ccal-glass { display: block; padding: 0; cursor: pointer; border-radius: 50%; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-glass { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
 #chronicle-calendar-bar.ccal-hourglass:not(.ccal-locked) .ccal-glass { cursor: grab; }
 #chronicle-calendar-bar.ccal-hourglass:not(.ccal-locked) .ccal-glass:active { cursor: grabbing; }
 #chronicle-calendar-bar.ccal-hourglass .ccal-glass:focus-visible { outline: 2px solid var(--cs-accent, #c9a14a); outline-offset: -8px; }
-#chronicle-calendar-bar.ccal-hourglass canvas { display: block; width: 150px; height: 150px; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.5)); }
-#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tools {
-  display: flex; flex: none; align-items: center; gap: 3px; margin-top: -10px; padding: 2px 6px; border-radius: 10px; font-size: 11px;
-  background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow);
-  opacity: 0; transition: opacity 0.15s ease;
+#chronicle-calendar-bar.ccal-hourglass canvas { display: block; width: 150px; height: 150px; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-frame {
+  position: absolute; width: auto; max-width: none; height: 0; border: 0; visibility: hidden; translate: -50% 0;
+  pointer-events: none; user-select: none; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.55));
 }
-#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tools button { font-size: 12px; opacity: 0.8; cursor: pointer; }
-#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tools .ccal-step:disabled { opacity: 0.35; cursor: default; }
-#chronicle-calendar-bar.ccal-hourglass .ccal-hg-date { color: var(--cs-text-2); }
-#chronicle-calendar-bar.ccal-hourglass:hover .ccal-hg-tools, #chronicle-calendar-bar.ccal-hourglass:focus-within .ccal-hg-tools { opacity: 1; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-frame.ccal-fit { visibility: visible; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tag {
+  position: absolute; display: flex; align-items: flex-start; transform: translateY(-9px);
+  pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
+}
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tag[hidden] { display: none; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-tag.ccal-hg-left { flex-direction: row-reverse; transform: translate(-100%, -9px); }
+#chronicle-calendar-bar.ccal-hourglass:hover .ccal-hg-tag, #chronicle-calendar-bar.ccal-hourglass:focus-within .ccal-hg-tag { opacity: 1; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-rule { flex: none; width: 22px; height: 1px; margin-top: 9px; background: var(--ccal-hg-ink); opacity: 0.85; box-shadow: 0 1px 2px #000; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-words {
+  display: flex; flex-direction: column; align-items: flex-start; padding-left: 6px; white-space: nowrap;
+  text-shadow: 0 0 4px #000, 0 1px 2px #000;
+}
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-left .ccal-hg-words { align-items: flex-end; padding: 0 6px 0 0; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-time { font: 600 17px/1.05 "Chronicle Cinzel", Cinzel, Georgia, serif; letter-spacing: 0.04em; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-day { font: 600 10.5px/1.3 "Chronicle Garamond", "EB Garamond", Georgia, serif; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+#chronicle-calendar-bar.ccal-hourglass .ccal-hg-hint { font: italic 400 11px/1.3 "Chronicle Garamond", "EB Garamond", Georgia, serif; opacity: 0.7; }
 #chronicle-calendar-bar.ccal-hourglass .ccal-hg-tip {
   position: absolute; display: flex; align-items: center; gap: 6px; padding: 2px 8px; white-space: nowrap; pointer-events: none;
   border-radius: 6px; background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised);

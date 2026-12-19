@@ -1,12 +1,17 @@
 /**
  * Chronicle Sync - the hourglass calendar look
  *
- * A small 3D hourglass, drawn with three.js (Chronicle's own copy, the one
- * its dice use, vendored unchanged): walnut caps, brass posts, clear glass.
+ * A small hourglass: the clear glass, its sand and sky are 3D, drawn with
+ * three.js (Chronicle's own copy, the one its dice use, vendored unchanged);
+ * the walnut and brass frame round it is a painted picture laid over the
+ * canvas by the calendar, and turned with the glass (`onAngle`).
  * Chronicle's sky, the same one the Sky Clock paints, shows in the top bulb;
  * the sand below is how much of the day has gone, and each of today's timed
  * events is a glowing stone in the sand where the surface was when it
- * happened. The glass holds one day and turns over at midnight.
+ * happened. Hour marks etched on the upper bulb are where its flat sand
+ * surface stands at each quarter and eighth of the day, so the sand line
+ * passing them reads as the time. The glass holds one day and turns over at
+ * midnight.
  *
  * One clock drives it: the hour shown moves along a queue of steps
  * (`planSteps`), and the sky, the sand in each bulb and the falling stream
@@ -19,7 +24,7 @@ import { loadVendored } from './vendor-chronicle.mjs';
 import { SKY_FILES } from './sky-clock.mjs';
 import { skyCalendar, skyEvents } from './_sky-clock.mjs';
 import {
-  CAP_Y, L, NECK, SAND, THREE_FILE, TURN_MS, absoluteHour, coneZ, daySpan, fraction, hoursPerDay, momentsOf,
+  L, NECK, SAND, THREE_FILE, TURN_MS, absoluteHour, coneZ, daySpan, fraction, hoursPerDay, momentsOf,
   pilePeak, planSteps, rAt, stepMs, stoneSpot, topSurface,
 } from './_hourglass.mjs';
 
@@ -27,6 +32,12 @@ import {
 const SKY_PX = 220;
 /** Width of the sky picture in scene units, centred on the glass. */
 const SKY_W = 3.6;
+/** The camera's distance: the glass with its painted frame fills the canvas's height. */
+const CAMERA_Z = 14.3;
+/** How much wider than its profile the glass is drawn, to sit snugly between the frame's posts. */
+const GLASS_WIDEN = 1.25;
+/** Where the hour marks' arc starts round the bulb, in radians from its right side towards the viewer. */
+const MARK_FROM = 0.69;
 /** Between pours, the sky (its clouds, its stars) moves on this often. */
 const IDLE_MS = 250;
 
@@ -110,7 +121,7 @@ export class Hourglass {
     const scene = new T.Scene();
     this.scene = scene;
     this.camera = new T.PerspectiveCamera(19, 1, 0.1, 50);
-    this.camera.position.set(0, 0.55, 11.2);
+    this.camera.position.set(0, 0.55, CAMERA_Z);
     this.camera.lookAt(0, -0.02, 0);
     // Reflections come from a dim studio, built once and thrown away.
     const pmrem = new T.PMREMGenerator(renderer);
@@ -123,8 +134,9 @@ export class Hourglass {
     const g = new T.Group();
     scene.add(g);
     this.group = g;
+    // A little wider than the bare profile, so the glass fills the painted frame between its posts.
+    g.scale.set(GLASS_WIDEN, 1, GLASS_WIDEN);
     const brass = new T.MeshStandardMaterial({ color: 0xd2a75c, metalness: 1, roughness: 0.28, envMapIntensity: 1.25 });
-    const wood = new T.MeshStandardMaterial({ map: woodTexture(T), roughness: 0.5, metalness: 0, envMapIntensity: 0.6 });
     // Clear glass: transparent rather than transmissive, which renders milky at this size.
     const glassMat = new T.MeshPhysicalMaterial({
       color: 0xeef4ff, roughness: 0.02, opacity: 0.16, transparent: true, depthWrite: false,
@@ -134,22 +146,12 @@ export class Hourglass {
     this.sandMat = new T.MeshStandardMaterial({ color: 0xc9974c, roughness: 0.92, bumpMap: grain, bumpScale: 0.6, map: grain });
     this.topMat = new T.MeshStandardMaterial({ color: 0xe9dcc0, roughness: 0.9, bumpMap: grain, bumpScale: 0.6, map: grain });
 
-    for (const sgn of [1, -1]) {
-      const cap = new T.Mesh(new T.CylinderGeometry(0.88, 0.9, 0.15, 64), wood); cap.position.y = sgn * CAP_Y; g.add(cap);
-      for (const dy of [0.075, -0.075]) {
-        const ring = new T.Mesh(new T.TorusGeometry(0.885, 0.018, 12, 80), brass);
-        ring.rotation.x = Math.PI / 2; ring.position.y = sgn * CAP_Y + dy; g.add(ring);
-      }
-      const collar = new T.Mesh(new T.CylinderGeometry(0.56, 0.58, 0.07, 64), brass); collar.position.y = sgn * (L + 0.04); g.add(collar);
-      const knob = new T.Mesh(new T.SphereGeometry(0.05, 16, 12), brass); knob.position.y = sgn * (CAP_Y + 0.09); g.add(knob);
-    }
-    const post = new T.LatheGeometry(postProfile(T), 20);
-    for (const [x, z] of [[-0.66, 0.38], [0.66, 0.38], [0, -0.76]]) { const m = new T.Mesh(post, brass); m.position.set(x, 0, z); g.add(m); }
     const pts = [];
     for (let i = 0; i <= 120; i++) { const y = -L + 2 * L * i / 120; pts.push(new T.Vector2(rAt(y), y)); }
     const glass = new T.Mesh(new T.LatheGeometry(pts, 72), glassMat); glass.renderOrder = 10; g.add(glass);
     const waist = new T.Mesh(new T.TorusGeometry(NECK + 0.012, 0.016, 10, 40), brass); waist.rotation.x = Math.PI / 2; g.add(waist);
 
+    this.buildMarks();
     this.buildSky();
     this.buildSand();
     const key = new T.DirectionalLight(0xfff0dd, 2.4); key.position.set(-3, 4, 6); scene.add(key);
@@ -337,6 +339,7 @@ export class Hourglass {
     this.stream.visible = pouring;
     if (pouring) { const yb = Math.max(this.apex, -L); this.stream.scale.y = Math.max(0.01, -yb); this.stream.position.y = yb / 2; }
     this.group.rotation.z = ang;
+    if (ang !== this.lastAng) { this.lastAng = ang; this.o.onAngle?.(ang); }
     this.skyTex.rotation = -ang; this.skyTex2.rotation = Math.PI - ang;
     const fade = Math.max(0, Math.min(1, (ang / Math.PI - 0.5) / 0.45)); const e = fade * fade * (3 - 2 * fade);
     this.skyMesh.material.opacity = 1 - e; this.skyMesh2.material.opacity = e; this.skyMesh2.visible = e > 0;
@@ -375,12 +378,68 @@ export class Hourglass {
     this.skyLight.intensity = 1.2 + 3 * (px[0] + px[1] + px[2]) / 765;
   }
 
+  /** Hour marks etched on the upper bulb, at each eighth of the day; the quarters are longer. */
+  buildMarks() {
+    const T = this.T;
+    this.marks = new T.Group();
+    this.group.add(this.marks);
+    this.markMat = new T.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false });
+    this.marksFor = null;
+  }
+
+  /** Lay the marks for this calendar's day length; a day of 20 or 30 hours gets its own. */
+  placeMarks() {
+    if (!this.marks || this.marksFor === this.H) return;
+    const T = this.T; this.marksFor = this.H;
+    for (const c of [...this.marks.children]) { this.marks.remove(c); c.geometry.dispose(); }
+    for (let k = 1; k < 8; k++) {
+      // The flat surface stands here once k eighths of the day have poured.
+      const ys = topSurface(SAND * (1 - k / 8));
+      if (ys > L - 0.06 || ys < 0.1) continue;
+      const major = k % 2 === 0; const arc = major ? 0.6 : 0.3;
+      const m = new T.Mesh(new T.TorusGeometry(rAt(ys) + 0.004, major ? 0.016 : 0.01, 4, 24, arc), this.markMat);
+      // Lying flat, on the front of the bulb, on the side the reading hangs.
+      m.rotation.x = Math.PI / 2; m.rotation.z = MARK_FROM; m.position.y = ys; m.renderOrder = 12;
+      this.marks.add(m);
+    }
+  }
+
+  /** Put the marks on the right (1) or the left (-1) of the bulb, where the reading hangs. */
+  markSide(side) {
+    const x = side < 0 ? -1 : 1;
+    // Drawn on the next frame, never from here: this is called while a frame lays out the sand.
+    if (this.marks && this.marks.scale.x !== x) { this.marks.scale.x = x; queueMicrotask(() => this.pace()); }
+  }
+
+  /** A point on the glass's axis or wall, in CSS pixels from the canvas's top-left corner. */
+  toPx(x, y) {
+    // Before the first render the camera's matrices are still the identity.
+    this.camera.updateMatrixWorld();
+    this.group.updateMatrixWorld();
+    const v = new this.T.Vector3(x, y, 0).applyMatrix4(this.group.matrixWorld).project(this.camera);
+    return { x: (v.x + 1) / 2 * this.size, y: (1 - v.y) / 2 * this.size };
+  }
+
+  /** Where the neck is, and how many pixels one scene unit is, for laying the painted frame over the glass. */
+  neckPx() {
+    if (!this.camera) return null;
+    const a = this.toPx(0, 0); const b = this.toPx(0, 1);
+    return { x: a.x, y: a.y, unit: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+
+  /** Where the upper sand's surface meets the glass on one side, or null when that bulb is empty. */
+  levelPx(side = 1) {
+    if (!this.camera || this.topY == null) return null;
+    return this.toPx(side * rAt(this.topY), this.topY);
+  }
+
   /** The upper bulb's sand, dipped in the middle while it pours. */
   buildTop(v, pouring) {
     const m = this.topMesh;
     m.geometry.dispose();
-    if (v < 0.002) { m.visible = false; m.geometry = new this.T.BufferGeometry(); return; }
-    const ys = topSurface(v); const dip = pouring ? Math.min(0.12, ys * 0.3) : 0.02; const r0 = rAt(ys) * 0.985;
+    if (v < 0.002) { m.visible = false; m.geometry = new this.T.BufferGeometry(); this.topY = null; this.o.onLevel?.(); return; }
+    const ys = topSurface(v); this.topY = ys; this.placeMarks(); this.o.onLevel?.();
+    const dip = pouring ? Math.min(0.12, ys * 0.3) : 0.02; const r0 = rAt(ys) * 0.985;
     const pts = [];
     for (let i = 0; i <= 14; i++) { const r = r0 * i / 14; pts.push([r, ys - dip * Math.exp(-((r / 0.18) ** 2))]); }
     for (let i = 1; i <= 20; i++) { const y = ys - ys * i / 20; pts.push([rAt(y) * 0.985, y]); }
@@ -476,39 +535,10 @@ function studio(T) {
   return s;
 }
 
-/** A turned brass post: a foot, a bead in the middle and two small ones. */
-function postProfile(T) {
-  const pts = []; const pp = (r, y) => pts.push(new T.Vector2(r, y));
-  pp(0, -1.43); pp(0.05, -1.43); pp(0.055, -1.38); pp(0.03, -1.34); pp(0.026, -1.2);
-  for (let y = -1.2; y <= 1.2; y += 0.06) {
-    const bead = Math.exp(-((y / 0.07) ** 2)) * 0.03 + Math.exp(-(((Math.abs(y) - 0.7) / 0.05) ** 2)) * 0.016;
-    pp(0.024 + bead, y);
-  }
-  pp(0.026, 1.2); pp(0.03, 1.34); pp(0.055, 1.38); pp(0.05, 1.43); pp(0, 1.43);
-  return pts;
-}
-
 // The textures use a fixed seed so the glass looks the same on every load.
 function seeded(seed) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-}
-
-function woodTexture(T) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-  const rnd = seeded(7);
-  const gr = g.createLinearGradient(0, 0, 0, 64);
-  gr.addColorStop(0, '#6b3f20'); gr.addColorStop(0.5, '#4a2914'); gr.addColorStop(1, '#5c3319');
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 64);
-  for (let i = 0; i < 40; i++) {
-    g.strokeStyle = `rgba(${20 + rnd() * 30},${8 + rnd() * 10},2,${0.15 + rnd() * 0.25})`;
-    g.lineWidth = 0.5 + rnd() * 1.5; g.beginPath();
-    const y = rnd() * 64; g.moveTo(0, y);
-    for (let x = 0; x <= 256; x += 8) g.lineTo(x, y + Math.sin(x * 0.04 + i) * 2.5);
-    g.stroke();
-  }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
-  return t;
 }
 
 function grainTexture(T) {

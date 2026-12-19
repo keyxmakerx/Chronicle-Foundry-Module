@@ -144,3 +144,39 @@ test('every form of the calendar offers the look menu, and the hourglass opens i
   assert.match(bar, /if \(wid\?\.classList\.contains\('ccal-hourglass'\)\) \{ openInfo\(\); return; \}/);
   assert.match(read('scripts/settings.mjs'), /default: 'hourglass'/);
 });
+
+test('the hour marks sit where the flat sand surface stands at each eighth of the day', () => {
+  // The upper bulb's surface for k eighths poured; each later mark is lower, as the sand falls past them.
+  const ys = [1, 2, 3, 4, 5, 6, 7].map((k) => topSurface(SAND * (1 - k / 8)));
+  for (let i = 1; i < ys.length; i++) assert.ok(ys[i] < ys[i - 1], 'marks run down the bulb in hour order');
+  const src = read('scripts/hourglass.mjs');
+  assert.match(src, /const ys = topSurface\(SAND \* \(1 - k \/ 8\)\);/);
+  assert.match(src, /this\.topY = ys; this\.placeMarks\(\); this\.o\.onLevel\?\.\(\);/);
+});
+
+test('the time shows only on hover, hung off the sand line, with no browser tooltip', () => {
+  const bar = read('scripts/calendar-bar.mjs');
+  assert.match(bar, /open\.removeAttribute\('title'\);/);
+  assert.match(bar, /const at = glass\.levelPx\?\.\(side\);/);
+  assert.doesNotMatch(bar, /function hourglassTools[\s\S]{0,400}ccal-grip/, 'no grip row under the glass any more');
+  const css = read('styles/chronicle-sync.css');
+  assert.match(css, /\.ccal-hourglass:hover \.ccal-hg-tag, #chronicle-calendar-bar\.ccal-hourglass:focus-within \.ccal-hg-tag \{ opacity: 1; \}/);
+});
+
+test('only a GM who may change the time moves it with the wheel, one hour a notch', () => {
+  const bar = read('scripts/calendar-bar.mjs');
+  assert.match(bar, /if \(!v\?\.gm \|\| v\.readOnly \|\| !source\) return;/);
+  assert.match(bar, /source\.step\('hour', ev\.deltaY > 0 \? 1 : -1\)/);
+  assert.match(bar, /if \(stepping \|\| now - wheelAt < WHEEL_MS \|\| !ev\.deltaY\) return;/, 'one step at a time, throttled');
+  assert.match(bar, /\.finally\(\(\) => \{ stepping = false; renderCalendarBar\(\); \}\)/);
+  assert.match(bar, /canvas\.addEventListener\('wheel', onGlassWheel, \{ passive: false \}\);/);
+});
+
+test('the painted frame ships with the module and turns with the glass', () => {
+  assert.ok(existsSync(join(ROOT, 'assets/hourglass/frame.webp')));
+  const bar = read('scripts/calendar-bar.mjs');
+  assert.match(bar, /new URL\('\.\.\/assets\/hourglass\/frame\.webp', import\.meta\.url\)/);
+  assert.match(bar, /f\.style\.rotate = `\$\{-a\}rad`; return;/);
+  assert.match(bar, /const over = frameAngle > Math\.PI \/ 2 && a === 0;/, 'once over, the frame fades upright');
+  assert.match(read('scripts/hourglass.mjs'), /this\.o\.onAngle\?\.\(ang\)/);
+});

@@ -49,12 +49,18 @@ export function fitRail(host) {
   if (!rail) return;
   const btns = [...rail.querySelectorAll('.cs-rail-btn')];
   const box = host.getBoundingClientRect();
-  const spot = fanSpot(box, { width: window.innerWidth, height: window.innerHeight }, btns.length);
+  // A widget whose drawn shape is smaller than its element (the hourglass in its
+  // square canvas) marks that shape with data-rail-fit, and the fan hugs it.
+  const shape = host.querySelector('[data-rail-fit]')?.getBoundingClientRect();
+  const fit = shape?.width && shape?.height ? shape : box;
+  const spot = fanSpot(fit, { width: window.innerWidth, height: window.innerHeight }, btns.length);
+  const x = fit.left - box.left + spot.x;
+  const y = fit.top - box.top + spot.y;
   // Anchored from the nearer edge, so a widget that grows (the strip widens on hover) keeps its fan on its end.
-  const fromRight = spot.x > box.width / 2;
-  rail.style.left = fromRight ? 'auto' : `${spot.x}px`;
-  rail.style.right = fromRight ? `${Math.round(box.width - spot.x)}px` : 'auto';
-  rail.style.top = `${spot.y}px`;
+  const fromRight = x > box.width / 2;
+  rail.style.left = fromRight ? 'auto' : `${Math.round(x)}px`;
+  rail.style.right = fromRight ? `${Math.round(box.width - x)}px` : 'auto';
+  rail.style.top = `${Math.round(y)}px`;
   btns.forEach((b, n) => {
     b.style.setProperty('--cs-fan-x', `${spot.points[n].dx}px`);
     b.style.setProperty('--cs-fan-y', `${spot.points[n].dy}px`);
