@@ -95,7 +95,7 @@
 body.cs-explaining .cs-fq[data-fight="explain"] { background: var(--cs-accent); color: var(--cs-on-accent); border-color: var(--cs-accent); }
 
 /* The turn ribbon: a dark glass bar over the map, in either theme. */
-#chronicle-turn-ribbon { position: fixed; z-index: 61; display: grid; justify-items: center; gap: 6px; color: #f2eee6;
+#chronicle-turn-ribbon { position: fixed; z-index: 61; display: grid; justify-items: center; gap: 6px; color: #f2eee6; --cs-minion: #7fe3c9;
   --cs-text: #f2eee6; --cs-text-2: rgba(242, 238, 230, .82); --cs-text-muted: rgba(242, 238, 230, .65); --cs-line: rgba(255, 255, 255, .14); }
 #chronicle-turn-ribbon button { width: auto; margin: 0; line-height: 1.2; }
 .cs-trib, .cs-trbar, .cs-trmini { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 10px; border-radius: 16px; background: rgba(14, 13, 20, .86); backdrop-filter: blur(8px); box-shadow: 0 10px 28px -6px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .06); max-width: min(980px, calc(100vw - 24px)); }
@@ -271,3 +271,42 @@ html[data-cs-motion="calm"] #chronicle-turn-ribbon .cs-trib,
 html[data-cs-motion="calm"] .cs-trbar,
 html[data-cs-motion="calm"] .cs-trpanel { animation: cs-trfade 160ms ease-out; }
 @keyframes cs-trfade { from { opacity: 0; } }
+
+/* A summoner's minions: a folding strip inside its card. */
+.cs-fmn { margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--cs-line); display: grid; }
+.cs-fmn-fold { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--cs-text-2); min-height: 20px; white-space: nowrap; overflow: hidden; }
+.cs-fmn-fold:hover .cs-fmn-count { color: var(--cs-text); }
+.cs-fmn-fold:focus-visible { outline: 2px solid var(--cs-accent); border-radius: 3px; }
+.cs-fmn-caret { width: 9px; height: 9px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+.cs-fmn.is-open .cs-fmn-caret { transform: rotate(90deg); }
+.cs-fmn.is-open .cs-fmn-count { color: var(--cs-minion); }
+.cs-fcard.is-acting .cs-fmn-count, .cs-fgroup.is-acting .cs-fmn-count { color: var(--cs-minion); }
+.cs-fmn-sum { display: inline-flex; gap: 5px; align-items: center; margin-left: auto; }
+.cs-fmn.is-open .cs-fmn-sum { display: none; }
+.cs-fmn-sep { width: 1px; height: 9px; background: var(--cs-line); }
+.cs-fmn-dots { display: inline-flex; gap: 3px; align-items: center; }
+.cs-fmn-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--cs-minion); }
+.cs-fmn-dots i.gone { background: transparent; box-shadow: inset 0 0 0 1px var(--cs-text-muted); }
+.cs-fmn-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 240ms cubic-bezier(.2, .8, .2, 1); }
+.cs-fmn.is-open .cs-fmn-body { grid-template-rows: 1fr; }
+.cs-fmn-in { overflow: hidden; display: grid; gap: 4px; min-height: 0; opacity: 0; transition: opacity 180ms; }
+.cs-fmn.is-open .cs-fmn-in { padding-top: 3px; opacity: 1; }
+.cs-fmn-sq { display: grid; gap: 3px; }
+.cs-fmn-l1 { display: flex; align-items: baseline; font-size: 11px; color: var(--cs-text-2); }
+.cs-fmn.is-open .cs-fmn-name { color: var(--cs-minion); }
+.cs-fmn-hp { margin-left: auto; font-size: 11px; color: var(--cs-text-2); font-variant-numeric: tabular-nums; }
+.cs-fmn-l2 { display: flex; gap: 6px; align-items: center; }
+.cs-fmn-l2 .cs-fbar { flex: 1; min-width: 24px; }
+.cs-fmn-l2 .cs-fbar i, .cs-fmn-l2 .cs-fbar.is-winded i { background: var(--cs-minion); }
+.cs-fmn-chips { display: flex; gap: 3px; flex: none; }
+.cs-fmn-chip { all: unset; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; display: block; }
+.cs-fmn-chip img { width: 100%; height: 100%; border-radius: 50%; display: block; object-fit: cover; opacity: .85; }
+.cs-fmn-chip:hover img, .cs-fmn-chip.is-peek img { opacity: 1; }
+.cs-fmn-chip.is-peek { box-shadow: 0 0 0 2px var(--cs-minion); }
+.cs-fmn-chip:focus-visible { outline: 2px solid var(--cs-accent); }
+.cs-fmn-chip.is-down { box-shadow: inset 0 0 0 1px var(--cs-text-muted); opacity: .5; cursor: default; }
+/* On the ribbon, the count on the summoner's face. */
+.cs-trmn { position: absolute; right: 6px; top: 26px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: color-mix(in srgb, var(--cs-minion) 28%, #0e0d14); color: #d8fbf0; font: 600 9.5px/15px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.5px rgba(14, 13, 20, .9); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cs-fmn-body, .cs-fmn-in, .cs-fmn-caret { transition: none; }
+}

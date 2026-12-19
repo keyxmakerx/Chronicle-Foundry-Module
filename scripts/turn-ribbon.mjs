@@ -23,9 +23,10 @@ import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mj
 import { ribbonOrder } from './_fight-turns.mjs';
 import { staminaBar } from './_fight-view.mjs';
 import {
-  actingUnit, ask, buildView, circlesFor, fightOf, fightTabOn, interjectAbility, ownsUnit, pickableStatuses,
+  actingUnit, ask, buildView, circlesFor, fightOf, fightTabOn, interjectAbility, minionsFor, ownsUnit, pickableStatuses,
   sourceActor, turnEntries, unitsOf,
 } from './fight-tab.mjs';
+import { minionCount } from './_summons.mjs';
 import { circleHtml, circleLabel, fxBarHtml, mayAddOn, ringLeft } from './_fight-effects.mjs';
 import { explaining, onExplainChange, toggleExplain } from './fight-explain.mjs';
 import { FLOURISHES, flourishFor, setFlourish } from './fight-flourish.mjs';
@@ -96,12 +97,14 @@ function faceHtml(face) {
   const pill = face.when === 'now' ? `<span class="cs-trpill now">${esc(t('Now'))}</span>`
     : face.when === 'next' ? `<span class="cs-trpill">${esc(t('Next'))}</span>` : '';
   const badges = [face.hand ? '✋' : '', face.armed ? '↪' : ''].filter(Boolean).join('');
-  const label = [face.name, face.when === 'now' ? t('Now') : face.when === 'next' ? t('Next') : face.when === 'done' ? t('Done') : ''].filter(Boolean).join(', ');
+  const label = [face.name, face.when === 'now' ? t('Now') : face.when === 'next' ? t('Next') : face.when === 'done' ? t('Done') : '',
+    face.minions ? t('Minions', { n: face.minions }) : ''].filter(Boolean).join(', ');
   return `<div class="cs-trcol${openFx?.key === face.key ? ' is-fx' : ''}" role="listitem">`
     + `<button type="button" class="cs-trface side-${face.side} is-${face.when}${openFace === face.key ? ' is-open' : ''}" data-tr="face" data-id="${esc(face.id)}" data-key="${esc(face.key)}" aria-label="${esc(label)}">`
     + `${pill}${faceImg(face.img)}<span class="cs-trname">${esc(face.name)}</span>`
     + (face.hp ? staminaBar(face.hp.value, face.hp.max) : '<span class="cs-fbar is-blank"></span>')
     + (badges ? `<span class="cs-trbadge" aria-hidden="true">${badges}</span>` : '')
+    + (face.minions ? `<i class="cs-trmn" title="${esc(t('Minions', { n: face.minions }))}" aria-hidden="true">${esc(face.minions)}</i>` : '')
     + `</button>${fxStripHtml(face)}</div>`;
 }
 
@@ -231,6 +234,8 @@ function ribbonHtml(combat, place) {
       img: veiled(u) ? '' : (u?.lead?.img || u?.lead?.actor?.img || ''),
       hp: owns && st ? { value: st.value ?? 0, max: st.max ?? 0 } : null,
       hand: fight.hands.includes(o.id), armed: fight.armed?.id === o.id,
+      // A hidden summoner's minions are not counted to players, as it is not named.
+      minions: veiled(u) ? 0 : minionCount(minionsFor(u)),
       fx, canAdd: !veiled(u) && mayAddOn({ gm: user.isGM, ownsTarget: owns, side: u?.side }),
     };
   });
