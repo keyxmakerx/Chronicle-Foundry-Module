@@ -364,7 +364,7 @@
 }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-id > :is(.cs-name, .cs-name-edit, .cs-steel-prog-edit) { grid-column: 1 / -1; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-id .cs-name {
-  font: 700 clamp(34px, 8cqi, 62px)/1.02 var(--cs-steel-display);
+  font: 700 clamp(34px, 8cqi, 44px)/1.02 var(--cs-steel-display);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--cs-steel-white);
@@ -490,10 +490,10 @@
   grid-row: 2;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
   margin-right: 46px;
-  padding-top: 18px;
+  padding-top: 12px;
   color: var(--cs-hero-body);
   container: cs-steel-stats / inline-size;
 }
@@ -637,7 +637,7 @@
 
 /* The characteristics: steel-rimmed shields that roll when pressed. The cut
    is drawn on the layers, so the focus ring is not clipped away. */
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-shields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-shields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh {
   position: relative;
   display: flex;
@@ -645,7 +645,7 @@
   align-items: center;
   justify-content: center;
   width: auto;
-  height: 124px;
+  height: 82px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -665,7 +665,7 @@
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::before { inset: 0; background: linear-gradient(160deg, var(--cs-steel-pale), var(--cs-steel-rim-mid) 40%, var(--cs-steel-raise-hi)); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::after { inset: 4px; background: linear-gradient(180deg, var(--cs-steel-face-hi), var(--cs-steel-face-lo)); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh > * { position: relative; z-index: 1; }
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { margin-top: -14px; font: 700 44px/1 var(--cs-steel-display); color: var(--cs-steel-white); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { margin-top: -10px; font: 700 32px/1 var(--cs-steel-display); color: var(--cs-steel-white); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh span {
   max-width: calc(100% - 10px);
   overflow: hidden;
@@ -682,17 +682,17 @@
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh:disabled { cursor: default; }
 
 /* Movement, combat and skills: dark plates with a cut corner. */
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cols { display: grid; grid-template-columns: 1fr 1.3fr 1.4fr; gap: 10px; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-plate {
   min-width: 0;
-  padding: 10px 14px;
+  padding: 6px 12px;
   background: color-mix(in srgb, var(--cs-steel-ink) 60%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-steel-white) 11%, transparent);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-wide { grid-column: 1 / -1; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-wide { grid-column: auto; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-plate p { margin: 0; }
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-big { font: 700 30px/1.1 var(--cs-steel-display); color: var(--cs-steel-white); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-big { font: 700 22px/1.1 var(--cs-steel-display); color: var(--cs-steel-white); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-big small { font: 400 12px var(--cs-steel-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--cs-hero-muted); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-text { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; font-size: 13px; color: var(--cs-hero-body); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-skills .cs-steel-k { display: flex; align-items: center; }
@@ -830,8 +830,8 @@
   .chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .window-content > nav.tabs > [data-tab] { padding: 9px 8px; letter-spacing: 0.1em; }
   .chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .window-content > section.tab { margin-right: 28px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-shields { gap: 8px; }
-  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh { height: 104px; }
-  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { font-size: 36px; }
+  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh { height: 82px; }
+  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { font-size: 30px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh span { font-size: 10px; letter-spacing: 0.1em; }
 }
 /* Too narrow for the banner beside the boxes: it becomes a pennant across
