@@ -64,3 +64,13 @@ when it is missing:
 | File | Slot | Red | Green | Blue |
 |---|---|---|---|---|
 | `level-one.png` | `fxTex0` | a sigil | a ring of thorns | a ring of iron shards |
+
+The hero shapes' atlas (clamped, slot `fxTex1` of the level 1 looks, so those looks list `level-one.png` first; channels in
+`scripts/_spell-fx-level1-shader.mjs`). The Ward's rune shell and bone cage and the Judgment's chain draw
+plainer stand-ins in code when it is missing:
+
+| File | Slot | Red | Green | Blue |
+|---|---|---|---|---|
+| `hero-shapes.png` | `fxTex1` | a ring of invented glyphs | curved bones for the cage | a heavy chain in a double loop |
+
+Plain 512 by 512 RGB, one mask per channel, no alpha.

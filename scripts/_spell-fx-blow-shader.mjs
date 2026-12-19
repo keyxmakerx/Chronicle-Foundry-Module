@@ -19,6 +19,8 @@
  * marks-b.png; without them each draws its code-only stand-in.
  */
 
+import { TWIN_DELAY } from './_spell-fx-blow.mjs';
+
 /**
  * The pictures, in slot order, both clamped: marks-a (red and green burn
  * figures, blue floor cracks) and marks-b (red blood spatter, green dust
@@ -76,13 +78,15 @@ vec3 limb(vec2 p,vec2 S,vec2 W,float rs,float rw,float bend){vec2 d=W-S;float L=
  return vec3(smoothstep(.6,-.6,e),litEdge(e,nr,1.5),smoothstep(6.,-2.,e));}
 `;
 export const PHYS_PART=`
+// A hero style mixes its own colour into a spark by sA.w; 0 (Ember, and a look that sets none) leaves it as it was.
+uniform vec4 sA;
 // A spark of struck steel: quick, short, slowed hard by the air.
 void sparkP(vec4 r,vec4 r2,vec2 o,vec2 dir,float spread,float age,float sp,out vec2 pos,out vec2 ax,out float hw,out vec4 col){
  float life=.07+.36*r.y*r.y;hw=0.;col=vec4(0.);pos=o;ax=vec2(1.,0.);if(age<0.||age>life)return;float k=age/life;
  vec2 dv=rot((r.z-.5)*spread)*dir;float s=sp*(.2+.8*r.w*r.w);float kd=5.+4.*r2.x;
  pos=o+dv*s*(1.-exp(-age*kd))/kd;vec2 vel=dv*s*exp(-age*kd);
  hw=(.5+.8*r2.z)*(1.-k*.5);ax=vel*.024+normalize(vel+1e-3)*hw;
- col=vec4(mix(vec3(.8,.2,.03),vec3(1.9,1.5,.9),pow(1.-k,2.)),(1.-k*k)*1.2);}
+ col=vec4(mix(vec3(.8,.2,.03),vec3(1.9,1.5,.9),pow(1.-k,2.)),(1.-k*k)*1.2);col.rgb=mix(col.rgb,sA.rgb*dot(col.rgb,vec3(.3,.55,.15)),sA.w);}
 // A puff of dust: soft, dull, lit from the upper left, thinning as it spreads.
 void dustP(vec4 r,vec2 o,vec2 v,float age,float life,float sz0,out vec2 pos,out vec2 ax,out float hw,out vec4 col,out vec4 prm){
  hw=0.;col=vec4(0.);prm=vec4(0.);pos=o;ax=vec2(1.,0.);if(age<0.||age>life)return;float k=age/life;pos=o+v*(1.-exp(-age*3.4))/3.4+vec2(-5.,-9.)*age;
@@ -108,6 +112,8 @@ void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
  l2p=vec3((A+B)*.5+vec2(-40.,-70.),150.);l2c=vec3(.5,.53,.6)*.9;}
 `,
 scene:PHYS_LIB+`
+// A hero style mixes its own colour into the smear by sT.w; 0 is the smear as approved.
+uniform vec4 sT;vec3 sty3(vec3 c){return mix(c,sT.rgb*dot(c,vec3(.3,.55,.15)),sT.w);}
 vec2 warp(vec2 p){return vec2(0.);}
 void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout float wet){
  if(hr<=0.)return;float x=max(hr-.06,0.);float fr=1.-exp(-x*11.);float k,k2;
@@ -127,8 +133,8 @@ void body(vec2 p){vec2 q=p-A${o.thrust};float rr=length(q);float ang=atan(dot(q,
     if(hasTex3>.5){tx=texture(tx4,u).b;tb=textureLod(tx4,u,3.).b;}else{tx=smoothstep(.35,.7,nt(vec2(k*.05,v*1.7+seed)).r+(1.-k)*.45)*smoothstep(1.,.8,v)*smoothstep(0.,.15,v);tb=tx;}
     float hd=1.-k;float a=smoothstep(er*1.2,er*1.2+.16,tx*(.3+.7*hd))*(1.-er*er);
     shade(tb*.5*(1.-er));
-    paint(mix(vec3(.045,.05,.065),vec3(.5,.54,.62),tx*tx*hd*hd),a*.95);
-    g_em+=vec3(.75,.8,.95)*tx*smoothstep(.72,1.,hd)*smoothstep(.2,.9,1.-v)*(1.-er)*.55;}}}
+    paint(sty3(mix(vec3(.045,.05,.065),vec3(.5,.54,.62),tx*tx*hd*hd)),a*.95);
+    g_em+=sty3(vec3(.75,.8,.95))*tx*smoothstep(.72,1.,hd)*smoothstep(.2,.9,1.-v)*(1.-er)*.55;}}}
  // The blade and its shadow on the floor.
  float show=1.-smoothstep(1.9,2.3,t);vec3 sh=sword(q-vec2(3.,5.));shade(sh.x*.5*show);
  vec3 sw=sword(q);vec3 col=sw.y<0.?vec3(.03,.02,.014):steel(sw.y,sw.z*(.5+.5*smoothstep(-1.,.3,-bn.y)));
@@ -159,10 +165,39 @@ void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4
 }`};}
 // The sword, and the dagger made from it: shorter, with a short arc that is over almost at once, a step in
 // behind the point and a smaller wound. Every number that differs is here; the drawing is shared.
-const P1=bladeFx({count:150,TW:'.40',TH:'.47',RT:'94.',
+const P1_O={count:150,TW:'.40',TH:'.47',RT:'94.',
  th:'t<TW?-1.7-.55*w*w*(3.-2.*w):t<TH?mix(-2.25,0.,pow(seg(t,TW,TH),1.8)):1.5*(1.-exp(-h*20.))',
  shape:'x<31.?1.7:x<34.5?6.5:3.4*(1.-smoothstep(RT-16.,RT,x))+.5*step(x,RT)',gp:'31.',gd:'34.5',
- sm:'.2',arc:'2.25',arcx:'2.3',er:'.006,.17',rin:'42.,RT-9.',gl:'48.',gk:'.17,.37',ca:'.62',cut:'80.',wa:'.36',sl:'128.',sw:'80.',s2:'74.,-50.',ns:'80.',sv:'760.',bv:'430.',thrust:'',wc:'.22,.008,.007',ac:'.2,.008,.007',pc:'.15,.006,.005'});
+ sm:'.2',arc:'2.25',arcx:'2.3',er:'.006,.17',rin:'42.,RT-9.',gl:'48.',gk:'.17,.37',ca:'.62',cut:'80.',wa:'.36',sl:'128.',sw:'80.',s2:'74.,-50.',ns:'80.',sv:'760.',bv:'430.',thrust:'',wc:'.22,.008,.007',ac:'.2,.008,.007',pc:'.15,.006,.005'};
+const P1=bladeFx(P1_O);
+// The blade's other shapes are the same template with other numbers. The heavy cleave is only numbers: a
+// broader, longer blade with an axe-like head, a longer wind-up, a slower and wider arc, a longer stop on the
+// hit, a deeper wound and more blood.
+const P1H = bladeFx({ ...P1_O, count: 190, TW: '.56', TH: '.65', RT: '110.',
+ th:'t<TW?-1.95-.6*w*w*(3.-2.*w):t<TH?mix(-2.55,0.,pow(seg(t,TW,TH),2.1)):1.65*(1.-exp(-h*15.))',
+ shape:'x<32.?2.:x<36.5?7.8:(x>RT-30.?8.5-3.5*smoothstep(RT-30.,RT-6.,x):4.)*(1.-smoothstep(RT-7.,RT,x))+.6*step(x,RT)',gp:'32.',gd:'36.5',
+ sm:'.27',arc:'2.55',arcx:'2.6',er:'.008,.24',rin:'46.,RT-16.',gl:'52.',gk:'.22,.5',ca:'.78',cut:'90.',wa:'.5',sl:'160.',sw:'98.',s2:'96.,-64.',ns:'100.',sv:'820.',bv:'470.' });
+
+// The double cut runs the blade's own drawing twice: a second blade from the other side, mirrored across the
+// line of the blow, a beat later (its clock shifted by the delay), throwing its own sparks and blood.
+function bladeTwin(e, dt) {
+  const n = e.count;
+  return { ...e, count: n * 2,
+    // The drawing reads its time through T2 and R2, so it can be run again a beat late.
+    common: e.common.replace('void setup(){', 'float T2,R2;float realT(){return t;}float realRT(){return rt;}\n#define t T2\n#define rt R2\nvoid setup0(){') + `
+void setup(){T2=realT();R2=realRT();setup0();}
+void shift(float dt){T2=realT()-dt;R2=realRT()-dt;setup0();}
+vec2 mirr(vec2 p){vec2 q=p-A;return A+D*dot(q,D)-Nn*dot(q,Nn);}
+vec2 mirv(vec2 v){return D*dot(v,D)-Nn*dot(v,Nn);}
+`,
+    scene: e.scene.replace('void ground(vec2 q,', 'void ground1(vec2 q,').replace('void body(vec2 p){', 'void body1(vec2 p){') + `
+void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout float wet){ground1(q,hgt,alb,gem,n,wet);shift(${dt});ground1(mirr(q),hgt,alb,gem,n,wet);shift(0.);}
+void body(vec2 p){body1(p);shift(${dt});body1(mirr(p));shift(0.);}`,
+    part: e.part.replace('void part(float id,', 'void part1(float id,') + `
+void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
+ if(id<${n}.){part1(id,pos,ax,hw,kind,col,prm);return;}
+ shift(${dt});part1(id-${n}.,pos,ax,hw,kind,col,prm);pos=mirr(pos);ax=mirv(ax);shift(0.);}` };
+}
 const P1D=bladeFx({count:110,TW:'.28',TH:'.32',RT:'64.',
  th:'t<TW?-.95-.3*w*w*(3.-2.*w):t<TH?mix(-1.25,0.,pow(seg(t,TW,TH),1.4)):.55*(1.-exp(-h*30.))',
  shape:'x<26.?1.5:x<28.?4.4:2.5*(1.-smoothstep(RT-13.,RT,x))+.4*step(x,RT)',gp:'26.',gd:'28.',
@@ -576,7 +611,7 @@ void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4
 
 /** Each blow's shader pieces by its name; every one reads the same two pictures. */
 export const BLOW_PIECES = Object.freeze(Object.fromEntries(Object.entries({
-  blade: P1, dagger: P1D, blunt: P2, claw: P3, bite: P3B, arrow: P4, javelin: P4J, thrown: P5, grab: P6,
+  blade: P1, 'blade-double-cut': bladeTwin(P1, TWIN_DELAY), 'blade-heavy-cleave': P1H, dagger: P1D, blunt: P2, claw: P3, bite: P3B, arrow: P4, javelin: P4J, thrown: P5, grab: P6,
 }).map(([k, v]) => [k, Object.freeze({ ...v, textures: BLOW_TEXTURES })])));
 
 /**

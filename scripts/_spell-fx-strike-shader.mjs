@@ -617,7 +617,7 @@ void main(){float id=float(gl_InstanceID);vec2 c=vec2(float(gl_VertexID&1),float
  * painted puff in three tones, 6 a painted chunk in two, 7 a four-point
  * glint, 8 a rune, 9 a billow of smoke, and for the painted bolt one cell of
  * a painted sheet: 10 an ember flake, 11 an ice shard, 12 a mist puff, 13 an
- * ink puff, 14 a rune.
+ * ink puff, 14 a rune; 15 is a leaf or petal, for a hero style's motes.
  */
 export const PART_FS = `#version 300 es
 precision highp float;precision highp sampler2D;
@@ -656,6 +656,9 @@ void main(){float r2=dot(suv,suv);if(r2>1.){discard;}int k=int(vkind+.5);
   float v=k==11?texture(fxTex2,uv).g:k==12?texture(fxTex3,uv).g:k==13?texture(fxTex3,uv).b:texture(fxTex4,uv).b;
   float a=smoothstep(.08,.22,v)*vcol.a;vec3 c=mix(vprm.yzw,vcol.rgb,smoothstep(.3,.85,v));
   if(k==14){a=smoothstep(.2,.45,v)*vcol.a;c=vcol.rgb*(.7+.5*v);o=vec4(c*a,0.);}else o=vec4(c*a,a);}
+ // A leaf or petal, two-toned along its vein.
+ else if(k==15){vec2 q=suv;float w=(1.-q.x*q.x)*.62*(1.+.25*q.x);float e=abs(q.y+.18*q.x*q.x*(vprm.x-.5))-w;float aw=fwidth(e)+.001;float a=smoothstep(aw,-aw,e);
+  float vein=smoothstep(.07,.0,abs(q.y))*step(-.85,q.x);vec3 c=mix(vprm.yzw,vcol.rgb,smoothstep(-.1,.5,q.y+q.x*.3))*(1.-.4*vein);o=vec4(c*a*vcol.a,a*vcol.a);}
  else{float d=exp(-r2*3.)*(1.-r2);o=vec4(vcol.rgb*d*vcol.a,0.);}
  // Over a map, light that adds must also cover, or the finish clips it to nothing.
  o.a=max(o.a,min(max(o.r,max(o.g,o.b)),1.));

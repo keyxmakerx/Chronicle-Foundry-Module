@@ -25,11 +25,12 @@ import { MODULE_ID } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
 import { loadStandalone } from './vendor-chronicle.mjs';
 import { EFFECT_LOOKS_FLAG } from './_condition-variants.mjs';
+import { heroLook } from './_hero-styles.mjs';
 import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
 import SpellStrike from './spell-fx-strike.mjs';
 import { spellImpact } from './hit-feel.mjs';
-import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
+import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowProgram, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
 import { BLOW_PREFIX, LEVEL1_PREFIX } from './_spell-fx-strike-shader.mjs';
 import { ALLY_LOOKS, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
 import { ALL_LOOKS, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
@@ -190,6 +191,18 @@ function gapBetween(a, b) {
   return Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y) / grid - (tokenSize(a) + tokenSize(b)) / 2;
 }
 
+/** The style and shape the ability's owner plays an effect of this look in. */
+function heroLookOf(item, look) {
+  const owner = item.actor;
+  return heroLook({
+    name: item.name,
+    look,
+    campaign: setting(EFFECT_LOOKS_SETTING) || null,
+    picks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null,
+    hero: owner.type === 'hero',
+  });
+}
+
 /**
  * A weapon ability with no spell: its blow, struck at the first target. It
  * holds still on the hit and shakes, so it plays at Full motion only; below
@@ -209,7 +222,7 @@ function queueBlow(item, caster, target, motion, level) {
     worldBlow: setting(BLOW_SETTING),
   });
   if (!blow) return true;
-  waiting.push({ blow, caster, target, level, at: Date.now() });
+  waiting.push({ blow, ...heroLookOf(item, blow), caster, target, level, at: Date.now() });
   while (waiting.length > MAX_WAITING) waiting.shift();
   if (!playing) next();
   return true;
@@ -234,13 +247,13 @@ function queueLevel1(item, guess, caster, target, motion, level) {
   if (!look) return false;
   // A teleport follows its caster: the card doesn't say where it lands, so wait for the token to move.
   if (MOVE_LOOKS.includes(look)) {
-    moves.set(caster.id, { from: { x: caster.center.x, y: caster.center.y }, look, level, until: Date.now() + MOVE_WAIT_MS });
+    moves.set(caster.id, { from: { x: caster.center.x, y: caster.center.y }, look, ...heroLookOf(item, look), level, until: Date.now() + MOVE_WAIT_MS });
     return true;
   }
   if (!target || target === caster) return false;
   const friendly = target.document?.disposition === caster.document?.disposition;
   if (ALLY_LOOKS.includes(look) !== friendly) return false;
-  waiting.push({ level1: look, caster, target, level, at: Date.now() });
+  waiting.push({ level1: look, ...heroLookOf(item, look), caster, target, level, at: Date.now() });
   while (waiting.length > MAX_WAITING) waiting.shift();
   if (!playing) next();
   return true;
@@ -453,8 +466,9 @@ async function playStrike(cast, s) {
  * shows none of that blow from then on.
  */
 async function playBlow(cast, s) {
-  const { blow, level } = cast;
-  const look = `${BLOW_PREFIX}${blow}`;
+  const { blow, level, style } = cast;
+  const program = blowProgram(blow, cast.shape);
+  const look = `${BLOW_PREFIX}${program}`;
   if (strikeBroken.has(look)) return;
   const first = geometry(cast, 1);
   const { width, height, left, top } = first.rect;
@@ -486,7 +500,7 @@ async function playBlow(cast, s) {
       try {
         // The tokens may have moved or the board been panned: put the blow back where they are.
         const frameAt = blowFrame(geometry(cast, scale, rect), s.hdr.h, radii, blow);
-        s.strike.draw(look, { ...blowUniforms(frameAt, blowClock(blow, t)), rt: t, seed, el: 0, res: [s.hdr.w, s.hdr.h] }, s.hdr);
+        s.strike.draw(look, { ...blowUniforms(frameAt, blowClock(program, t), style), rt: t, seed, el: 0, res: [s.hdr.w, s.hdr.h] }, s.hdr);
       } catch (err) {
         console.warn('Chronicle Sync | weapon blow not played', err);
         return resolve();
@@ -509,14 +523,14 @@ function onMoved(doc, changes) {
   const w = (doc.width ?? 1) * grid, h = (doc.height ?? 1) * grid;
   const to = { x: doc.x + w / 2, y: doc.y + h / 2 };
   if (Math.hypot(to.x - m.from.x, to.y - m.from.y) < grid * 0.75) return;
-  waiting.push({ level1: m.look, caster: { center: m.from, w, h }, target: { center: to, w, h }, level: m.level, at: Date.now() });
+  waiting.push({ level1: m.look, style: m.style, shape: m.shape, caster: { center: m.from, w, h }, target: { center: to, w, h }, level: m.level, at: Date.now() });
   while (waiting.length > MAX_WAITING) waiting.shift();
   if (!playing) next();
 }
 
 /** A level 1 look: the blow player's passes with the look's own clock. */
 async function playLevel1(cast, s) {
-  const { level1, level } = cast;
+  const { level1, level, style, shape } = cast;
   const look = `${LEVEL1_PREFIX}${level1}`;
   if (strikeBroken.has(look)) return;
   const first = geometry(cast, 1);
@@ -549,7 +563,7 @@ async function playLevel1(cast, s) {
       try {
         // The tokens may have moved or the board been panned: put the look back where they are.
         const frameAt = level1Frame(geometry(cast, scale, rect), s.hdr.h, radii);
-        s.strike.draw(look, { ...level1Uniforms(frameAt, level1Clock(level1, t)), rt: t, seed, el: 0, res: [s.hdr.w, s.hdr.h] }, s.hdr);
+        s.strike.draw(look, { ...level1Uniforms(frameAt, level1Clock(level1, t), { look: level1, style, shape }), rt: t, seed, el: 0, res: [s.hdr.w, s.hdr.h] }, s.hdr);
       } catch (err) {
         console.warn('Chronicle Sync | ability look not played', err);
         return resolve();

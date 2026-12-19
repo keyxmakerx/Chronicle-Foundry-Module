@@ -121,8 +121,11 @@ test('the shaders keep the clocks the module times them by', () => {
   assert.equal(LEVEL1_CLOCKS.ash.hit, 0.95);
 });
 
-test('the atlas ships, under a name the loader accepts', () => {
-  const [path] = texturePaths(LEVEL1_TEXTURES);
-  assert.ok(path && path.repeat === false, 'clamped');
-  assert.ok(existsSync(fileURLToPath(new URL(`../assets/fx/${path.name}`, import.meta.url))));
+test('the atlases ship, under names the loader accepts', () => {
+  const paths = texturePaths(LEVEL1_TEXTURES);
+  assert.equal(paths.length, 2, 'the looks, then the shapes');
+  for (const path of paths) {
+    assert.ok(path && path.repeat === false, 'clamped');
+    assert.ok(existsSync(fileURLToPath(new URL(`../assets/fx/${path.name}`, import.meta.url))));
+  }
 });
