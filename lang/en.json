@@ -21,6 +21,10 @@
     },
     "NpcSheet": {
       "Name": "Chronicle NPC and monster sheet",
+      "Companion": {
+        "Follows": "Maximum follows {hero}",
+        "Recoveries": "Spends {hero}'s Recoveries"
+      },
       "Tabs": {
         "talk": "Talk",
         "people": "People"
