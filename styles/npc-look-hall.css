@@ -338,3 +338,9 @@ html[data-cs-motion="calm"] .chronicle-npc-sheet[data-cs-look="hall"].cs-move-va
   .chronicle-npc-sheet[data-cs-look="hall"] .cs-hall-talk::before,
   .chronicle-npc-sheet[data-cs-look="hall"] .cs-card .cs-va-mark.next { animation: none; }
 }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   Used and found motivations take the painted iron and gold. The red pitfall
+   and the hidden stripes have no painting and keep their own fills. */
+.chronicle-npc-sheet[data-cs-look="hall"] .cs-hall-motive[data-state="used"] { --m: url("../assets/looks/plaque-iron.webp") 50% 40% / 170% auto, linear-gradient(160deg, #9aa0a6, #5a6068 50%, #2a2e33); }
+.chronicle-npc-sheet[data-cs-look="hall"] .cs-hall-motive[data-state="found"][data-kind="motivation"] { --m: url("../assets/looks/plaque-gold.webp") 50% 40% / 170% auto, linear-gradient(160deg, #fff1b0, #d9a520 45%, #7a5408); }
