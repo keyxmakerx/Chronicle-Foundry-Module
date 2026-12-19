@@ -138,10 +138,18 @@ export class Hourglass {
     g.scale.set(GLASS_WIDEN, 1, GLASS_WIDEN);
     const brass = new T.MeshStandardMaterial({ color: 0xd2a75c, metalness: 1, roughness: 0.28, envMapIntensity: 1.25 });
     // Clear glass: transparent rather than transmissive, which renders milky at this size.
+    // Thin where you look straight through it and denser at the curving edges, as real
+    // glass is, so the bulbs read as round instead of a flat milky film. A bright
+    // reflection stays bright, since a see-through film would otherwise dim it too.
     const glassMat = new T.MeshPhysicalMaterial({
-      color: 0xeef4ff, roughness: 0.02, opacity: 0.16, transparent: true, depthWrite: false,
-      clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2, side: T.DoubleSide,
+      color: 0x2a323c, roughness: 0, opacity: 0.14, transparent: true, depthWrite: false,
+      clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 2.6, side: T.DoubleSide,
     });
+    glassMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>',
+        'gl_FragColor.a = clamp(gl_FragColor.a * mix(0.5, 3.4, pow(1.0 - abs(dot(normal, geometryViewDir)), 2.0)), 0.0, 1.0);\n'
+        + 'gl_FragColor.a = max(gl_FragColor.a, smoothstep(0.7, 1.4, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));\n#include <dithering_fragment>');
+    };
     const grain = grainTexture(T);
     this.sandMat = new T.MeshStandardMaterial({ color: 0xc9974c, roughness: 0.92, bumpMap: grain, bumpScale: 0.6, map: grain });
     this.topMat = new T.MeshStandardMaterial({ color: 0xe9dcc0, roughness: 0.9, bumpMap: grain, bumpScale: 0.6, map: grain });
@@ -155,8 +163,10 @@ export class Hourglass {
     this.buildSky();
     this.buildSand();
     const key = new T.DirectionalLight(0xfff0dd, 2.4); key.position.set(-3, 4, 6); scene.add(key);
-    const rim = new T.DirectionalLight(0xa8bbff, 1.1); rim.position.set(4, 1, -3); scene.add(rim);
-    scene.add(new T.HemisphereLight(0x8090b0, 0x3a2a1a, 0.35));
+    const rim = new T.DirectionalLight(0xc8ccdd, 0.8); rim.position.set(4, 1, -3); scene.add(rim);
+    // A warm bounce from the right, so the sand's shaded side stays sand-coloured, not blue.
+    const fill = new T.DirectionalLight(0xffd6a0, 0.9); fill.position.set(5, 1.5, 4); scene.add(fill);
+    scene.add(new T.HemisphereLight(0x9a90a0, 0x4a3420, 0.45));
   }
 
   /** The sky, painted by Chronicle's sky pane into a flat cut-out of the top bulb, with its light on the brass. */
@@ -383,7 +393,7 @@ export class Hourglass {
     const T = this.T;
     this.marks = new T.Group();
     this.group.add(this.marks);
-    this.markMat = new T.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.8, depthTest: false, toneMapped: false });
+    this.markMat = new T.MeshBasicMaterial({ color: 0xf4ecdc, transparent: true, opacity: 0.42, depthTest: false, toneMapped: false });
     this.marksFor = null;
   }
 
@@ -529,6 +539,8 @@ function studio(T) {
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   };
   box(6, 3, -6, 5, 5, 0xfff1dc);
+  // A narrow bright window: the sharp streak of light down each bulb.
+  box(0.9, 8, -4, 1, 8, 0xffffff);
   box(2, 8, 7, 1, 2, 0x9fb6ff);
   box(10, 2, 0, -6, 3, 0x6b4a2a);
   box(4, 4, 0, 6, -6, 0x5a5f70);
@@ -545,9 +557,9 @@ function grainTexture(T) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   const rnd = seeded(11);
   const d = g.createImageData(128, 128);
-  for (let i = 0; i < d.data.length; i += 4) { const v = 200 + rnd() * 55; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  for (let i = 0; i < d.data.length; i += 4) { const v = 170 + rnd() * 85; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
   g.putImageData(d, 0, 0);
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(6, 6);
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(3, 3);
   return t;
 }
 
