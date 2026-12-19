@@ -246,7 +246,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 
 ### Built-in calendar (strip)
 - [ ] With Calendar sync on and nothing else changed, no strip shows
-- [ ] Configure Settings -> Show Chronicle's calendar on (Calendar look: Strip) -> a thin strip sits at the top centre: date, time and a weather icon over a small sky coloured for the hour; snow, rain or night stars move in it to match Chronicle
+- [ ] Widgets drawer -> turn the calendar on (look: Strip) -> a thin strip sits at the top centre: date, time and a weather icon over a small sky coloured for the hour; snow, rain or night stars move in it to match Chronicle
 - [ ] Hover the strip -> it widens to show season, temperature and moons
 - [ ] Drag the strip by its dots anywhere -> it stays there after a reload, and each player's spot is their own
 - [ ] Click the lock on the strip -> the dots disappear and the strip (or its small globe) cannot be dragged; click again to unlock. Per player, survives a reload
@@ -264,7 +264,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Configure Settings -> Calendar temperature unit °F -> only your strip switches to °F
 
 ### Built-in calendar (Sky Clock)
-- [ ] Configure Settings -> Calendar look -> **Sky Clock** -> a round glass globe replaces the strip in the top-right corner, left of the sidebar: Chronicle's sky for the hour, the day as a weathered stone number, the month name under it. Other players keep their own look
+- [ ] Calendar's shapes button -> **Sky Clock** -> a round glass globe replaces the strip in the top-right corner, left of the sidebar: Chronicle's sky for the hour, the day as a weathered stone number, the month name under it. Other players keep their own look
 - [ ] The sky in the globe matches Chronicle's calendar page at the same hour: sun or stars, moons and their phases, the day's weather. A blood moon or eclipse day in Chronicle shows it
 - [ ] Snow or rain in Chronicle -> it falls in front of the stone number; fog drifts over it; a storm flashes now and then
 - [ ] Rain in Chronicle -> a few faint drops land round the glass rim, slide and fade, never over the number; blood rain reddish, acid rain greenish; clear or fog none
@@ -281,7 +281,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Open a shop room after the globe has shown -> the shop still works (both use the same Chronicle scripts)
 
 ### Built-in calendar (Hourglass)
-- [ ] Configure Settings -> Calendar look -> **Hourglass** -> a small 3D hourglass replaces the strip, with no card behind it: walnut caps, three brass posts, clear glass. Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday)
+- [ ] Calendar's shapes button -> **Hourglass** -> a small 3D hourglass replaces the strip, with no card behind it: walnut caps, three brass posts, clear glass. Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday)
 - [ ] Add two events with a start time to today in Chronicle -> each shows as a glowing stone in the lower sand once its time has passed, buried deeper by later sand; hover a stone -> a label gives its time and name. All-day events and other days' events make no stone
 - [ ] Hover the glass -> a row under it shows the time (the date on hover), and the lock, shrink and x fan out from the glass as on the other widgets. Drag the glass itself (or the dots in that row) -> it moves and stays there after a reload; a click that doesn't move still opens the day panel. Move onto the glass and grab it at once, before the fan has opened -> it still drags and is never put away. Drag the Sky Clock freely, then drop its tile from the Widgets drawer on the other side -> it goes to the drawer's spot. With the day panel open, switch looks from the fan -> the panel closes. Lock -> the dots go away and dragging the glass no longer moves it. Shrink -> the small globe; click that -> the hourglass comes back
 - [ ] Click the glass -> Chronicle's calendar window opens (the month view when not connected)
@@ -291,7 +291,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] A browser with WebGL turned off (or hardware acceleration off) -> the Sky Clock shows instead, with a note in the console; nothing is left empty
 - [ ] Watch the browser's task manager with the glass idle for a minute -> it uses little GPU; with the tab hidden it draws nothing
 - [ ] Click the hourglass -> a panel opens beside it: the date, the time with weather, season and temperature, the moons, today's moments with their colours, what's coming up, and Month and Open in Chronicle at the foot. GM: −1 h, +1 h and +1 day change Chronicle's time and the panel follows. Escape, the panel's x or a click elsewhere closes it
-- [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it, and Configure Settings -> Calendar look shows the same choice. Arrow keys move through the menu, Escape closes it
+- [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it. Arrow keys move through the menu, Escape closes it
 - [ ] A fresh client that never picked a look gets the hourglass
 
 ### Edge weather
@@ -851,7 +851,7 @@ Needs Card decks switched on in Chronicle, a hero deck held by Mira's hero with 
 
 Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a steps tracker, one Director-only, one shown to a chosen player), a few rolling tables (one Director only), a waiting Homebrew ask, and a GM and a linked player logged in on two browsers.
 
-- [ ] Off by default: neither the GM nor the player sees a ribbon. Settings -> Configure Settings -> Chronicle Sync -> **Show the tracker ribbon** turns it on for that person only; the other browser stays without one
+- [ ] Off by default: neither the GM nor the player sees a ribbon. the Widgets drawer's **tracker ribbon** switch turns it on for that person only; the other browser stays without one
 - [ ] Configure Controls lists **Show or hide the tracker ribbon** with no key bound; binding one toggles the ribbon
 - [ ] It appears with a small rise-in, centred above the hotbar. Drag it by the dotted grip, reload -> it is where you left it, and the other person's is not moved; it never goes off screen, even after making the window smaller
 - [ ] **Shrink** (minus button) makes a small pill with the tracker count; drag it; click it -> the ribbon is back. After a drag, the first click on a chip still works (it is not swallowed). Moving or shrinking the ribbon does not make it flash or reload. Motion set to Off: no animation at all

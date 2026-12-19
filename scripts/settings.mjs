@@ -359,11 +359,12 @@ export function registerSettings() {
   });
 
   // The calendar strip is an extra each person turns on; nothing shows by default.
+  // These widget switches live in the Widgets drawer, not the settings list.
   game.settings.register(MODULE_ID, 'calendarStrip', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarStrip.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CalendarStrip.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: Boolean,
     default: false,
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
@@ -374,7 +375,7 @@ export function registerSettings() {
     name: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: Boolean,
     default: false,
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
@@ -423,7 +424,7 @@ export function registerSettings() {
     name: game.i18n.localize('CHRONICLE.Settings.CardHand.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CardHand.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: Boolean,
     default: true,
     onChange: () => Hooks.callAll('chronicleCardHandChanged'),
@@ -443,7 +444,7 @@ export function registerSettings() {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: String,
     choices: {
       strip: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Strip'),
