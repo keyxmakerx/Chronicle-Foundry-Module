@@ -35,20 +35,20 @@
    Corners are 18px, the signed panel's: the sheet's smaller radii are
    min(…, var(--cs-hero-radius)). */
 .chronicle-hero-sheet[data-cs-look="glass"] {
-  --cs-hero-bg: #0b0a12;
-  --cs-hero-panel: #141a2a;
-  --cs-hero-tert: color-mix(in srgb, #5eead4 8%, transparent);
-  --cs-hero-line: color-mix(in srgb, #5eead4 18%, transparent);
+  --cs-hero-bg: var(--cs-glass-night);
+  --cs-hero-panel: var(--cs-glass-panel-a);
+  --cs-hero-tert: color-mix(in srgb, var(--cs-glass-teal) 8%, transparent);
+  --cs-hero-line: color-mix(in srgb, var(--cs-glass-teal) 18%, transparent);
   --cs-hero-text: #f4f7ff;
   --cs-hero-body: #c9d2e6;
   --cs-hero-muted: #9aa6c2;
-  --cs-hero-accent: #5eead4;
-  --cs-hero-accent-strong: #5eead4;
-  --cs-hero-accent-soft: color-mix(in srgb, #5eead4 14%, transparent);
-  --cs-hero-on-accent: #06281f;
+  --cs-hero-accent: var(--cs-glass-teal);
+  --cs-hero-accent-strong: var(--cs-glass-teal);
+  --cs-hero-accent-soft: color-mix(in srgb, var(--cs-glass-teal) 14%, transparent);
+  --cs-hero-on-accent: #1a0c05;
   --cs-hero-shadow: none;
-  --cs-hero-shadow-raised: 0 14px 30px #000000e6, 0 0 0 1px color-mix(in srgb, #5eead4 40%, transparent);
-  --cs-hero-shadow-pressed: inset 0 0 0 1px color-mix(in srgb, #5eead4 35%, transparent);
+  --cs-hero-shadow-raised: 0 14px 30px #000000e6, 0 0 0 1px color-mix(in srgb, var(--cs-glass-teal) 40%, transparent);
+  --cs-hero-shadow-pressed: inset 0 0 0 1px color-mix(in srgb, var(--cs-glass-teal) 35%, transparent);
   --cs-hero-ok: #5eead4;
   --cs-hero-warn: #fbbf24;
   --cs-hero-bad: #fb7185;
@@ -57,21 +57,45 @@
   --cs-hero-pill: 999px;
 
   /* The palette. */
-  --cs-glass-night: #0b0a12;
-  --cs-glass-wine: #1a0d14;
-  --cs-glass-crimson: #8f2233;
-  --cs-glass-plum: #4b2478;
-  --cs-glass-panel-a: #141a2a;
-  --cs-glass-panel-b: #0d1220;
-  --cs-glass-deep: #0e1424;
-  --cs-glass-teal: #5eead4;
-  --cs-glass-mint: #99f6e4;
-  --cs-glass-frost: #ccfbf1;
-  --cs-glass-periwinkle: #6366f1;
-  --cs-glass-indigo: #a5b4fc;
-  --cs-glass-violet: #c4b5fd;
-  --cs-glass-orange: #fdba74;
-  --cs-glass-rose: #fb7185;
+  --cs-glass-night: #0a0a0b;
+  --cs-glass-wine: #140d0d;
+  --cs-glass-crimson: #7a1f1f;
+  --cs-glass-plum: #2a2224;
+  --cs-glass-panel-a: #18171a;
+  --cs-glass-panel-b: #0f0e11;
+  --cs-glass-deep: #121114;
+  --cs-glass-teal: #c9733d;
+  --cs-glass-mint: #e0a070;
+  --cs-glass-frost: #f1d6bf;
+  --cs-glass-periwinkle: #5b5f66;
+  --cs-glass-indigo: #a9aeb6;
+  --cs-glass-violet: #b8a49c;
+  --cs-glass-orange: #e39a5c;
+  --cs-glass-rose: #c25a4a;
+
+  /* The glow pair each class swaps in (see "The glow follows the class"). */
+  --cs-glass-glow-fury: #b5383e;
+  --cs-glass-glow-fury-hi: #d9787a;
+  --cs-glass-glow-shadow: #8a74c4;
+  --cs-glass-glow-shadow-hi: #b3a3dd;
+  --cs-glass-glow-conduit: #c9a44a;
+  --cs-glass-glow-conduit-hi: #e2c983;
+  --cs-glass-glow-censor: #5468a4;
+  --cs-glass-glow-censor-hi: #939fcc;
+  --cs-glass-glow-elementalist: #4a9484;
+  --cs-glass-glow-elementalist-hi: #88c2b2;
+  --cs-glass-glow-null: #a39d8f;
+  --cs-glass-glow-null-hi: #d0cabb;
+  --cs-glass-glow-tactician: #8a8a48;
+  --cs-glass-glow-tactician-hi: #b9b980;
+  --cs-glass-glow-talent: #9a5a8a;
+  --cs-glass-glow-talent-hi: #c796b9;
+  --cs-glass-glow-troubadour: #c0708a;
+  --cs-glass-glow-troubadour-hi: #e0a2b5;
+  --cs-glass-glow-summoner: #4a8cab;
+  --cs-glass-glow-summoner-hi: #8cbcd3;
+  --cs-glass-glow-beastheart: #5e9a4a;
+  --cs-glass-glow-beastheart-hi: #98c286;
   --cs-glass-ink: #ffffff;
   --cs-glass-sub: #a9b4c9;
   --cs-glass-dim: #8ea0bd;
@@ -1135,3 +1159,20 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"] .cs-glas
     url("../assets/looks/glass-smoke.webp") 0 0 / 560px auto repeat,
     linear-gradient(160deg, var(--cs-glass-wine), var(--cs-glass-night));
 }
+
+/* ---- The glow follows the class ------------------------------------------
+   The base palette above is the smoked ember. A hero's class swaps only the
+   glow pair, so the tint, the lines, the rings and the tab pill all follow
+   (the shades are mixed from --cs-glass-teal on the same element). An unknown
+   class sets no attribute and keeps the ember pair. */
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="fury"] { --cs-glass-teal: var(--cs-glass-glow-fury); --cs-glass-mint: var(--cs-glass-glow-fury-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="shadow"] { --cs-glass-teal: var(--cs-glass-glow-shadow); --cs-glass-mint: var(--cs-glass-glow-shadow-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="conduit"] { --cs-glass-teal: var(--cs-glass-glow-conduit); --cs-glass-mint: var(--cs-glass-glow-conduit-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="censor"] { --cs-glass-teal: var(--cs-glass-glow-censor); --cs-glass-mint: var(--cs-glass-glow-censor-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="elementalist"] { --cs-glass-teal: var(--cs-glass-glow-elementalist); --cs-glass-mint: var(--cs-glass-glow-elementalist-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="null"] { --cs-glass-teal: var(--cs-glass-glow-null); --cs-glass-mint: var(--cs-glass-glow-null-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="tactician"] { --cs-glass-teal: var(--cs-glass-glow-tactician); --cs-glass-mint: var(--cs-glass-glow-tactician-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="talent"] { --cs-glass-teal: var(--cs-glass-glow-talent); --cs-glass-mint: var(--cs-glass-glow-talent-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="troubadour"] { --cs-glass-teal: var(--cs-glass-glow-troubadour); --cs-glass-mint: var(--cs-glass-glow-troubadour-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="summoner"] { --cs-glass-teal: var(--cs-glass-glow-summoner); --cs-glass-mint: var(--cs-glass-glow-summoner-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="beastheart"] { --cs-glass-teal: var(--cs-glass-glow-beastheart); --cs-glass-mint: var(--cs-glass-glow-beastheart-hi); }

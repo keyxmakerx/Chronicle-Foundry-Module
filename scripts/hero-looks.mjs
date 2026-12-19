@@ -26,6 +26,7 @@ import { closeHeroMenu, openHeroMenu } from './hero-menu.mjs';
 import { abilityFigures, nudge, pickedNetOf, refreshOdds, rollFromList, syncInert } from './hero-abilities.mjs';
 import { rollTest, skillChoices, testFigures, testPanelHtml } from './hero-tests.mjs';
 import { closeVitalSteps, wireVitalSteps } from './vital-steps.mjs';
+import { applyClassGlow } from './_hero-class.mjs';
 import { ensureClothFilter } from './_look-motion.mjs';
 import { startMotionRest } from './_map-motion-rest.mjs';
 import {
@@ -355,6 +356,7 @@ export function makeChronicleHeroSheet(Base) {
       // On the frame, so the first paint already has the look and the fold.
       if (frame?.dataset) frame.dataset.csLook = this.look;
       frame?.classList?.toggle('cs-folded', this.folded);
+      applyClassGlow(frame, this.look, this.document?.system?.class?.name);
       // Read by Chronicle's window grow (scripts/motion.mjs), which this look's opening replaces.
       frame?.classList?.toggle('cs-own-opening', OWN_OPENING_LOOKS.has(this.look) && !this.folded);
       forceDarkTheme(frame, DARK_LOOKS.has(this.look));
@@ -404,6 +406,7 @@ export function makeChronicleHeroSheet(Base) {
       if (!this.element) return;
       this.element.dataset.csLook = this.look;
       this.element.classList.toggle('cs-folded', this.folded);
+      applyClassGlow(this.element, this.look, this.document?.system?.class?.name);
       this.element.classList.toggle('cs-own-opening', OWN_OPENING_LOOKS.has(this.look) && !this.folded);
       forceDarkTheme(this.element, DARK_LOOKS.has(this.look));
       this.#drawn = this.folded ? 'card' : 'full';
