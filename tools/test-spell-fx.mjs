@@ -191,12 +191,13 @@ test("a card this person can't read plays no spell", () => {
   assert.equal(cardVisible(null, 'u1'), false);
 });
 
-test('a bolt is guessed a comet and a beam a lance, where the element has one', () => {
+test('a bolt is guessed a comet, a beam a lance, a burst a blast and a cone a spray, where the element has one', () => {
   assert.equal(guessLook('bolt', 'fire'), 'comet');
   assert.equal(guessLook('bolt', 'shadow'), 'comet');
   assert.equal(guessLook('beam', 'frost'), 'lance');
-  assert.equal(guessLook('bolt', 'lightning'), 'matter', 'no comet is drawn in lightning');
-  for (const shape of ['cone', 'ring', 'burst', 'aura']) assert.equal(guessLook(shape, 'fire'), 'matter', shape);
+  assert.equal(guessLook('bolt', 'lightning'), 'comet', 'the comet is drawn in lightning');
+  assert.equal(guessLook('beam', 'lightning'), 'lance');
+  for (const shape of ['ring', 'aura']) assert.equal(guessLook(shape, 'fire'), 'matter', shape);
   assert.deepEqual(pickSpell({ shape: 'bolt', element: 'fire' }), { shape: 'bolt', element: 'fire', look: 'comet' }, 'with no look given, the guess');
   assert.equal(pickSpell({ shape: 'beam', element: 'shadow' }).look, 'lance');
   assert.equal(pickSpell({ shape: 'ring', element: 'frost' }).look, 'matter');
@@ -229,8 +230,8 @@ test('comet and lance are picked with the same words and order as every look', (
 test('a comet or a lance that cannot be drawn plays matter, never nothing', () => {
   assert.equal(pickSpell({ shape: 'ring', element: 'fire' }, { worldLook: 'comet' }).look, 'matter', 'a ring has no target to reach');
   assert.equal(pickSpell({ shape: 'aura', element: 'frost' }, { campaign: { defaults: { spell: 'lance' } } }).look, 'matter');
-  assert.equal(pickSpell({ shape: 'bolt', element: 'lightning' }, { worldLook: 'lance' }).look, 'matter', 'no lance in lightning');
-  assert.equal(pickSpell({ shape: 'bolt', element: 'fire' }, { campaign: { defaults: { spell: 'lightning' } } }).look, 'matter', 'a pick that moves a comet to lightning');
+  assert.equal(pickSpell({ shape: 'cone', element: 'fire' }, { worldLook: 'lance' }).look, 'matter', 'a cone is no lance');
+  assert.deepEqual(pickSpell({ shape: 'bolt', element: 'fire' }, { campaign: { defaults: { spell: 'lightning' } } }), { shape: 'bolt', element: 'lightning', look: 'comet' }, 'a pick that moves a comet to lightning keeps the comet');
   assert.equal(pickSpell({ shape: 'burst', element: 'fire' }, { worldLook: 'comet' }).look, 'comet', 'a blast on the target can be thrown');
 });
 
@@ -275,10 +276,10 @@ test('a comet or a lance sits on the tokens at the board scale', () => {
 });
 
 test('the strike shaders carry the overlay, not the page', () => {
-  assert.deepEqual(Object.keys(STRIKE_ELEMENTS), ['fire', 'frost', 'shadow']);
-  for (const look of STRIKE_LOOKS) {
+  assert.deepEqual(STRIKE_ELEMENTS, { fire: 0, frost: 1, shadow: 2, lightning: 3 });
+  for (const look of [...STRIKE_LOOKS, 'comet-lightning', 'lance-lightning']) {
     const s = strikeShaders(look, '/*noise*/');
-    const own = PAINTED_LOOKS.includes(look) ? ['pal(', 'mark('] : ['grimEm'];
+    const own = PAINTED_LOOKS.includes(look) ? ['pal(', 'mark('] : look.endsWith('-lightning') ? ['grimL('] : ['grimEm'];
     for (const name of ['uOrg', 'uPx', 'rA', 'rB', 'dMix', ...own]) assert.ok(s.scene.includes(name), `${look} ${name}`);
     // The page's floor, its tokens and their shadows, its floor bending, its repainting of the floor and its picture shake.
     for (const gone of ['flA', 'flN', 'tkA', 'tkB', 'tshadow', 'tokenDraw', 'HURT', 'vec3 grade(', 'grade(col', 'warp(', 'shk', 'alb*=', 'alb=mix', 'frostPre', 'darkPre']) {
@@ -347,11 +348,11 @@ test('picture textures: a look drawn from pictures is ready only when every one 
   assert.equal(texturesReady(['../x.png'], [1]), false, 'a refused name never loads');
 });
 
-test('picture textures: only the painted bolt declares any, and every shader carries the uniforms', async () => {
+test('picture textures: the fire, frost and shadow comet and lance declare none, and every shader carries the uniforms', async () => {
   const { texturePaths } = await import('../scripts/_spell-fx-textures.mjs');
   for (const look of STRIKE_LOOKS) {
     const s = strikeShaders(look, '');
-    if (!PAINTED_LOOKS.includes(look)) assert.deepEqual(s.textures, [], look);
+    if (look === 'comet' || look === 'lance') assert.deepEqual(s.textures, [], look);
     for (const src of [s.scene, s.partVS, s.partFS]) assert.match(src, /uniform float fxHas0,fxHas1,fxHas2,fxHas3,fxHas4,fxHas5;/);
   }
   for (const look of PAINTED_LOOKS) {
@@ -399,9 +400,9 @@ test('the painted bolt is picked only by a choice, with the same words and order
 
 test('the painted bolt is only thrown: anywhere else it plays that shape\'s own look', () => {
   assert.equal(pickSpell({ shape: 'beam', element: 'fire' }, { worldLook: 'painted' }).look, 'lance', 'a beam stays a lance');
-  assert.equal(pickSpell({ shape: 'burst', element: 'frost' }, { worldLook: 'painted-comet' }).look, 'matter');
+  assert.equal(pickSpell({ shape: 'burst', element: 'frost' }, { worldLook: 'painted-comet' }).look, 'blast', 'a burst stays a blast');
   assert.equal(pickSpell({ shape: 'ring', element: 'shadow' }, { worldLook: 'painted' }).look, 'matter');
-  assert.equal(pickSpell({ shape: 'bolt', element: 'lightning' }, { worldLook: 'painted' }).look, 'matter', 'no painted lightning');
+  assert.equal(pickSpell({ shape: 'bolt', element: 'lightning' }, { worldLook: 'painted' }).look, 'comet', 'no painted lightning: the lightning comet');
   assert.equal(strikeFallback('painted'), 'comet', 'no pictures, or no shader: a comet');
   assert.equal(strikeFallback('painted-comet'), 'comet');
   assert.equal(strikeFallback('comet'), 'matter');

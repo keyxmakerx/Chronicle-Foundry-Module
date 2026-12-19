@@ -1,7 +1,7 @@
 # Spell picture textures
 
-Images the strike spells and weapon blows paint with. The comet, the lance
-and the blows draw fine without them; the painted bolt needs all five `painted-*.png`, and plays as a
+Images the strike spells and weapon blows paint with. The comet, the lance,
+the blast, the spray and the blows draw fine without them; the painted bolt needs all five `painted-*.png`, and plays as a
 comet when any of them is missing, broken or not loaded yet.
 
 - Path: `assets/fx/<effect>-<part>.png`, for example `painted-a.png`.
@@ -39,6 +39,20 @@ either is missing:
 |---|---|---|---|---|
 | `marks-a.png` | `fxTex0` | burn figure A | burn figure B | impact cracks in stone |
 | `marks-b.png` | `fxTex1` | blood spatter, root at the left | ring of dust, hollow middle | dry-brush smear, head at the right |
+
+The blast and the spray (channels in `scripts/_spell-fx-area-shader.mjs`)
+draw fire's billows, its scorch, its flame tongues and the dark's splash and
+tendrils in code when either is missing; frost is all code:
+
+| File | Slot | Wraps | Red | Green | Blue |
+|---|---|---|---|---|---|
+| `area-a.png` | `fxTex0` | clamped | branching burn figure | blast scorch | ink splash, hollow middle |
+| `area-b.png` | `fxTex1` | repeats | flame tongues, tiling along x | shadow tendrils, root at the left | explosion billows, read mirrored |
+
+The lightning comet and lance (`scripts/_spell-fx-lightning-shader.mjs`)
+read `marks-a.png` (its two burn figures) and `marks-b.png` (the ring of
+dust) in slots 0 and 1, and `area-a.png`'s burn in slot 2 when the marks
+aren't there; without any of them the burn is drawn from forked strokes.
 
 Rules live in `scripts/_spell-fx-textures.mjs`; the release zip carries this
 folder.

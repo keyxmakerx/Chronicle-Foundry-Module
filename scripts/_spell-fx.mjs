@@ -7,11 +7,13 @@
  * A spell is a shape (where it is) in an element (what it is made of) in a
  * look (matter, crisp light, or matter written first as a sigil), so six
  * shapes, four elements and three looks make 72 spells from the same pieces.
- * Two more looks, the comet and the lance, are whole spells of their own
- * (_spell-fx-strike-shader.mjs) in fire, frost and shadow, thrown or held
- * from the caster to the target; they are the guess for a bolt and a beam.
- * The painted bolt (`painted`, and `painted-comet` for its long-comet fire)
- * is a thrown bolt drawn from painted pictures; it plays only when chosen.
+ * More looks are whole spells of their own (_spell-fx-strike-shader.mjs):
+ * the comet and the lance, thrown or held from the caster to the target in
+ * fire, frost, shadow and lightning, are the guess for a bolt and a beam; the
+ * blast (an area blast on the target) and the spray (from the caster's hand)
+ * are the guess for a burst and a cone in fire, frost and shadow. The painted
+ * bolt (`painted`, and `painted-comet` for its long-comet fire) is a thrown
+ * bolt drawn from painted pictures; it plays only when chosen.
  *
  * Looks follow the order condition looks use (_condition-variants.mjs), the
  * closest choice winning field by field: the ability's own guess, the world's
@@ -31,16 +33,46 @@ export const LOOKS = Object.freeze(['matter', 'light', 'sigil']);
  * `painted-comet` its long comet; frost and shadow are the same in both.
  */
 export const PAINTED_LOOKS = Object.freeze(['painted', 'painted-comet']);
+/** The area looks: `blast` lands on the target for a burst, `spray` leaves the caster's hand for a cone. */
+export const AREA_LOOKS = Object.freeze(['blast', 'spray']);
 /** The looks that are whole spells of their own, between the caster and one target. */
-export const STRIKE_LOOKS = Object.freeze(['comet', 'lance', ...PAINTED_LOOKS]);
+export const STRIKE_LOOKS = Object.freeze(['comet', 'lance', ...PAINTED_LOOKS, ...AREA_LOOKS]);
 /** Every look a pick may name. */
 export const ALL_LOOKS = Object.freeze([...LOOKS, ...STRIKE_LOOKS]);
-/** The elements the comet and the lance are drawn in, by their number in the shader. */
-export const STRIKE_ELEMENTS = Object.freeze({ fire: 0, frost: 1, shadow: 2 });
-/** Shapes a comet or a lance can stand for: each goes from the caster to a target. */
-const STRIKE_SHAPES = ['bolt', 'beam', 'burst'];
-/** The painted bolt is only ever thrown. */
-const PAINTED_SHAPES = ['bolt'];
+/** Each element's number in the strike shaders. */
+export const STRIKE_ELEMENTS = Object.freeze({ fire: 0, frost: 1, shadow: 2, lightning: 3 });
+const DRAWN = ['fire', 'frost', 'shadow'];
+/** The elements each strike look is drawn in: lightning only as a comet or a lance. */
+const LOOK_ELEMENTS = Object.freeze({ comet: [...DRAWN, 'lightning'], lance: [...DRAWN, 'lightning'], painted: DRAWN, 'painted-comet': DRAWN, blast: DRAWN, spray: DRAWN });
+/**
+ * The shapes each can stand for. A comet or a lance goes from the caster to
+ * a target; the painted bolt is only ever thrown; the blast is a burst and
+ * the spray a cone.
+ */
+const LOOK_SHAPES = Object.freeze({ comet: ['bolt', 'beam', 'burst'], lance: ['bolt', 'beam', 'burst'], painted: ['bolt'], 'painted-comet': ['bolt'], blast: ['burst'], spray: ['cone'] });
+/** Looks that, on a shape or element they can't draw, play that shape's own guess rather than matter. */
+const GUESS_INSTEAD = [...PAINTED_LOOKS, ...AREA_LOOKS];
+
+/**
+ * The elements a strike look is drawn in.
+ * @param {string} look  one of STRIKE_LOOKS
+ * @returns {string[]}
+ */
+export function strikeElements(look) {
+  return Object.hasOwn(LOOK_ELEMENTS, look) ? [...LOOK_ELEMENTS[look]] : [];
+}
+
+/**
+ * The shader program that draws a strike look in an element: lightning's
+ * comet and lance are programs of their own, every other look one program
+ * for all its elements.
+ * @param {string} look  one of STRIKE_LOOKS
+ * @param {string} element
+ * @returns {string}
+ */
+export function strikeProgram(look, element) {
+  return element === 'lightning' && (look === 'comet' || look === 'lance') ? `${look}-lightning` : look;
+}
 
 /** The key a spell pick is kept under in a look map, beside the condition keys. */
 export const SPELL_KEY = 'spell';
@@ -235,42 +267,44 @@ export function pickSpell(base, { abilityNames = [], caster = null, campaign = n
       if (parseSpellPick(v) && (!caster.hero || offered(campaign, SPELL_KEY, v))) apply(parseSpellPick(v));
     }
   }
-  if (!strikeFits(out.shape, out.element, out.look)) out.look = PAINTED_LOOKS.includes(out.look) ? guessLook(out.shape, out.element) : 'matter';
+  if (!strikeFits(out.shape, out.element, out.look)) out.look = GUESS_INSTEAD.includes(out.look) ? guessLook(out.shape, out.element) : 'matter';
   return out;
 }
 
+/** The look each shape suggests where that look is drawn in the element. */
+const GUESS = { bolt: 'comet', beam: 'lance', burst: 'blast', cone: 'spray' };
+
 /**
  * The look an ability's shape and element suggest before anyone chooses:
- * a thrown bolt is a comet, a beam a lance, where that element has one;
- * everything else is matter.
+ * a thrown bolt is a comet, a beam a lance, a burst a blast and a cone a
+ * spray, where that look is drawn in the element; everything else (a ring,
+ * an aura, a lightning burst or cone) is matter.
  * @param {string} shape
  * @param {string} element
  * @returns {string}
  */
 export function guessLook(shape, element) {
-  if (!(element in STRIKE_ELEMENTS)) return 'matter';
-  if (shape === 'bolt') return 'comet';
-  if (shape === 'beam') return 'lance';
-  return 'matter';
+  const look = Object.hasOwn(GUESS, shape) ? GUESS[shape] : null;
+  return look && LOOK_ELEMENTS[look].includes(element) ? look : 'matter';
 }
 
 /**
  * Whether a look can be drawn for this shape and element. The comet and the
  * lance need a target to reach and an element they are drawn in, so a pick
- * of `comet` on a ring, or on lightning, plays matter instead of nothing.
- * The painted bolt is only thrown; anywhere else it plays what that shape
- * would have guessed, so a world set to painted still draws beams as lances.
+ * of `comet` on a ring plays matter instead of nothing. The painted bolt is
+ * only thrown, the blast only bursts and the spray only sprays; anywhere else
+ * each plays what that shape would have guessed, so a world set to painted
+ * still draws beams as lances.
  */
 function strikeFits(shape, element, look) {
   if (!STRIKE_LOOKS.includes(look)) return true;
-  if (!(element in STRIKE_ELEMENTS)) return false;
-  return (PAINTED_LOOKS.includes(look) ? PAINTED_SHAPES : STRIKE_SHAPES).includes(shape);
+  return LOOK_ELEMENTS[look].includes(element) && LOOK_SHAPES[look].includes(shape);
 }
 
 /**
  * What a strike look plays when this computer can't draw it: the painted bolt
  * (no pictures yet, or its shader won't build) is thrown as a comet, and a
- * comet or a lance as matter.
+ * comet, a lance, a blast or a spray as matter.
  * @param {string} look
  * @returns {string}
  */
@@ -279,8 +313,8 @@ export function strikeFallback(look) {
 }
 
 /**
- * What actually plays at a motion level. The comet and the lance hold the
- * picture still on the hit and throw sparks and smoke about, so below Full
+ * What actually plays at a motion level. The strike looks hold the picture
+ * still on the hit or throw sparks and smoke about, so below Full
  * motion (Calm, which a computer asking for reduced motion starts on) they
  * play their stand-in: the same shape and element as matter, the calmer
  * spell the board played before them.
@@ -291,24 +325,29 @@ export function standIn(spell, motion) {
   return STRIKE_LOOKS.includes(spell.look) && motion !== 'full' ? { ...spell, look: 'matter' } : spell;
 }
 
-/** How long a comet or a lance plays, in seconds: the gather, the hit, the linger and the fade. */
+/** How long a strike look plays, in seconds: the gather, the hit, the linger and the fade. */
 export const STRIKE_LENGTH = 2.8;
-const LANCE_HIT = 0.58;
-/** When a thrown strike lands and how long it holds there; the painted bolt flies faster than the comet. */
-const THROWN = { comet: { hit: 0.92, hold: 0.1 }, painted: { hit: 0.8, hold: 0.09 }, 'painted-comet': { hit: 0.8, hold: 0.09 } };
+/** When a held strike reaches the target: the lance's beam arrives, the spray starts to pour over it. */
+const HELD_HIT = { lance: 0.58, spray: 0.66 };
+/**
+ * When a thrown strike lands and how long it holds there; the painted bolt
+ * flies faster than the comet, and the blast lands on its spot as fast.
+ */
+const THROWN = { comet: { hit: 0.92, hold: 0.1 }, painted: { hit: 0.8, hold: 0.09 }, 'painted-comet': { hit: 0.8, hold: 0.09 }, blast: { hit: 0.8, hold: 0.1 } };
 
 /**
  * When the spell reaches the target: the comet lands, the lance's beam arrives.
  * @param {string} look  one of STRIKE_LOOKS
  */
 export function strikeHitAt(look) {
-  return Object.hasOwn(THROWN, look) ? THROWN[look].hit : look === 'lance' ? LANCE_HIT : THROWN.comet.hit;
+  if (Object.hasOwn(THROWN, look)) return THROWN[look].hit;
+  return Object.hasOwn(HELD_HIT, look) ? HELD_HIT[look] : THROWN.comet.hit;
 }
 
 /**
- * The spell's own clock at a moment of real time. A thrown one stands almost
- * still for a beat on the hit (a hit-stop) and then catches up; the lance's
- * runs straight.
+ * The spell's own clock at a moment of real time. A thrown one (and the
+ * blast) stands almost still for a beat on the hit (a hit-stop) and then
+ * catches up; the lance's and the spray's run straight.
  * @param {string} look  one of STRIKE_LOOKS
  * @param {number} t  seconds since it began
  */
