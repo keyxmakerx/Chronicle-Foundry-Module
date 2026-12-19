@@ -21,13 +21,16 @@
 import { PHYS_PART } from './_spell-fx-blow-shader.mjs';
 
 /** The atlas, clamped so its cells never wrap into each other. */
-export const LEVEL1_TEXTURES = Object.freeze([{ name: 'level-one.png', clamp: true }]);
+export const LEVEL1_TEXTURES = Object.freeze([{ name: 'level-one.png', clamp: true }, { name: 'hero-shapes.png', clamp: true }]);
 
 // The page's atlas by its names.
 const COMMON = `
 #define tx5 fxTex0
 #define hasTex5 fxHas0
+#define tx6 fxTex1
+#define hasTex6 fxHas1
 uniform vec2 shk;uniform float kb;
+uniform float sM,vr;uniform vec3 sC,sL,sK,sP;
 const float TF=2.2;
 vec2 Nn;float fd;
 `;
@@ -42,6 +45,8 @@ vec2 arcD(vec2 p,vec2 a,vec2 b,float bend){vec2 d=b-a;vec2 n=vec2(-d.y,d.x)/max(
 vec2 arcAt(vec2 a,vec2 b,float bend,float k){vec2 d=b-a;vec2 n=vec2(-d.y,d.x)/max(length(d),1e-3);return mix(a,b,k)+n*bend*4.*k*(1.-k);}
 // One mask of the atlas, centred on c, R pixels from the middle to the edge, turned by a.
 float m5(int ch,vec2 r,float R,float a){vec2 u=rot(a)*r/(2.*R)+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 0.;vec4 v=texture(tx5,u);return ch==0?v.r:ch==1?v.g:v.b;}
+// The same for the shape variants' atlas (runes, bone cage, chain).
+float m6(int ch,vec2 r,float R,float a){vec2 u=rot(a)*r/(2.*R)+.5;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 0.;vec4 v=texture(tx6,u);return ch==0?v.r:ch==1?v.g:v.b;}
 `;
 
 // A mote of pale light that drifts and fades; soft, never a sparkle.
@@ -49,6 +54,18 @@ const MOTE = `
 void mote(vec2 o,vec2 v,float age,float life,float sz,vec3 c,out vec2 pos,out vec2 ax,out float hw,out vec4 col){
  hw=0.;col=vec4(0.);pos=o;ax=vec2(1.,0.);if(age<0.||age>life)return;float k=age/life;pos=o+v*age;hw=sz*(.7+.3*sin(k*PI));ax=vec2(hw,0.);
  col=vec4(c,smoothstep(0.,.2,k)*(1.-smoothstep(.45,1.,k)));}
+`;
+
+// The style's motes: the same paths, made of something else. Ember keeps the soft lights above, so nothing changes.
+// Ash and bone are dull solid paint, so they read as matter rather than light; star dust is a hard pinpoint;
+// leaf and petal is the sprite kind 15. They go out with the look (fd), as the soft lights do.
+const MOTIF = `
+void motif(float id,inout float kind,inout vec4 col,inout vec4 prm,inout vec2 ax,inout float hw){
+ if(sM<.5||hw<=0.)return;vec4 r=h4(id+33.);float a=sat(col.a)*fd*(sM<3.5?.8:1.);float sp=r.x*6.28+rt*(1.5+2.*r.y)*(r.z<.5?-1.:1.);vec2 u=vec2(cos(sp),sin(sp));
+ if(sM<1.5){kind=6.;hw*=1.35;ax=u*hw*(1.1+.6*r.w);col=vec4(sP*(.7+.5*r.w),a);prm=vec4(r.y*6.,sP*.25);}
+ else if(sM<2.5){kind=6.;hw*=1.15;ax=u*hw*(1.4+.8*r.w);col=vec4(sP*(.75+.4*r.w),a);prm=vec4(r.y*6.,sP*.18);}
+ else if(sM<3.5){kind=15.;hw*=1.6;ax=u*hw*1.8;col=vec4(mix(sP,sC*.2,r.w*r.w*.6)*(.8+.5*r.z),a);prm=vec4(r.y,sP*.4+sC*.03);}
+ else{kind=7.;hw*=r.w<.7?.9:1.6;ax=vec2(hw,0.);col=vec4(sP*(.6+.9*r.w),a*(.6+.4*sin(rt*9.+r.x*20.)*.5+.2));}}
 `;
 
 /**
@@ -61,7 +78,7 @@ export const LEVEL1_PIECES = Object.freeze({
 const float TG=.55,TA=.86,AMB=.42;
 float g,h;
 void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);g=seg(t,0.,TG);h=t-TA;}
-vec3 wc(){return vec3(1.,.7,.4);}
+vec3 wc(){return sC;}
 // A heartbeat: quick to swell, slower to ebb.
 float beat(float x){return x<0.?0.:exp(-x*8.)*(1.-exp(-x*40.));}
 float pulse(){return beat(h)+.6*beat(h-.36);}
@@ -80,28 +97,54 @@ void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout fl
  float wave=exp(-pow((d-R)/(4.+h*8.),2.))*smoothstep(.35,.7,er*.8+er2*.6-h*.4);
  // A warm pool under the ally that cools last, from its rim inward.
  float pool=smoothstep(TR+30.-26.*seg(h,.4,1.5),TR,d+(er-.5)*26.)*seg(h,0.,.25);
- gem+=vec3(1.,.5,.2)*(wave*.2*exp(-h*1.6)+pool*.06*exp(-h*.9))*fd*(.75+.5*er);}
+ gem+=sL*(wave*.2*exp(-h*1.6)+pool*.06*exp(-h*.9))*fd*(.75+.5*er);}
 // One wound across the ally: a ragged dark gash that closes from one end along a burning seam, leaving a thin scar.
 void wound(vec2 p,vec2 a,vec2 b,float w0,float ts,float sd){
  vec2 ba=b-a;float L=length(ba);vec2 u=ba/L;float k=sat(dot(p-a,u)/L);float d=abs(dot(p-a,vec2(-u.y,u.x)));if(dot(p-a,u)<-3.||dot(p-a,u)>L+3.)return;
  float rag=(nt(vec2(k*L*.09,sd)).r-.5)*1.6+(nt(vec2(k*L*.33,sd+.3)).g-.5)*.7;float taper=sin(PI*k);
  float s=sat((t-ts)/.42);s=s*s*(3.-2.*s);float closed=step(k,s);float wid=mix(w0*taper,.45*taper,closed)+rag*taper;
- float cov=smoothstep(wid+.6,wid-.4,d)*step(.08,taper);if(cov<=0.)return;
+ float cov=smoothstep(wid+.6,wid-.4,d)*step(.08,taper);
+ // The style's scar, laid along the closed seam once it has cooled: gold leaf, rot, bark or a starless crack.
+ if(sM>.5){float n=nt(vec2(k*L*.11,d*.25)+sd).r,n2=nt(p*.09+sd).g;float sw=smoothstep(1.6+2.2*n2,.3,d)*step(.08,taper)*closed*seg(t,ts+.15,ts+.65)*fd*(1.-.5*seg(t,TF,2.8));
+  if(sM<1.5){smoke(sL*.34,sw*smoothstep(.42,.62,n)*.9);g_em+=sL*sw*smoothstep(.62,.8,n)*.22;}
+  else if(sM<2.5){float rot=smoothstep(4.5+3.*n2,.5,d)*step(.08,taper)*closed*seg(t,ts+.2,ts+1.1)*fd;smoke(vec3(.014,.03,.024)*(.6+.8*n),rot*.75);g_em+=sC*sw*.06;}
+  else if(sM<3.5){float rid=.5+.5*sin(k*L*1.7+n*5.);smoke(vec3(.085,.05,.026)*(.45+.7*rid*n2),sw*.95);}
+  else{smoke(vec3(.002,.001,.004),sw*.95);g_em+=sC*smoothstep(2.8,1.6,d)*smoothstep(.8,1.6,d)*step(.08,taper)*closed*seg(t,ts+.15,ts+.65)*fd*.3;}}
+ if(cov<=0.)return;
  vec3 c=mix(vec3(.075,.007,.006),vec3(.025,.003,.003),smoothstep(wid*.5,0.,d));
  smoke(c,cov*mix(.92,.75,closed)*mix(1.,.5,seg(t,TF,2.8))*fd);
  // The seam: pale at the closing point, dimming to a warm scar behind it.
  float front=exp(-pow((k-s)*L/3.5,2.))*step(.001,s)*(1.-step(.999,s));
  g_em+=wc()*cov*(front*1.6+closed*.32*exp(-max(t-ts-.42,0.)*1.6))*fd;}
+// Laying on of hands: no thread crosses. Two uneven arcs of light close in on the ally like cupped hands and
+// press down; on the touch, light opens out from under them in a few short uneven rays and is eaten away.
+void hands(vec2 p){vec2 r=p-B;float d=length(r);float an=atan(r.y,r.x);
+ float k=seg(t,TG-.2,TA);float R=mix(84.,TR+3.,k*k*(3.-2.*k));float tw=sin(an+seed*.7+.35*sin(an*2.));
+ float cup=smoothstep(.1,.5,abs(tw)+(nt(vec2(an*.7+seed,1.3)).r-.5)*.9)*smoothstep(.25,.6,nt(vec2(an*1.4+seed,R*.01)).r+.2);
+ g_em+=wc()*exp(-pow((d-R)/(1.8+4.*(1.-k)),2.))*cup*k*(.5+.4*k)*step(t,TA+.03);
+ shade(smoothstep(R+10.,R-2.,d)*smoothstep(R-26.,R-6.,d)*cup*k*.25*step(t,TA));
+ if(h>0.){float x=h;float ray=pow(sat(nt(vec2(an*1.15+seed*3.,.8)).r*1.5-.35),2.5);float reach=TR+18.+60.*(1.-exp(-x*4.5));
+  float er=nt(p*.03+seed).g;float along=smoothstep(reach,TR*.4,d)*smoothstep(TR*.2,TR+4.,d);
+  g_em+=wc()*(exp(-d*d/(200.+900.*x))*exp(-x*9.)*.32+ray*along*smoothstep(.2,.5,er-x*.35)*exp(-x*3.)*.7)*fd;}}
+// The rising pillar: light stands up off the ally. Seen from above it leans away toward the top of the map, so it
+// is drawn as a shaft from the token upward, narrowing and thinning with height, threaded with rising streaks.
+void pillar(vec2 p){vec2 r=p-B;float up=-r.y;float hk=seg(t,TG-.05,TA+.1);hk=hk*hk*(3.-2.*hk);float fade=1.-seg(t,1.25,2.15);
+ float H=10.+150.*hk;float lean=up*.12;float wid=TR*(.78-.4*sat(up/H))*(1.-seg(t,1.2,2.)*.55);float sx=abs(r.x+lean)/max(wid,1.);
+ float on=smoothstep(-TR*.6,6.,up)*smoothstep(H,H*.45,up);float st=nt(vec2((r.x+lean)*.1+seed,up*.011-rt*1.3)).r*.7+nt(vec2((r.x+lean)*.31,up*.03-rt*2.1)).g*.3;
+ float sh=smoothstep(1.,.25,sx)*on*(.3+.7*smoothstep(.35,.72,st));float core=smoothstep(.35,0.,sx)*on;
+ g_em+=wc()*(sh*(.11+.22*exp(-max(h,0.)*2.5))+core*.12*exp(-max(h,0.)*3.))*fade*step(TG-.05,t);
+ float d=length(r);g_em+=wc()*exp(-d*d/1100.)*.15*hk*fade;}
 void body(vec2 p){
  // The healer cups a small warm light that swells as it is called.
  vec2 rf=p-T0();float gl=g*g*exp(-max(t-TG,0.)*9.);g_em+=wc()*(exp(-dot(rf,rf)/(30.+40.*g))*.9+exp(-dot(rf,rf)/700.)*.12)*gl;
  // The thread of breath: a soft warm ribbon with a brighter head, eaten away from its tail.
- float kh=seg(t,TG,TA);kh=kh*kh*(3.-2.*kh);vec2 ad=arcD(p,T0(),T1(),BEND);
+ if(vr<.5){float kh=seg(t,TG,TA);kh=kh*kh*(3.-2.*kh);vec2 ad=arcD(p,T0(),T1(),BEND);
  if(t>TG&&ad.x<20.){float tail=max(kh-.55,0.)+seg(t,TA,TA+.35)*.6;float on=step(tail,ad.y)*step(ad.y,kh+.02);
   float along=ad.y*300.;float er=nt(vec2(along*.03-rt*1.7,ad.x*.08)+seed).r;float lk=sat((ad.y-tail)/max(kh-tail,.01));
   float wid=(1.2+3.2*lk*lk)*(1.-seg(t,TA,TA+.3)*.7);float rib=smoothstep(wid,wid*.2,ad.x)*smoothstep(.25,.6,er+lk*.45)*on;
   g_em+=wc()*rib*(.18+.5*lk*lk)*(1.-seg(t,TA+.1,TA+.4));
-  vec2 hp=arcAt(T0(),T1(),BEND,kh);vec2 rh=p-hp;g_em+=wc()*exp(-dot(rh,rh)/18.)*.9*step(t,TA+.02)*step(TG,t);}
+  vec2 hp=arcAt(T0(),T1(),BEND,kh);vec2 rh=p-hp;g_em+=wc()*exp(-dot(rh,rh)/18.)*.9*step(t,TA+.02)*step(TG,t);}}
+ else if(vr<1.5)hands(p);else pillar(p);
  // The ally's wounds close.
  vec2 r=p-B;if(length(r)<TR+4.){
   wound(p,B+vec2(-21.,-17.),B+vec2(17.,12.),2.6,TA+.04,seed);
@@ -111,22 +154,26 @@ void body(vec2 p){
  float d=length(r);float an=atan(r.y,r.x);float br=nt(vec2(an*1.6+seed,rt*.25)).r;
  float rimB=exp(-pow((d-TR-1.)/2.2,2.))*smoothstep(.3,.7,br+.15);float lit=sat(dot(-r/(d+1e-3),vec2(.5,.866))*.8+.4);
  g_em+=wc()*rimB*(pulse()*.9+.12*seg(h,0.,.2)*exp(-max(h-.4,0.)*.9)*fd)*lit;}
-`, part: PHYS_PART + MOTE + `
+`, part: PHYS_PART + MOTE + MOTIF + `
 
 void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
  vec4 r=h4(id+1.),r2=h4(id+71.);prm=vec4(0.);kind=4.;pos=vec2(0.);ax=vec2(1.,0.);hw=0.;col=vec4(0.);
  vec2 F0=F+D*4.;
  if(id<14.){// Drawn in to the healer's hands while the light is called.
   float tb=r.x*(TG-.3);float life=.32+.12*r.y;float an=r.z*TAU;vec2 o=F0+vec2(cos(an),sin(an))*(26.+22.*r.w);
-  mote(o,(F0-o)/life*.9,t-tb,life,1.1+.8*r2.x,wc()*.55,pos,ax,hw,col);return;}
+  mote(o,(F0-o)/life*.9,t-tb,life,1.1+.8*r2.x,wc()*.55,pos,ax,hw,col);motif(id,kind,col,prm,ax,hw);return;}
  if(id<38.){// Rising off the ally once the light is in: few, slow, drifting up and a little aside.
   float j=id-14.;float tb=TA+.05+j/24.*.9+r.x*.06;float life=.9+.7*r.y;float an=r.z*TAU;vec2 o=B+vec2(cos(an),sin(an))*TR*sqrt(r.w)*.9;
   vec2 v=vec2((r2.x-.5)*14.,-14.-22.*r2.y);mote(o,v,t-tb,life,1.5+1.6*r2.z*r2.z,wc()*(.18+.22*r2.w)*fd,pos,ax,hw,col);
-  pos.x+=sin((t-tb)*3.+r.x*6.)*3.;return;}
+  pos.x+=sin((t-tb)*3.+r.x*6.)*3.;motif(id,kind,col,prm,ax,hw);return;}
  // Shed from the thread's head as it goes, falling behind and going out quickly.
- if(id>=58.)return;float j=id-38.;float tb=mix(TG+.04,TA-.04,sat(j/20.+(r.x-.5)*.08));float k0=seg(tb,TG,TA);k0=k0*k0*(3.-2.*k0);
+ if(id>=58.)return;float j=id-38.;
+ if(vr>.5){float tb=TA+.02+r.x*.12;float an=r.z*TAU;vec2 dv=vec2(cos(an),sin(an));
+  if(vr<1.5)mote(B+dv*TR*.5,dv*(50.+60.*r.w),t-tb,.35+.3*r.y,1.+.8*r2.x,wc()*(.35+.3*r2.z)*fd,pos,ax,hw,col);
+  else{tb=mix(TG+.05,1.4,r.x);mote(B+vec2((r.w-.5)*TR*1.1,TR*.3*r2.y),vec2((r2.x-.5)*6.,-70.-60.*r2.y),t-tb,.6+.5*r.y,1.+.9*r2.x,wc()*(.3+.3*r2.z)*fd,pos,ax,hw,col);}
+  motif(id,kind,col,prm,ax,hw);return;}float tb=mix(TG+.04,TA-.04,sat(j/20.+(r.x-.5)*.08));float k0=seg(tb,TG,TA);k0=k0*k0*(3.-2.*k0);
  vec2 dd=B-D*(TR+3.)-F0;vec2 nn=vec2(-dd.y,dd.x)/length(dd);vec2 o=mix(F0,B-D*(TR+3.),k0)+nn*-12.*4.*k0*(1.-k0);
- mote(o+vec2((r2.y-.5)*6.,(r2.w-.5)*6.),vec2((r.z-.5)*26.,(r.w-.5)*26.)-D*10.,t-tb,.2+.25*r.y,.8+.7*r2.x,wc()*(.3+.4*r2.z),pos,ax,hw,col);
+ mote(o+vec2((r2.y-.5)*6.,(r2.w-.5)*6.),vec2((r.z-.5)*26.,(r.w-.5)*26.)-D*10.,t-tb,.2+.25*r.y,.8+.7*r2.x,wc()*(.3+.4*r2.z),pos,ax,hw,col);motif(id,kind,col,prm,ax,hw);
 }
 ` }),
   rally: Object.freeze({ count: 60, common: COMMON + `
@@ -134,7 +181,7 @@ void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4
 const float TG=.42,AMB=.42,TW=1.02;
 float g;
 void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);g=seg(t,0.,TG);}
-vec3 ec(){return vec3(1.,.42,.1);}
+vec3 ec(){return sC;}
 // Ember i: when it leaves, when it lands, how its path bends and where on the ally's edge it lands.
 float tl(int i){return TG+float(i)*.12;}
 float ta(int i){return tl(i)+.27;}
@@ -161,7 +208,7 @@ void body(vec2 p){
   // In flight: a short hot head on a thin tail that is gone in a moment.
   if(k<1.){float kk=k*k*(2.-k);vec2 ad=arcD(p,P0,P1,bd);float tail=max(kk-.22,0.);float on=step(tail,ad.y)*step(ad.y,kk);
    float lk=sat((ad.y-tail)/max(kk-tail,.01));g_em+=ec()*smoothstep(.4+1.6*lk,0.,ad.x)*on*lk*lk*.8;
-   vec2 hp=arcAt(P0,P1,bd,kk);vec2 rh=p-hp;g_em+=mix(ec(),vec3(1.,.8,.5),.5)*exp(-dot(rh,rh)/5.)*1.3;}
+   vec2 hp=arcAt(P0,P1,bd,kk);vec2 rh=p-hp;g_em+=mix(ec(),sL,.5)*exp(-dot(rh,rh)/5.)*1.3;}
   // Landed: a notch that burns into the edge and stays, a little apart from the others.
   else{float x=t-ta(i);float a=angOf(i)+.08*sin(x*1.3+float(i));vec2 u=vec2(cos(a),sin(a));vec2 c=B+u*(TR+1.5);vec2 rr=p-c;
    vec2 lq=vec2(dot(rr,u),dot(rr,vec2(-u.y,u.x)));float sz=i==1?6.5:5.;
@@ -170,9 +217,9 @@ void body(vec2 p){
    g_em+=ec()*exp(-dot(rr,rr)/(30.+200.*x))*exp(-x*9.)*.9;}}
  // The edge given: one whetted glint runs round the ally's rim, quick, and is gone.
  float wk=seg(t,TW,TW+.34);if(wk>0.&&wk<1.){float a0=-2.3+wk*TAU*1.05;float da=mod(an-a0+PI,TAU)-PI;
-  float trailA=exp(-max(-da,0.)*3.)*step(da,0.)+exp(-da*da*900.);g_em+=vec3(1.,.7,.4)*exp(-pow((d-TR-.5)/1.9,2.))*trailA*1.6*sin(PI*wk);}
+  float trailA=exp(-max(-da,0.)*3.)*step(da,0.)+exp(-da*da*900.);g_em+=(sM<.5?vec3(1.,.7,.4):sL)*exp(-pow((d-TR-.5)/1.9,2.))*trailA*1.6*sin(PI*wk);}
 }
-`, part: PHYS_PART + MOTE + `
+`, part: PHYS_PART + MOTE + MOTIF + `
 
 void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
  vec4 r=h4(id+1.),r2=h4(id+71.);prm=vec4(0.);kind=0.;pos=vec2(0.);ax=vec2(1.,0.);hw=0.;col=vec4(0.);
@@ -181,14 +228,14 @@ void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4
  if(id<24.){tb=r.x*(TG+.2);life=.12+.15*r.y;float a=r.z*TAU;o=F+vec2(cos(a),sin(a))*3.;v=vec2(cos(a),sin(a))*(40.+70.*r.w)+D*30.;}
  else{int i=int(mod(id,3.));tb=ta(i)+r.x*.03;life=.12+.2*r.y;float a=angOf(i)+(r.z-.5)*2.2;o=landAt(i);v=vec2(cos(a),sin(a))*(50.+90.*r.w);}
  float age=t-tb;if(age<0.||age>life)return;float k=age/life;pos=o+v*age*(1.-.5*k);
- hw=.55+.4*r2.x;ax=v*.03*(1.-k)+normalize(v)*hw;col=vec4(mix(ec(),vec3(1.,.8,.5),.4)*1.4,1.-k*k);}
+ hw=.55+.4*r2.x;ax=v*.03*(1.-k)+normalize(v)*hw;col=vec4(mix(ec(),sL,.4)*1.4,1.-k*k);if(id>=24.)motif(id,kind,col,prm,ax,hw);}
 ` }),
   judge: Object.freeze({ count: 30, common: COMMON + `
 
 const float TW=.3,TS=.82,AMB=.41;
 float h,wr;vec2 Bk;
 void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);h=t-TS;wr=seg(t,TW,TW+.32);Bk=B+D*kb;}
-vec3 gc(){return vec3(1.,.74,.36);}
+vec3 gc(){return sC;}
 void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
  float dsc=t<TS?1.:0.;l1p=vec3(Bk,40.+60.*(1.-seg(t,TW,TS)));l1c=gc()*(.5*wr*dsc+1.4*exp(-max(h,0.)*9.)*step(0.,h)+.22*seg(h,0.,.2))*fd;
  l2p=vec3(F,18.);l2c=gc()*.5*seg(t,0.,TW)*exp(-max(t-TS,0.)*4.);}
@@ -201,6 +248,24 @@ void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout fl
 float sigil(vec2 r,float R,float a,float wrt){vec2 w=(vec2(nt(r*.03+rt*.4).r,nt(r*.03+rt*.4+.5).g)-.5)*(1.5+3.*(1.-wrt));
  float v=hasTex5>.5?m5(0,r+w,R,a):smoothstep(.18,.08,abs(length(r)/R-.62))*step(.4,nt(vec2(atan(r.y,r.x)*2.,1.)).r);
  float an=mod(atan(r.y,r.x)-a+PI*.75,TAU)/TAU;return v*smoothstep(wrt*1.08-.02,wrt*1.08-.12,an);}
+// The other two marks. Brand: nothing is written in the air; the sigil burns into the token from one point
+// outward behind a white-hot edge, with a lick of smoke, and smoulders as the sigil does. Chain: a heavy chain
+// (a painted mask) falls round the target in a double loop, turning, tightens with a jolt and a glint, and stays.
+void mark2(vec2 p,vec2 r,float d){float a=seed+.05*seg(h,0.,2.);float x=max(h,0.);float er=nt(p*.05+seed).r;
+ if(vr<1.5){float v=sigil(r,44.,a,1.);vec2 o=vec2(cos(seed*2.),sin(seed*2.))*14.;float bf=seg(t,TS-.3,TS+.1);bf=bf*(2.-bf);
+  float rr=length(r-o)/64.+(er-.5)*.2;float on=smoothstep(bf+.02,bf-.04,rr)*step(.001,bf);float edge=exp(-pow((rr-bf)/.045,2.))*step(.001,bf)*(1.-step(.999,bf));
+  float m=smoothstep(.1,.6,v);smoke(vec3(.03,.012,.004)*sK,smoothstep(.12,.4,v)*on*.85*fd);float sm=.24+.06*sin(rt*2.3)*(.6+.4*er);
+  g_em+=mix(gc(),sL,.6)*m*edge*1.5*fd+gc()*m*on*(sm*seg(t,TS-.1,TS+.2)+.7*exp(-x*7.)*step(0.,h))*fd;
+  g_em+=gc()*exp(-d*d/1200.)*exp(-x*14.)*.35*step(0.,h);
+  float sw=nt(vec2(r.x*.05+seed,r.y*.035+rt*.8)).r;float sl=smoothstep(.5,.78,sw)*smoothstep(70.,12.,length(r+vec2(0.,25.*seg(t,TS-.2,TS+1.))))*seg(t,TS-.25,TS+.05)*(1.-seg(t,TS+.15,TS+1.3));
+  smoke(vec3(.035,.032,.03)*sK,sl*.45);}
+ else{float sc=t<TS?mix(1.9,1.,pow(seg(t,TW+.1,TS),2.)):1.+.06*exp(-x*12.)*sin(x*42.)-.05*seg(x,0.,.7);
+  float an=seed*1.3+(1.-seg(t,TW+.1,TS))*1.3;float vis=seg(t,TW+.1,TW+.35);
+  float v=hasTex6>.5?m6(2,r/sc,64.,an):sigil(r/sc,44.,an,1.);float vs=hasTex6>.5?m6(2,(r-vec2(4.,6.))/sc,64.,an):0.;
+  float firm=t<TS?.3+.5*vis:1.;float cv=smoothstep(.1,.26,v)*vis*firm*fd;shade(smoothstep(.1,.26,vs)*vis*.5*fd);
+  vec3 c=(mix(vec3(.02,.02,.022),vec3(.1,.095,.09),smoothstep(.25,.6,v))+vec3(.24,.22,.19)*smoothstep(.68,.92,v))*sK;smoke(c,cv);
+  g_em+=sL*smoothstep(.7,.95,v)*cv*1.3*exp(-x*14.)*step(0.,h)+gc()*smoothstep(.55,.9,v)*cv*(.06+.03*sin(rt*2.+er*4.))*seg(h,0.,.2);
+  g_em+=gc()*exp(-d*d/1200.)*exp(-x*14.)*.4*step(0.,h);}}
 void body(vec2 p){
  // The line of sight: thin and cold, drawn out from the caster, and gone soon after the stamp.
  vec2 a0=F,b0=Bk-D*(TR+4.);float ds=sdSeg(p,a0,b0);float k=dot(p-a0,b0-a0)/dot(b0-a0,b0-a0);
@@ -209,6 +274,7 @@ void body(vec2 p){
  vec2 rf=p-F;g_em+=gc()*exp(-dot(rf,rf)/14.)*seg(t,0.,TW)*exp(-max(t-TS,0.)*6.)*.8;
  // Over the target: written, turning, then drawn in and dropped on the token.
  vec2 r=p-Bk;float d=length(r);if(d>130.)return;
+ if(vr>.5){mark2(p,r,d);return;}
  float k2=seg(t,TW+.22,TS);k2=k2*k2*k2;float R=mix(92.,44.,k2);float a=seed+(1.-seg(t,TW,TS))*1.1+.05*seg(h,0.,2.);
  if(t<TS){float v=sigil(r,R,a,wr);g_em+=gc()*v*(.16+.6*k2);
   // A fainter echo behind, a beat late and a little turned, so the drop reads as motion.
@@ -216,26 +282,26 @@ void body(vec2 p){
  else{
   // Burned in: white-gold for an instant, then an ember brand that smoulders on the token.
   float v=sigil(r,44.,a,1.);float er=nt(p*.04+seed).r;float st=exp(-h*14.);
-  smoke(vec3(.03,.012,.004),smoothstep(.12,.4,v)*.85*fd);
-  vec3 c=mix(gc(),vec3(1.,.95,.85),st);float sm=.24+.06*sin(rt*2.3)*(.6+.4*er);
+  smoke(vec3(.03,.012,.004)*sK,smoothstep(.12,.4,v)*.85*fd);
+  vec3 c=mix(gc(),sL,st);float sm=.24+.06*sin(rt*2.3)*(.6+.4*er);
   g_em+=c*smoothstep(.1,.6,v)*(st*1.8+sm*seg(h,0.,.15))*fd;
   g_em+=gc()*exp(-d*d/1200.)*st*.5;}
 }
-`, part: PHYS_PART + MOTE + `
+`, part: PHYS_PART + MOTE + MOTIF + `
 
 void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
  vec4 r=h4(id+1.),r2=h4(id+71.);prm=vec4(0.);kind=0.;pos=vec2(0.);ax=vec2(1.,0.);hw=0.;col=vec4(0.);
  // Cinders thrown off the stamp, and later a few that lift off the brand.
  if(id<18.){vec2 vel;float an=r.z*TAU;vec2 dv=vec2(cos(an),sin(an));sparkP(r,r2,B+dv*14.,dv,1.,t-TS-r.x*.02,180.,pos,ax,hw,col);col.rgb*=vec3(1.,.8,.55);return;}
  float tb=TS+.4+r.x*1.6;float life=.6+.5*r.y;float an=r.z*TAU;vec2 o=B+vec2(cos(an),sin(an))*18.*sqrt(r.w);
- mote(o,vec2((r2.x-.5)*8.,-10.-12.*r2.y),t-tb,life,.8+.6*r2.z,gc()*.45*fd,pos,ax,hw,col);kind=4.;}
+ mote(o,vec2((r2.x-.5)*8.,-10.-12.*r2.y),t-tb,life,.8+.6*r2.z,gc()*.45*fd,pos,ax,hw,col);kind=4.;motif(id,kind,col,prm,ax,hw);}
 ` }),
   mind: Object.freeze({ count: 0, common: COMMON + `
 
 const float TG=.45,TH=.6,AMB=.41;
 float g,h,GH;vec2 Bk;
 void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);g=seg(t,0.,TG);h=t-TH;Bk=B+D*kb;GH=h>0.?(1.-exp(-h*40.))*exp(-h*3.2):0.;}
-vec3 mc(){return vec3(.62,.62,.85);}
+vec3 mc(){return sC;}
 void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
  l1p=vec3(B,34.);l1c=mc()*(.45*exp(-max(h,0.)*12.)*step(0.,h))*fd;l2p=vec3(A,30.);l2c=mc()*.35*g*g*exp(-max(t-TH,0.)*8.);}
 `, scene: LIB + `
@@ -257,7 +323,7 @@ vec2 bend(vec2 p){vec2 o=vec2(0.);vec2 ra=p-A;
  return o;}
 void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout float wet){}
 void body(vec2 p){
- vec2 bw=bend(p);smoke(vec3(.5,.52,.66),sat(length(bw)*.045)*.4*fd);
+ vec2 bw=bend(p);smoke(sM<.5?vec3(.5,.52,.66):sC*.8,sat(length(bw)*.045)*.4*fd);
  // The target's two pale doubles, drawn as broken outlines since the token itself can't be copied.
  if(GH>.01){vec2 go=ghostOff();float d1=length(p-Bk-go),d2=length(p-Bk-vec2(go.y,-go.x)*.8-go*.5);
   g_em+=mc()*(exp(-pow((d1-TR)/1.6,2.))*.5+exp(-pow((d2-TR)/1.6,2.))*.35)*GH;}
@@ -281,7 +347,7 @@ void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4
 const float TG=.5,TL=.74,TO=1.75,AMB=.42;
 float g,h,sk;
 void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);g=seg(t,0.,TG);h=t-TL;sk=seg(t,TO,TO+.55);}
-vec3 pc(){return vec3(.9,.8,.62);}
+vec3 pc(){return sC;}
 void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
  l1p=vec3(B+vec2(-30.,-40.),60.);l1c=pc()*(.25*g+1.1*exp(-max(h,0.)*8.)*step(0.,h)+.35*(1.-sk)*step(0.,h))*fd;
  l2p=vec3(F,20.);l2c=pc()*.9*g*g*exp(-max(t-TG,0.)*6.);}
@@ -300,16 +366,34 @@ void ground(vec2 q,float hgt,inout vec3 alb,inout vec3 gem,inout vec3 n,inout fl
  gem+=pc()*exp(-pow((d-58.)/14.,2.))*g*g*(1.-step(TL,t))*.05*smoothstep(.3,.6,er);
  // Scuffs where the shards bit into the floor.
  float sc=smoothstep(.62,.72,nt(q*.05+seed).r)*exp(-pow((d-74.)/7.,2.))*seg(h,0.,.05);alb*=1.-sc*.45*fd;}
+// The other shapes come in the same way, each part at its own moment, and go the same way.
+// Rune shell: a broken ring of invented glyphs, drawn as light over a dark backing so it reads, spun in and
+// turning slowly while it holds. Bone cage: curved bones close in over the ally as solid paint, lit pale on top.
+float glyphs(vec2 r,float a){return hasTex6>.5?m6(0,r,84.,a):shards(r,1.).x*shards(r,1.).y;}
+float bones(vec2 r,float a){return hasTex6>.5?m6(1,r,80.,a):shards(r,1.).x*shards(r,1.).y;}
+void cage(vec2 p,vec2 r,float d){if(d>130.||t<.08)return;
+ float rise=seg(t,.08,TG);float er=nt(p*.02+seed*.3).r*.7+nt(p*.07+seed).g*.3;float keep=smoothstep(sk,sk+.12,er+.06)*(1.-step(.999,sk));
+ float sc=reach(atan(r.y,r.x));float lk=exp(-max(h,0.)*10.)*step(0.,h);float firm=t<TL?.3+.5*rise*rise:1.;
+ if(vr<1.5){float a=seed*1.3+2.4*(1.-seg(t,.08,TL))*(1.-seg(t,.08,TL))+.4*seg(t,TL,TO+.6);
+  float v=glyphs(r/sc,a);shade(smoothstep(.08,.3,glyphs((r-vec2(2.,3.))/sc,a))*keep*.5*rise);
+  float on=smoothstep(.14,.4,v)*keep*firm*rise;
+  g_em+=pc()*on*(.035+.09*smoothstep(.5,.92,v)+lk*.9*smoothstep(.35,.85,v)+.025*sin(rt*2.1+d*.08)*step(0.,h));}
+ else{float a=seed*1.1+.15*seg(t,TL,TO)+(1.-sc)*.35;
+  float v=bones(r/sc,a);float inr=mix(.62,1.,smoothstep(TR-4.,TR+8.,d));float cv=smoothstep(.08,.22,v)*keep*firm*rise*inr;
+  shade(smoothstep(.08,.22,bones((r-vec2(4.,6.))/sc,a))*.55*rise*keep*inr);
+  vec3 c=(mix(vec3(.022,.02,.017),vec3(.08,.074,.06),smoothstep(.2,.6,v))+vec3(.13,.12,.1)*smoothstep(.68,.94,v))*sK;smoke(c,cv);
+  g_em+=pc()*smoothstep(.66,.93,v)*cv*1.1*lk;}}
 void body(vec2 p){
  vec2 r=p-B;float d=length(r);
  // The caster's lifted hand: a small cold-pale light.
  vec2 rf=p-F;g_em+=pc()*exp(-dot(rf,rf)/60.)*g*g*exp(-max(t-TG,0.)*8.)*.7;
- if(d<130.&&t>.08){
+ if(vr>.5)cage(p,r,d);
+ else if(d<130.&&t>.08){
   // Lifted shards hang low and see-through; they firm up as they come in.
   float rise=seg(t,.08,TG);float er=nt(p*.02+seed*.3).r*.7+nt(p*.07+seed).g*.3;float keep=smoothstep(sk,sk+.12,er+.06)*(1.-step(.999,sk));
   vec2 s0=shards(r-vec2(4.,6.)*(1.+.6*(t<TL?1.:0.)),1.);shade(s0.y*.55*rise*keep);
   vec2 s=shards(r,1.);float firm=t<TL?.35+.45*rise*rise:1.;float cv=s.y*keep*firm*rise;
-  float lit=smoothstep(.62,.9,s.x);vec3 c=mix(vec3(.018,.019,.022),vec3(.09,.088,.085),smoothstep(.15,.6,s.x))+vec3(.26,.24,.21)*lit;
+  float lit=smoothstep(.62,.9,s.x);vec3 c=(mix(vec3(.018,.019,.022),vec3(.09,.088,.085),smoothstep(.15,.6,s.x))+vec3(.26,.24,.21)*lit)*sK;
   smoke(c,cv);
   // The lock: one pale glint along the seams, and the seams keep a low warm line while it holds.
   float seamv=smoothstep(.17,.07,s.x)*smoothstep(.0,.04,s.x)*smoothstep(34.,40.,d)*smoothstep(80.,70.,d);
@@ -317,23 +401,26 @@ void body(vec2 p){
  // What stays: a thin pale band round the token, broken where it faces away from the light.
  float lt=sat(dot(-r/(d+1e-3),vec2(.5,.866))*.7+.45);float bb=nt(vec2(atan(r.y,r.x)*2.+seed,.7)).g;
  g_em+=pc()*exp(-pow((d-TR-2.5)/1.4,2.))*smoothstep(.25,.55,bb)*lt*seg(t,TO+.2,TO+.6)*.55*fd;}
-`, part: PHYS_PART + MOTE + `
+`, part: PHYS_PART + MOTE + MOTIF + `
 
 void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
  vec4 r=h4(id+1.),r2=h4(id+71.);prm=vec4(0.);kind=1.;pos=vec2(0.);ax=vec2(1.,0.);hw=0.;col=vec4(0.);
  float an=r.z*TAU;vec2 dv=vec2(cos(an),sin(an));
  if(id<26.){// Dust kicked out where the shards bite the floor.
-  dustP(r,B+dv*(66.+10.*r.w),dv*(18.+40.*r2.y),t-TL-r.x*.05,.6+.5*r.y,3.+4.*r2.x,pos,ax,hw,col,prm);col.a*=.8;return;}
+  dustP(r,B+dv*(66.+10.*r.w),dv*(18.+40.*r2.y),t-TL-r.x*.05,.6+.5*r.y,3.+4.*r2.x,pos,ax,hw,col,prm);col.a*=.8;if(vr>.5&&vr<1.5)col.a*=.3;return;}
  // A few chips of iron struck off on the lock.
  vec2 vel;dropP(r,r2,B+dv*54.,dv,.6,t-TL,140.,pos,vel);float age=t-TL;if(age<0.||age>.9)return;
- kind=6.;hw=1.4+1.6*r2.z;ax=normalize(vel+1e-3)*hw*1.3;col=vec4(vec3(.16,.155,.15),1.-seg(age,.6,.9));prm=vec4(r.y*6.,vec3(.02));}
+ kind=6.;hw=1.4+1.6*r2.z;ax=normalize(vel+1e-3)*hw*1.3;col=vec4(vec3(.16,.155,.15)*sK,1.-seg(age,.6,.9));prm=vec4(r.y*6.,vec3(.02)*sK);
+ // Glyphs strike sparks of their own light, not chips; bones chip pale.
+ if(vr>.5){if(vr<1.5){kind=0.;hw=.55;ax=normalize(vel+1e-3)*4.;col=vec4(pc()*1.1,1.-seg(age,.2,.45));}else col.rgb=vec3(.2,.19,.16)*sK;}}
+
 ` }),
   curse: Object.freeze({ count: 0, common: COMMON + `
 
 const float TG=.5,TS=.78,AMB=.4;
 float g,h;vec2 Bk;
 void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);g=seg(t,0.,TG);h=t-TS;Bk=B+D*kb;}
-vec3 bc(){return vec3(.3,.035,.05);}
+vec3 bc(){return sC;}
 void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
  l1p=vec3(B,26.);l1c=bc()*(1.1*exp(-max(h,0.)*5.)*step(0.,h)+.2*seg(h,0.,.3)*exp(-max(h,0.)*.8))*fd;
  l2p=vec3(F,18.);l2c=bc()*.5*g*exp(-max(t-TG,0.)*6.);}
@@ -364,7 +451,7 @@ void body(vec2 p){
  float sink=seg(t,1.35,2.2);float keep=smoothstep(sink,sink+.14,er)*(1.-step(.999,sink))*seg(h,-.06,0.);
  vec2 th=thorns(r,sc);float cv=smoothstep(.12,.3,th.x)*keep;
  shade(smoothstep(.1,.3,thorns(r-vec2(3.,4.),sc).x)*keep*.5);
- vec3 c=mix(vec3(.008,.006,.007),vec3(.05,.03,.035),smoothstep(.4,.9,th.x));smoke(c,cv);
+ vec3 c=mix(vec3(.008,.006,.007),vec3(.05,.03,.035),smoothstep(.4,.9,th.x))*sK;smoke(c,cv);
  g_em+=bc()*smoothstep(.78,1.,th.x)*cv*(1.6*exp(-x*8.)+.1);
  // The token is dimmed: a bruised dark soaks in from the thorns and stays.
  float dim=smoothstep(TR+1.,TR-10.,d+(er-.5)*14.)*seg(h,.05,.6)*(1.-.35*seg(t,2.2,2.8))*fd;smoke(vec3(.012,.004,.01),dim*.42);}
@@ -380,7 +467,7 @@ const vec2 A0=vec2(170.,185.);
 #define Q B
 float dv,av,TKV;
 void setup(){Nn=vec2(-D.y,D.x);fd=1.-smoothstep(TF,2.8,t);dv=seg(t,TD,TO);av=seg(t,TI,TN);TKV=t<TJ?1.-dv*dv:av;}
-vec3 ac(){return vec3(1.,.33,.08);}
+vec3 ac(){return sC;}
 void lights(out vec3 l1p,out vec3 l1c,out vec3 l2p,out vec3 l2c){
  l1p=vec3(A0,26.);l1c=ac()*.5*sin(PI*dv)*fd;
  l2p=vec3(Q,26.);l2c=ac()*(.45*sin(PI*av)+.5*exp(-max(t-TN,0.)*9.)*step(TN,t))*fd;}
@@ -403,7 +490,7 @@ void body(vec2 p){
  vec2 ad=arcD(p,A0+D*0.,Q,-10.);float sm=seg(t,TO-.12,TJ)*(1.-seg(t,TI,TN+.3));
  if(sm>0.){float n=nt(vec2(ad.y*6.-t*2.,ad.x*.12)+seed).r;smoke(vec3(.02,.018,.018),smoothstep(13.,0.,ad.x)*smoothstep(.35,.7,n)*sm*.85);}
 }
-`, part: PHYS_PART + MOTE + `
+`, part: PHYS_PART + MOTE + MOTIF + `
 
 void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4 col,out vec4 prm){
  vec4 r=h4(id+1.),r2=h4(id+71.);prm=vec4(0.);kind=6.;pos=vec2(0.);ax=vec2(1.,0.);hw=0.;col=vec4(0.);
@@ -411,12 +498,12 @@ void part(float id,out vec2 pos,out vec2 ax,out float hw,out float kind,out vec4
  if(id<26.){// Flakes lift off the caster as it is eaten and stream off toward where it is going.
   float tb=mix(TD,TO,r.x);float age=t-tb;float life=.35+.3*r.y;if(age<0.||age>life)return;float k=age/life;float an=r.z*TAU;
   vec2 o=A0+vec2(cos(an),sin(an))*TR*(.6+.4*r.w);pos=o+(dq*(90.+140.*r2.x)+vec2(cos(an),sin(an))*20.)*age*age*2.+vec2(0.,-12.)*age;
-  hw=(2.2+3.2*r2.y)*(1.-k*.6);ax=vec2(cos(r2.z*9.+age*8.),sin(r2.z*9.+age*8.))*hw*1.4;col=vec4(vec3(.07,.064,.06),1.-k*k);prm=vec4(r2.w*6.,vec3(.012));
-  if(r2.x>.75){kind=0.;hw=.6;ax=dq*3.;col=vec4(ac()*1.2,(1.-k));}return;}
+  hw=(2.2+3.2*r2.y)*(1.-k*.6);ax=vec2(cos(r2.z*9.+age*8.),sin(r2.z*9.+age*8.))*hw*1.4;col=vec4(vec3(.07,.064,.06)*sK,1.-k*k);prm=vec4(r2.w*6.,vec3(.012)*sK);
+  if(r2.x>.75){kind=0.;hw=.6;ax=dq*3.;col=vec4(ac()*1.2,(1.-k));}else if(sM>.5){hw*=.55;motif(id,kind,col,prm,ax,hw);}return;}
  if(id<52.){// And pull in where it arrives, out of nothing.
   float tb=mix(TO-.04,TN-.12,r.x);float life=.22+.12*r.y;float age=t-tb;if(age<0.||age>life)return;float k=age/life;float an=r.z*TAU;
   vec2 o=Q+vec2(cos(an),sin(an))*(40.+40.*r.w)-dq*30.*r2.x;pos=mix(o,Q+vec2(cos(an),sin(an))*8.*r2.y,k*k);
-  hw=(2.+3.*r2.y)*(.4+.6*k);ax=vec2(cos(r2.z*9.),sin(r2.z*9.))*hw*1.4;col=vec4(vec3(.07,.064,.06),sat(k*3.));prm=vec4(r2.w*6.,vec3(.012));return;}
+  hw=(2.+3.*r2.y)*(.4+.6*k);ax=vec2(cos(r2.z*9.),sin(r2.z*9.))*hw*1.4;col=vec4(vec3(.07,.064,.06)*sK,sat(k*3.));prm=vec4(r2.w*6.,vec3(.012)*sK);if(sM>.5){hw*=.55;motif(id,kind,col,prm,ax,hw);}return;}
  // Puffs of ash: as it goes, and thrown out as it lands; eaten away, not faded.
  bool land=id>=62.;vec2 c=land?Q:A0;float tb=land?TN+r.x*.04:mix(TD,TO,r.x);float an=r.z*TAU;vec2 dv=vec2(cos(an),sin(an));
  dustP(r,c+dv*TR*.8,dv*(land?70.:20.)+vec2(0.,land?0.:-10.),t-tb,.6+.5*r.y,4.+5.*r2.x,pos,ax,hw,col,prm);kind=1.;col.rgb=vec3(.03,.028,.027);col.a*=land?1.1:.8;}

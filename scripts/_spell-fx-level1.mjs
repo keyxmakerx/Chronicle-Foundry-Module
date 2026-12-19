@@ -21,6 +21,7 @@
 import { abilityLookKey, offered } from './_condition-variants.mjs';
 import { strikeFrame } from './_spell-fx.mjs';
 import { KNOCK_MAX, SHAKE_KEPT } from './_spell-fx-blow.mjs';
+import { level1StyleUniforms } from './_hero-styles.mjs';
 
 /** Every look a pick may name. */
 export const LEVEL1_LOOKS = Object.freeze(['mend', 'ward', 'rally', 'curse', 'judge', 'ash', 'mind']);
@@ -143,13 +144,15 @@ export function level1Frame(geo, height, radii) {
 }
 
 /**
- * The frame's uniforms for one moment.
+ * The frame's uniforms for one moment, in the hero's style and shape (Ember
+ * and the look's first shape when none is given).
  * @param {ReturnType<typeof level1Frame>} frame
  * @param {ReturnType<typeof level1Clock>} clock
+ * @param {{look?: string, style?: string, shape?: string}} [hero]
  */
-export function level1Uniforms(frame, clock) {
+export function level1Uniforms(frame, clock, hero = {}) {
   // Ash step: once the caster has gone the picture's caster stands where it lands, hand and all.
   const A = clock.moved ? frame.B : frame.A;
   const F = clock.moved ? [A[0] + frame.D[0] * 46, A[1] + frame.D[1] * 46] : frame.F;
-  return { A, B: frame.B, D: frame.D, F, Ar: frame.Ar, uOrg: frame.uOrg, uPx: frame.uPx, rA: frame.rA, rB: frame.rB, t: clock.t, kb: clock.kb, shk: clock.shk };
+  return { A, B: frame.B, D: frame.D, F, Ar: frame.Ar, uOrg: frame.uOrg, uPx: frame.uPx, rA: frame.rA, rB: frame.rB, t: clock.t, kb: clock.kb, shk: clock.shk, ...level1StyleUniforms(hero.look, hero.style, hero.shape) };
 }

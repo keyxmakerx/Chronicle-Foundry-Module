@@ -39,7 +39,7 @@ test('archive leaves out dev-only folders', () => {
 });
 
 test('archive keeps what Foundry and Chronicle load', () => {
-  for (const f of ['module.json', 'chronicle-package.json', 'scripts/module.mjs', 'lang/en.json', 'assets/fx/README.md', 'assets/fx/painted-a.png', 'assets/fx/painted-b.png', 'assets/fx/painted-c.png', 'assets/fx/painted-d.png', 'assets/fx/painted-e.png', 'assets/fx/marks-a.png', 'assets/fx/marks-b.png', 'assets/fx/area-a.png', 'assets/fx/area-b.png', 'assets/fx/level-one.png']) {
+  for (const f of ['module.json', 'chronicle-package.json', 'scripts/module.mjs', 'lang/en.json', 'assets/fx/README.md', 'assets/fx/painted-a.png', 'assets/fx/painted-b.png', 'assets/fx/painted-c.png', 'assets/fx/painted-d.png', 'assets/fx/painted-e.png', 'assets/fx/marks-a.png', 'assets/fx/marks-b.png', 'assets/fx/area-a.png', 'assets/fx/area-b.png', 'assets/fx/level-one.png', 'assets/fx/hero-shapes.png']) {
     assert.ok(files.includes(f), `${f} missing from the release archive`);
   }
 });

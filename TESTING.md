@@ -965,6 +965,13 @@ First-level ability looks (same world; Motion on Full; "First-level ability look
 - [ ] When any of them ends the map is as it was. Settings -> "First-level ability look" on **Rally** -> those abilities all rally (an ally look on an enemy plays nothing). Motion on Calm -> none
 - [ ] Delete or rename `assets/fx/level-one.png` in the installed module and reload -> the looks still play, with plainer shapes drawn in code; no error toast
 
+Hero styles and shapes (same world, a hero linked to a Chronicle page, Chronicle with the matching effects change; the style and shape lists are set on the Customize page's Tokens and effects tab). The module only reads them, so each is a change in Chronicle followed by one more use of the ability; `node tools/render-spell-fx.mjs` writes every style and shape as frames.
+- [ ] With nothing chosen anywhere, Healing Grace, Faith Is Our Armor, Judgment and a sword blow all play as they did before (Ember, thread, iron ring, sigil, clean arc)
+- [ ] On the hero's page pick **Void** for all abilities, then use Healing Grace, Judgment and a sword blow -> violet light, star-dust motes and a violet smear and sparks; blood stays red. Pick **Wild** -> amber light with leaf and petal motes. Pick **Hallowed** and **Grave** -> pale gold with white ash, teal-grey with bone chips
+- [ ] Pick **Hands** for Healing Grace -> no thread: two arcs close on the ally like cupped hands, then rays open from under them. **Pillar** -> a narrowing shaft of light stands up off the ally. Ward **Rune shell** -> a ring of glyphs, **Bone cage** -> curved bones close over the ally. Judgment **Brand** -> the sigil burns into the token from one point, **Chain** -> a chain falls round it. A sword blow on **Double cut** -> a second blade crosses a beat after the first, **Heavy cleave** -> a broader, slower blade
+- [ ] In Chronicle set the campaign's offered styles to Ember and Void only, then pick Wild on the hero's page -> the hero still plays Ember (or Void if chosen); remove a shape from the offered shapes -> a hero who never chose plays the first one still offered. Monsters ignore all of this and play the campaign's style
+- [ ] Delete or rename `assets/fx/hero-shapes.png` in the installed module and reload -> the rune shell, bone cage and chain still play, plainer, drawn in code; no error toast
+
 ## Conditions on tokens (Draw Steel)
 
 On a Draw Steel scene with a hero token and a monster token, as the GM, with a player logged in on a second browser:

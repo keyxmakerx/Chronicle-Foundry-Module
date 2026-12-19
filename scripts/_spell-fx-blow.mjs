@@ -20,9 +20,25 @@
 
 import { abilityLookKey, offered } from './_condition-variants.mjs';
 import { strikeFrame } from './_spell-fx.mjs';
+import { blowStyleUniforms } from './_hero-styles.mjs';
 
 /** Every blow a pick may name. */
 export const BLOWS = Object.freeze(['blade', 'dagger', 'blunt', 'claw', 'bite', 'arrow', 'javelin', 'thrown', 'grab']);
+/** The blade's shapes, the approved one first. */
+export const BLADE_SHAPES = Object.freeze(['clean-arc', 'double-cut', 'heavy-cleave']);
+/** How long after the first blade the double cut's second one comes, in seconds. */
+export const TWIN_DELAY = 0.2;
+
+/**
+ * The program that draws a blow: the blade's shapes are programs of their
+ * own, every other blow (and the clean arc) is its own name.
+ * @param {string} blow  one of BLOWS
+ * @param {string} [shape]  one of BLADE_SHAPES; only the blade has shapes
+ */
+export function blowProgram(blow, shape) {
+  return blow === 'blade' && (shape === 'double-cut' || shape === 'heavy-cleave') ? `blade-${shape}` : blow;
+}
+
 /** The blows that fly from the attacker; the rest are struck from beside the target. */
 export const RANGED_BLOWS = Object.freeze(['arrow', 'javelin', 'thrown']);
 /** The key a blow pick is kept under in a look map, beside `spell` and the conditions. */
@@ -164,6 +180,8 @@ export const BLOW_CLOCKS = Object.freeze({
   arrow: { TW: 0.44, TH: 0.53, hold: 0.06, push: 7, back: 8, rock: 3, shake: 4, lean: 3, step: 0 },
   javelin: { TW: 0.48, TH: 0.64, hold: 0.09, push: 13, back: 6, rock: 5, shake: 9, lean: 9, step: 5 },
   thrown: { TW: 0.42, TH: 0.74, hold: 0.09, push: 13, back: 6, rock: 4, shake: 9, lean: 8, step: 8 },
+  // The heavy cleave: a longer wind-up, a longer stop on the hit and a harder push.
+  'blade-heavy-cleave': { TW: 0.56, TH: 0.65, hold: 0.16, push: 13, back: 5, rock: 4, shake: 10, lean: 9, step: 14 },
   // The grab holds rather than strikes: it shuts at TH and lets go at TO.
   grab: { TW: 0.45, TH: 0.47, TO: 1.75 },
 });
@@ -184,11 +202,16 @@ const cl = (x) => Math.max(0, Math.min(1, x));
  * (standing almost still for a beat on the hit), how far what it draws on
  * the target is driven back, the shake, and how far along the blow the
  * attacker's hand has moved (back through the wind-up, in on the blow).
- * @param {string} blow  one of BLOWS
+ * @param {string} blow  one of BLOWS, or a program of the blade's shapes (bladeProgram)
  * @param {number} t  seconds since it began
  * @returns {{t: number, kb: number, shk: number[], step: number}}
  */
 export function blowClock(blow, t) {
+  if (blow === 'blade-double-cut') {
+    // The second blade's push and shake add to the first's, a beat later.
+    const a = blowClock('blade', t), b = blowClock('blade', t - TWIN_DELAY);
+    return { ...a, kb: clampKnock(a.kb + b.kb * 0.8), shk: [a.shk[0] + b.shk[0], a.shk[1] + b.shk[1]] };
+  }
   const o = BLOW_CLOCKS[blow] ?? BLOW_CLOCKS.blade;
   if (blow === 'grab') {
     const on = cl((t - o.TH) / 0.04) * (1 - cl((t - o.TO) / 0.22));
@@ -247,9 +270,10 @@ export function blowFrame(geo, height, radii, blow) {
  * blow by the clock, and the clock's own numbers.
  * @param {ReturnType<typeof blowFrame>} frame
  * @param {ReturnType<typeof blowClock>} clock
+ * @param {string} [style]  the hero's style: its smear and spark colour (Ember when none)
  */
-export function blowUniforms(frame, clock) {
+export function blowUniforms(frame, clock, style) {
   const { A0, D } = frame;
   const A = [A0[0] + D[0] * clock.step, A0[1] + D[1] * clock.step];
-  return { A, B: frame.B, D, F: [A[0] + D[0] * 46, A[1] + D[1] * 46], Ar: frame.Ar, uOrg: frame.uOrg, uPx: frame.uPx, rA: frame.rA, rB: frame.rB, t: clock.t, kb: clock.kb, shk: clock.shk };
+  return { A, B: frame.B, D, F: [A[0] + D[0] * 46, A[1] + D[1] * 46], Ar: frame.Ar, uOrg: frame.uOrg, uPx: frame.uPx, rA: frame.rA, rB: frame.rB, t: clock.t, kb: clock.kb, shk: clock.shk, ...blowStyleUniforms(style) };
 }

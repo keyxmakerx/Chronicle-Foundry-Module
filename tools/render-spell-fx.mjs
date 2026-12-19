@@ -24,6 +24,8 @@
  * up and to the left so a turned blow is seen; `-blow` sheet and frames.
  *
  * Then the level 1 ability looks the same way (`-level1` sheet and frames).
+ * Both are drawn in every hero style and shape (Mending, Ward and Judgment's
+ * three, the blade's three), with the same blank, corner and left-behind checks.
  *   node tools/render-spell-fx.mjs [sheet.png]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,10 +35,11 @@ import { createRequire } from 'node:module';
 import { MODULE_ID } from '../scripts/constants.mjs';
 import { TEXTURE_DIR } from '../scripts/_spell-fx-textures.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
-import { BLOWS, BLOW_LENGTH, RANGED_BLOWS, blowClock, blowFrame, blowHitAt, blowUniforms } from '../scripts/_spell-fx-blow.mjs';
+import { BLADE_SHAPES, BLOWS, BLOW_LENGTH, RANGED_BLOWS, blowClock, blowFrame, blowHitAt, blowProgram, blowUniforms } from '../scripts/_spell-fx-blow.mjs';
+import { SHAPES, STYLES } from '../scripts/_hero-styles.mjs';
 import { BLOW_PREFIX, LEVEL1_PREFIX } from '../scripts/_spell-fx-strike-shader.mjs';
 import { LEVEL1_CLOCKS, LEVEL1_LENGTH, LEVEL1_LOOKS, level1Clock, level1Frame, level1Uniforms } from '../scripts/_spell-fx-level1.mjs';
-import { AREA_LOOKS, ELEMENTS, LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, partUniforms, spellGeometry, spellScore, strikeClock, strikeElements, strikeFrame, strikeProgram } from '../scripts/_spell-fx.mjs';
+import { AREA_LOOKS, ELEMENTS, LOOKS, SHAPES as SPELL_SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, partUniforms, spellGeometry, spellScore, strikeClock, strikeElements, strikeFrame, strikeProgram } from '../scripts/_spell-fx.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -68,7 +71,7 @@ await page.addScriptTag({ content: read('score.js') });
 const only = (process.env.SPELLS || '').split(',').filter(Boolean); // e.g. SPELLS=bolt/fire/matter,ring/frost/sigil
 const scaleDiv = only.length ? 1 : 4;
 const cases = [];
-for (const shape of SHAPES) for (const element of ELEMENTS) for (const look of LOOKS) {
+for (const shape of SPELL_SHAPES) for (const element of ELEMENTS) for (const look of LOOKS) {
   const notes = spellScore(shape, look);
   const length = notes.reduce((m, n) => Math.max(m, n.at + (n.for || 0)), 0);
   if (!only.length || only.includes(`${shape}/${element}/${look}`)) cases.push({ shape, element, look, notes, length });
@@ -263,18 +266,24 @@ const blowDir = out.replace(/(\.png)?$/, '-blow-frames');
 mkdirSync(blowDir, { recursive: true });
 const blowJobs = [];
 const place = (caster, target) => spellGeometry({ gridSize: 68, caster, target, stage: { a: 1, d: 1, tx: 0, ty: 0 }, view: { w: 640, h: 360 }, rect: { left: 0, top: 0, width: 640, height: 360 } });
+// A hero's style and shape change how a blow is drawn, never when: every style and every blade shape is drawn
+// aimed right with its pictures, and Ember also turned and without them.
 for (const blow of BLOWS) {
   if (only.length && !only.includes(`blow/${blow}`)) continue;
   const ranged = RANGED_BLOWS.includes(blow);
-  const TH = blowHitAt(blow);
-  const times = [0.25, TH - 0.03, TH + 0.04, TH + 0.2, 1.0, 1.9, BLOW_LENGTH - 0.01];
   const aims = ranged
     ? [['right', { x: 140, y: 185 }, { x: 480, y: 185 }], ['turned', { x: 520, y: 300 }, { x: 230, y: 90 }]]
     : [['right', { x: 280, y: 185 }, { x: 348, y: 185 }], ['turned', { x: 360, y: 230 }, { x: 312, y: 182 }]];
-  for (const [aim, caster, target] of aims) for (const pictures of [true, false]) {
-    if (aim === 'turned' && !pictures) continue;
-    const frame = blowFrame(place(caster, target), 360, {}, blow);
-    blowJobs.push({ blow, aim, pictures, caster, target, look: `${BLOW_PREFIX}${blow}`, frames: times.map((rt) => ({ rt, u: blowUniforms(frame, blowClock(blow, rt)) })) });
+  for (const shape of blow === 'blade' ? BLADE_SHAPES : ['']) for (const style of STYLES) {
+    const program = blowProgram(blow, shape), TH = blowHitAt(program);
+    const times = [0.25, TH - 0.03, TH + 0.04, TH + 0.2, 1.0, 1.9, BLOW_LENGTH - 0.01];
+    for (const [aim, caster, target] of aims) for (const pictures of [true, false]) {
+      if (style !== 'ember' && (aim === 'turned' || !pictures)) continue;
+      if (aim === 'turned' && !pictures) continue;
+      const frame = blowFrame(place(caster, target), 360, {}, blow);
+      const tag = [shape, style === 'ember' ? '' : style].filter(Boolean).join('-');
+      blowJobs.push({ blow, tag, aim, pictures, caster, target, look: `${BLOW_PREFIX}${program}`, frames: times.map((rt) => ({ rt, u: blowUniforms(frame, blowClock(program, rt), style) })) });
+    }
   }
 }
 const blows = await page.evaluate(async ({ jobs }) => {
@@ -324,9 +333,9 @@ const blows = await page.evaluate(async ({ jobs }) => {
       }
       const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(img, 0, 0);
       sctx.drawImage(tmp, i * W / div, row * H / div, W / div, H / div);
-      frames.push({ name: `${job.blow}-${job.aim}${job.pictures ? '' : '-code'}-${f.rt.toFixed(2)}`, url: tmp.toDataURL('image/png') });
+      frames.push({ name: `${job.blow}${job.tag ? `-${job.tag}` : ''}-${job.aim}${job.pictures ? '' : '-code'}-${f.rt.toFixed(2)}`, url: tmp.toDataURL('image/png') });
     });
-    report.push({ name: `${job.blow}/${job.aim}${job.pictures ? '' : '/code'}`, best, corner, last });
+    report.push({ name: `${job.blow}${job.tag ? `/${job.tag}` : ''}/${job.aim}${job.pictures ? '' : '/code'}`, best, corner, last });
   });
   withPics.free(); noPics.free();
   return { report, frames, pictures, sheet: sheet.toDataURL('image/png') };
@@ -342,14 +351,19 @@ const level1Out = out.replace(/(\.png)?$/, '-level1.png');
 const level1Dir = out.replace(/(\.png)?$/, '-level1-frames');
 mkdirSync(level1Dir, { recursive: true });
 const level1Jobs = [];
+// Every style and shape of each look is drawn aimed right with its pictures; Ember's shapes also turned and without them.
 for (const look1 of LEVEL1_LOOKS) {
   if (only.length && !only.includes(`level1/${look1}`)) continue;
   const hit = LEVEL1_CLOCKS[look1].hit;
   const times = [0.25, hit - 0.03, hit + 0.04, hit + 0.2, 1.0, 1.9, LEVEL1_LENGTH - 0.01];
-  for (const [aim, caster, target] of [['right', { x: 170, y: 185 }, { x: 440, y: 185 }], ['turned', { x: 520, y: 300 }, { x: 230, y: 90 }]]) for (const pictures of [true, false]) {
-    if (aim === 'turned' && !pictures) continue;
-    const frame = level1Frame(place(caster, target), 360, {});
-    level1Jobs.push({ look1, aim, pictures, caster, target, look: `${LEVEL1_PREFIX}${look1}`, frames: times.map((rt) => ({ rt, u: level1Uniforms(frame, level1Clock(look1, rt)) })) });
+  for (const shape of SHAPES[look1] ?? ['']) for (const style of STYLES) {
+    for (const [aim, caster, target] of [['right', { x: 170, y: 185 }, { x: 440, y: 185 }], ['turned', { x: 520, y: 300 }, { x: 230, y: 90 }]]) for (const pictures of [true, false]) {
+      if (style !== 'ember' && (aim === 'turned' || !pictures)) continue;
+      if (aim === 'turned' && !pictures) continue;
+      const frame = level1Frame(place(caster, target), 360, {});
+      const tag = [shape, style === 'ember' ? '' : style].filter(Boolean).join('-');
+      level1Jobs.push({ look1, tag, aim, pictures, caster, target, look: `${LEVEL1_PREFIX}${look1}`, frames: times.map((rt) => ({ rt, u: level1Uniforms(frame, level1Clock(look1, rt), { look: look1, style, shape }) })) });
+    }
   }
 }
 const level1 = await page.evaluate(async ({ jobs }) => {
@@ -399,9 +413,9 @@ const level1 = await page.evaluate(async ({ jobs }) => {
       }
       const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(img, 0, 0);
       sctx.drawImage(tmp, i * W / div, row * H / div, W / div, H / div);
-      frames.push({ name: `${job.look1}-${job.aim}${job.pictures ? '' : '-code'}-${f.rt.toFixed(2)}`, url: tmp.toDataURL('image/png') });
+      frames.push({ name: `${job.look1}${job.tag ? `-${job.tag}` : ''}-${job.aim}${job.pictures ? '' : '-code'}-${f.rt.toFixed(2)}`, url: tmp.toDataURL('image/png') });
     });
-    report.push({ name: `${job.look1}/${job.aim}${job.pictures ? '' : '/code'}`, best, corner, last });
+    report.push({ name: `${job.look1}${job.tag ? `/${job.tag}` : ''}/${job.aim}${job.pictures ? '' : '/code'}`, best, corner, last });
   });
   withPics.free(); noPics.free();
   return { report, frames, pictures, sheet: sheet.toDataURL('image/png') };
