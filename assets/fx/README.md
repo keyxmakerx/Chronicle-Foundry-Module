@@ -56,3 +56,11 @@ aren't there; without any of them the burn is drawn from forked strokes.
 
 Rules live in `scripts/_spell-fx-textures.mjs`; the release zip carries this
 folder.
+
+The level 1 ability looks' atlas (clamped, slot `fxTex0`; channels in
+`scripts/_spell-fx-level1-shader.mjs`). Each look draws a code-only stand-in
+when it is missing:
+
+| File | Slot | Red | Green | Blue |
+|---|---|---|---|---|
+| `level-one.png` | `fxTex0` | a sigil | a ring of thorns | a ring of iron shards |

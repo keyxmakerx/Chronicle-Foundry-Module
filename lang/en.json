@@ -2670,6 +2670,18 @@
         "javelin": "Javelin",
         "thrown": "Thrown axe",
         "grab": "Grab"
+      },
+      "Level1": {
+        "Name": "First-level ability look",
+        "Hint": "How abilities that no spell or weapon blow draws are drawn, unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability reads the ability's name and words: a Recovery spent on an ally mends, temporary Stamina wards, an edge or a surge given to an ally rallies, a bane or a weakness curses, a mark or a judgment judges, a teleport leaves in ash, and a psionic strike of psychic damage is a mind spike. An ally's look needs an ally to land on and an enemy's an enemy. These play only with Motion on Full and never move a token.",
+        "auto": "Best for each ability",
+        "mend": "Mending",
+        "ward": "Ward",
+        "rally": "Rally",
+        "curse": "Curse",
+        "judge": "Judgment",
+        "ash": "Ash step",
+        "mind": "Mind spike"
       }
     },
     "Crit": {
