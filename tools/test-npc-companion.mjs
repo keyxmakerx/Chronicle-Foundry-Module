@@ -18,10 +18,13 @@ test('heroOf: a creature page owned by the player whose character is the hero', 
   assert.equal(heroOf({ creature: false, owner: 'cu1', mappings, users }), null);
 });
 
-test('companionLines: the Recoveries line for any companion with a hero, the Stamina line only when true', () => {
-  assert.deepEqual(companionLines({ heroName: ' Maren ', follows: true }), { hero: 'Maren', follows: true, recoveries: true });
-  assert.deepEqual(companionLines({ heroName: 'Maren' }), { hero: 'Maren', follows: false, recoveries: true });
-  assert.equal(companionLines({ heroName: '' }), null);
+test('companionLines: only a Beastheart\'s companion, and the Stamina line only when the numbers agree', () => {
+  assert.deepEqual(companionLines({ heroName: ' Maren ', heroClass: 'Beastheart', max: 33, heroMax: 33 }), { hero: 'Maren', follows: true, recoveries: true });
+  assert.deepEqual(companionLines({ heroName: 'Maren', heroClass: 'Beastheart', max: 30, heroMax: 33 }), { hero: 'Maren', follows: false, recoveries: true });
+  assert.deepEqual(companionLines({ heroName: 'Maren', heroClass: 'Beastheart', max: 0, heroMax: 0 }), { hero: 'Maren', follows: false, recoveries: true });
+  assert.equal(companionLines({ heroName: 'Maren', heroClass: 'Fury', max: 33, heroMax: 33 }), null);
+  assert.equal(companionLines({ heroName: 'Maren', heroClass: null }), null);
+  assert.equal(companionLines({ heroName: '', heroClass: 'Beastheart' }), null);
   assert.equal(companionLines({}), null);
   assert.equal(companionLines(), null);
 });

@@ -604,7 +604,12 @@ export function makeChronicleNpcSheet(Base) {
         users: (game?.users?.contents ?? []).map((u) => ({ id: u.id, characterId: u.character?.id ?? null })),
       });
       const hero = heroId && heroId !== doc?.id ? game?.actors?.get?.(heroId) : null;
-      return companionLines({ heroName: hero?.name, follows: false });
+      return companionLines({
+        heroName: hero?.name,
+        heroClass: hero?.system?.class?.name ?? hero?.itemTypes?.class?.[0]?.name ?? null,
+        max: doc?.system?.stamina?.max ?? null,
+        heroMax: hero?.system?.stamina?.max ?? null,
+      });
     }
 
     /** Talking: the token's talking glow, the same switch as its token HUD's. */

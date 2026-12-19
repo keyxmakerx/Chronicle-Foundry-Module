@@ -2,10 +2,13 @@
  * What the creature sheet says about a creature that is a hero's companion.
  * A companion is recognised the way the map buttons and turn grouping
  * recognise one (scripts/_companions.mjs): a creature page whose Chronicle
- * owner maps to the Foundry user whose assigned character is the hero. The
- * Recoveries line is the Beastheart rule; the Stamina line is shown only where
- * the caller knows the data makes it true, never from the rule alone.
+ * owner maps to the Foundry user whose assigned character is the hero. Both
+ * lines are Beastheart rules, so a pet or mount of any other hero gets none.
+ * The Stamina line also needs the numbers to agree: it is shown only where the
+ * data makes it true, never from the rule alone.
  */
+
+import { classGlowSlug } from './_hero-class.mjs';
 
 /**
  * The hero actor id a creature belongs to, or null.
@@ -24,12 +27,13 @@ export function heroOf({ creature, owner, mappings = {}, users = [] }) {
 
 /**
  * The two quiet lines under the Stamina bar, or null for a creature that is
- * not a companion with a known hero.
- * @param {{heroName?: string|null, follows?: boolean}} p
+ * not a Beastheart's companion with a known hero.
+ * @param {{heroName?: string|null, heroClass?: string|null, max?: number|null, heroMax?: number|null}} p
  * @returns {{hero: string, follows: boolean, recoveries: true}|null}
  */
-export function companionLines({ heroName, follows = false } = {}) {
+export function companionLines({ heroName, heroClass, max, heroMax } = {}) {
   const hero = typeof heroName === 'string' ? heroName.trim() : '';
-  if (!hero) return null;
-  return { hero, follows: follows === true, recoveries: true };
+  if (!hero || classGlowSlug(heroClass) !== 'beastheart') return null;
+  const follows = Number.isFinite(max) && max > 0 && max === heroMax;
+  return { hero, follows, recoveries: true };
 }
