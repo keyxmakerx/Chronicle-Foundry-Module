@@ -51,7 +51,8 @@
     "styles/npc-look-gilded.css",
     "styles/npc-look-sky.css",
     "styles/table-view.css",
-    "styles/montage.css"
+    "styles/montage.css",
+    "styles/cutscene-hint.css"
   ],
   "languages": [
     {

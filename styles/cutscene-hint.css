@@ -1,0 +1,47 @@
+/* The note that says where to watch a cut scene again, beside the Satchel's
+   button, and the ring that marks the button when a scene ended by waiting.
+   Colours are the module's tokens, so it follows Foundry's themes. */
+.cs-cut-hint {
+  position: fixed;
+  z-index: 70;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border: 1px solid var(--cs-line);
+  border-radius: 8px;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  box-shadow: var(--cs-page-shadow-raised);
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .25s ease-out, transform .25s ease-out;
+}
+.cs-cut-hint.cs-in { opacity: 1; transform: none; }
+.cs-cut-hint:not(.cs-in) { transform: translateX(-4px); }
+.cs-cut-hint.cs-out { opacity: 0; transition-duration: .5s; }
+.cs-cut-hint b { font-weight: 600; color: var(--cs-accent-strong); }
+.cs-cut-hint-arrow {
+  position: absolute;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  background: var(--cs-surface);
+  border-left: 1px solid var(--cs-line);
+  border-bottom: 1px solid var(--cs-line);
+  transform: rotate(45deg);
+}
+.cs-cut-hint-ring {
+  position: fixed;
+  z-index: 70;
+  border: 2px solid var(--cs-accent);
+  border-radius: 8px;
+  pointer-events: none;
+}
+/* Calm motion fades only; Off shows and hides it with no transition. */
+html[data-motion="calm"] .cs-cut-hint,
+html[data-motion="calm"] .cs-cut-hint:not(.cs-in) { transform: none; }
+html[data-motion="off"] .cs-cut-hint { transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cs-cut-hint, .cs-cut-hint:not(.cs-in) { transition: none; transform: none; }
+}

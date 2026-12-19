@@ -16,10 +16,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   CUTSCENE_MSG,
+  answerBody,
   answerPath,
   answerRefusal,
   cleanAnswer,
   cleanLines,
+  cleanRoll,
+  cleanRolled,
+  isNaturalCrit,
+  rollSpecOf,
   cleanScene,
   cleanShowing,
   cleanShowingList,
@@ -623,4 +628,81 @@ test('a refused answer reaches the player in words they can use', () => {
   assert.equal(answerRefusal(undefined, undefined), null);
   const en = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'lang', 'en.json'), 'utf8'));
   assert.ok(en.CHRONICLE.Cutscenes.MomentGone);
+});
+
+const rolledScene = { ...askScene, moments: [{ at: 1, ask: 'Do you hold the door?', ways: ['roll'], roll: { test: 'might', difficulty: 'hard', picks: 'each' } }] };
+
+test('a roll answer carries only the total and crit, and a bad roll is never sent', () => {
+  assert.deepEqual(cleanAnswer({ way: 'roll', total: 14, crit: true, text: 'ignored' }), { way: 'roll', text: '', total: 14, crit: true });
+  assert.deepEqual(cleanRoll({ total: -3 }), { way: 'roll', text: '', total: -3, crit: false });
+  assert.equal(cleanAnswer({ way: 'roll' }), null, 'no total');
+  assert.equal(cleanAnswer({ way: 'roll', total: 14.5 }), null);
+  assert.equal(cleanAnswer({ way: 'roll', total: '14' }), null);
+  assert.equal(cleanAnswer({ way: 'roll', total: 101 }), null, 'Chronicle refuses past 100');
+  assert.equal(cleanAnswer({ way: 'roll', total: -101 }), null);
+  assert.deepEqual(answerBody('m1', cleanAnswer({ way: 'roll', total: 19, crit: true })), { user: 'm1', way: 'roll', total: 19, crit: true });
+  assert.deepEqual(answerBody('m1', cleanAnswer({ way: 'write', text: 'Hi' })), { user: 'm1', way: 'write', text: 'Hi' });
+  assert.deepEqual(answerBody('m1', cleanAnswer({ way: 'director' })), { user: 'm1', way: 'director', text: '' });
+});
+
+test('a crit is two d10s making 19 or 20, whatever Draw Steel\'s own flag says', () => {
+  const roll = (...results) => ({ dice: [{ results: results.map((result) => ({ result, active: true })) }], isCritical: true });
+  assert.equal(isNaturalCrit(roll(9, 10)), true);
+  assert.equal(isNaturalCrit(roll(10, 10)), true);
+  assert.equal(isNaturalCrit(roll(9, 9)), false, '18 is not a crit');
+  assert.equal(isNaturalCrit({ dice: [{ results: [{ result: 10, active: true }, { result: 9, active: true }, { result: 10, active: false }] }] }), true, 'a dropped die is not counted');
+  assert.equal(isNaturalCrit({ dice: [] }), false);
+  assert.equal(isNaturalCrit(null), false);
+});
+
+test('a moment\'s test is read from the scene, and only a known test and difficulty counts', () => {
+  assert.deepEqual(rollSpecOf(rolledScene, 0), { test: 'might', difficulty: 'hard' });
+  assert.equal(rollSpecOf(rolledScene, 1), null);
+  assert.equal(rollSpecOf(askScene, 0), null, 'a moment with no roll');
+  assert.equal(rollSpecOf({ moments: [{ roll: { test: 'luck', difficulty: 'hard' } }] }, 0), null);
+  assert.equal(rollSpecOf({ moments: [{ roll: { test: 'might', difficulty: 'brutal' } }] }, 0), null);
+});
+
+test('Chronicle\'s roll answer is checked for the engine, and a reload brings a rolled answer back', () => {
+  const server = { moment: 0, way: 'roll', total: 17, tier: 3, crit: false, line: 'The door holds.', extra: 'x' };
+  assert.deepEqual(cleanRolled(server), { moment: 0, way: 'roll', total: 17, tier: 3, crit: false, line: 'The door holds.' });
+  assert.equal(cleanRolled({ ...server, tier: 4 }), null);
+  assert.equal(cleanRolled({ ...server, total: 'x' }), null);
+  assert.equal(cleanRolled({ way: 'write', moment: 0 }), null);
+  assert.deepEqual(pastOf({ answers: [{ moment: 0, way: 'roll', text: '17 t3', total: 17, tier: 3, crit: true }, { moment: 1, way: 'roll', text: 'junk' }] }).answers,
+    [{ moment: 0, way: 'roll', total: 17, tier: 3, crit: true, line: '' }]);
+});
+
+test('a player\'s roll is relayed for the asker\'s own member and the server\'s result comes back sealed', async () => {
+  emits.length = 0;
+  const posts = [];
+  const relay = new CutsceneRelay();
+  relay._api = {
+    post: async (path, body) => { posts.push([path, body]); return { moment: 0, way: 'roll', total: body.total, tier: 3, crit: body.crit, line: 'The door holds.' }; },
+    get: async () => ({ data: [] }),
+  };
+  relay.onMessage({ type: 'cutscene.foundry', payload: { ...showPayload('sh-30'), scene: rolledScene } });
+  const fetchKeys = await generateRequestKeys();
+  await relay.handleFetch({ type: CUTSCENE_MSG.FETCH, requestId: 'reqfetch30', showingId: 'sh-30', publicKey: fetchKeys.publicJwk }, 'u1');
+  const play = await decryptReply(fetchKeys.privateKey, emits.find(([, m]) => m.type === CUTSCENE_MSG.PLAY)[1].envelope);
+  emits.length = 0;
+  const keys = await generateRequestKeys();
+  const envelope = await encryptReply(play.answerKey, { showingId: 'sh-30', moment: 0, way: 'roll', text: '', total: 19, crit: true });
+  await relay.handleAnswer({ type: CUTSCENE_MSG.ANSWER, requestId: 'reqansw30', publicKey: keys.publicJwk, envelope, user: 'm2' }, 'u1');
+  assert.deepEqual(posts, [['/cutscenes/showings/sh-30/moments/0/answer', { user: 'm1', way: 'roll', total: 19, crit: true }]]);
+  const reply = await decryptReply(keys.privateKey, emits[0][1].envelope);
+  assert.deepEqual(reply, { ok: true, rolled: { moment: 0, way: 'roll', total: 19, tier: 3, crit: true, line: 'The door holds.' } });
+
+  // A reloaded screen lands on its roll.
+  emits.length = 0;
+  await relay.handleFetch({ type: CUTSCENE_MSG.FETCH, requestId: 'reqfetch31', showingId: 'sh-30', publicKey: fetchKeys.publicJwk }, 'u1');
+  const again = await decryptReply(fetchKeys.privateKey, emits[0][1].envelope);
+  assert.deepEqual(again.past.answers, [{ moment: 0, way: 'roll', total: 19, tier: 3, crit: true, line: 'The door holds.' }]);
+
+  // A total that is not a number never reaches Chronicle; an answer with no roll in it is refused.
+  posts.length = 0;
+  assert.equal((await relay.answerFor('u1', 'sh-30', 0, { way: 'roll', total: 'high' })).error.code, 'bad');
+  assert.equal(posts.length, 0);
+  relay._api.post = async () => ({ ok: true });
+  assert.equal((await relay.answerFor('u1', 'sh-30', 0, { way: 'roll', total: 10 })).error.code, 'bad_reply');
 });
