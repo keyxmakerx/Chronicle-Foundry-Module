@@ -1443,7 +1443,7 @@ Returns a single event by ID.
 | Route | Behavior |
 |---|---|
 | `GET /calendar/structure` | Returns the calendar structure |
-| `GET /calendar/weather` | Returns current weather state, or `{}` if none set |
+| `GET /calendar/weather` | Returns the party's weather today, or `{}` if none set. An owner's kind adds `extras` (`lightning`, `dark`); `?audience=players` answers as a player sees it and echoes `"audience":"players"`, also on `{}`. **Used by:** `scene-weather.mjs` for every scene that follows the party (players get it only with the echo). Re-verify by: 2027-01-19 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `GetWeather`) |
 | `PUT /calendar/settings`, `/months`, `/weekdays` | Retired: answer 410 |
 | `PUT /calendar/weather` | Retired: answers 410; weather is set per day in Chronicle's calendar |
 | `GET /calendar/export` | Retired: answers 410; calendars are in the campaign export |

@@ -336,6 +336,24 @@ export function nextStrike(now, storm, rand) {
 }
 
 /**
+ * Where a scene's weather comes from: none when the GM turned it off, the
+ * place the GM pinned it to, else wherever the party is on the calendar.
+ * @param {unknown} place - the scene's pinned page id
+ * @param {unknown} off - the scene's "no weather" flag
+ * @returns {{mode:'off'}|{mode:'place', place:string}|{mode:'party'}}
+ */
+export function weatherSource(place, off) {
+  if (off === true) return { mode: 'off' };
+  if (typeof place === 'string' && place) return { mode: 'place', place };
+  return { mode: 'party' };
+}
+
+/** Whether a read of today's weather holds any weather; `{}` is none. */
+export function hasWeather(r) {
+  return !!r && typeof r === 'object' && !!(r.preset_id || r.preset_label || r.precipitation);
+}
+
+/**
  * The part of a reading players are sent. Only what the edge layer draws
  * from: never the zone, the lock or the Director's notes.
  * @param {object|null} r

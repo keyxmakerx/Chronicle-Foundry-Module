@@ -15,6 +15,7 @@ import { ShopWidget } from './shop-widget.mjs';
 import { CalendarSync } from './calendar-sync.mjs';
 import { registerCalendarBar } from './calendar-bar.mjs';
 import { SceneWeather, registerSceneWeather } from './scene-weather.mjs';
+import { registerContextEntries } from './context-entries.mjs';
 import { registerEdgeWeather, toggleEdgeWeather } from './edge-weather.mjs';
 import { registerWeatherSettings } from './weather-settings.mjs';
 import { registerWeatherWindow } from './weather-window.mjs';
@@ -147,6 +148,8 @@ function openDashboard(tab) {
 Hooks.once('init', () => {
   console.debug('Chronicle Sync | Initializing');
   registerSettings();
+  // Right-click entries must be hooked before the sidebar first draws.
+  registerContextEntries();
   registerHoverArtSettings();
   registerDiceTraySetting();
   registerDiceMatSettings();

@@ -10,6 +10,7 @@
 import { getSetting } from './settings.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { isShopJournal, journalFromRow } from './_shop-journal.mjs';
+import { bindContextEntry } from './context-entries.mjs';
 import { ShopRoomWindow, chronicleUserFor, setShopBuyRelay } from './shop-room-window.mjs';
 
 /**
@@ -38,25 +39,15 @@ export class ShopWidget {
   async init(api) {
     this._api = api;
 
-    // "Open shop" on a shop's row in the journal directory. Foundry 12 names
-    // the hook per document, 13 and later per directory; add the option once.
-    const addOpenShop = (_app, options) => {
-      if (!Array.isArray(options)) return;
-      const name = game.i18n.localize('CHRONICLE.ShopRoom.OpenShop');
-      if (options.some((o) => o?.name === name)) return;
-      options.push({
-        name,
-        icon: '<i class="fas fa-store"></i>',
-        condition: (li) => game.user.isGM && isShopJournal(journalFromRow(li), FLAG_SCOPE),
-        callback: async (li) => {
-          const journal = journalFromRow(li);
-          const entityId = journal?.getFlag(FLAG_SCOPE, 'entityId');
-          if (entityId) await this.openShop(entityId, journal.name);
-        },
-      });
-    };
-    Hooks.on('getJournalEntryContext', addOpenShop);
-    Hooks.on('getJournalEntryContextOptions', addOpenShop);
+    // "Open shop" on a shop's row in the journal directory.
+    bindContextEntry('openShop', {
+      visible: (row) => game.user.isGM && isShopJournal(journalFromRow(row), FLAG_SCOPE),
+      run: async (row) => {
+        const journal = journalFromRow(row);
+        const entityId = journal?.getFlag(FLAG_SCOPE, 'entityId');
+        if (entityId) await this.openShop(entityId, journal.name);
+      },
+    });
 
     // Players' baskets reach Chronicle through this client, for a shop the
     // GM is showing, as the Chronicle member the player is matched to.
