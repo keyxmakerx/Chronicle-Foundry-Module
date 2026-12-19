@@ -1546,6 +1546,10 @@
       "BenchOnChronicle": "The bench and its steps are on Chronicle for now. Rolling here works without it.",
       "OpenBench": "Work at the bench on Chronicle"
     },
+    "FightRecord": {
+      "AFight": "A fight",
+      "ARoll": "A roll"
+    },
     "Spoils": {
       "Title": "The fight is over",
       "Ask": "Put what they left in the party’s spoils tray?",
@@ -2550,6 +2554,10 @@
           "Name": "Shops",
           "Hint": "Shop rooms and stock"
         }
+      },
+      "FightRecords": {
+        "Name": "Fight records",
+        "Hint": "While a fight is played, send what happened to Chronicle so the campaign AI can tell it afterwards. Practice fights are never sent"
       },
       "Creatures": {
         "Name": "Creatures",

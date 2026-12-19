@@ -57,6 +57,13 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] As the GM, roll from a player's hero sheet -> the hero speaks
 - [ ] A hero with no linked actor in Foundry -> the roll shows under the player's name, no console errors
 
+## Fight records
+
+- [ ] As the GM with Chronicle connected, start a real fight (not practice) on a scene with a hero and two creatures, play one round (use an ability on a creature, damage it, put a condition on a hero), then end the fight. Ask the campaign AI "what happened in the last fight?" -> it names the fight, the round, who used what on whom, the damage, the condition and that the heroes won once every creature was down
+- [ ] Reload Foundry in the middle of a fight, finish it, and ask again -> the earlier turns are still in the account
+- [ ] A practice fight -> the AI knows nothing of it. Turn off Fight records in Chronicle Sync → Settings → What syncs (the GM-only settings window) and run a fight -> nothing new
+- [ ] A whispered or blind roll made in the fight is not in the account; a hidden creature is not named to a player asking the AI
+
 ## Chronicle's thrown dice
 
 - [ ] Settings → Chronicle Sync → Thrown dice starts on "Chronicle's dice", with or without Dice So Nice installed
