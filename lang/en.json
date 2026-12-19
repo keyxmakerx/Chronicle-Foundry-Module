@@ -981,6 +981,8 @@
         "StatTypeOff": "{count} pages, sync off for this type",
         "StatTypeOffOne": "1 page, sync off for this type",
         "NotLinked": "{count} not linked",
+        "WhereJournals": "These are journals in this world (Journal tab in the sidebar) with no Chronicle page. Click a name to open it.",
+        "OpenJournalHint": "Open this journal in Foundry",
         "NoMatch": "No pages match that search.",
         "Truncated": "This list stops at {count} pages, and the campaign has more. Pages past that are not shown here.",
         "SyncIsOff": "Page sync is off, so nothing here syncs by itself.",
