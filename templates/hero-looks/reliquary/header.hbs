@@ -1,0 +1,102 @@
+{{!-- The reliquary header: a candle-lit shrine down the left with the hero's
+picture in a carved bone frame among candles, the class and level on a stone
+ledge and Take Respite at its foot, then the name cut into a stone lintel over
+the origins, XP and victories. A Limited viewer sees this part, so it shows
+only what Draw Steel's own header shows. Origins keep Draw Steel's markup: the
+item's uuid on the entry, viewDoc on its name, deleteDoc and addOrigin in
+Edit. The candles and smoke are decoration. --}}
+<header class="cs-hero-head cs-rel-head" style="{{#if avatarProperties.objectFit}}--avatar-object-fit: {{avatarProperties.objectFit}};{{/if}}{{#if avatarProperties.objectPosition}} --avatar-object-position: {{avatarProperties.objectPosition}};{{/if}}">
+  {{#*inline "csOrigin"}}
+  {{#if originDoc}}
+  <li class="cs-rel-origin" data-document-uuid="{{originDoc.uuid}}">
+    {{#unless @root.isPlay}}<span class="cs-rel-kind">{{localize (concat "TYPES.Item." originType)}}</span>{{/unless}}
+    <a class="cs-rel-origin-name" data-action="viewDoc" data-tooltip="{{localize (concat "TYPES.Item." originType)}}">{{originDoc.name}}</a>
+    {{#unless (or @root.isPlay noEdit)}}
+    <a class="cs-rel-del" data-action="deleteDoc" aria-label="{{localize "CHRONICLE.HeroSheet.Remove"}}" data-tooltip="CHRONICLE.HeroSheet.Remove"><i class="fa-solid fa-trash-can" inert></i></a>
+    {{/unless}}
+  </li>
+  {{else}}
+  {{#unless (and (not @root.isPlay) noEdit)}}
+  <li class="cs-rel-origin cs-rel-todo">
+    {{#if @root.isPlay}}
+    <span>{{localize (concat "TYPES.Item." originType)}}: {{localize "CHRONICLE.HeroSheet.StillToChoose"}}</span>
+    {{else}}
+    <a data-action="addOrigin" data-type="{{originType}}">{{localize "DRAW_STEEL.SHEET.Add" itemName=(localize (concat "TYPES.Item." originType))}}</a>
+    {{/if}}
+  </li>
+  {{/unless}}
+  {{/if}}
+  {{/inline}}
+
+  <div class="cs-rel-rail">
+    <div class="cs-rel-shrine">
+      <div class="cs-rel-frame">
+        {{!-- The whole picture is the portrait button. Its menu offers the full
+        picture, the token and, in Edit mode, Foundry's file picker, which reads
+        data-edit off the picture. --}}
+        <button type="button" class="cs-portrait-btn" data-action="csPortraitMenu" aria-haspopup="menu" aria-expanded="false" aria-label="{{localize "CHRONICLE.HeroSheet.Portrait.Menu"}}" data-tooltip="CHRONICLE.HeroSheet.Portrait.Menu">
+          <img class="cs-portrait" src="{{document.img}}" alt="{{document.name}}" {{#unless isPlay}}data-edit="img"{{/unless}}>
+        </button>
+      </div>
+      <div class="cs-rel-candles cs-rel-candles-a" aria-hidden="true"><b style="--x: 48.2%; --y: 4.9%"></b><b style="--x: 24.4%; --y: 21.5%"></b><b style="--x: 73.2%; --y: 32.4%"></b><b style="--x: 61%; --y: 44.9%"></b><b style="--x: 37.6%; --y: 55.6%"></b></div>
+      <div class="cs-rel-candles cs-rel-candles-b" aria-hidden="true"><b style="--x: 46%; --y: 5.6%"></b><b style="--x: 25.7%; --y: 26.8%"></b><s></s></div>
+    </div>
+    <div class="cs-rel-ledge">
+      <div class="cs-rel-classwords">
+        {{#with document.system.class as |cls|}}
+        <p class="cs-rel-cls" data-document-uuid="{{cls.uuid}}"><a data-action="viewDoc">{{cls.name}}</a></p>
+        {{/with}}
+        <p class="cs-rel-subcls">
+          {{#each document.system.subclasses as |sub|}}
+          <span data-document-uuid="{{sub.uuid}}"><a data-action="viewDoc">{{sub.name}}</a></span>
+          {{/each}}
+        </p>
+      </div>
+      <div class="cs-rel-level">
+        <p class="cs-rel-lvl" role="img" aria-label="{{localize "CHRONICLE.HeroSheet.LevelN" level=system.level}}"><small>{{localize "CHRONICLE.HeroSheet.LevelWord"}}</small><b>{{system.level}}</b></p>
+        {{#if system.advancementReady}}
+        <button type="button" class="cs-rel-lvlup" {{disabled (not editable)}} data-action="levelUp" aria-label="{{localize "CHRONICLE.HeroSheet.LevelN" level=system.level}}: {{localize "DRAW_STEEL.SHEET.LevelUp"}}" data-tooltip="DRAW_STEEL.SHEET.LevelUp"><i class="fa-solid fa-up-long" inert></i></button>
+        {{/if}}
+      </div>
+    </div>
+    {{#if isPlay}}
+    {{#if editable}}
+    <button type="button" class="cs-rel-btn cs-respite" data-action="takeRespite">
+      <i class="fa-solid fa-bed" inert></i> {{localize "DRAW_STEEL.Actor.hero.TakeRespite"}}
+    </button>
+    {{/if}}
+    {{/if}}
+  </div>
+
+  <div class="cs-rel-id">
+    {{#if isPlay}}
+    <div class="cs-rel-slab"><h1 class="cs-name">{{document.name}}</h1></div>
+    {{else}}
+    <div class="cs-name-edit">
+      {{formInput fields.name value=source.name placeholder=(localize "DOCUMENT.FIELDS.name.label")}}
+    </div>
+    {{/if}}
+    <ul class="cs-rel-sub">
+      {{> csOrigin originDoc=document.system.ancestry originType="ancestry"}}
+      {{> csOrigin originDoc=document.system.culture originType="culture"}}
+      {{> csOrigin originDoc=document.system.career originType="career"}}
+      {{#unless isPlay}}
+      {{> csOrigin originDoc=document.system.class originType="class"}}
+      {{#each document.system.subclasses as |subclass|}}
+      {{> csOrigin originDoc=subclass originType="subclass" noEdit=true}}
+      {{/each}}
+      {{/unless}}
+    </ul>
+    {{#if isPlay}}
+    <p class="cs-rel-vit">
+      <span>{{systemFields.hero.fields.xp.label}} <b>{{system.hero.xp}}</b>{{#if system.nextLevelXP}}/{{system.nextLevelXP}}{{/if}}</span>
+      <span>{{systemFields.hero.fields.victories.label}} <b>{{system.hero.victories}}</b>{{#if system.victoriesMax}}/{{system.victoriesMax}}{{/if}}</span>
+    </p>
+    {{else}}
+    <div class="cs-rel-prog-edit">
+      {{formGroup systemFields.hero.fields.xp value=systemSource.hero.xp classes="xp"}}
+      {{formGroup systemFields.hero.fields.victories value=systemSource.hero.victories classes="victories"}}
+    </div>
+    {{/if}}
+  </div>
+</header>

@@ -42,7 +42,7 @@ test('ensureClothFilter does nothing without a document body', () => {
 });
 
 test('every looping layer sits inside the reduced-motion and Calm gate', () => {
-  for (const f of ['styles/hero-look-steel.css', 'styles/hero-look-sky.css', 'styles/hero-look-instrument.css', 'styles/npc-look-steel.css']) {
+  for (const f of ['styles/hero-look-steel.css', 'styles/hero-look-sky.css', 'styles/hero-look-instrument.css', 'styles/hero-look-reliquary.css', 'styles/npc-look-steel.css']) {
     const css = read(f);
     const i = css.indexOf('Gentle ambient motion');
     assert.ok(i > 0, f);
