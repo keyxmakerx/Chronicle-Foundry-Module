@@ -40,6 +40,7 @@ import * as glassLook from './_hero-look-glass.mjs';
 import * as gildedLook from './_hero-look-gilded.mjs';
 import * as skyLook from './_hero-look-sky.mjs';
 import * as steelLook from './_hero-look-steel.mjs';
+import * as wartableLook from './_hero-look-wartable.mjs';
 import * as reliquaryLook from './_hero-look-reliquary.mjs';
 import * as instrumentLook from './_hero-look-instrument.mjs';
 
@@ -61,19 +62,20 @@ const LOOK_SIZE = {
   sky: { width: 1100, height: 760 },
   instrument: { width: 1100, height: 760 },
   reliquary: { width: 1100, height: 760 },
+  wartable: { width: 1100, height: 760 },
 };
 
 /** Each newer look's own figures and move timings (scripts/_hero-look-<look>.mjs). */
-const LOOK_EXTRAS = { steel: steelLook, glass: glassLook, gilded: gildedLook, sky: skyLook, instrument: instrumentLook, reliquary: reliquaryLook };
+const LOOK_EXTRAS = { steel: steelLook, glass: glassLook, gilded: gildedLook, sky: skyLook, instrument: instrumentLook, reliquary: reliquaryLook, wartable: wartableLook };
 
 /** Looks that play their own opening move, so Chronicle's window grow stays off them. */
-const OWN_OPENING_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky', 'instrument', 'reliquary']);
+const OWN_OPENING_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky', 'instrument', 'reliquary', 'wartable']);
 
 /**
  * Looks drawn dark whatever Foundry's theme, so Draw Steel's own fields and
  * editors inside them take Foundry's dark colours too.
  */
-const DARK_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky', 'instrument', 'reliquary']);
+const DARK_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky', 'instrument', 'reliquary', 'wartable']);
 
 /**
  * Put a window in Foundry's dark theme, or give back the theme classes it had.

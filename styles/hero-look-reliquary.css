@@ -574,7 +574,9 @@
 .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-tag:disabled { cursor: default; }
 
 /* ---- Beads, wax and embers; movement and combat -------------------------------- */
-.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-res { grid-column: 2; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 30px; min-width: 0; margin: 10px 20px 0 16px; min-height: 34px; }
+/* The row sizes to the slip only when its height is stated: a wrapping flex
+   item otherwise leaves the extra line hanging over the tabs. */
+.chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-res { grid-column: 2; grid-row: 3; height: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 30px; min-width: 0; margin: 10px 20px 0 16px; min-height: 34px; }
 .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-grp { display: flex; align-items: center; gap: 10px; }
 .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-beads { position: relative; display: flex; gap: 3px; }
 .chronicle-hero-sheet[data-cs-look="reliquary"] .cs-rel-beads::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 1px; background: var(--cs-rel-bone-lo); }

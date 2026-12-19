@@ -18,6 +18,7 @@ export const HERO_LOOKS = Object.freeze([
   Object.freeze({ id: 'sky', label: 'CHRONICLE.HeroSheet.Looks.sky', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'instrument', label: 'CHRONICLE.HeroSheet.Looks.instrument', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'reliquary', label: 'CHRONICLE.HeroSheet.Looks.reliquary', parts: Object.freeze(['header', 'stats']) }),
+  Object.freeze({ id: 'wartable', label: 'CHRONICLE.HeroSheet.Looks.wartable', parts: Object.freeze(['header', 'stats']) }),
 ]);
 
 export const DEFAULT_LOOK = HERO_LOOKS[0].id;
