@@ -304,6 +304,16 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
   });
 
+  // The party's weather today as players see it, {r}: what every scene shows
+  // unless the GM pinned a place or turned it off.
+  game.settings.register(MODULE_ID, 'partyWeather', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
   // The weather round the edge of the view, each person's own: on or off
   // (the weather icon flips this), how rich it is, how far in it reaches and
   // whether the icon flashes when the weather changes. Auto quality follows

@@ -21,6 +21,7 @@
 import { noticeText } from './_escape-html.mjs';
 import { currentMotion } from './motion.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
+import { bindContextEntry } from './context-entries.mjs';
 import {
   pickMapItemType, journalAccessForActorOwners, journalAccessForCarriedMaps, mapPageUuidOf,
   carriedMapShareable, withMapGivenTo,
@@ -37,9 +38,17 @@ let _sync = { api: () => null, items: () => null };
  */
 export function registerMapSheetItems(sync = {}) {
   _sync = { api: sync.api ?? (() => null), items: sync.items ?? (() => null) };
-  // v12 names the directory context hook per document; v13+ per directory.
-  Hooks.on('getJournalEntryContext', _addGiveOption);
-  Hooks.on('getJournalEntryContextOptions', _addGiveOption);
+  bindContextEntry('giveMap', {
+    visible: (row) => game.user.isGM && !!_mapPageOf(_entryFromLi(row)),
+    run: async (row) => {
+      try {
+        await _promptGive(_entryFromLi(row));
+      } catch (err) {
+        console.error('Chronicle: give map failed', err);
+        ui.notifications.error(game.i18n.localize('CHRONICLE.MapItems.GiveFailed'));
+      }
+    },
+  });
   Hooks.on('renderActorSheet', _onRenderActorSheet);
   Hooks.on('renderActorSheetV2', _onRenderActorSheet);
   Hooks.on('renderItemSheet', _onRenderItemSheet);
@@ -118,26 +127,6 @@ function _entryFromLi(li) {
   const el = li instanceof HTMLElement ? li : li?.[0];
   const id = el?.dataset?.entryId || el?.dataset?.documentId;
   return id ? game.journal.get(id) : null;
-}
-
-function _addGiveOption(_app, options) {
-  if (!Array.isArray(options)) return;
-  const name = game.i18n.localize('CHRONICLE.MapItems.Give');
-  // Some versions fire both hook names; add the option once.
-  if (options.some((o) => o?.name === name)) return;
-  options.push({
-    name,
-    icon: '<i class="fa-solid fa-map"></i>',
-    condition: (li) => game.user.isGM && !!_mapPageOf(_entryFromLi(li)),
-    callback: async (li) => {
-      try {
-        await _promptGive(_entryFromLi(li));
-      } catch (err) {
-        console.error('Chronicle: give map failed', err);
-        ui.notifications.error(game.i18n.localize('CHRONICLE.MapItems.GiveFailed'));
-      }
-    },
-  });
 }
 
 /** Ask the GM which character gets the map, then give it. */
