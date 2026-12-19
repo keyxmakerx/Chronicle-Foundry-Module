@@ -156,7 +156,7 @@ export async function minionsContext(actor) {
   }
   // As on the Combat strip: Stamina figures are the Director's and the summoner's player's only.
   const seen = gm || !!actor.isOwner;
-  const squads = squadCards(seen ? rows : rows.map((r) => ({ ...r, stamina: null })), roleFor(actor));
+  const squads = squadCards(seen ? rows : rows.map((r) => ({ ...r, stamina: null, members: (r.members ?? []).map((m) => ({ ...m, stamina: null })) })), roleFor(actor));
   const standing = minionCount(rows);
   const reason = actor.system?.characteristics?.reason?.value;
 
