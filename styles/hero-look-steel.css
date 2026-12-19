@@ -32,6 +32,8 @@
    Every colour in this file is in this block. Corners are 0px, not 0: the
    sheet's radii are min(…, var(--cs-hero-radius)), which needs a length. */
 .chronicle-hero-sheet[data-cs-look="steel"] {
+  /* The medal's chain links, as a mask: only their shape is used. */
+  --cs-steel-chain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='18'%3E%3Crect x='2.1' y='1.1' width='7.8' height='10' rx='3.9' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Crect x='4.8' y='8' width='2.4' height='11' rx='1.2' fill='%23fff'/%3E%3Crect x='4.8' y='-10' width='2.4' height='11' rx='1.2' fill='%23fff'/%3E%3C/svg%3E");
   --cs-hero-bg: #0e1013;
   --cs-hero-panel: #16191e;
   --cs-hero-tert: color-mix(in srgb, #e7b75a 8%, transparent);
@@ -272,7 +274,7 @@
   flex: none;
   width: 56px;
   height: 56px;
-  margin: 14px 0 0;
+  margin: 30px 0 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -282,6 +284,22 @@
   font: 700 28px/1 var(--cs-steel-display);
   text-shadow: none;
 }
+/* The medal hangs on a short chain from the shield's point: alternate links
+   face on and edge on, cut from a gold gradient so they catch the light. It
+   is part of the medal, so it swings and spins with it. */
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  width: 12px;
+  height: 36px;
+  margin-left: -6px;
+  background: linear-gradient(90deg, var(--cs-steel-gold-lo), var(--cs-steel-gold-hi) 40%, var(--cs-steel-gold) 65%, var(--cs-steel-gold-lo));
+  -webkit-mask: var(--cs-steel-chain) 0 100% / 12px 18px repeat-y;
+  mask: var(--cs-steel-chain) 0 100% / 12px 18px repeat-y;
+  pointer-events: none;
+}
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl b { font-weight: 700; }
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl { cursor: pointer; }
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl:hover:not(:disabled) { filter: brightness(1.12); }
@@ -289,7 +307,8 @@
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl:disabled { cursor: default; }
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl:focus-visible { outline: 2px solid var(--cs-steel-white); outline-offset: 5px; }
 /* Level ready: a stencilled amber arrow, a glow ring and a gentle rock on
-   the banner. A viewer who cannot level the hero sees the plain medal. */
+   the chain, from its top link. A viewer who cannot level the hero sees the
+   plain medal. */
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvlup i {
   position: absolute;
   right: -22px;
@@ -302,7 +321,7 @@
 }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvlup:disabled i { display: none; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvlup:not(:disabled) {
-  transform-origin: 50% -14px;
+  transform-origin: 50% -32px;
   box-shadow: 0 0 0 3px var(--cs-steel-cloth-mid), 0 0 0 4px var(--cs-steel-gold), 0 0 0 7px color-mix(in srgb, var(--cs-steel-gold) 25%, transparent), 0 0 20px color-mix(in srgb, var(--cs-steel-gold) 60%, transparent);
   animation: cs-steel-rock 2.2s infinite;
 }
@@ -846,6 +865,7 @@
   }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-crest { grid-area: crest; width: 84px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl { grid-area: lvl; width: 48px; height: 48px; margin: 0; font-size: 24px; }
+  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl::before { display: none; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cls { grid-area: cls; margin: 0; align-self: end; text-align: left; font-size: 24px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-col { grid-area: col; margin: 2px 0 0; align-self: start; text-align: left; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-id { grid-column: 1; grid-row: 2; margin: 0 28px; padding-top: 22px; }
