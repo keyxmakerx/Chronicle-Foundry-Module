@@ -31,7 +31,7 @@ export const PART_DIRECTIONS = {
 const allowed = (part, dir) => (PART_DIRECTIONS[part] ?? []).includes(dir);
 const CONFLICT = new Set(['chronicle', 'foundry', 'newest']);
 const ANNOUNCE = ['calendarAnnounceWeather', 'calendarAnnounceWorldstate', 'calendarAnnounceSeasonEra', 'calendarAnnounceMoon'];
-const FLAGS = ['syncEnabled', 'syncCreatures', 'chronicleSheet', 'dmOnlyHidden', 'syncPermissions', 'autoSync', 'skipIncomingSanitization', ...ANNOUNCE];
+const FLAGS = ['syncEnabled', 'syncCreatures', 'chronicleSheet', 'fightRecords', 'dmOnlyHidden', 'syncPermissions', 'autoSync', 'skipIncomingSanitization', ...ANNOUNCE];
 
 /**
  * @param {object} form - values read from the window
@@ -120,6 +120,7 @@ export function settingsView(current) {
     syncEnabled: current.syncEnabled !== false,
     syncCreatures: !!current.syncCreatures,
     chronicleSheet: current.chronicleSheet !== false,
+    fightRecords: current.fightRecords !== false,
     parts: SYNC_PARTS.map((part) => {
       const dir = directions[part] || 'both';
       return { part, on: dir !== 'off', direction: allowed(part, dir) ? dir : 'both', directions: PART_DIRECTIONS[part] ?? [] };

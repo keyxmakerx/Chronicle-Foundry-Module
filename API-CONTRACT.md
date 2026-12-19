@@ -783,6 +783,66 @@ each client sets it from the matched Foundry user. Chronicle's tray script
 
 Re-verify by: 2027-02-28 (Chronicle's rolls route and `roll.made` broadcast, `rollerDice`; keyxmakerx/Chronicle-Foundry-Module#240)
 
+### Fight records
+
+The active GM's client keeps a compact record of each real fight while it is
+played and sends the whole of it, so the campaign AI can tell what happened
+after the Combat is gone. **Used by:** `scripts/fight-record.mjs` (active GM
+only; rules in `scripts/_fight-record.mjs`).
+
+| Method | Path | Notes |
+|---|---|---|
+| PUT | `/fights/:fightKey` | Replaces the record for that fight. `fightKey` is the Foundry Combat id (`^[A-Za-z0-9]{1,40}$`). The module sends once the fight starts (round 1), when each round ends and when the Combat is deleted (`status` `ended`); sends never overlap for one fight, a failed one is logged and the next send carries everything, and a finished record is tried twice before it is let go. A 404 stops sending for the session (an older Chronicle). The roster and each combatant's `hidden` are refreshed right before every send. A finished record that fails twice is kept in the GM's client setting (the newest 5) and sent again when the recorder next starts. |
+
+Body (camelCase JSON):
+
+```json
+{
+  "name": "the planned encounter's name when one planned the fight, else the scene's, else 'A fight' (at most 120)",
+  "encounterId": "optional: the one Chronicle encounter whose tokens fought (left out for none or several)",
+  "scene": "optional, at most 120",
+  "status": "running | ended",
+  "startedAt": "RFC 3339", "endedAt": "RFC 3339, ended only",
+  "round": 3,
+  "outcome": "ended only: 'The heroes won' when there are enemies and every one is down, else empty (at most 200)",
+  "combatants": [{"key": "combatant id", "name": "at most 100", "side": "heroes|enemies|others", "hidden": false, "pageId": "Chronicle page id when the actor is linked, else empty", "down": false}],
+  "events": [{"round": 1, "turn": "combatant key whose turn it was, or empty", "kind": "turn|ability|damage|heal|condition|condition_end|down|up|malice|note", "who": "key or empty", "target": "key or empty", "label": "plain text, at most 120", "amount": null, "left": null, "tier": null, "total": null}]
+}
+```
+
+Caps and what is in it:
+
+- At most 200 combatants. At most 3000 events: the module keeps the first 2999
+  and ends a cut record with one `note` saying the rest was cut, so a body
+  never has more than 3000.
+- Plain text only (tags removed). `amount`, `left`, `tier` (1 to 3) and `total`
+  are whole numbers or `null`.
+- Kinds: `turn` (a round begins, with `who` empty, or `who`'s turn begins),
+  `ability` (one per target when the card names several; `total` is the first
+  roll's, `tier` a power roll's tier), `damage` and `heal` (`amount` the size of
+  the Stamina change, `left` the new Stamina), `condition` and `condition_end`
+  (`label` the condition), `down` (Stamina at 0 or below, or marked defeated)
+  and `up` (back above 0), `malice` (`amount` the new Malice), `note`.
+- The module marks nothing GM-only. It sets `hidden` truthfully at each send
+  (token or combatant hidden); Chronicle's server removes Malice, hidden
+  creatures and non-hero Stamina before a player sees any of it.
+- Every combatant always carries an explicit boolean `hidden`. A combatant
+  that left the table (a token deleted mid-fight) stays in `combatants` with
+  its last name, side, `hidden` and `down`, so its events are not orphaned
+  (current ones first, within the 200).
+- One client records a fight. If the active GM changes mid-fight, or a client
+  first sees a Combat already past round 1, that client records nothing for
+  it rather than send a partial record over the real one; the earlier client's
+  record stays as last sent (a fight that then ends is not marked ended).
+- `ability` events are made only from chat cards that carry a Draw Steel
+  ability; a plain roll is already in Chronicle's roll log. A linked actor
+  shared by several tokens gets one `damage`/`heal`/`condition` event, on its
+  first combatant.
+- Never recorded: practice fights, whispered or blind chat messages, and fights
+  while the world setting `fightRecords` is off.
+
+Re-verify by: 2027-02-28 (Chronicle's `PUT /campaigns/:id/fights/:fightKey` route, which was written against this body)
+
 ---
 
 ### Sync Mappings

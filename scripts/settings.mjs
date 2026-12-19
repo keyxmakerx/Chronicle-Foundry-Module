@@ -92,6 +92,24 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
   });
 
+  // The fight recorder reads this on every event, so it needs no reload.
+  game.settings.register(MODULE_ID, 'fightRecords', {
+    name: 'CHRONICLE.SettingsWindow.FightRecords.Name',
+    hint: 'CHRONICLE.SettingsWindow.FightRecords.Hint',
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: true,
+  });
+
+  // The GM's own in-progress fight records, so a reload mid-fight continues them.
+  game.settings.register(MODULE_ID, 'fightRecordDrafts', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+  });
+
   // Per-feature toggles.
   game.settings.register(MODULE_ID, 'syncJournals', {
     name: game.i18n.localize('CHRONICLE.Settings.SyncJournals.Name'),

@@ -54,6 +54,7 @@ import { registerPlayerLink, openLinkWindow, linkToolWanted } from './player-lin
 import { registerNpcPresence, npcSpotlightRelay } from './npc-presence.mjs';
 import { negotiationMirror } from './negotiation-mirror.mjs';
 import { rollRelay } from './roll-relay.mjs';
+import { fightRecorder } from './fight-record.mjs';
 import { registerMapSheetItems } from './map-sheet-items.mjs';
 import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './hover-art.mjs';
 import { registerCreatureForms } from './creature-forms.mjs';
@@ -310,6 +311,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(npcSpotlightRelay);
   syncManager.registerModule(negotiationMirror);
   syncManager.registerModule(rollRelay);
+  syncManager.registerModule(fightRecorder);
   syncManager.registerModule(diceLookSync);
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
