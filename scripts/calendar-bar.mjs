@@ -24,7 +24,7 @@ import { SkyClock } from './sky-clock.mjs';
 import { Hourglass } from './hourglass.mjs';
 import { absoluteHour, momentsOf } from './_hourglass.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
-import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
+import { armRail, fitRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
 /** Put the calendar away and say where it comes back from, since nothing left on the table would. */
 async function putAway() {
@@ -240,14 +240,114 @@ export function renderCalendarBar() {
 /** The glass's size on screen, in CSS pixels. */
 const GLASS_PX = 150;
 
-/** The row under the glass: drag, the GM's hour steps and the time, with the date on hover. Lock, shrink and put away fan out from the glass, as on every widget. */
-function hourglassTools(v) {
-  const arrow = (dir) => (v.gm
-    ? `<button type="button" class="ccal-step" data-dir="${dir}" ${v.readOnly ? 'disabled' : ''} title="${esc(v.readOnly ? t('RealTime') : t(dir < 0 ? 'BackHour' : 'ForwardHour'))}" aria-label="${esc(t(dir < 0 ? 'BackHour' : 'ForwardHour'))}">${dir < 0 ? '&#8249;' : '&#8250;'}</button>`
-    : '');
-  return `${v.locked ? '' : `<span class="ccal-grip" title="${esc(t('Drag'))}" aria-hidden="true">&#8942;&#8942;</span>`}
-    ${arrow(-1)}<span class="ccal-hg-date ccal-time" title="${esc(formatDate(v.calendar, v.date))}">${esc(formatTime(v.calendar, v.date))}</span>${arrow(1)}`;
+/**
+ * The painted frame: rows of its picture, from the top, where the glass's two
+ * ends tuck in (under the top cap's collar, down to the front lip of the
+ * bottom cap's bowl). The frame comes in two layers: all of it behind the
+ * glass, and the parts that pass in front of it (the top cap and the bowl's
+ * front lip) over it, so the glass sits inside the bowl rather than on it.
+ */
+const FRAME_TOP = 0.18;
+const FRAME_BOTTOM = 0.8;
+/** The glass's half-height in scene units (`L` in `_hourglass.mjs`). */
+const GLASS_HALF = 1.34;
+/** The frame's two layers, newest of each: while a turned-over frame fades out, its upright copy is laid out. */
+function frameLayers() {
+  const newest = (cls) => [...(wid?.querySelectorAll(cls) || [])].pop();
+  return [newest('.ccal-hg-back'), newest('.ccal-hg-front')].filter(Boolean);
 }
+/** A notch of the wheel moves the hour once in this long, so a fast spin is not twenty hours. */
+const WHEEL_MS = 180;
+
+/** The reading that hangs off the sand line on hover: the time, the date, and the GM's hint. */
+function hourglassTools(v) {
+  const hint = v.gm && !v.readOnly ? `<span class="ccal-hg-hint">${esc(t('HourglassScroll'))}</span>` : '';
+  return `<div class="ccal-hg-tag" aria-hidden="true"><span class="ccal-hg-rule"></span><span class="ccal-hg-words">`
+    + `<span class="ccal-hg-time">${esc(formatTime(v.calendar, v.date))}</span>`
+    + `<span class="ccal-hg-day">${esc(formatDate(v.calendar, v.date))}</span>${hint}</span></div>`;
+}
+
+/**
+ * The reading hangs on the side away from the fan of controls, which opens
+ * towards the side with more room (`fanSpot`), and the hour marks move with it.
+ */
+function placeLevelTag() {
+  const tag = wid?.querySelector('.ccal-hg-tag');
+  const [frame] = frameLayers();
+  if (!tag || !glass || !frame) return;
+  const box = frame.getBoundingClientRect();
+  const fanRight = window.innerWidth - box.right >= box.left;
+  const side = fanRight ? -1 : 1;
+  glass.markSide?.(side);
+  const at = glass.levelPx?.(side);
+  tag.classList.toggle('ccal-hg-left', side < 0);
+  if (!at) { tag.hidden = true; return; }
+  tag.hidden = false;
+  const c = wid.querySelector('canvas').getBoundingClientRect();
+  const w = wid.getBoundingClientRect();
+  tag.style.top = `${c.top - w.top + at.y}px`;
+  tag.style.left = `${c.left - w.left + at.x + side * 4}px`;
+}
+
+/** Lay the painted frame over the glass, its caps on the glass's ends. */
+function fitFrame() {
+  const layers = frameLayers();
+  const n = glass?.neckPx?.();
+  if (!layers.length || !n) return false;
+  const h = (2 * GLASS_HALF * n.unit) / (FRAME_BOTTOM - FRAME_TOP);
+  const mid = (FRAME_TOP + FRAME_BOTTOM) / 2;
+  for (const frame of layers) {
+    frame.style.height = `${h}px`;
+    frame.style.top = `${n.y - h * mid}px`;
+    frame.style.left = `${n.x}px`;
+    frame.style.transformOrigin = `50% ${mid * 100}%`;
+    frame.classList.add('ccal-fit');
+  }
+  return true;
+}
+
+/**
+ * The frame turns with the glass at midnight. The glass is the same either
+ * way up and snaps back upright once over; the painted frame is not (its
+ * lower cap is a bowl), so it fades to upright instead of jumping.
+ */
+function turnFrame(a) {
+  const over = frameAngle > Math.PI / 2 && a === 0;
+  frameAngle = a;
+  for (const f of frameLayers()) {
+    if (!over || typeof f.animate !== 'function') { f.style.rotate = `${-a}rad`; continue; }
+    const up = f.cloneNode();
+    up.style.rotate = '0rad';
+    f.after(up);
+    f.removeAttribute('data-rail-fit');
+    const fade = { duration: FRAME_SETTLE_MS, easing: 'ease-out' };
+    up.animate([{ opacity: 0 }, { opacity: 1 }], fade);
+    f.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, fill: 'forwards' }).finished.then(() => f.remove(), () => f.remove());
+  }
+}
+let frameAngle = 0;
+/** How long the turned-over frame takes to fade to upright. */
+const FRAME_SETTLE_MS = 240;
+
+/** Over the glass, the GM's wheel moves the hour: down pours on, up runs back. */
+function onGlassWheel(ev) {
+  const v = currentView();
+  if (!v?.gm || v.readOnly || !source) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const now = Date.now();
+  // One step at a time: a slow round trip to Chronicle never lets two race.
+  if (stepping || now - wheelAt < WHEEL_MS || !ev.deltaY) return;
+  wheelAt = now;
+  stepping = true;
+  source.step('hour', ev.deltaY > 0 ? 1 : -1).then((ok) => {
+    if (!ok) ui.notifications.warn(t('StepRefused'));
+  }).finally(() => { stepping = false; renderCalendarBar(); });
+}
+let wheelAt = 0;
+let stepping = false;
+/** The hourglass's last rail markup. */
+let hourglassRail = '';
 
 /** What the glass says to a screen reader and on hover: the date, the time and today's moments. */
 function hourglassLabel(v) {
@@ -268,15 +368,26 @@ function renderHourglass(v) {
     wid.className = 'ccal-hourglass';
     wid.setAttribute('role', 'group');
     wid.setAttribute('aria-label', t('Label'));
-    wid.innerHTML = `<button type="button" class="ccal-open ccal-glass" aria-haspopup="dialog" aria-expanded="false"><canvas width="${GLASS_PX}" height="${GLASS_PX}" aria-hidden="true"></canvas></button>
+    const frameSrc = new URL('../assets/hourglass/frame.webp', import.meta.url).href;
+    const frontSrc = new URL('../assets/hourglass/frame-front.webp', import.meta.url).href;
+    frameAngle = 0;
+    // The frame marks the fan's reach (data-rail-fit): the canvas is square, the hourglass is not.
+    wid.innerHTML = `<button type="button" class="ccal-open ccal-glass" aria-haspopup="dialog" aria-expanded="false"><img class="ccal-hg-frame ccal-hg-back" data-rail-fit src="${esc(frameSrc)}" alt="" draggable="false"><canvas width="${GLASS_PX}" height="${GLASS_PX}" aria-hidden="true"></canvas><img class="ccal-hg-frame ccal-hg-front" src="${esc(frontSrc)}" alt="" draggable="false"></button>
       <div class="ccal-hg-tools"></div><div class="ccal-hg-tip" aria-hidden="true"></div>`;
     document.body.appendChild(wid);
     wid.addEventListener('click', onClick);
     wid.addEventListener('pointerdown', onDragStart);
+    wid.addEventListener('pointerenter', placeLevelTag);
     const canvas = wid.querySelector('canvas');
     canvas.addEventListener('pointermove', onGlassHover);
     canvas.addEventListener('pointerleave', () => showTip(null));
-    const made = new Hourglass(canvas, { size: GLASS_PX, motion: currentMotion });
+    canvas.addEventListener('wheel', onGlassWheel, { passive: false });
+    const made = new Hourglass(canvas, {
+      size: GLASS_PX,
+      motion: currentMotion,
+      onLevel: () => { if (glass === made) { if (!wid?.querySelector('.ccal-hg-frame.ccal-fit')) fitFrame(); placeLevelTag(); } },
+      onAngle: (a) => { if (glass === made) turnFrame(a); },
+    });
     glass = made;
     made.start().catch((err) => {
       if (glass !== made) return;
@@ -289,16 +400,27 @@ function renderHourglass(v) {
   wid.classList.toggle('ccal-locked', v.locked);
   wid.classList.toggle('ccal-gm', v.gm);
   const focused = railFocus(wid);
-  wid.querySelector('.ccal-hg-tools').innerHTML = hourglassTools(v);
-  wid.querySelector(':scope > .cs-rail')?.remove();
-  wid.insertAdjacentHTML('beforeend', railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink'), look: 'ccal-look', lookLabel: t('Look') }));
+  // Rewritten only when the words change, so the reading doesn't blink out while it is read.
+  const tools = wid.querySelector('.ccal-hg-tools');
+  const words = hourglassTools(v);
+  if (tools.dataset.words !== words) { tools.innerHTML = words; tools.dataset.words = words; }
+  // Redrawn only when it changes (the lock), so moving the hour doesn't fling the open fan out again.
+  const rail = railHtml({ label: t('Label'), locked: v.locked, lock: 'ccal-lock', shrink: 'ccal-shrink', away: 'ccal-away', shrinkLabel: t('Shrink'), look: 'ccal-look', lookLabel: t('Look') });
+  const oldRail = wid.querySelector(':scope > .cs-rail');
+  if (!oldRail || hourglassRail !== rail) {
+    oldRail?.remove();
+    wid.insertAdjacentHTML('beforeend', rail);
+    hourglassRail = rail;
+  }
   const open = wid.querySelector('.ccal-glass');
   const label = hourglassLabel(v);
   open.setAttribute('aria-label', `${label} ${t('InfoOpen')}`);
-  open.title = label;
+  open.removeAttribute('title');
   open.setAttribute('aria-expanded', popover ? 'true' : 'false');
   glass?.show(v);
   applyPlace();
+  if (fitFrame()) fitRail(wid);
+  placeLevelTag();
   armRail(wid);
   restoreRailFocus(wid, focused);
   if (popover) { renderPopover(); placeMonth(); }
@@ -327,9 +449,13 @@ const LOOKS = [['strip', 'fa-grip-lines'], ['globe', 'fa-globe'], ['hourglass', 
 const LOOK_NAMES = { strip: 'Strip', globe: 'Globe', hourglass: 'Hourglass' };
 /** @type {HTMLElement|null} the open look menu */
 let lookMenu = null;
+/** The widget whose fan opened the menu: its controls stay out while the menu is open. */
+let lookHost = null;
 
 function closeLookMenu() {
   if (!lookMenu) return;
+  lookHost?.classList.remove('cs-rail-on');
+  lookHost = null;
   document.removeEventListener('pointerdown', onLookOutside, true);
   lookMenu.remove();
   lookMenu = null;
@@ -357,6 +483,10 @@ function openLookMenu(anchor) {
     return `<button type="button" role="menuitemradio" data-look="${id}" aria-checked="${id === current}"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${esc(name)}</span></button>`;
   }).join('');
   document.body.appendChild(lookMenu);
+  // The pointer leaves the widget for the menu; without this its fan would fold
+  // and leave the menu hanging from nothing.
+  lookHost = anchor.closest('.cs-rail-host');
+  lookHost?.classList.add('cs-rail-on');
   // Under the button (over it near the bottom), its right edge on the button's, kept on screen.
   const at = anchor.getBoundingClientRect();
   const w = lookMenu.offsetWidth; const h = lookMenu.offsetHeight;

@@ -447,6 +447,7 @@
       "InfoOpenFull": "Open in Chronicle",
       "InfoClose": "Close",
       "HourglassLabel": "{date}, {time}.",
+      "HourglassScroll": "Scroll to move an hour",
       "HourglassMoments": "Today: {list}.",
       "PutAwayDone": "Calendar put away. The Widgets drawer in the Chronicle tools puts it back.",
       "RealTime": "This calendar follows real time, so its date can't be moved here.",

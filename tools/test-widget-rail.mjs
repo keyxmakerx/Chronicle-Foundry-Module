@@ -89,3 +89,18 @@ test('a long widget with four buttons spreads them so none overlap', () => {
     assert.ok(Math.hypot(a.dx - b.dx, a.dy - b.dy) >= 26, `buttons ${n - 1} and ${n} overlap`);
   }
 });
+
+test('a tall widget gets an oval fan that hugs its sides, not a circle as wide as it is tall', () => {
+  const glass = box(600, 100, 70, 140);
+  const s = fanSpot(glass, VP, 4);
+  assert.equal(Math.abs(s.points[0].dx), 35 + FAN_REACH, 'the first button sits just past the side');
+  assert.equal(Math.abs(s.points[3].dy), 70 + FAN_REACH, 'the last sits just past the end');
+  assert.ok(onScreen(glass, s));
+});
+
+test('a widget can mark the shape its fan hugs, inside a larger element', () => {
+  const src = read('scripts/widget-rail.mjs');
+  assert.match(src, /host\.querySelector\('\[data-rail-fit\]'\)/);
+  assert.match(src, /const x = fit\.left - box\.left \+ spot\.x;/);
+  assert.match(read('scripts/calendar-bar.mjs'), /<img class="ccal-hg-frame ccal-hg-back" data-rail-fit /);
+});

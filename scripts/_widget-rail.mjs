@@ -36,26 +36,31 @@ export function fanSpot(box, view, count) {
     ? (room.right >= FAN_ROOM ? 'right' : 'left')
     : (room.right >= room.left ? 'right' : 'left');
   const down = room.bottom >= room.top;
-  let x; let y; let r;
+  let x; let y; let rx; let ry;
   if (long) {
     // The end cap's centre on the side with more room.
     x = across === 'right' ? box.width - box.height / 2 : box.height / 2;
     y = box.height / 2;
-    r = box.height / 2 + FAN_REACH;
+    rx = ry = box.height / 2 + FAN_REACH;
   } else {
+    // Round the widget's own shape: a circle for a round one, an oval hugging a tall one.
     x = box.width / 2;
     y = box.height / 2;
-    r = Math.max(box.width, box.height) / 2 + FAN_REACH;
+    rx = box.width / 2 + FAN_REACH;
+    ry = box.height / 2 + FAN_REACH;
   }
   // Never so tight that neighbouring buttons touch: their centres stay FAN_GAP apart.
-  if (count > 1) r = Math.max(r, FAN_GAP / 2 / Math.sin((FAN_SWEEP / (count - 1)) * Math.PI / 360));
+  if (count > 1) {
+    const least = FAN_GAP / 2 / Math.sin((FAN_SWEEP / (count - 1)) * Math.PI / 360);
+    rx = Math.max(rx, least); ry = Math.max(ry, least);
+  }
   // Start pointing across, sweep toward the open vertical side.
   const start = across === 'right' ? 0 : 180;
   const turn = (across === 'right') === down ? FAN_SWEEP : -FAN_SWEEP;
   const points = [];
   for (let n = 0; n < count; n++) {
     const a = ((start + (count > 1 ? (turn * n) / (count - 1) : turn / 2)) * Math.PI) / 180;
-    points.push({ dx: Math.round(Math.cos(a) * r), dy: Math.round(Math.sin(a) * r) });
+    points.push({ dx: Math.round(Math.cos(a) * rx), dy: Math.round(Math.sin(a) * ry) });
   }
   return { x: Math.round(x), y: Math.round(y), points };
 }
