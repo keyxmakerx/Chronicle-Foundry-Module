@@ -18,7 +18,9 @@ import * as SC from '../scripts/_sky-clock.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(REPO_ROOT, 'vendor', 'chronicle');
-const SKY_FILES = ['sky_world.js', 'sky_looks.js', 'sky_moon.js', 'sky_events.js', 'sky_2d.js', 'sky_shaders.js', 'gl_shared.js', 'sky_gl.js', 'sky_pane.js'];
+const SKY_FILES = ['sky_world.js', 'sky_looks.js', 'sky_moon.js', 'sky_events.js', 'sky_2d.js', 'sky_shaders.js', 'gl_shared.js', 'sky_real.js', 'sky_gl.js', 'sky_pane.js'];
+// The realistic sky's pictures, kept in vendor/chronicle/sky_tex/.
+const SKY_TEX = ['cloud_real.webp', 'clouddeck.webp', 'cloudside_real.webp', 'fx_atlas.webp', 'land_city.json', 'land_city.webp', 'land_coast.json', 'land_coast.webp', 'land_desert.json', 'land_desert.webp', 'land_forest.json', 'land_forest.webp', 'land_mountains.json', 'land_mountains.webp', 'land_swamp.json', 'land_swamp.webp', 'landm_city.webp', 'landm_coast.webp', 'landm_desert.webp', 'landm_forest.webp', 'landm_mountains.webp', 'landm_swamp.webp', 'milky_real.webp', 'moon.webp'];
 const free = { left: 50, top: 0, right: 1000, bottom: 800 };
 
 test('corners sit inside the free screen, clear of the sidebar and tool bar', () => {
@@ -293,7 +295,7 @@ const chronicle = process.env.CHRONICLE_DIR && join(process.env.CHRONICLE_DIR, '
 // Only an unset CHRONICLE_DIR skips: a source Chronicle moved or renamed
 // must fail, or the copy would stop being checked without anyone noticing.
 test('vendored sky files match Chronicle (needs CHRONICLE_DIR)', { skip: !chronicle && 'CHRONICLE_DIR not set' }, () => {
-  for (const f of SKY_FILES) {
+  for (const f of [...SKY_FILES, ...SKY_TEX.map((t) => `sky_tex/${t}`)]) {
     assert.ok(existsSync(join(chronicle, f)),
       `Chronicle has no static/js/widgets/${f}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
     assert.ok(readFileSync(join(chronicle, f)).equals(readFileSync(join(VENDOR, f))),
