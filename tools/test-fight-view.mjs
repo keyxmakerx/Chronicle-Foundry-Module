@@ -133,3 +133,13 @@ test('the strip sits in the summoner\'s card, and in a Director group\'s', () =>
   assert.ok(g.includes('data-unit="g1"') && g.includes('class="cs-fmn'));
   assert.ok(!liveHtml(view(), t).includes('cs-fmn'));
 });
+
+test('Malice features sit in the band on every pick for the Director, never for players', () => {
+  const features = [{ title: 'Goblins', items: [{ name: 'Spit', cost: '2 M', dim: false, lines: ['It bites'] }, { name: 'Roar', cost: '9 M', dim: true, lines: ['Loud'] }] }];
+  for (const pick of ['heroes', 'foes', 'director']) {
+    const gm = bandHtml(view({ gm: true, pick, maliceFeatures: features }), t);
+    assert.ok(gm.includes('<details') && gm.includes('MaliceMoreOne') && !gm.includes('Roar'), pick);
+    const player = bandHtml(view({ gm: false, pick, maliceFeatures: features }), t);
+    assert.ok(!player.includes('Spit') && !player.includes('cs-fmalice'), pick);
+  }
+});

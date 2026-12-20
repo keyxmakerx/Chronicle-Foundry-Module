@@ -154,7 +154,26 @@ export function scoreLine(v, t) {
     const words = v.maliceNext != null ? t('MaliceNext', { n: v.malice, next: v.maliceNext }) : t('Malice', { n: v.malice });
     parts.push(`<span data-explain="malice">${esc(words)}</span>`);
   }
-  return parts.length ? `<div class="cs-fscore">${parts.join(' · ')}</div>` : '';
+  const line = parts.length ? `<div class="cs-fscore">${parts.join(' · ')}</div>` : '';
+  return line + maliceFoldHtml(v, t);
+}
+
+/**
+ * The Director's Malice features folded into the turn panel, read only: one
+ * fold per feature the current Malice covers (groups first, then Basic), the
+ * rest only counted. Players get nothing.
+ */
+export function maliceFoldHtml(v, t) {
+  if (!v.gm || !v.maliceFeatures?.length) return '';
+  const open = new Set(v.maliceOpen ?? []);
+  const rows = v.maliceFeatures.flatMap((s) => s.items).filter((f) => !f.dim);
+  const later = v.maliceFeatures.reduce((n, s) => n + s.items.filter((f) => f.dim).length, 0);
+  const head = rows.length ? `<div class="cs-fmhead">${esc(t('MaliceNow', { n: rows.length }))}</div>` : '';
+  const list = rows.map((f) => `<details class="cs-fmrow" data-feature="${esc(f.name)}"${open.has(f.name) ? ' open' : ''}>`
+    + `<summary><b>${esc(f.name)}</b>${f.cost ? `<span class="cs-fmcost">${esc(f.cost)}</span>` : ''}</summary>`
+    + f.lines.map((l) => `<p>${esc(l)}</p>`).join('') + `</details>`).join('');
+  const more = later ? `<div class="cs-fmlater">${esc(t(later === 1 ? 'MaliceMoreOne' : 'MaliceMoreMany', { n: later }))}</div>` : '';
+  return head || list || more ? `<div class="cs-fmalice">${head}${list}${more}</div>` : '';
 }
 
 /** Heroes who may take their turn now that another hero's has ended. */
