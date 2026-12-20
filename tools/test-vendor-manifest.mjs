@@ -65,6 +65,9 @@ function freshnessPairs() {
   const sky = read('tools/test-sky-clock.mjs').match(/const SKY_FILES = \[([^\]]*)\]/);
   assert.ok(sky, 'test-sky-clock.mjs keeps its SKY_FILES list');
   for (const [, f] of sky[1].matchAll(/'([\w.]+)'/g)) pairs.set(f, `static/js/widgets/${f}`);
+  const skyTex = read('tools/test-sky-clock.mjs').match(/const SKY_TEX = \[([^\]]*)\]/);
+  assert.ok(skyTex, 'test-sky-clock.mjs keeps its SKY_TEX list');
+  for (const [, f] of skyTex[1].matchAll(/'([\w.]+)'/g)) pairs.set(`sky_tex/${f}`, `static/js/widgets/sky_tex/${f}`);
   const craft = read('tools/test-craft-relay.mjs');
   const craftPairs = [...craft.matchAll(/\['([\w.]+\.(?:js|css))', '(js|css)'\]/g)];
   assert.ok(craftPairs.length, 'test-craft-relay.mjs keeps its file list');

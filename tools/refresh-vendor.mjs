@@ -24,6 +24,34 @@ const WIDGETS = 'static/js/widgets/';
 const CRAFTING = 'internal/plugins/crafting/static/';
 const ROLLS = 'internal/plugins/rolls/static/js/';
 
+/** The realistic sky's pictures (Chronicle's static/js/widgets/sky_tex/). */
+const SKY_TEX = [
+  'cloud_real.webp',
+  'clouddeck.webp',
+  'cloudside_real.webp',
+  'fx_atlas.webp',
+  'land_city.json',
+  'land_city.webp',
+  'land_coast.json',
+  'land_coast.webp',
+  'land_desert.json',
+  'land_desert.webp',
+  'land_forest.json',
+  'land_forest.webp',
+  'land_mountains.json',
+  'land_mountains.webp',
+  'land_swamp.json',
+  'land_swamp.webp',
+  'landm_city.webp',
+  'landm_coast.webp',
+  'landm_desert.webp',
+  'landm_forest.webp',
+  'landm_mountains.webp',
+  'landm_swamp.webp',
+  'milky_real.webp',
+  'moon.webp',
+];
+
 /**
  * Every vendored file: its engine, its path in Chronicle and, where it is not
  * the file's bare name, its path in vendor/chronicle/ (the dice engine keeps
@@ -38,7 +66,9 @@ export const SOURCES = [
     'shop_room_paper.js', 'shop_room_parts_buildings.js', 'shop_room_parts_places.js',
     'shop_room_parts_strange.js', 'shop_room_parts_trades.js'].map((f) => ['shop', WIDGETS + f]),
   ...['sky_2d.js', 'sky_events.js', 'sky_gl.js', 'sky_looks.js', 'sky_moon.js', 'sky_pane.js',
-    'sky_shaders.js', 'sky_world.js'].map((f) => ['sky', WIDGETS + f]),
+    'sky_real.js', 'sky_shaders.js', 'sky_world.js'].map((f) => ['sky', WIDGETS + f]),
+  // The realistic sky's pictures, kept in sky_tex/ beside sky_real.js, which looks for them there.
+  ...SKY_TEX.map((f) => ['sky', `${WIDGETS}sky_tex/${f}`, `sky_tex/${f}`]),
   ...['crafting_lib.js', 'crafting_tray.js', 'crafting_block.js'].map((f) => ['crafting', `${CRAFTING}js/${f}`]),
   ...['crafting.css', 'spoils.css'].map((f) => ['crafting', `${CRAFTING}css/${f}`]),
   ...['dice_tray_art.js', 'dice_tray_core.js'].map((f) => ['dice', ROLLS + f]),
