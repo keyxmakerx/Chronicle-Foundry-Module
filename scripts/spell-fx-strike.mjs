@@ -40,10 +40,14 @@ export default class SpellStrike {
   /**
    * @param {object} fx  an FX engine on the canvas the spell is drawn to
    * @param {string} NOISE  the engine's noise functions (FX.NOISE)
+   * @param {{pictureUrl?: (name: string) => string}} [opts]  where a picture
+   *   file is fetched from; Chronicle plays these looks too and serves them
+   *   from its own folder, the module from its own.
    */
-  constructor(fx, NOISE) {
+  constructor(fx, NOISE, opts = {}) {
     this.fx = fx;
     this.NOISE = NOISE;
+    this.pictureUrl = typeof opts.pictureUrl === 'function' ? opts.pictureUrl : null;
     this.progs = {};
     this.nz = null;
     this.spare = null;
@@ -74,7 +78,7 @@ export default class SpellStrike {
    * so until then (or if it fails) the effect draws its code-only version.
    */
   loadPictures(look, names) {
-    const paths = texturePaths(names);
+    const paths = texturePaths(names).map((p) => (p && this.pictureUrl ? { ...p, url: this.pictureUrl(p.name) } : p));
     this.slots[look] = paths;
     for (const path of paths) {
       if (!path || this.files.has(path.name)) continue;
