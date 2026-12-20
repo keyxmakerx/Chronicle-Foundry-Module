@@ -411,3 +411,13 @@ test('the painted bolt is only thrown: anywhere else it plays that shape\'s own 
   assert.equal(standIn(painted, 'full'), painted);
   assert.deepEqual(standIn(painted, 'calm'), standIn({ ...painted, look: 'comet' }, 'calm'), 'reduced motion plays the comet\'s stand-in');
 });
+
+test('SpellStrike fetches its pictures from where its caller says, else from the module', async () => {
+  const { default: SpellStrike } = await import('../scripts/spell-fx-strike.mjs');
+  const mine = new SpellStrike({}, '', { pictureUrl: (n) => `/static/img/fx/${n}` });
+  mine.loadPictures('l', ['level-one.png', '../up.png']);
+  assert.deepEqual(mine.slots.l.map((p) => p && p.url), ['/static/img/fx/level-one.png', null], 'a bad name stays refused');
+  const module = new SpellStrike({}, '');
+  module.loadPictures('l', ['level-one.png']);
+  assert.equal(module.slots.l[0].url, 'modules/chronicle-sync/assets/fx/level-one.png');
+});
