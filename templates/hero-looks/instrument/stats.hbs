@@ -1,0 +1,192 @@
+{{!-- The instrument boxes, beside the rail and above the tabs. Play: Stamina
+on a pressure gauge (the needle's angle, the printed scale and the red winded
+band come from chronicle.gauge) with a warning lamp that is lit while the hero
+is winded or worse, the five characteristics as engraved dials, the
+recoveries as rivets and the heroic resource and surges as amber lamps, then
+movement and combat plates; the skills are drawn into the rail. Inputs and
+buttons keep Draw Steel's names, data-source="false" and actions, so its
+handlers and active-effect locks work. Edit: Draw Steel's own stat editors. --}}
+<section class="cs-ins-stats stats">
+  {{#if isPlay}}
+  <div class="cs-ins-railstats">
+    <div class="cs-ins-skills cs-ins-skillbox">
+      <p class="cs-ins-k">
+        {{systemFields.skills.fields.value.label}}
+        {{#if unfilledSkill}}
+        <button
+          type="button"
+          class="cs-ins-mini"
+          data-action="fillTrait" data-type="skill"
+          data-tooltip-text="{{localize "DRAW_STEEL.ADVANCEMENT.FillTrait.button" type=(localize "TYPES.Advancement.skill")}}"
+        >
+          <i class="fa-solid fa-clipboard-question" inert></i> {{localize "CHRONICLE.HeroSheet.Choose"}}
+        </button>
+        {{/if}}
+      </p>
+      {{#if chronicle.skills.length}}
+      <ul class="cs-ins-tags">{{#each chronicle.skills as |name|}}<li>{{name}}</li>{{/each}}</ul>
+      {{else}}
+      <p class="cs-ins-none">{{#if skills.list}}{{skills.list}}{{else}}{{localize "COMMON.None"}}{{/if}}</p>
+      {{/if}}
+    </div>
+  </div>
+
+  <div class="cs-ins-cluster">
+    <div class="cs-ins-cog cs-ins-cog-b" aria-hidden="true"></div>
+    <div class="cs-ins-cog cs-ins-cog-c" aria-hidden="true"></div>
+    <div class="cs-ins-steam" aria-hidden="true"><i></i><i></i></div>
+    <div class="cs-ins-gauge" data-band="{{chronicle.stamina.band}}" style="{{#if chronicle.gauge}}--a: {{chronicle.gauge.angle}}deg{{else}}--a: -135deg{{/if}}">
+      <svg class="cs-ins-scale" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+        {{#if chronicle.gauge.zone}}<path class="zone" d="{{chronicle.gauge.zone}}"/>{{/if}}
+        <g class="ticks">{{#each chronicle.gauge.ticks as |t|}}<line class="{{#if t.major}}maj{{else}}min{{/if}}" x1="{{t.x1}}" y1="{{t.y1}}" x2="{{t.x2}}" y2="{{t.y2}}"/>{{/each}}</g>
+        <g class="nums">{{#each chronicle.gauge.labels as |n|}}<text x="{{n.x}}" y="{{n.y}}">{{n.value}}</text>{{/each}}</g>
+      </svg>
+      <div class="cs-ins-needle-wob" aria-hidden="true"><i class="cs-ins-needle"></i></div>
+      <i class="cs-ins-cap" aria-hidden="true"></i>
+      <div class="cs-ins-read">
+        <span class="cs-ins-stam">
+          <label class="cs-field">
+            <span class="cs-hidden-label">{{systemFields.stamina.fields.value.label}}</span>
+            {{formInput systemFields.stamina.fields.value value=system.stamina.value dataset=datasets.notSource}}
+          </label>
+          <small>/{{system.stamina.max}}</small>
+        </span>
+        {{#if editable}}
+        <button type="button" class="cs-ins-k" data-action="spendStaminaHeroToken" aria-label="{{systemFields.stamina.label}}: {{localize "CHRONICLE.HeroSheet.HeroToken"}}" data-tooltip="DRAW_STEEL.Setting.HeroTokens.RegainStamina.tooltip">{{systemFields.stamina.label}}</button>
+        {{else}}
+        <span class="cs-ins-k">{{systemFields.stamina.label}}</span>
+        {{/if}}
+        {{#if system.stamina.winded}}<em class="cs-ins-wind">{{localize "CHRONICLE.HeroSheet.Winded"}} {{system.stamina.winded}}</em>{{/if}}
+        {{#if (eq chronicle.stamina.band "winded")}}<strong class="cs-ins-state">{{localize "CHRONICLE.HeroSheet.Winded"}}</strong>{{/if}}
+        {{#if (eq chronicle.stamina.band "dying")}}<strong class="cs-ins-state">{{localize "CHRONICLE.HeroSheet.Dying"}}</strong>{{/if}}
+        {{#if (eq chronicle.stamina.band "dead")}}<strong class="cs-ins-state">{{localize "CHRONICLE.HeroSheet.Dead"}}</strong>{{/if}}
+      </div>
+    </div>
+    {{#if chronicle.gauge.lamp}}
+    <div class="cs-ins-lamp" data-on="true" role="img" aria-label="{{localize "CHRONICLE.HeroSheet.Winded"}}"><i class="off"></i><i class="lit"></i></div>
+    {{else}}
+    <div class="cs-ins-lamp" data-on="false" aria-hidden="true"><i class="off"></i><i class="lit"></i></div>
+    {{/if}}
+    <label class="cs-field cs-ins-temp">
+      <span>{{systemFields.stamina.fields.temporary.label}}</span>
+      {{formInput systemFields.stamina.fields.temporary value=system.stamina.temporary dataset=datasets.notSource}}
+    </label>
+
+    <div class="cs-ins-dials">
+      {{#each characteristics as |chr key|}}
+      <button
+        type="button"
+        class="cs-ins-dial"
+        style="--i: {{@index}}"
+        data-action="roll" data-roll-type="characteristic" data-characteristic="{{key}}"
+        data-tooltip-text="{{localize "DRAW_STEEL.ROLL.Prompt" prompt=chr.field.label}}"
+        {{disabled (not @root.owner)}}
+      >
+        <b>{{numberFormat chr.value sign=true}}</b>
+        <span>{{chr.field.label}}</span>
+      </button>
+      {{/each}}
+    </div>
+
+    <div class="cs-ins-res">
+      <div class="cs-ins-grp cs-ins-rec">
+        {{#if editable}}
+        <button type="button" class="cs-ins-k" data-action="spendRecovery" data-tooltip="DRAW_STEEL.Actor.base.SpendRecovery.tooltip" aria-label="{{localize "CHRONICLE.HeroSheet.SpendRecovery"}}">{{systemFields.recoveries.label}}</button>
+        {{else}}
+        <span class="cs-ins-k">{{systemFields.recoveries.label}}</span>
+        {{/if}}
+        <span class="cs-ins-rivets" role="presentation">{{#each chronicle.recoveryDots as |on|}}<i class="{{#if on}}on{{/if}}"></i>{{/each}}</span>
+        <span class="cs-ins-n">
+          <label class="cs-field">
+            <span class="cs-hidden-label">{{systemFields.recoveries.fields.value.label}}</span>
+            {{formInput systemFields.recoveries.fields.value value=system.recoveries.value dataset=datasets.notSource}}
+          </label>
+          <small>/{{system.recoveries.max}}</small>
+        </span>
+      </div>
+
+      <div class="cs-ins-grp cs-ins-primary">
+        <span class="cs-ins-k">{{system.hero.primary.label}}</span>
+        <span class="cs-ins-bulbs" role="presentation">{{#each chronicle.primaryDiamonds}}<i class="on"></i>{{/each}}</span>
+        <span class="cs-ins-n">
+          <label class="cs-field">
+            <span class="cs-hidden-label">{{system.hero.primary.label}}</span>
+            {{formInput systemFields.hero.fields.primary.fields.value value=system.hero.primary.value dataset=datasets.notSource}}
+          </label>
+        </span>
+      </div>
+
+      <div class="cs-ins-grp cs-ins-surges">
+        {{#if editable}}
+        <button type="button" class="cs-ins-k" data-action="gainSurges" data-tooltip="DRAW_STEEL.Setting.HeroTokens.GainSurges.tooltip" aria-label="{{localize "DRAW_STEEL.Setting.HeroTokens.GainSurges.label"}}">{{systemFields.hero.fields.surges.label}}</button>
+        {{else}}
+        <span class="cs-ins-k">{{systemFields.hero.fields.surges.label}}</span>
+        {{/if}}
+        <span class="cs-ins-bulbs" role="presentation">{{#each chronicle.surgeDiamonds}}<i class="on"></i>{{/each}}</span>
+        <span class="cs-ins-n">
+          <label class="cs-field">
+            <span class="cs-hidden-label">{{systemFields.hero.fields.surges.label}}</span>
+            {{formInput systemFields.hero.fields.surges value=system.hero.surges dataset=datasets.notSource}}
+          </label>
+        </span>
+      </div>
+
+      {{#if chronicle.showEpic}}
+      <div class="cs-ins-grp cs-ins-epic">
+        <span class="cs-ins-k">{{system.hero.epic.label}}</span>
+        <span class="cs-ins-bulbs" role="presentation">{{#each chronicle.epicDiamonds}}<i class="on"></i>{{/each}}</span>
+        <span class="cs-ins-n">
+          <label class="cs-field">
+            <span class="cs-hidden-label">{{system.hero.epic.label}}</span>
+            {{formInput systemFields.hero.fields.epic.fields.value value=system.hero.epic.value dataset=datasets.notSource}}
+          </label>
+        </span>
+      </div>
+      {{/if}}
+    </div>
+  </div>
+
+  <div class="cs-ins-plates">
+    <div class="cs-ins-plate">
+      <p class="cs-ins-k">{{systemFields.movement.label}}</p>
+      <p class="cs-ins-big">{{system.movement.value}} <small>{{systemFields.movement.fields.value.label}}</small></p>
+      <p class="cs-ins-text">
+        {{#if movement.list}}<span>{{movement.list}}</span>{{/if}}
+        <span>{{systemFields.movement.fields.disengage.label}} {{system.movement.disengage}}</span>
+      </p>
+    </div>
+    <div class="cs-ins-plate">
+      <p class="cs-ins-k">{{systemFields.combat.label}}</p>
+      <p class="cs-ins-big">{{system.combat.size}} <small>{{systemFields.combat.fields.size.label}}</small></p>
+      <p class="cs-ins-text">
+        <span{{#if combatTooltip}} data-tooltip-html="{{combatTooltip}}"{{/if}}>{{systemFields.combat.fields.stability.label}} {{system.combat.stability}}</span>
+        <span>{{localize "CHRONICLE.HeroSheet.RecoveryHeals" n=system.recoveries.recoveryValue}}</span>
+        {{#if damageIW.immunities}}<span>{{systemFields.damage.fields.immunities.label}}: {{{damageIW.immunities}}}</span>{{/if}}
+        {{#if damageIW.weaknesses}}<span>{{systemFields.damage.fields.weaknesses.label}}: {{{damageIW.weaknesses}}}</span>{{/if}}
+      </p>
+    </div>
+  </div>
+  {{else}}
+  <div class="cs-edit standard-form">
+    {{> "systems/draw-steel/templates/sheets/actor/shared/partials/stats/characteristics.hbs" editCharacteristics=false}}
+    {{> "systems/draw-steel/templates/sheets/actor/shared/partials/stats/combat.hbs"}}
+    {{> "systems/draw-steel/templates/sheets/actor/shared/partials/stats/movement.hbs"}}
+    {{> "systems/draw-steel/templates/sheets/actor/shared/partials/stats/immunities-weaknesses.hbs"}}
+    <fieldset class="skills">
+      <legend>
+        {{systemFields.skills.fields.value.label}}
+        {{#if unfilledSkill}}
+        <button
+          type="button"
+          class="icon fa-solid fa-clipboard-question"
+          data-tooltip-text="{{localize "DRAW_STEEL.ADVANCEMENT.FillTrait.button" type=(localize "TYPES.Advancement.skill")}}"
+          data-action="fillTrait"
+          data-type="skill"
+        ></button>
+        {{/if}}
+      </legend>
+      {{formInput systemFields.skills.fields.value value=systemSource.skills.value options=skills.options dataset=datasets.isSource}}
+    </fieldset>
+  </div>
+  {{/if}}
+</section>

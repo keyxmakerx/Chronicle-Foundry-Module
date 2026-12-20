@@ -61,7 +61,7 @@ export function abilityKind(keywords) {
 }
 
 /** Whether the campaign lets players pick look v for condition k (no list means every look). */
-function offered(campaign, k, v) {
+export function offered(campaign, k, v) {
   const list = campaign?.offered?.[k];
   return !Array.isArray(list) || list.includes(v);
 }

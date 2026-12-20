@@ -8,13 +8,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bandHtml, liveHtml, sheetLine, staminaBar } from '../scripts/_fight-view.mjs';
+import { bandHtml, liveHtml, minionStrip, sheetLine, staminaBar } from '../scripts/_fight-view.mjs';
 
 const t = (key, data) => (data ? `${key}:${JSON.stringify(data)}` : key);
 const sheet = { res: 3, resLabel: 'Piety', surges: 1, rec: 8, recMax: 8, vic: 2 };
 const hero = (over = {}) => ({
   id: 'c1', name: 'Tyne', img: 'tyne.webp', mine: true, hand: false, state: 'ready', canGo: true, canOverride: false,
-  stamina: { value: 18, max: 18 }, sheet: { ...sheet }, conditions: '', ...over,
+  stamina: { value: 18, max: 18 }, sheet: { ...sheet }, effects: [], ...over,
 });
 const view = (over = {}) => ({
   gm: false, title: 'Stalkers', round: 1, pick: 'heroes', next: 'c1', roundOver: false, acting: null,
@@ -76,4 +76,60 @@ test('hero cards the viewer may move are draggable', () => {
 test('the Director sees what Malice the next round brings', () => {
   const html = bandHtml(view({ gm: true, malice: 4, maliceNext: 6 }), (k, d) => (k === 'MaliceNext' ? `Malice ${d.n}, +${d.next} next round` : k));
   assert.ok(html.includes('Malice 4, +6 next round'));
+});
+
+test("a hero's effects show as circles in the tab, with a hover line and the rule for explain", () => {
+  const effects = [{ id: 'e1', status: 'slowed', name: 'Slowed', img: 'snail.svg', end: 'save', by: 'Stalker 1', colour: '#4aa3c9' }];
+  const html = liveHtml(view({ heroes: [hero({ effects })] }), t);
+  assert.ok(html.includes('cs-fxdot end-save'));
+  assert.ok(html.includes('data-status-id="slowed"'));
+  assert.ok(html.includes('Effects.By'));
+});
+
+const strip = (over = {}) => ({
+  id: 'c1', count: 2, limit: null, open: false, seen: true,
+  squads: [{ id: 'g1', name: 'Skeletons <b>', standing: 2, total: 3, stamina: { value: 4, max: 6 },
+    members: [{ id: 'a', name: 'Skel 1', img: 's.webp', tokenId: 't1', sceneId: 's1', down: false },
+      { id: 'b', name: 'Skel 2', img: 's.webp', tokenId: 't2', sceneId: 's1', down: false },
+      { id: 'c', name: 'Skel 3', img: 's.webp', tokenId: 't3', sceneId: 's1', down: true }] }],
+  ...over,
+});
+
+test('the minion strip is a real button with aria-expanded, folded by default, inert body', () => {
+  const html = minionStrip(strip(), t);
+  assert.ok(/<button type="button" class="cs-fmn-fold" data-fight="minions" data-id="c1" aria-expanded="false"/.test(html));
+  assert.ok(html.includes('inert'));
+  assert.ok(html.includes('Minions:{&quot;n&quot;:2}'));
+  assert.ok(!html.includes('MinionsOf'), 'no cap is named when the rules data gives none');
+  assert.ok(!minionStrip(strip({ open: true }), t).includes('inert'));
+  assert.ok(minionStrip(strip({ open: true }), t).includes('aria-expanded="true"'));
+});
+
+test('the strip names a cap only when it is given, and escapes names', () => {
+  assert.ok(minionStrip(strip({ limit: 8 }), t).includes('MinionsOf:{&quot;n&quot;:2,&quot;max&quot;:8}'));
+  assert.ok(!minionStrip(strip(), t).includes('Skeletons <b>'));
+});
+
+test('a viewer without Stamina sees dots, no chips and no numbers', () => {
+  const html = minionStrip(strip({ seen: false, squads: [{ ...strip().squads[0], stamina: null }] }), t);
+  assert.ok(!html.includes('cs-fmn-chip'));
+  assert.ok(!html.includes('cs-fmn-hp'));
+  assert.ok(html.includes('cs-fmn-dots'));
+});
+
+test('a viewer who sees Stamina gets x/y, a bar and a chip per minion that clicks through to its token', () => {
+  const html = minionStrip(strip(), t);
+  assert.ok(html.includes('<b>4</b>/6'));
+  assert.ok(html.includes('cs-fbar'));
+  assert.equal((html.match(/data-fight="minion"/g) ?? []).length, 2);
+  assert.ok(html.includes('data-token="t1" data-scene="s1"'));
+  assert.equal((html.match(/cs-fmn-chip is-down/g) ?? []).length, 1);
+});
+
+test('the strip sits in the summoner\'s card, and in a Director group\'s', () => {
+  const h = liveHtml(view({ heroes: [hero({ minions: strip() })] }), t);
+  assert.ok(h.includes('class="cs-fmn'));
+  const g = liveHtml(view({ foes: [{ ...view().foes[0], minions: strip({ id: 'g1' }) }] }), t);
+  assert.ok(g.includes('data-unit="g1"') && g.includes('class="cs-fmn'));
+  assert.ok(!liveHtml(view(), t).includes('cs-fmn'));
 });

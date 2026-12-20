@@ -34,5 +34,6 @@ the squad's Stamina, as Draw Steel's own sheet does. --}}
       {{formInput systemFields.stamina.fields.temporary value=system.stamina.temporary dataset=datasets.notSource}}
     </label>
     <span class="cs-hall-wat">{{localize "CHRONICLE.HeroSheet.Thresholds" winded=system.stamina.winded dead=system.stamina.min}}</span>
+    {{> "modules/chronicle-sync/templates/npc-looks/companion-lines.hbs"}}
   </div>
 </div>

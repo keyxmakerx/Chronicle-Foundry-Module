@@ -13,6 +13,9 @@
  */
 
 import { currentMotion } from './motion.mjs';
+import { isCriticalRoll } from './crit-rule.mjs';
+import { FLAG_SCOPE } from './constants.mjs';
+import { inPracticeFight } from './_fight-practice.mjs';
 import { damageFromSquadUpdate, damageFromUpdate, healFromSquadUpdate, healFromUpdate, healPlan, hitColour, hitPlan, hitStrength, rockVector, rollResult, HEAL_COLOUR } from './_hit-feel.mjs';
 
 /** How long the flash fades, the rock settles and the critical ring spreads. */
@@ -52,11 +55,17 @@ function safely(fn) {
   }
 }
 
+/** Players are shown nothing of a practice fight. */
+function hiddenPractice(actor) {
+  return !game.user?.isGM && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE);
+}
+
 function hitActor(actor, origin) {
+  if (hiddenPractice(actor)) return;
   const plan = hitPlan(currentMotion());
   if (!plan || !globalThis.canvas?.ready || !actor?.getActiveTokens) return;
   const message = origin?.messageId ? game.messages?.get(origin.messageId) : null;
-  const strength = hitStrength(rollResult(message, origin, actor));
+  const strength = hitStrength(rollResult(message, origin, actor, isCriticalRoll));
   const attacker = origin?.tokenUuid ? globalThis.fromUuidSync?.(origin.tokenUuid)?.object : null;
   for (const token of actor.getActiveTokens()) {
     // The same tokens Draw Steel floats its number over.
@@ -65,7 +74,22 @@ function hitActor(actor, origin) {
   }
 }
 
+/**
+ * A spell landing on a token: the token rocks back from the caster the way
+ * a middling hit rocks it, at Full motion only. The damage, when it is
+ * applied, plays its own hit as always.
+ * @param {object} token  a placed token this person can see
+ * @param {{x: number, y: number}|null} fromCentre  the caster's centre
+ */
+export function spellImpact(token, fromCentre) {
+  const plan = hitPlan(currentMotion());
+  if (!plan?.rock || !globalThis.canvas?.ready || !token?.center) return;
+  const { push } = hitStrength(null);
+  return rock(token, rockVector(fromCentre, token.center, push * (canvas.dimensions?.size ?? 100) / 100));
+}
+
 function healActor(actor) {
+  if (hiddenPractice(actor)) return;
   const plan = healPlan(currentMotion());
   if (!plan || !globalThis.canvas?.ready || !actor?.getActiveTokens) return;
   for (const token of actor.getActiveTokens()) {

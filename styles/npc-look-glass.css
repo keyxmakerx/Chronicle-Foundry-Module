@@ -375,3 +375,14 @@ html[data-cs-motion="calm"] .chronicle-npc-sheet[data-cs-look="glass"] :is(.cs-d
   html:not([data-cs-motion="full"]) .chronicle-npc-sheet[data-cs-look="glass"] *::before,
   html:not([data-cs-motion="full"]) .chronicle-npc-sheet[data-cs-look="glass"] *::after { animation: none !important; }
 }
+
+/* The companion lines sit in the narrow Stamina tile: stacked, sentence case. */
+.chronicle-npc-sheet[data-cs-look="glass"] .cs-comp-lines {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 6px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}

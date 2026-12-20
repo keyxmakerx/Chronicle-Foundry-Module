@@ -1,0 +1,177 @@
+/* A Draw Steel montage over the map: the heroes' row, each person's prompt,
+   the bar or side panel, the sandstorm edge and the ending. Colours come from
+   tokens.css so it follows Foundry's light and dark themes; the gold of a
+   success and the "their turn" ring are the montage's own, the same on both. */
+
+#cs-montage {
+  --cs-mg-gold: #e7b94a;
+  --cs-mg-ring: #f6d77c;
+  --cs-mg-ease: cubic-bezier(.2, .8, .2, 1);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  font-family: var(--font-primary, "Signika", sans-serif);
+  color: var(--cs-text);
+}
+#cs-montage > * { pointer-events: auto; }
+/* Each redrawn part is a box-less wrapper, so layout is as if it weren't there. */
+#cs-montage > .cs-mg-slot { display: contents; }
+#cs-montage .cs-mg-sand,
+#cs-montage .cs-mg-sand-l,
+#cs-montage .cs-mg-title { pointer-events: none; }
+
+.cs-mg-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; vertical-align: middle; margin-right: 4px; }
+.cs-mg-dot.ok { background: var(--cs-mg-gold); }
+.cs-mg-dot.bad { background: var(--cs-bad); }
+
+/* The bar at the top of the map. */
+.cs-mg-bar {
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+  min-width: 440px; padding: 7px 14px 9px; border-radius: 8px;
+  background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: 0 6px 18px rgb(0 0 0 / .3);
+}
+.cs-mg-bar-t { display: flex; justify-content: space-between; gap: 14px; align-items: baseline; }
+.cs-mg-bar-t b { font-size: 14px; }
+.cs-mg-bar-t span { font-size: 11px; letter-spacing: .06em; color: var(--cs-text-muted); }
+.cs-mg-pips { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.cs-mg-pip { width: 22px; height: 9px; border-radius: 2px; background: var(--cs-surface-2); box-shadow: inset 0 0 0 1px var(--cs-line); transition: background-color 300ms; }
+.cs-mg-pip.ok.on { background: var(--cs-mg-gold); box-shadow: none; }
+.cs-mg-pip.bad.on { background: var(--cs-bad); box-shadow: none; }
+.cs-mg-lab { font-size: 11px; color: var(--cs-text-muted); margin: 0 6px; font-variant-numeric: tabular-nums; }
+.cs-mg-gap { flex: 1; }
+
+/* The side panel. */
+.cs-mg-panel {
+  position: absolute; right: calc(var(--sidebar-width, 300px) + 30px); top: 70px; width: 290px; padding: 10px 12px;
+  border-radius: 8px; background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: 0 6px 18px rgb(0 0 0 / .3);
+}
+.cs-mg-panel h3 { margin: 0; font-size: 14px; border: 0; }
+.cs-mg-meta { margin: 0; font-size: 11.5px; color: var(--cs-text-muted); }
+.cs-mg-tally { display: flex; gap: 16px; font-size: 12.5px; margin: 8px 0 4px; }
+.cs-mg-tally b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.cs-mg-panel table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 0; background: none; border: 0; }
+.cs-mg-panel th { text-align: left; font-weight: 500; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--cs-text-muted); padding: 4px 2px; border-bottom: 1px solid var(--cs-line); background: none; }
+.cs-mg-panel td { padding: 5px 2px; border-bottom: 1px solid var(--cs-line); }
+.cs-mg-panel td img { width: 24px; height: 24px; border-radius: 50%; border: 0; vertical-align: middle; margin-right: 6px; }
+.cs-mg-panel tr.turn td { background: color-mix(in srgb, var(--cs-mg-ring) 16%, transparent); }
+
+/* The road's title and the sandstorm coming in from the left edge. */
+.cs-mg-title {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+  font-size: 14px; font-weight: 600; color: #fff3d6; text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / .6); white-space: nowrap;
+}
+.cs-mg-sand {
+  position: absolute; left: 0; top: 0; bottom: 0; width: var(--cs-mg-sand, 0%);
+  background: linear-gradient(90deg, rgb(150 96 50 / .85), rgb(170 110 60 / .55) 70%, rgb(170 110 60 / 0));
+  transition: width 900ms var(--cs-mg-ease);
+}
+.cs-mg-sand::after { content: ""; position: absolute; inset: 0; mask-image: linear-gradient(90deg, #000 60%, transparent); background: repeating-linear-gradient(100deg, rgb(255 230 190 / .08) 0 6px, transparent 6px 22px); }
+.cs-mg-sand-l { position: absolute; left: 70px; bottom: 170px; font-size: 12px; color: #fff3d6; text-shadow: 0 1px 2px #000; }
+
+/* The heroes above the hotbar. */
+.cs-mg-heroes { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; gap: 14px; }
+.cs-mg-hero { position: relative; width: 64px; text-align: center; font-size: 11px; color: #f3ead6; text-shadow: 0 1px 2px #000; }
+.cs-mg-pic { all: unset; position: relative; display: block; width: 56px; height: 56px; margin: 0 auto 3px; border-radius: 50%; }
+button.cs-mg-pic { cursor: pointer; }
+button.cs-mg-pic:hover img { box-shadow: 0 0 0 2px var(--cs-accent), 0 4px 10px rgb(0 0 0 / .55); }
+button.cs-mg-pic:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 3px; }
+.cs-mg-pic img { width: 100%; height: 100%; border-radius: 50%; border: 0; display: block; object-fit: cover; box-shadow: 0 0 0 2px rgb(240 228 205 / .5), 0 4px 10px rgb(0 0 0 / .55); }
+.cs-mg-hero.done .cs-mg-pic img { filter: saturate(.35) brightness(.75); }
+.cs-mg-nm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-mg-mark { position: absolute; right: -3px; bottom: 14px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 700 11px system-ui, sans-serif; text-shadow: none; }
+.cs-mg-mark.ok { background: var(--cs-mg-gold); color: #1d1708; }
+.cs-mg-mark.bad { background: var(--cs-bad); color: var(--cs-on-status); }
+.cs-mg-mark.wait { background: var(--cs-surface); color: var(--cs-text); border: 1px solid var(--cs-line); }
+
+/* "Their turn": a ring sweeps round twice and a glow breathes three times,
+   then it rests as a still ring, so nothing keeps moving. */
+.cs-mg-hero.turn .cs-mg-pic::before {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 55%, var(--cs-mg-ring) 80%, #fff6d6 100%);
+  -webkit-mask: radial-gradient(circle, transparent 31px, #000 32px); mask: radial-gradient(circle, transparent 31px, #000 32px);
+  animation: cs-mg-sweep 1.1s linear 2, cs-mg-fade 300ms 2.2s forwards;
+}
+.cs-mg-hero.turn .cs-mg-pic::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--cs-mg-ring), 0 0 18px 4px rgb(246 215 124 / .55);
+  animation: cs-mg-breathe 1.6s ease-in-out 3;
+}
+.cs-mg-hero.turn .cs-mg-nm { color: #ffe9a8; font-weight: 600; }
+@keyframes cs-mg-sweep { to { transform: rotate(360deg); } }
+@keyframes cs-mg-fade { to { opacity: 0; } }
+@keyframes cs-mg-breathe { 50% { box-shadow: 0 0 0 2px var(--cs-mg-ring), 0 0 30px 10px rgb(246 215 124 / .25); } }
+
+/* A prompt: the player's turn, or the Director's questions. */
+.cs-mg-pop {
+  position: absolute; left: 50%; bottom: 190px; transform: translateX(-20%); width: 372px; padding: 12px 14px;
+  border-radius: 8px; background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: 0 10px 30px rgb(0 0 0 / .45);
+  animation: cs-mg-in 220ms var(--cs-mg-ease);
+}
+.cs-mg-pop.cs-mg-stack { left: auto; right: calc(var(--sidebar-width, 300px) + 30px); bottom: auto; top: 70px; transform: none; max-height: 60vh; overflow: auto; }
+.cs-mg-look-bar .cs-mg-pop.cs-mg-stack { top: 92px; }
+.cs-mg-look-panel .cs-mg-pop.cs-mg-stack { right: calc(var(--sidebar-width, 300px) + 330px); }
+@keyframes cs-mg-in { from { opacity: 0; translate: 0 8px; scale: .98; } }
+.cs-mg-pop h4 { margin: 0 0 2px; font-size: 14px; border: 0; }
+.cs-mg-sub { margin: 0 0 8px; font-size: 12px; color: var(--cs-text-muted); }
+.cs-mg-note .cs-mg-sub { margin: 0; }
+.cs-mg-grp { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--cs-text-muted); margin: 8px 0 4px; }
+.cs-mg-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-mg-chip {
+  all: unset; cursor: pointer; padding: 3px 9px; border-radius: 999px; font-size: 12px;
+  border: 1px solid var(--cs-line); color: var(--cs-text);
+}
+.cs-mg-chip:hover { background: var(--cs-accent-soft); }
+.cs-mg-chip[aria-pressed="true"] { background: var(--cs-accent); color: var(--cs-on-accent); border-color: transparent; }
+.cs-mg-pop input[type="text"] { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--cs-line); background: var(--cs-surface-2); color: var(--cs-text); }
+.cs-mg-acts { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.cs-mg-btn {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 4px;
+  border: 1px solid var(--cs-line); font-size: 12.5px;
+}
+.cs-mg-btn.go { background: var(--cs-accent); color: var(--cs-on-accent); border-color: transparent; }
+.cs-mg-btn.go:hover { background: var(--cs-accent-strong); }
+.cs-mg-btn[disabled] { opacity: .45; cursor: default; }
+.cs-mg-q { all: unset; cursor: pointer; color: var(--cs-accent); font-size: 12px; }
+.cs-mg-q:hover { text-decoration: underline; }
+.cs-mg-x { position: absolute; right: 10px; top: 8px; }
+.cs-mg-chip:focus-visible, .cs-mg-btn:focus-visible, .cs-mg-q:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
+.cs-mg-row { padding: 7px 0; border-top: 1px solid var(--cs-line); }
+.cs-mg-row .cs-mg-chips { margin: 6px 0 4px; }
+.cs-mg-who { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+.cs-mg-who img { width: 26px; height: 26px; border-radius: 50%; border: 0; }
+.cs-mg-wait { font-size: 12px; color: var(--cs-text-2); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.cs-mg-endlink { position: absolute; right: 330px; bottom: 14px; padding: 3px 8px; border-radius: 4px; background: var(--cs-surface); }
+
+/* The ending. */
+.cs-mg-end {
+  position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); min-width: 360px; padding: 18px 28px; text-align: center;
+  border-radius: 10px; background: var(--cs-surface); border: 1px solid var(--cs-line); box-shadow: 0 14px 40px rgb(0 0 0 / .5);
+  animation: cs-mg-in 320ms var(--cs-mg-ease);
+}
+.cs-mg-k { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--cs-text-muted); }
+.cs-mg-end h3 { margin: 4px 0; font-size: 24px; border: 0; }
+.cs-mg-end p { margin: 2px 0; font-size: 13px; color: var(--cs-text-2); }
+.cs-mg-end .cs-mg-btn, .cs-mg-end .cs-mg-chips { margin-top: 10px; justify-content: center; }
+.cs-mg-end .cs-mg-q { display: inline-block; margin-top: 8px; }
+.cs-mg-done { color: var(--cs-ok) !important; }
+.cs-mg-still { animation: none !important; }
+
+.cs-montage-chat p { margin: 2px 0; }
+.cs-montage-chat-tally { font-size: 11.5px; color: var(--cs-text-muted); }
+.cs-montage-start label { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.cs-montage-start fieldset { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+.cs-montage-start .cs-montage-hero { flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+.cs-montage-start .cs-montage-hero img { width: 24px; height: 24px; border-radius: 50%; border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-mg-hero.turn .cs-mg-pic::before { animation: none; opacity: 0; }
+  .cs-mg-hero.turn .cs-mg-pic::after, .cs-mg-pop, .cs-mg-end { animation: none; }
+  .cs-mg-sand, .cs-mg-pip { transition: none; }
+}
+/* The module's own Motion setting: Calm keeps the fades and drops the sweep, Off stills everything. */
+html[data-cs-motion="calm"] .cs-mg-hero.turn .cs-mg-pic::before { animation: none; opacity: 0; }
+html[data-cs-motion="off"] .cs-mg-hero.turn .cs-mg-pic::before { animation: none; opacity: 0; }
+html[data-cs-motion="off"] .cs-mg-hero.turn .cs-mg-pic::after,
+html[data-cs-motion="off"] :is(.cs-mg-pop, .cs-mg-end) { animation: none; }
+html[data-cs-motion="off"] :is(.cs-mg-sand, .cs-mg-pip) { transition: none; }

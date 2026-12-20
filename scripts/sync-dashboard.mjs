@@ -29,7 +29,6 @@ import {
   CAP_STATUS,
 } from './capability-inspector.mjs';
 import { buildDiagnosticBundle } from './sync-diagnostic-bundle.mjs';
-import { checkDiceFiles, diceSoNiceReport } from './dice-so-nice.mjs';
 import { buildOverviewModel } from './_overview-model.mjs';
 import { buildHealthChecks, describeWaiting } from './_health-checks.mjs';
 import {
@@ -118,7 +117,6 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       'push-all-actors': SyncDashboard.#onPushAllActorsAction,
       'copy-debug': SyncDashboard.#onCopyDebugAction,
       'copy-diagnostic-bundle': SyncDashboard.#onCopyDiagnosticBundleAction,
-      'check-dice-files': SyncDashboard.#onCheckDiceFilesAction,
       'copy-capability': SyncDashboard.#onCopyCapabilityAction,
       'copy-capability-json': SyncDashboard.#onCopyCapabilityJsonAction,
       'bulk-set-public': SyncDashboard.#onBulkSetPublicAction,
@@ -146,6 +144,7 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       'pages-toggle-type': SyncDashboard.#onPagesToggleTypeAction,
       'pages-copy-details': SyncDashboard.#onPagesCopyDetailsAction,
       'pages-journal-menu': SyncDashboard.#onPagesJournalMenuAction,
+      'open-journal': SyncDashboard.#onOpenJournalAction,
       'pages-journal-sync': SyncDashboard.#onPagesJournalSyncAction,
       'pages-copy-journal': SyncDashboard.#onPagesCopyJournalAction,
       'pages-link': SyncDashboard.#onPagesLinkAction,
@@ -401,8 +400,6 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       loadErrors.push({ tab: 'problems', message: err.message || 'Failed to build sync capability' });
     }
 
-    const dice = this._buildDiceData();
-
     // Build characters tab data.
     const characterData = this._buildCharacterData();
 
@@ -488,11 +485,8 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       // Sync Capability (status tab panel).
       capability: capabilityData,
 
-      // Diagnostics, Health pane: Dice So Nice as this client sees it.
-      dice,
-
       // Diagnostics, Health pane: the plain checklist and its drawer.
-      health: this._buildHealthData(statusData, capabilityData, dice),
+      health: this._buildHealthData(statusData, capabilityData),
 
       // Diagnostics, Player reports pane.
       debug: debugData,
@@ -1779,7 +1773,7 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
    * the pane already computes. Reads only what is in memory.
    * @private
    */
-  _buildHealthData(statusData, capabilityData, dice) {
+  _buildHealthData(statusData, capabilityData) {
     const t = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
     const health = this.api?.health ?? {};
     const errorLog = statusData.errorLog ?? [];
@@ -1794,7 +1788,6 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       waiting: waitingItems.length,
       errorCount: errorLog.length,
       newestError: newest ? { time: this._healthClock(newest.time), message: newest.message } : null,
-      dice,
       systemMatched: statusData.systemMatched,
       matchedSystem: statusData.matchedSystem,
       foundrySystem: statusData.foundrySystem,
@@ -1878,6 +1871,11 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onPagesCopyDetailsAction(_event, target) {
     this._copyPageDetails(target.dataset.entityId);
+  }
+
+  /** Open a Foundry-only journal's sheet so the GM can see where it lives. */
+  static #onOpenJournalAction(_event, target) {
+    game.journal.get(target.dataset.journalId)?.sheet?.render({ force: true });
   }
 
   /** An "Only in Foundry" row's "more" button. */
@@ -2261,8 +2259,6 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
         return SyncDashboard.#onReconnectAction.call(this);
       case 'open-settings':
         return SyncDashboard.#onOpenSettingsAction.call(this, event, { dataset: { settingsTab: 'sync' } });
-      case 'check-dice':
-        return SyncDashboard.#onCheckDiceFilesAction.call(this);
       case 'toggle-waiting':
         this._healthWaitingOpen = !this._healthWaitingOpen;
         return this.render({ force: true });
@@ -2575,34 +2571,11 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
         retryQueue: this.api?.getRetryQueueSize?.() ?? null,
       },
       fieldMapping: this._buildFieldMappingInfo(matchedSystem),
-      dice: this._buildDiceData(),
       capability: cap && cap.ok ? { source: cap.source, summary: cap.summary } : null,
       activityLog: (this._syncManager?.getActivityLog?.() ?? []).slice(0, 100),
       errorLog: (this.api?.getErrorLog?.() ?? []).slice(0, 100),
       logBuffer: getLogBuffer().slice(-200),
     };
-  }
-
-  /** Health pane's Dice So Nice rows; a failure here never blanks the pane. @private */
-  _buildDiceData() {
-    try {
-      const report = diceSoNiceReport();
-      const label = { off: 'StateOff', ok: 'StateOk', warn: 'StateWarn', error: 'StateError' }[report.state];
-      return { ...report, stateLabel: game.i18n.localize(`CHRONICLE.Dice.${label}`) };
-    } catch (err) {
-      log.warn('Dashboard: Dice So Nice check failed', err);
-      return null;
-    }
-  }
-
-  /** Ask the server for every rune dice file, then redraw the rows. */
-  static async #onCheckDiceFilesAction() {
-    try {
-      await checkDiceFiles();
-    } catch (err) {
-      log.warn('Dashboard: dice file check failed', err);
-    }
-    this.render();
   }
 
   /** Build + copy the troubleshooting Diagnostic Bundle. Mirrors _onCopyDebug. @private */

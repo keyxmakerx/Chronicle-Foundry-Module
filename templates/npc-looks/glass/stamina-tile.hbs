@@ -25,4 +25,5 @@ squad shows the squad's Stamina, as Draw Steel's own sheet does. --}}
   {{#if (eq npc.chronicle.stamina.band "dying")}}<strong class="cs-dr-stam-state">{{localize "CHRONICLE.HeroSheet.Dying"}}</strong>{{/if}}
   {{#if (eq npc.chronicle.stamina.band "dead")}}<strong class="cs-dr-stam-state">{{localize "CHRONICLE.HeroSheet.Dead"}}</strong>{{/if}}
   {{/if}}
+  {{> "modules/chronicle-sync/templates/npc-looks/companion-lines.hbs"}}
 </div>

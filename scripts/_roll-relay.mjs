@@ -14,7 +14,9 @@
 
 import { cleanLook } from './_dice-engine.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
+import { practiceMessage } from './_fight-practice.mjs';
 import { escapeHtml } from './_escape-html.mjs';
+import { critTagsFor } from './_crit-rule.mjs';
 
 export const ROLL_MESSAGE_TYPE = 'roll.made';
 /** Flag key under the module scope: `{id, origin}`. */
@@ -77,13 +79,9 @@ export function chronicleThrowFlag(payload) {
  * results as already-evaluated terms. Runs of the same die size share one Die
  * term; the modifier follows as an operator and a number.
  * @param {object} payload
- * @param {{appearance?: object|null}} [opts] - The Dice So Nice look every
- *   die carries. It travels in the message, so each viewer's Dice So Nice
- *   draws the campaign's dice instead of that viewer's own theme.
  * @returns {object} `{class:'Roll', formula, terms, total, evaluated, options}`
  */
-export function buildRollData(payload, { appearance = null } = {}) {
-  const dieOptions = () => (appearance ? { appearance: { ...appearance } } : {});
+export function buildRollData(payload) {
   const terms = [];
   const plus = () => terms.push({ class: 'OperatorTerm', operator: '+', evaluated: true, options: {} });
   let run = null;
@@ -95,7 +93,7 @@ export function buildRollData(payload, { appearance = null } = {}) {
     }
     if (run) plus();
     run = {
-      class: 'Die', number: 1, faces: d.sides, modifiers: [], evaluated: true, options: dieOptions(),
+      class: 'Die', number: 1, faces: d.sides, modifiers: [], evaluated: true, options: {},
       results: [{ result: d.value, active: true }],
     };
     terms.push(run);
@@ -186,11 +184,10 @@ export function heroSpeaker(speaker, actor) {
  * @param {string|null} [ctx.authorId] - Foundry user the message is from.
  * @param {object|null} [ctx.speaker] - The hero's actor as speaker (heroSpeaker);
  *   without it the roller's name speaks.
- * @param {object|null} [ctx.appearance] - The dice look (see buildRollData).
  * @param {boolean} [ctx.powerRolls] - The world plays Draw Steel, so a power roll's tier is named.
  */
-export function buildChatData(payload, { gmIds = [], rollerFoundryId = null, fallbackAlias = '', authorId = null, speaker = null, appearance = null, powerRolls = false } = {}) {
-  const rolls = [buildRollData(payload, { appearance })];
+export function buildChatData(payload, { gmIds = [], rollerFoundryId = null, fallbackAlias = '', authorId = null, speaker = null, powerRolls = false } = {}) {
+  const rolls = [buildRollData(payload)];
   const data = {
     content: String(payload.total),
     speaker: speaker ?? { alias: String(payload.rollerName || fallbackAlias).slice(0, MAX_NAME) },
@@ -286,9 +283,12 @@ export function activeDice(roll) {
  * @param {(userId: string) => boolean} ctx.isGM
  * @param {string} ctx.foundryUserId - Foundry user who made the message.
  * @param {string} [ctx.userName] - That user's name, when no speaker alias.
+ * @param {(abilityUuid: string) => string|undefined} [ctx.abilityTypeOf] - An
+ *   ability's action type; with it, a main-action ability roll carries `critTags`.
  */
-export function postBodies(message, { isGM, foundryUserId, userName = '' }) {
-  if (!message?.id || rollFlag(message)) return [];
+export function postBodies(message, { isGM, foundryUserId, userName = '', abilityTypeOf }) {
+  // A practice roll is the Director's alone and never reaches Chronicle.
+  if (!message?.id || rollFlag(message) || practiceMessage(message, FLAG_SCOPE)) return [];
   const rolls = Array.isArray(message.rolls) ? message.rolls : [];
   if (!rolls.length) return [];
   const mode = modeOf(message, isGM);
@@ -299,6 +299,7 @@ export function postBodies(message, { isGM, foundryUserId, userName = '' }) {
     if (!dice.length || dice.length > MAX_DICE) return;
     if (!cleanDice(dice).length || cleanDice(dice).length !== dice.length) return;
     if (!isInt(roll.total) || !roll.formula) return;
+    const critTags = critTagsFor(roll, abilityTypeOf);
     bodies.push({
       originId: index === 0 ? message.id : `${message.id}:${index}`,
       foundryUserId,
@@ -308,6 +309,7 @@ export function postBodies(message, { isGM, foundryUserId, userName = '' }) {
       dice,
       total: roll.total,
       mode,
+      ...(critTags ? { critTags } : {}),
     });
   });
   return bodies;

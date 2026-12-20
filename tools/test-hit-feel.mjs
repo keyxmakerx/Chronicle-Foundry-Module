@@ -43,7 +43,12 @@ function dsMessage({ parts, whisperedAway = false, tierFor } = {}) {
     },
   };
 }
-const powerRoll = (product, isCritical = false) => ({ product, isCritical });
+// A power roll as Draw Steel makes it: `isCritical` is its own flag (any natural 19 or 20), which the module must not trust.
+const powerRoll = (product, isCritical = false, ability = 'Item.main') => ({
+  product, isCritical, options: { type: 'ability', ability, criticalThreshold: 19 },
+  dice: [{ results: [{ result: isCritical ? 10 : 4, active: true }, { result: isCritical ? 9 : 3, active: true }] }],
+});
+const judge = (roll) => roll.isCritical === true;
 const damageRoll = () => ({ total: 9 });
 
 test('strength is the tier of the part that dealt the damage, read from Draw Steel\'s chat message', () => {
@@ -52,7 +57,9 @@ test('strength is the tier of the part that dealt the damage, read from Draw Ste
     { id: 'b', type: 'targetResult', tier: 3, targetUuid: 'Actor.y', rolls: [powerRoll(3, true), damageRoll()] },
   ] });
   assert.deepEqual(rollResult(msg, { partId: 'a' }), { tier: 1, critical: false }, 'each target gets its own tier');
-  assert.deepEqual(rollResult(msg, { partId: 'b' }), { tier: 3, critical: true }, 'a critical on that target\'s power roll');
+  assert.deepEqual(rollResult(msg, { partId: 'b' }, undefined, judge), { tier: 3, critical: true }, 'a critical on that target\'s power roll');
+  assert.deepEqual(rollResult(msg, { partId: 'b' }), { tier: 3, critical: false }, 'Draw Steel\'s own isCritical is not trusted without the judge');
+  assert.deepEqual(rollResult(msg, { partId: 'b' }, undefined, () => false), { tier: 3, critical: false }, 'a roll the judge refuses (a maneuver\'s natural 20)');
   assert.equal(rollResult({ rolls: [{ product: 3, isCritical: true }] }, { partId: 'a' }), null, 'message.rolls alone is not where Draw Steel keeps them');
   const noPart = dsMessage({ parts: [{ id: 'c', type: 'abilityResult', tier: 2, rolls: [] }], tierFor: (a) => (a?.uuid === 'Actor.x' ? 2 : null) });
   assert.deepEqual(rollResult(noPart, {}, { uuid: 'Actor.x' }), { tier: 2, critical: false }, 'no part named: Draw Steel\'s own tierFor');
@@ -100,6 +107,22 @@ const CRIT = dsMessage({ parts: CRIT_PARTS });
 
 let lastHooks = {};
 
+test('a natural 20 on a maneuver is not a critical hit, and a main action\'s is', async () => {
+  const maneuver = dsMessage({ parts: [{ id: 'p', type: 'targetResult', tier: 3, rolls: [powerRoll(3, true, 'Item.maneuver'), damageRoll()] }] });
+  const [{ critical: onManeuver }, { critical: onMain }] = [
+    await withJudge((j) => rollResult(maneuver, { partId: 'p' }, undefined, j)),
+    await withJudge((j) => rollResult(CRIT, { partId: 'p' }, undefined, j)),
+  ];
+  assert.equal(onManeuver, false);
+  assert.equal(onMain, true);
+});
+
+async function withJudge(fn) {
+  globalThis.fromUuidSync = (u) => ({ 'Item.main': { system: { type: 'main', effect: {} }, parent: {} }, 'Item.maneuver': { system: { type: 'maneuver', effect: {} }, parent: {} } }[u]);
+  const { isCriticalRoll } = await import('../scripts/crit-rule.mjs');
+  return fn(isCriticalRoll);
+}
+
 /** Runs the hooks against a stand-in canvas and returns what was drawn. */
 async function runHit({ motion = 'full', tokens, message, origin = { messageId: 'm1', partId: 'p', tokenUuid: 'T.a' }, squad = false, animate, again = false, pixi8 = false, heal = false }) {
   const hooks = {};
@@ -115,7 +138,9 @@ async function runHit({ motion = 'full', tokens, message, origin = { messageId: 
   globalThis.CanvasAnimation = { animate: animate ?? (async (attrs) => { if (attrs.some((a) => a.attribute === 'x' && a.parent?.isMesh)) drawn.rocks += 1; }), terminateAnimation() {}, easeOutCircle: (t) => t };
   globalThis.setTimeout = (fn) => fn();
   globalThis.game = { messages: { get: () => message } };
-  globalThis.fromUuidSync = () => ({ object: { visible: true, center: { x: 0, y: 0 } } });
+  globalThis.fromUuidSync = (u) => (u === 'Item.main' ? { system: { type: 'main', effect: {} }, parent: {} }
+    : u === 'Item.maneuver' ? { system: { type: 'maneuver', effect: {} }, parent: {} }
+      : { object: { visible: true, center: { x: 0, y: 0 } } });
   if (again) Object.assign(hooks, lastHooks);
   else {
     const { registerHitFeel } = await import(`../scripts/hit-feel.mjs?${Math.random()}`);

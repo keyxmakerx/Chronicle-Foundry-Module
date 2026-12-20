@@ -16,7 +16,7 @@ import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import { DICE_CRIT_FILES, DICE_ENGINE_SOURCES, DICE_SET_FILES } from '../scripts/_dice-engine.mjs';
 import {
   MAT_FILES, MAT_MESSAGE, MAT_POOL_SIDES, cleanChoices, cleanShape, createSeats, isMatRoll, matMessage, matView,
-  readMatMessage, seatColor, seatKey, seatSpot,
+  matLevel, readMatMessage, seatColor, seatKey, seatSpot,
 } from '../scripts/_dice-mat.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -126,7 +126,7 @@ test('the window shows its choices and saves them to the same client settings', 
   const src = read('scripts/dice-mat.mjs');
   assert.match(src, /this\._host\.replaceChildren\(body, this\._rollRow\(\), this\._choicesRow\(c\)\)/);
   assert.match(src, /game\.settings\.set\(MODULE_ID, setting, value\)/);
-  assert.match(src, /finish\.hidden = c\.level !== 'detailed'/);
+  assert.match(src, /finish\.hidden = drawnLevel\(c\) !== 'detailed'/);
   assert.match(src, /this\._paintChoices\(this\._host\?\.querySelector\('\.cs-mat-set'\), c\)/);
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
   for (const k of ['Level', 'Finish', 'OthersShort', 'Shape']) assert.ok(lang.Choice[k], k);
@@ -226,4 +226,19 @@ test('vendored dice engine matches Chronicle (needs CHRONICLE_DIR)', { skip: !ch
     const theirs = readdirSync(at).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
     assert.deepEqual(theirs.filter((f) => !known.includes(f)), [], `Chronicle has dice ${dir} the module doesn't copy; add them to scripts/_dice-engine.mjs`);
   }
+});
+
+test('"No 3D dice" draws Detailed as Flat paper; other choices keep their level', () => {
+  assert.equal(matLevel('detailed', 'off'), 'flat');
+  assert.equal(matLevel('simple', 'off'), 'simple');
+  assert.equal(matLevel('flat', 'off'), 'flat');
+  for (const mode of ['chronicle', 'dice-so-nice', undefined]) assert.equal(matLevel('detailed', mode), 'detailed');
+  const src = read('scripts/dice-mat.mjs');
+  // Every place the tray's level is set or read goes through the Thrown dice choice.
+  assert.doesNotMatch(src, /setLevel\(c\.level\)|level: c\.level|c\.level [!=]==/);
+  assert.match(src, /Hooks\.on\(DICE_MODE_HOOK, \(\) => panel\?\.applyChoices\(\)\)/);
+  assert.match(read('scripts/chronicle-dice.mjs'), /onChange: \(\) => Hooks\.callAll\(DICE_MODE_HOOK\)/);
+  const hint = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat.Level.Hint;
+  assert.match(hint, /3D dice/);
+  assert.doesNotMatch(hint, /Foundry draws flat dice at every level/);
 });

@@ -1040,3 +1040,198 @@
 .chronicle-hero-sheet .cs-test-panel :is(button, select):focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 1px; }
 .chronicle-hero-sheet .cs-test-panel .cs-ab-bar { gap: 6px; padding-bottom: 0; }
 .chronicle-hero-sheet .cs-test-panel .cs-ab-nudge output { min-width: 72px; }
+
+/* The quick minus and plus beside Stamina, Recoveries, the heroic resource and
+   Surges (scripts/vital-steps.mjs). Icon weight: no frame at rest, shown while
+   the pointer rests on the number, framed only on their own hover. They float
+   over whatever is beside the number, so the row never moves. Each look sets
+   the frame, face and glow in its own stylesheet. */
+.chronicle-hero-sheet .cs-step-cell { position: relative; display: inline-flex; align-items: baseline; }
+.chronicle-hero-sheet .cs-step {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  margin: -13px 0 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: min(8px, var(--cs-hero-radius));
+  background: transparent;
+  color: var(--cs-hero-muted);
+  font: 500 18px/1 var(--cs-hero-face);
+  box-shadow: none;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--cs-hero-ease), color 120ms var(--cs-hero-ease), border-color 120ms var(--cs-hero-ease), background-color 120ms var(--cs-hero-ease);
+}
+.chronicle-hero-sheet .cs-step[data-cs-step="-1"] { right: calc(100% + 2px); }
+.chronicle-hero-sheet .cs-step[data-cs-step="1"] { left: calc(100% + 2px + var(--cs-step-past, 0px)); }
+@media (hover: hover) {
+  .chronicle-hero-sheet .cs-step-cell:hover .cs-step { opacity: 1; pointer-events: auto; }
+  .chronicle-hero-sheet .cs-step:hover { border-color: var(--cs-hero-accent); background: var(--cs-hero-panel); color: var(--cs-hero-accent); }
+}
+.chronicle-hero-sheet .cs-step:active { box-shadow: var(--cs-hero-shadow-pressed); }
+
+/* "Recoveries 6 → 3" with Undo, at the foot of the window for a few seconds. */
+.chronicle-hero-sheet > .cs-step-note {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: var(--cs-hero-pill);
+  background: var(--cs-hero-panel);
+  color: var(--cs-hero-text);
+  box-shadow: var(--cs-hero-shadow-raised);
+  font: 14px/1.3 var(--cs-hero-face);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: cs-step-note-in 160ms var(--cs-hero-ease);
+}
+@keyframes cs-step-note-in { from { opacity: 0; transform: translate(-50%, 4px); } }
+.chronicle-hero-sheet > .cs-step-note span { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* Undo is a quiet word: no frame, the accent colour, underlined on hover. */
+.chronicle-hero-sheet > .cs-step-note button {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: min(4px, var(--cs-hero-radius));
+  background: none;
+  color: var(--cs-hero-accent);
+  font: inherit;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+.chronicle-hero-sheet > .cs-step-note button:hover { text-decoration: underline; }
+.chronicle-hero-sheet > .cs-step-note button:focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 1px; }
+
+/* The Minions tab (templates/hero-looks/chronicle/minions.hbs), for every look
+   on the sheet's own tokens: chips, squads with a segmented Stamina bar (one
+   segment for each minion), and the portfolio as picture cards. A look dresses
+   it under its own [data-cs-look]. */
+.chronicle-hero-sheet .cs-minions { --cs-mk-fill: var(--cs-hero-bad); --cs-mk-tag: var(--cs-hero-accent); --cs-mk-on-tag: var(--cs-hero-on-accent); }
+.chronicle-hero-sheet .cs-minions :is(h3, p, ul, ol) { margin-block: 0; padding: 0; border: 0; list-style: none; }
+.chronicle-hero-sheet .cs-mk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chronicle-hero-sheet .cs-mk-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: min(var(--cs-hero-pill), 999px);
+  background: var(--cs-hero-panel);
+  color: var(--cs-hero-body);
+  font: 600 12px/1.4 var(--cs-hero-face);
+  letter-spacing: 0.04em;
+}
+.chronicle-hero-sheet .cs-mk-chip b { color: var(--cs-hero-accent); font-weight: 600; }
+.chronicle-hero-sheet .cs-mk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 18px 0 8px; }
+.chronicle-hero-sheet .cs-mk-k {
+  font: 600 11px/1.5 var(--cs-hero-face);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cs-hero-accent);
+}
+.chronicle-hero-sheet .cs-mk-head small { font: 400 12px/1.4 var(--cs-hero-face); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet .cs-mk-empty { padding: 10px 0; color: var(--cs-hero-muted); font: 400 13px/1.45 var(--cs-hero-face); }
+.chronicle-hero-sheet .cs-mk-squads { display: grid; gap: 10px; }
+.chronicle-hero-sheet .cs-mk-squad {
+  padding: 12px 16px 14px;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: min(10px, var(--cs-hero-radius));
+  background: var(--cs-hero-panel);
+}
+.chronicle-hero-sheet .cs-mk-top { display: flex; align-items: center; gap: 12px; }
+.chronicle-hero-sheet .cs-mk-faces { display: flex; flex: none; gap: 4px; }
+.chronicle-hero-sheet .cs-mk-faces img {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border: 0;
+  border-radius: min(6px, var(--cs-hero-radius));
+  box-shadow: 0 0 0 1px var(--cs-hero-accent);
+}
+.chronicle-hero-sheet .cs-mk-faces img.down { filter: grayscale(1) brightness(0.35); box-shadow: 0 0 0 1px var(--cs-hero-line); }
+.chronicle-hero-sheet .cs-mk-name {
+  min-width: 0;
+  font: 600 17px/1.25 var(--cs-hero-face);
+  letter-spacing: 0.04em;
+  color: var(--cs-hero-text);
+}
+.chronicle-hero-sheet .cs-mk-name small { display: block; font: 500 11px/1.6 var(--cs-hero-face); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet .cs-mk-fell {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-style: normal;
+  letter-spacing: 0.1em;
+  color: var(--cs-hero-text);
+  background: var(--cs-mk-fill);
+  border-radius: min(4px, var(--cs-hero-radius));
+}
+.chronicle-hero-sheet .cs-mk-pool { margin-left: auto; text-align: right; color: var(--cs-hero-text); font: 600 22px/1.1 var(--cs-hero-face); font-variant-numeric: tabular-nums; }
+.chronicle-hero-sheet .cs-mk-pool b { font-weight: inherit; }
+.chronicle-hero-sheet .cs-mk-pool small { font: 400 12px var(--cs-hero-face); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet .cs-mk-blade { display: flex; gap: 3px; height: 20px; margin-top: 10px; }
+.chronicle-hero-sheet .cs-mk-seg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--cs-hero-bg);
+  border-radius: min(3px, var(--cs-hero-radius));
+  box-shadow: inset 0 0 0 1px var(--cs-hero-line);
+}
+.chronicle-hero-sheet .cs-mk-seg i { position: absolute; inset: 2px; width: calc((100% - 4px) * var(--f)); background: var(--cs-mk-fill); }
+.chronicle-hero-sheet .cs-mk-port { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+.chronicle-hero-sheet .cs-mk-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0 0 8px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--cs-hero-line);
+  border-radius: min(10px, var(--cs-hero-radius));
+  background: var(--cs-hero-panel);
+  color: var(--cs-hero-text);
+  box-shadow: none;
+  cursor: pointer;
+}
+.chronicle-hero-sheet .cs-mk-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border: 0; }
+.chronicle-hero-sheet .cs-mk-cardname { display: block; margin: 7px 8px 0; font: 600 12px/1.25 var(--cs-hero-face); letter-spacing: 0.05em; text-transform: uppercase; }
+.chronicle-hero-sheet .cs-mk-card small { display: block; margin: 2px 8px 0; font: 400 11px/1.4 var(--cs-hero-face); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet .cs-mk-cost {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 26px;
+  padding: 2px 7px;
+  text-align: center;
+  font: 600 13px/1.3 var(--cs-hero-face);
+  color: var(--cs-mk-on-tag);
+  background: var(--cs-mk-tag);
+  border-radius: min(5px, var(--cs-hero-radius));
+}
+.chronicle-hero-sheet .cs-mk-card:hover:not(:disabled) { border-color: var(--cs-hero-accent); box-shadow: var(--cs-hero-shadow-raised); }
+.chronicle-hero-sheet .cs-mk-card:active:not(:disabled) { box-shadow: var(--cs-hero-shadow-pressed); }
+.chronicle-hero-sheet .cs-mk-card:focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 2px; }
+.chronicle-hero-sheet .cs-mk-card.dim { opacity: 0.5; cursor: default; }
+@container cs-hero (max-width: 620px) {
+  .chronicle-hero-sheet .cs-mk-top { flex-wrap: wrap; }
+  .chronicle-hero-sheet .cs-mk-pool { margin-left: 0; text-align: left; }
+}

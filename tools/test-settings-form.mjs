@@ -170,12 +170,12 @@ test('every step code has an English string', async () => {
   }
 });
 
-test('Foundry\'s own list keeps only personal choices; the rest is behind the GM-only menu', async () => {
+test('Foundry\'s own list keeps only personal choices; widgets are switched in the drawer; the rest is behind the GM-only menu', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../scripts/settings.mjs', import.meta.url), 'utf8');
   const shown = [...src.matchAll(/register\(MODULE_ID, '([A-Za-z]+)', \{([\s\S]*?)\n {2}\}\);/g)]
     .filter((m) => /config: true/.test(m[2])).map((m) => m[1]);
-  assert.deepEqual(shown.sort(), ['calendarLook', 'calendarStrip', 'calendarTemperatureUnit', 'cardHand', 'edgeWeather', 'edgeWeatherFlash', 'edgeWeatherOn', 'edgeWeatherReach', 'motion', 'trackerRibbon']);
+  assert.deepEqual(shown.sort(), ['calendarTemperatureUnit', 'edgeWeather', 'edgeWeatherFlash', 'edgeWeatherOn', 'edgeWeatherReach', 'motion']);
   const menu = src.slice(src.indexOf("registerMenu(MODULE_ID, 'chronicleSettings'"));
   assert.match(menu.slice(0, 500), /restricted: true/);
   assert.match(menu.slice(0, 500), /type: ChronicleSettingsMenu/);

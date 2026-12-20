@@ -57,24 +57,23 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] As the GM, roll from a player's hero sheet -> the hero speaks
 - [ ] A hero with no linked actor in Foundry -> the roll shows under the player's name, no console errors
 
-## Dice So Nice
+## Fight records
 
-- [ ] Without Dice So Nice installed: roll `/r 1d20` as GM and as a player; both get Foundry's normal roll card and no console errors. Chronicle Sync → Problems → Health shows Dice So Nice "Not in use"
-- [ ] With Dice So Nice 6.x on: the same pane shows "Working", the version, and "calls for adding dice are all there"; "Check dice files" adds "All N dice files are where they should be" (or "No rune dice sets are shipped" while the list is empty)
-- [ ] With rune sets shipped: Dice So Nice's settings (the dice icon in chat) list a "Chronicle Rune" group under dice and themes, on a player's client too
-- [ ] A player with Dice So Nice turned off in its own settings, or with Foundry's canvas off, still sees the roll card
-- [ ] Dice So Nice's settings → Special Effects: a new player has two "Chronicle crit" lines (twelve success crits → sparkles, twelve fail crits → dark); the trigger's result list names all 24 crits
+- [ ] As the GM with Chronicle connected, start a real fight (not practice) on a scene with a hero and two creatures, play one round (use an ability on a creature, damage it, put a condition on a hero), then end the fight. Ask the campaign AI "what happened in the last fight?" -> it names the fight, the round, who used what on whom, the damage, the condition and that the heroes won once every creature was down
+- [ ] Reload Foundry in the middle of a fight, finish it, and ask again -> the earlier turns are still in the account
+- [ ] A practice fight -> the AI knows nothing of it. Turn off Fight records in Chronicle Sync → Settings → What syncs (the GM-only settings window) and run a fight -> nothing new
+- [ ] A whispered or blind roll made in the fight is not in the account; a hidden creature is not named to a player asking the AI
 
 ## Chronicle's thrown dice
 
-- [ ] With Dice So Nice on, Settings → Chronicle Sync → Thrown dice starts on "Dice So Nice"; rolls look as before. Without Dice So Nice it starts on "Chronicle's dice"
-- [ ] Pick "Chronicle's dice", then roll `/r 2d10` as GM and as a player: Chronicle's dice fly across the screen in your Chronicle set, and Dice So Nice throws nothing for that roll
+- [ ] Settings → Chronicle Sync → Thrown dice starts on "Chronicle's dice", with or without Dice So Nice installed
+- [ ] Roll `/r 2d10` as GM and as a player: Chronicle's dice fly across the screen in your Chronicle set; with Dice So Nice still installed it throws nothing for that roll
 - [ ] In a Draw Steel world, roll until a natural 19 or 20 on the two d10 (or `/r 2d10` until it comes up): the crit effect plays; turn "Crit animations" off and it doesn't
 - [ ] Roll from Chronicle's Table: Foundry throws it in the roller's Chronicle set, with the crit Chronicle showed
 - [ ] A whispered roll to the GM: the GM sees dice, another player sees none
-- [ ] Pick "No 3D dice": rolls show only the chat card, Dice So Nice included
+- [ ] Pick "No 3D dice": rolls show only the chat card, and an installed Dice So Nice throws nothing either
 - [ ] Open the Dice mat on Detailed: rolls land as 3D dice, not flat ones
-- [ ] Break it on purpose (Chrome with hardware acceleration off, or rename `vendor/chronicle/dice/`): one warning toast says Chronicle's 3D dice couldn't start and where to switch, once per session; no errors beyond it
+- [ ] Break it on purpose (Chrome with hardware acceleration off, or rename `vendor/chronicle/dice/`): one warning toast says Chronicle's 3D dice couldn't start, once per session; no errors beyond it
 
 ## Journal Sync (Pages)
 
@@ -254,7 +253,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 
 ### Built-in calendar (strip)
 - [ ] With Calendar sync on and nothing else changed, no strip shows
-- [ ] Configure Settings -> Show Chronicle's calendar on (Calendar look: Strip) -> a thin strip sits at the top centre: date, time and a weather icon over a small sky coloured for the hour; snow, rain or night stars move in it to match Chronicle
+- [ ] Widgets drawer -> turn the calendar on (look: Strip) -> a thin strip sits at the top centre: date, time and a weather icon over a small sky coloured for the hour; snow, rain or night stars move in it to match Chronicle
 - [ ] Hover the strip -> it widens to show season, temperature and moons
 - [ ] Drag the strip by its dots anywhere -> it stays there after a reload, and each player's spot is their own
 - [ ] Click the lock on the strip -> the dots disappear and the strip (or its small globe) cannot be dragged; click again to unlock. Per player, survives a reload
@@ -272,7 +271,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Configure Settings -> Calendar temperature unit °F -> only your strip switches to °F
 
 ### Built-in calendar (Sky Clock)
-- [ ] Configure Settings -> Calendar look -> **Sky Clock** -> a round glass globe replaces the strip in the top-right corner, left of the sidebar: Chronicle's sky for the hour, the day as a weathered stone number, the month name under it. Other players keep their own look
+- [ ] Calendar's shapes button -> **Sky Clock** -> a round glass globe replaces the strip in the top-right corner, left of the sidebar: Chronicle's sky for the hour, the day as a weathered stone number, the month name under it. Other players keep their own look
 - [ ] The sky in the globe matches Chronicle's calendar page at the same hour: sun or stars, moons and their phases, the day's weather. A blood moon or eclipse day in Chronicle shows it
 - [ ] Snow or rain in Chronicle -> it falls in front of the stone number; fog drifts over it; a storm flashes now and then
 - [ ] Rain in Chronicle -> a few faint drops land round the glass rim, slide and fade, never over the number; blood rain reddish, acid rain greenish; clear or fog none
@@ -289,7 +288,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Open a shop room after the globe has shown -> the shop still works (both use the same Chronicle scripts)
 
 ### Built-in calendar (Hourglass)
-- [ ] Configure Settings -> Calendar look -> **Hourglass** -> a small 3D hourglass replaces the strip, with no card behind it: walnut caps, three brass posts, clear glass. Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday)
+- [ ] Calendar's shapes button -> **Hourglass** -> a small 3D hourglass replaces the strip, with no card behind it: walnut caps, three brass posts, clear glass. Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday)
 - [ ] Add two events with a start time to today in Chronicle -> each shows as a glowing stone in the lower sand once its time has passed, buried deeper by later sand; hover a stone -> a label gives its time and name. All-day events and other days' events make no stone
 - [ ] Hover the glass -> a row under it shows the time (the date on hover), and the lock, shrink and x fan out from the glass as on the other widgets. Drag the glass itself (or the dots in that row) -> it moves and stays there after a reload; a click that doesn't move still opens the day panel. Move onto the glass and grab it at once, before the fan has opened -> it still drags and is never put away. Drag the Sky Clock freely, then drop its tile from the Widgets drawer on the other side -> it goes to the drawer's spot. With the day panel open, switch looks from the fan -> the panel closes. Lock -> the dots go away and dragging the glass no longer moves it. Shrink -> the small globe; click that -> the hourglass comes back
 - [ ] Click the glass -> Chronicle's calendar window opens (the month view when not connected)
@@ -299,12 +298,13 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] A browser with WebGL turned off (or hardware acceleration off) -> the Sky Clock shows instead, with a note in the console; nothing is left empty
 - [ ] Watch the browser's task manager with the glass idle for a minute -> it uses little GPU; with the tab hidden it draws nothing
 - [ ] Click the hourglass -> a panel opens beside it: the date, the time with weather, season and temperature, the moons, today's moments with their colours, what's coming up, and Month and Open in Chronicle at the foot. GM: −1 h, +1 h and +1 day change Chronicle's time and the panel follows. Escape, the panel's x or a click elsewhere closes it
-- [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it, and Configure Settings -> Calendar look shows the same choice. Arrow keys move through the menu, Escape closes it
+- [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it. Arrow keys move through the menu, Escape closes it
 - [ ] A fresh client that never picked a look gets the hourglass
 
 ### Edge weather
 Needs a Chronicle with weather by place, a place page with its own climate, and that page synced as a journal.
-- [ ] GM: Scenes sidebar -> right-click a scene -> **Chronicle weather** -> pick the place -> Link -> a toast says the scene now shows the weather at that place. View the scene: on a rainy day in Chronicle, rain slants round the edges of the screen and the middle stays clear; scroll and zoom -> the middle stays clear wherever you look. Broken: rain over the middle, or over the left sidebar or chat
+- [ ] GM, with nothing set on any scene: on a rainy day for the party in Chronicle's calendar, any scene you view has rain slanting round the edges of the screen and the middle stays clear; scroll and zoom -> the middle stays clear wherever you look. A player sees the same. Change the party's weather in Chronicle -> every scene follows. Broken: rain over the middle, or over the left sidebar or chat
+- [ ] GM: Scenes sidebar -> right-click a scene -> **Chronicle weather** is on the menu (and Open shop and Give a map still are on a shop's and a map's journal row). Pick a place -> Save -> a toast says the scene now shows the weather at that place. Pick **No weather on this scene** -> the edges clear for everyone on that scene only. Pick **Where the party is** -> back to the calendar's weather. Broken: no entry on the menu
 - [ ] Click, drag a token and measure through the rain at the edge -> everything works as without it; vision and lighting look the same
 - [ ] In Chronicle, move the calendar to a snowy day -> within a couple of seconds the rain stops falling (the last drops land, no new ones start), then snow begins at the top edge. Set a clear day -> the snow thins and the edges clear completely. Broken: the whole frame fading or blinking out at once
 - [ ] Player: with the party marked at that place in Chronicle's calendar, the player sees the same weather. Mark the party somewhere else -> the player's edges clear while the GM still sees the place's weather
@@ -406,9 +406,16 @@ A character page is a hero when a player has it, Chronicle marks it playable, or
 - [ ] In a world where NPC pages came in as heroes before this change (Orsen Vey), reload -> one question "Make these Draw Steel NPCs?" lists them, and no real hero is on the list. Yes -> each opens on the NPC sheet, keeps its name, picture, token, notes, folder and gear, drops its ancestry, career and kit and the hero basic actions, and stays linked to its page
 - [ ] Answer No instead -> they stay heroes, and reloading or editing their pages does not ask again
 - [ ] Give an NPC page a kit in Chronicle, or have a player claim it -> one question "Make these Draw Steel heroes?"; Yes -> it opens as a hero with the basic actions and the page's hero details
-- [ ] Open an NPC from a character page ("No stat block yet"), open the Monsters compendium beside it and drag Human Brawler onto the sheet -> a notice says the NPC now fights with Human Brawler's stat block; the sheet shows Stamina, characteristics and the Brawler's abilities; the name, portrait, token picture, notes and Talk tab are unchanged; no new actor appears in the Actors list. Broken: nothing happens, or a second actor is made
-- [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays
-- [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers and the first monster's abilities and keeps your own
+- [ ] Open an NPC from a character page ("No stat block yet"), open the Monsters compendium beside it and drag Human Brawler onto the sheet -> a notice says the NPC now fights as Human Brawler, saved on the Chronicle page too; the sheet shows "Fights as Human Brawler", Stamina, characteristics and the Brawler's abilities; the name, portrait, token picture, notes and Talk tab are unchanged; no new actor appears in the Actors list. The NPC's page in Chronicle now reads "Fights as Human Brawler · a monster in Foundry". Broken: nothing happens, a second actor is made, or the page doesn't know
+- [ ] Edit that NPC's page in Chronicle (rename it) -> the name follows and the stat block stays (no second copy of each ability)
+- [ ] Add an ability of your own to that NPC, then drop a different monster on it -> one question "Replace the stat block?"; No changes nothing; Yes swaps the numbers, abilities and features for the new monster's, your own ability included (an NPC fights with one stat block)
+- [ ] On another NPC's page in Chronicle, choose Fights as… -> The book -> Human Brawler -> within a few seconds that NPC's Foundry sheet shows the Brawler's numbers and abilities and "Fights as Human Brawler"
+- [ ] On that page press Stop -> the Foundry sheet goes back to "No stat block yet"; the NPC's own items that are not abilities or features stay, and so does an ability you added in Foundry
+- [ ] Log in to Chronicle as a player who can see that NPC's page -> no "Fights as" line and no borrowed stat block (the choice is DM-only)
+- [ ] Take an NPC you built a stat block for by hand in Foundry (its page has none), then choose Fights as… on its page -> Foundry asks "Replace the stat block?" once; No leaves the sheet alone and further edits to the page don't ask again; choosing a different monster on the page asks again
+- [ ] Give an NPC's page a stat block of its own (Build its stat block, or Copy to edit) -> the Foundry sheet shows those numbers and abilities; drop a monster on that sheet -> a notice says the page has its own stat block, and nothing changes
+- [ ] With Sync Creatures on, have an NPC fight as a creature page (Fights as… -> This campaign), then change that creature's Stamina in Chronicle -> the NPC's Stamina in Foundry follows. Damage the creature's own token in a fight -> the NPC's Stamina does not change
+- [ ] Have an NPC's page name a Foundry monster that this world doesn't have -> one notice says Foundry has no monster by that name; the sheet is unchanged
 - [ ] Drop a hero on the NPC, and drop a monster on a creature page's actor -> each is refused with a notice and nothing changes. As a player who owns an NPC, drop a monster on it -> nothing happens
 
 ### Identity items (Draw Steel: ancestry, culture, career, kit)
@@ -469,6 +476,10 @@ Needs Draw Steel 1.1.0 or later; on an older Draw Steel the sheet is not offered
 - [ ] Click a characteristic box -> Draw Steel's roll dialog for it
 - [ ] Type a new Stamina, temporary Stamina, recoveries, heroic resource or surges value -> it saves; the bar turns amber at or under the winded figure and red at 0 or less
 - [ ] Hero token, recovery heart and surge bolt buttons do what they do on Draw Steel's sheet
+- [ ] Rest the pointer on Stamina, Recoveries, the heroic resource or Surges -> a − and a + appear either side of the number (after the "/ 8" where the look prints one), with no box until the pointer is on one; press + three times quickly -> the number moves at once, and about half a second after the last press one line shows at the foot of the window, e.g. "Piety 0 → 3" with Undo. Undo -> the number goes back and the line says "Piety put back to 0." Check it in each look: each sign and line wears that look's style (gold square in the hall, slanted plates on steel, frosted lenses on glass, gold coins on the gilded card, thin signs in a faint orbit on the night sky)
+- [ ] After a run of presses, open the hero's page in Chronicle -> the number matches, and the page's History lists one change for the run (not one per press), as a change from Foundry
+- [ ] Recoveries stop at 0 and their maximum, Stamina at its maximum and at minus half of it (dead), Surges at 0; the heroic resource can go below 0
+- [ ] Clicking a number's own label words (e.g. the heroic resource's name) changes nothing. An Observer, a Limited viewer, Edit mode, the folded card and a field an active effect locks get no − and +. NPC and monster sheets get none
 - [ ] An active effect that sets one of those values greys its field out, as on Draw Steel's sheet
 - [ ] Take Respite, and Level up when it shows, work
 - [ ] Abilities: use one, its three-dot menu, right click, unfold its description, drag to reorder; Features, Equipment, Projects, Effects and Biography tabs work as on Draw Steel's sheet; drop a treasure on Projects -> it becomes a project
@@ -482,7 +493,7 @@ Needs Draw Steel 1.1.0 or later; on an older Draw Steel the sheet is not offered
 - [ ] Click a characteristic on the card -> Draw Steel's roll dialog for it; Respite -> Draw Steel's respite
 - [ ] Abilities on the card -> the full sheet, on the Abilities tab; Open -> the full sheet at the size and place it had before folding
 - [ ] Close the card and open the hero again -> it opens as the card, where it was left. A second player on another computer still gets the full sheet until they fold it themselves
-- [ ] Sheet look -> a menu headed "Sheet look for <hero>": "Chronicle", ticked and marked "now", "The portrait hall", "Steel and banner", "Arcane glass", "The gilded card", "Night sky", a line, then "Draw Steel's own sheet". With Draw Steel Plus switched on, "Draw Steel Plus", marked "found installed", sits above it. Arrow keys move, Escape closes it and puts focus back on the palette button, a click elsewhere closes it. In every look the menu is solid: nothing of the sheet shows through it
+- [ ] Sheet look -> a menu headed "Sheet look for <hero>": "Chronicle", ticked and marked "now", "The portrait hall", "Steel and banner", "Arcane glass", "The gilded card", "Night sky", "The instrument", "The reliquary", "The war table", a line, then "Draw Steel's own sheet". With Draw Steel Plus switched on, "Draw Steel Plus", marked "found installed", sits above it. Arrow keys move, Escape closes it and puts focus back on the palette button, a click elsewhere closes it. In every look the menu is solid: nothing of the sheet shows through it
 - [ ] Pick "Draw Steel's own sheet" -> the window closes and the hero opens in Draw Steel's sheet (come back through Sheet configuration). With Draw Steel Plus on, pick it -> the hero opens in Draw Steel Plus's sheet
 - [ ] Click the portrait -> a menu: "See the full picture" (the GM can show it to everyone from there), "See the token" (for owners, when the hero has its own token picture), and "Change picture or token", which opens the hero's Chronicle page in a pop-up window. That last row shows only on a hero linked to Chronicle, for the GM or a player whose Foundry user is linked to a Chronicle account
 - [ ] In Edit mode, the portrait menu starts with "Choose a picture file" -> Foundry's file picker; the picked picture becomes the portrait
@@ -587,6 +598,65 @@ Open a hero in the Chronicle hero sheet, then palette button in the title bar ->
 - [ ] Press Tab through the sheet -> a thin gold ring shows on each star, button, tab and field
 - [ ] A Limited viewer sees the moon with the picture (no Stamina ring), name, class, origins, level, XP and victories, the tab row and Biography, and nothing else; when the GM damages or heals the hero, nothing flashes or falls for them
 - [ ] Picking the night sky changes nothing in Chronicle: the hero's history in Chronicle shows no new entry
+
+#### The instrument look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The instrument". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to blackened iron and brass: an iron rail down the left with the hero's picture in a riveted frame, a brass level dial over its corner, the class on an engraved plate with the subclass under it, the skills as small iron tags and Take Respite at the foot; on the right the name in iron capitals over the origins, XP and Victories, a round pressure gauge, five brass dials for the characteristics, an iron strip for Recoveries, the heroic resource and Surges, then Movement and Combat plates and the tab row
+- [ ] The gauge: the needle rests at 21 on a dial printed 0, 8, 16, 24, 33, with a red band from 0 to 16 (the winded figure); the Stamina number sits in a box under the needle with "/33", and "Winded 16" and "Temporary" are under the gauge. The warning lamp above the gauge is dark glass
+- [ ] On first opening, the needle sweeps up and settles on its value in about two seconds and then trembles a little; the cogs turn slowly and steam rises off the gauge. Set Motion (module settings) to Calm -> the needle just rests on its value, no cogs or steam, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Type 16 into Stamina -> the needle drops into the red band, the lamp lights red and "Winded" is printed on the dial. Type 0, then -4 -> the needle rests on 0 and the dial says "Dying", the lamp stays lit; -16 or less says "Dead". Type 60 -> the needle stops at the end of the dial. Type 21 again -> lamp dark, "Winded" gone
+- [ ] Damage the hero (its token on the map) -> the needle is knocked past its mark and settles back and the window shudders for a moment; heal it -> the needle climbs and a puff of steam goes up. A hero level 10 or more also shows an Epic group (violet lamps) in the iron strip
+- [ ] A hero with a different maximum (say 90 and winded 45) -> the dial is printed 0, 40, 90 with fewer ticks and the red band to 45; the needle matches the number
+- [ ] Recoveries are brass rivets, lit while unspent; spend one with its label -> one rivet goes dark. The heroic resource and Surges show one amber lamp each (up to ten) beside their numbers; type in any of them and the number saves
+- [ ] Click a brass dial -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the dials are inert
+- [ ] Click the portrait -> the portrait menu; click the level dial's arrow button (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1000 wide the dials shrink; under about 860 the rail becomes a strip across the top with everything else in one column; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as iron strips with a brass edge; scrolling keeps the tab row at the top and the rail still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards in iron and amber
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, sliding in one after another
+- [ ] Fold -> the card on an iron plate with a brass Stamina bar and rivet dots, all five characteristic names readable; Open -> the instrument again, at its size
+- [ ] Press Tab through the sheet -> a thin brass ring shows on each dial, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no gauge, no skills)
+- [ ] Picking the instrument changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look (NPC sheets have no instrument version)
+
+#### The reliquary look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The reliquary". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to a dark chapel: on the left the hero's picture in a gilded frame with candle clusters at its feet, the class on a stone ledge with a pale level medal, the skills under it and Take Respite at the foot; on the right the name cut into a stone lintel, the origins, XP and Victories, a rack of ten candles, five parchment tags hanging on chains for the characteristics, a strip for Recoveries, the heroic resource and Surges, then Movement and Combat and the tab row
+- [ ] The candle rack: 21 of 33 shows 6 candles lit (the others are snuffed stubs), with a red thread over the rack at the winded figure (16, between the 5th and 6th candle) and "Winded 16" and "Temporary" under the number
+- [ ] Type 16 -> 5 lit, "Winded" beside the Stamina label; 1 -> one candle still lit; 0 and -4 -> every candle out and the label says "Dying"; -16 or less says "Dead". Type 60 -> all ten lit. Type 21 again -> 6 lit, no state label. A hero with a different maximum (90, winded 45) lights the same ten candles in proportion with the thread halfway
+- [ ] On first opening the candles light up and the flames settle in about two seconds, then flicker softly and the room glow breathes. Set Motion (module settings) to Calm -> no flicker or glow, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Damage the hero (its token on the map) -> the flames gutter and the window shudders for a moment; heal it -> the candles brighten. A hero level 10 or more also shows an Epic group (pearls) beside the resource
+- [ ] Recoveries are pearls, one dark for each spent; the heroic resource shows red drops and Surges an amber one. Type in any of them and the number saves
+- [ ] Click a parchment tag -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the tags are inert
+- [ ] Click the portrait -> the portrait menu; click the level medal's arrow (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1040 wide the tags shrink; under about 860 the picture column becomes a strip across the top; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as torn parchment strips; scrolling keeps the tab row at the top and the left column still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards in parchment and gold
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, sliding in one after another
+- [ ] Fold -> the card on dark stone with a candle-gold Stamina bar and pearl dots, all five characteristic names readable; Open -> the reliquary again, at its size
+- [ ] Press Tab through the sheet -> a thin gold ring shows on each tag, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no candles, no skills)
+- [ ] Picking the reliquary changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look
+
+#### The war table look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The war table". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to a general's campaign table: worn leather with a campaign map under the papers; on the left the hero's picture in a pinned wooden frame with the level on a dark wax seal over its corner, the class and subclass on a paper slip, the skills and the speed and size notes on two more slips, and Take Respite at the foot; on the right the name on a pinned label over the origins, XP and Victories, five red wax seals for the characteristics, the Stamina rope, one paper slip for Recoveries, the heroic resource and Surges, then the tab row
+- [ ] The Stamina rope: a brass pin on the rope at 21 of the strip printed 0, 8, 24, 33 with a red thread tied at 16 and "16 Winded" under it; the rope past the pin is in shadow; the number sits on a paper tag with "/33" and "Stamina", "Temporary" is to the right of the strip
+- [ ] On first opening the papers drop onto the table one after another, the seals are stamped and the pin is pushed in, in about a second and a half; afterwards the lantern light breathes and a few specks of dust drift. Set Motion (module settings) to Calm -> no light or dust, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Type 16 into Stamina -> the pin moves onto the thread and "Winded" is written on the tag. Type 0, then -4 -> the pin rests at 0 and the tag says "Dying"; -16 or less says "Dead". Type 60 -> the pin stops at the end of the strip. Type 21 again -> the label is gone
+- [ ] A hero with a different maximum (say 90 and winded 45) -> the strip is printed 0, 22, 67, 90 with the thread halfway, and the pin matches the number
+- [ ] Damage the hero (its token on the map) -> the rope jolts, the pin is knocked and the thread glows; heal it -> the lantern flares and a warm light runs over the rope. A hero level 10 or more also shows an Epic group on the slip
+- [ ] Recoveries are map pins, brass while unspent; spend one with its label -> one pin goes to a dark hole. The heroic resource and Surges show one drop of wax each (up to ten) beside their numbers; type in any of them and the number saves
+- [ ] Click a wax seal -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the seals are inert
+- [ ] Click the portrait -> the portrait menu; click the level seal's arrow button (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1000 wide the seals shrink; under about 860 the rail becomes a strip across the top with everything else in one column; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as paper orders each held by a brass pin; scrolling keeps the tab row at the top and the left column still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards on paper and leather
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, fading in one after another
+- [ ] Fold -> the card on worn leather with a brass Stamina bar and pearl dots, all five characteristic names readable; Open -> the war table again, at its size
+- [ ] Press Tab through the sheet -> a thin brass ring shows on each seal, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no rope, no skills)
+- [ ] Picking the war table changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look
 
 ### Chronicle NPC and monster sheet (Draw Steel)
 Needs Draw Steel 1.1.0 or later and a Chronicle connection. Pick it on an NPC: open the NPC, title bar menu (three dots) -> Sheet -> Sheet: "Chronicle NPC and monster sheet" -> Save. Draw Steel's sheet stays the world's default. Have one NPC from a Chronicle character page with a negotiation tracker (Orsen Vey), and one creature from a Chronicle creature page with villain actions (a goblin war chief).
@@ -848,7 +918,7 @@ Needs Card decks switched on in Chronicle, a hero deck held by Mira's hero with 
 
 Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a steps tracker, one Director-only, one shown to a chosen player), a few rolling tables (one Director only), a waiting Homebrew ask, and a GM and a linked player logged in on two browsers.
 
-- [ ] Off by default: neither the GM nor the player sees a ribbon. Settings -> Configure Settings -> Chronicle Sync -> **Show the tracker ribbon** turns it on for that person only; the other browser stays without one
+- [ ] Off by default: neither the GM nor the player sees a ribbon. the Widgets drawer's **tracker ribbon** switch turns it on for that person only; the other browser stays without one
 - [ ] Configure Controls lists **Show or hide the tracker ribbon** with no key bound; binding one toggles the ribbon
 - [ ] It appears with a small rise-in, centred above the hotbar. Drag it by the dotted grip, reload -> it is where you left it, and the other person's is not moved; it never goes off screen, even after making the window smaller
 - [ ] **Shrink** (minus button) makes a small pill with the tracker count; drag it; click it -> the ribbon is back. After a drag, the first click on a chip still works (it is not swallowed). Moving or shrinking the ribbon does not make it flash or reload. Motion set to Off: no animation at all
@@ -888,11 +958,92 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 - [ ] **Start stage N**: the creature changes form the way the stage says (quiet or reveal); then the scene waits for one click and the arriving rows land there. The stage reads **Started**, and still does after closing and reopening the GM Screen
 - [ ] A "round 3" stage turns due at the start of round 3; a manual stage is never due but its Start works any time
 
+## Spell effects (Draw Steel)
+
+Needs a Draw Steel world with a scene, a hero with a fire or cold ranged ability, and a monster token in view. Everything is checked on a real board; `node tools/render-spell-fx.mjs` only proves the picture compiles and draws all 72 spells.
+
+- [ ] With "Spell look" (GM setting) on **Matter**, use a ranged ability that deals fire damage on the monster: a charge gathers at the hero, a flame bolt flies to the monster and bursts there. A cold ability draws ice, a lightning one forked arcs, a psychic or poison one shadow
+- [ ] Use a "line" ability -> a beam; a "burst" ability -> a ring spreading from the hero; a "cube" ability -> a blast on the target. A melee weapon blow draws no spell (it plays a weapon blow, below)
+- [ ] The spell is the same size as the tokens: zoom the board in and out between two casts and a bolt is always about as wide as a token
+- [ ] Pan the board while a spell plays -> it stays on the hero and monster
+- [ ] No rectangle shows where the effect's canvas ends, even with lightning
+- [ ] A second ability used while one plays waits and then plays; use five quickly -> the oldest is dropped, nothing breaks
+- [ ] As a player, a monster you can't see (behind a wall, or a secret token) casting at a hero shows no spell on your screen; the GM sees it
+- [ ] Settings -> Chronicle Sync -> "Spell effects on my screen": Low draws smaller and softer, Off draws none. It changes only that person's screen
+- [ ] Settings -> Motion on Calm plays spells as Low; Off plays none
+- [ ] Settings -> "Spell look" (GM): Crisp light or Sigil first changes how every spell is drawn. A sigil closes whole before the spell leaves it
+- [ ] Overrides: in Chronicle put `spell` picks like `frost-sigil` on a creature page's `token_effects` under an ability name, and in the campaign's `effect_looks` (`abilities`, `defaults`, and `offered` for what players may pick). The creature's own pick wins over the campaign's; a hero's pick works only when `offered.spell` is absent or lists it
+- [ ] On a computer without WebGL2 (or after the browser takes the context away) -> no spell and no error toast; one console warning
+- [ ] 20 seconds after the last spell the overlay canvas is gone from the page (`#chronicle-spell-fx`)
+
+Comet and lance (same world; Motion on Full; "Spell look" left on **Best for each ability**). `node tools/render-spell-fx.mjs` writes their frames beside its sheet; only a real board shows how they sit on a map.
+
+- [ ] Use a fire ranged ability on the monster -> a comet: a coal gathers at the hero, flies with a smoky tail, holds still for a beat on the hit, bursts, and leaves a scorch with glowing cracks round the monster that fades out. Broken: the old flame bolt, or nothing
+- [ ] The monster's token rocks back a little as the comet lands; the token's position never changes (drag it afterwards: it is where it was)
+- [ ] A cold ranged ability -> an ice lance flies, frost feathers grow under its path, and a crown of ice spikes rises round the monster, under the token, then shatters. A psychic or corruption one -> a black orb with a bright rim that throws out spikes of shadow
+- [ ] A fire "line" ability -> a lance: a held beam pours into the monster for about a second and leaves a glowing groove. Cold -> ferns of frost beside the beam; corruption -> a truly black hole opens where the beam lands (black, not purple-grey) and snaps shut
+- [ ] The map under the spell keeps its own colours: no darkening of the whole map, no coloured rectangle round the spell, and when it ends nothing is left on the map
+- [ ] A "burst" ability still plays the ring spreading from the hero
+- [ ] "Spell look" set to Matter -> every spell is the old look again; set to Comet -> bolts, beams and blasts on a target are comets, rings and auras stay as they were. A `spell` pick of `lance` under an ability name in Chronicle wins over the world setting, the same as `frost-sigil`
+- [ ] Motion on Calm (or a computer set to reduce motion) -> the same ability plays the old matter bolt or beam instead, small, with no rock. Motion Off -> nothing
+- [ ] "Spell effects on my screen" on Low -> the comet still plays, a little softer (drawn at a lower resolution)
+
+Blast, spray and lightning (same world; Motion on Full; "Spell look" on **Best for each ability**). `node tools/render-spell-fx.mjs` draws them aimed two ways and without their pictures; only a real board shows how they sit on a map.
+
+- [ ] A fire "cube" ability on the monster -> a blast on the monster: the stone round it heats and a thin line of embers creeps out to where it will reach, then a ball of fire goes up, its billows cool to black soot with fire left in the creases, a low ring of flame runs out along the floor, and a scorch with glowing cracks is left that fades out. Broken: the old flame burst, or nothing
+- [ ] A cold "cube" ability -> a ring of mist closes on the monster, then a broken wall of ice blades all leaning one way stands up round it over a dark frozen sheet, and crazes and falls. A psychic or corruption one -> a hole opens on the monster and drags the light in, caves in, then splashes out as black ink with a hollow middle (black, not purple-grey) and leaves a stain
+- [ ] The monster's token rocks back as the blast lands; the scorch, ice and stain never cover either token, and when it ends the map is as it was
+- [ ] Put a `spell` pick of `cone-fire` under an ability name on a creature page's `token_effects` in Chronicle -> a spray: a gout of flame from the creature's hand opens to about a quarter circle, parts round the target and leaves the floor burnt in streaks. `cone-frost` -> thin mist with frost ferns and blades of ice racing over the floor; `cone-shadow` -> black tendrils that reach, writhe and wither from the root. Aim it up, down or diagonally: it always opens toward the target
+- [ ] A lightning ranged ability -> a lightning comet: a knot of white-violet plasma drags forked arcs, lands as one short heavy strike with a second weaker stroke, a web of thin arcs crawls over the monster and dies, and a branching burn is left. A lightning "line" ability -> an arc held from the hero to the monster, struck again along a new path, with a burn creeping out round the monster. Nothing turns the whole screen white, and the big flashes come no more than about three in a second
+- [ ] A lightning "cube" ability still plays the old forked blast; a "burst" (ring) ability still plays the ring, in every element
+- [ ] Settings -> "Spell look" on **Matter** (or **Crisp light**, **Sigil first**) -> cube blasts and cones are the old look again. On **Blast** -> cube blasts are blasts and bolts are still comets
+- [ ] Delete or rename `assets/fx/area-b.png` in the installed module and reload -> the fire blast still plays, with its billows and the spray's flames drawn in code; no error toast
+- [ ] Motion on Calm -> a cube blast plays the old matter blast, small, with no rock
+
+Painted bolt (same world; Motion on Full). It only plays when chosen; `node tools/render-spell-fx.mjs` draws it from the real pictures beside the comets.
+
+- [ ] Settings -> Chronicle Sync -> "Spell look" (GM): **Painted**. Use the fire ranged ability on the monster -> a painted bolt: bold strokes wind onto a bead at the hero, a pale cracked-lava teardrop in a see-through flame shell flies with clumps of rust smoke, a hard star flashes on the hit, an orange cloud bursts and turns to purple-grey smoke that breaks up, and a dark splash is left round the monster that fades out. Broken: a comet (pictures didn't load; the browser console says so), or nothing
+- [ ] **Painted, long comet** -> the same, but the fire flies thin and fast with a long brushed tail. A cold ability -> a dark steel ice lance in a torn mist wake, then a star of ice crystals that holds, cracks and breaks away, with frost on the floor round the monster. A corruption or psychic one -> a black orb with a bright rim trailing whips of ink, then an ink splatter whose edge burns and cools, with runes hanging in the air
+- [ ] The monster's token rocks back as the bolt lands; the splash, frost and ink marks never cover either token, and when it ends the map is as it was
+- [ ] Still on Painted: a "line" ability is still a lance, a "burst" ability still plays the ring, and a lightning bolt the lightning comet
+- [ ] Back on **Best for each ability**, a bolt is a comet again. Put a `spell` pick of `painted` (or `frost-painted-comet`) under an ability name on a creature page's `token_effects` in Chronicle -> only that ability plays painted
+
+Weapon blows (same world; Motion on Full; "Weapon blow look" (GM) on **Best for each ability**). `node tools/render-spell-fx.mjs` writes their frames; only a real board shows how they sit on a map.
+
+- [ ] A hero's melee weapon ability with a sword in its name (or no weapon named) on an adjacent monster -> a steel blade swings round in one arc, a white cut flashes once, sparks and blood fly the way of the cut, the blood stays on the floor and fades by about 3 seconds. The monster token itself does not move or shrink. Broken: nothing, or a spell
+- [ ] A monster's Bite, Claw and a hammer or fist ability -> jaws snap shut and leave tooth marks; a paw rakes three gashes; a hammer falls, the floor cracks under the target and a low ring of dust runs out. The floor marks stay off both tokens
+- [ ] A ranged weapon ability with a bow (or no weapon named) -> an arrow crosses to the target and stands in it, quivering. A javelin or a hand axe flies as a spear or a turning axe. Aimed up, down or diagonally, each still faces its target
+- [ ] A magic ability with no element (Magic keyword) plays no blow; a magic fire bolt still plays its comet
+- [ ] Settings -> "Weapon blow look" on **Claw** -> every weapon blow is a claw. Back on Best for each ability, put a `blow` pick of `bite` under an ability name in a creature page's `token_effects` in Chronicle -> only that ability bites
+- [ ] Motion on Calm -> no blows (the hit flash still plays). "Spell effects on my screen" on Off -> none
+- [ ] Delete or rename `assets/fx/marks-b.png` in the installed module and reload -> blows still play, with plainer blood and smears drawn in code; no error toast
+- [ ] Motion on Calm -> the same plain bolt the comet plays there, small, with no rock
+- [ ] First cast after loading the world -> the painted bolt plays (it may wait a blink for its pictures), not a comet. In the browser's network panel the five `modules/chronicle-sync/assets/fx/painted-*.png` load once, and not again on the next cast
+
+First-level ability looks (same world; Motion on Full; "First-level ability look" (GM) on **Best for each ability**). `node tools/render-spell-fx.mjs` writes their frames (`-level1`); only a real board shows how they sit on a map.
+
+- [ ] A hero's Healing Grace (or any "spend a Recovery" ability) on an ally token -> a warm thread of light crosses from the hand, the ally's wounds close along a pale seam, a few warm motes rise. Broken: nothing, or a spell. On yourself alone it plays nothing
+- [ ] Faith Is Our Armor (temporary Stamina) on an ally -> a broken ring of dark iron shards rushes in, locks with one pale glint and sinks, leaving a thin pale band on the token
+- [ ] A curse or slowed rider on a monster (Staggering Curse) -> a seep of black runs to it, a ring of thorns snaps shut and sinks into it, the floor under it stays stained a while
+- [ ] Black Ash Teleport: use it, then move the caster's token within 10 seconds -> black ash lifts off where it stood and is dragged to where it landed, which puffs ash. Moving the token with no ability used plays nothing
+- [ ] Word of Guidance or Battle Cry on an ally -> three embers are thrown one after another and burn into the ally's edge, then a glint runs once round it. Used on a monster it plays nothing
+- [ ] Judgment or Mark on a monster -> a thin line from the hand, a sigil is written over the token, drops onto it and burns in; the brand smoulders until the effect ends. The token itself does not move
+- [ ] A Talent's Mind Spike on a monster -> rings of pale air draw in to the caster, a spike crosses, two pale doubles of the target's outline shudder and pull together, and rings run out. A cold or fire psionic strike (Hoarfrost, Smolder if fire) still plays its comet, and a weapon psionic strike (Stunning Blow) still plays a blow
+- [ ] When any of them ends the map is as it was. Settings -> "First-level ability look" on **Rally** -> those abilities all rally (an ally look on an enemy plays nothing). Motion on Calm -> none
+- [ ] Delete or rename `assets/fx/level-one.png` in the installed module and reload -> the looks still play, with plainer shapes drawn in code; no error toast
+
+Hero styles and shapes (same world, a hero linked to a Chronicle page, Chronicle with the matching effects change; the style and shape lists are set on the Customize page's Tokens and effects tab). The module only reads them, so each is a change in Chronicle followed by one more use of the ability; `node tools/render-spell-fx.mjs` writes every style and shape as frames.
+- [ ] With nothing chosen anywhere, Healing Grace, Faith Is Our Armor, Judgment and a sword blow all play as they did before (Ember, thread, iron ring, sigil, clean arc)
+- [ ] On the hero's page pick **Void** for all abilities, then use Healing Grace, Judgment and a sword blow -> violet light, star-dust motes and a violet smear and sparks; blood stays red. Pick **Wild** -> amber light with leaf and petal motes. Pick **Hallowed** and **Grave** -> pale gold with white ash, teal-grey with bone chips
+- [ ] Pick **Hands** for Healing Grace -> no thread: two arcs close on the ally like cupped hands, then rays open from under them. **Pillar** -> a narrowing shaft of light stands up off the ally. Ward **Rune shell** -> a ring of glyphs, **Bone cage** -> curved bones close over the ally. Judgment **Brand** -> the sigil burns into the token from one point, **Chain** -> a chain falls round it. A sword blow on **Double cut** -> a second blade crosses a beat after the first, **Heavy cleave** -> a broader, slower blade
+- [ ] In Chronicle set the campaign's offered styles to Ember and Void only, then pick Wild on the hero's page -> the hero still plays Ember (or Void if chosen); remove a shape from the offered shapes -> a hero who never chose plays the first one still offered. Monsters ignore all of this and play the campaign's style
+- [ ] Delete or rename `assets/fx/hero-shapes.png` in the installed module and reload -> the rune shell, bone cage and chain still play, plainer, drawn in code; no error toast
+
 ## Conditions on tokens (Draw Steel)
 
 On a Draw Steel scene with a hero token and a monster token, as the GM, with a player logged in on a second browser:
 - [ ] Right-click the hero token, open the condition menu, turn on **Bleeding**: a dark cut draws onto the token, blood runs from it, drops fall and a small pool grows below. Broken: nothing, or Foundry's icon only.
-- [ ] **Dazed**: three gold stars pop out and circle above the token. **Slowed**: clock ticks draw round the rim and one ticks forward each second. **Restrained**: iron manacles drop and clamp shut below the token, with a padlock. Configure Settings → Chronicle Sync → **Restrained look**: Stone shackles, A soft net and Plain lines each show instead. Restrain the hero with a monster ability whose name has "net" or "rope" in it: the net shows whatever the setting says.
+- [ ] **Dazed**: three gold stars pop out and circle above the token. **Slowed**: clock ticks draw round the rim and one ticks forward each second. **Restrained**: iron manacles drop and clamp shut below the token, with a padlock. Configure Settings → Chronicle Sync → **Restrained look**: Stone shackles, A soft net, Plain lines and Bound by the caster each show instead; the last is pale-blue cuffs with a dashed thread to the token that cast it, and no thread when that token is hidden from you. Restrain the hero with a monster ability whose name has "net" or "rope" in it: the net shows whatever the setting says.
 - [ ] **Weakened**: the hero's token slowly loses its colour and dims, and grey motes drift down off it. Remove it: the colour comes back fully, with no grey left on the token. Broken: the token stays grey after weakened is gone.
 - [ ] Use a monster ability that frightens the hero (or apply Frightened with the monster as its source): the hero recoils away from the monster, a shadow stretches away from it, and every few seconds the token shivers. Frighten the hero from a second monster: the shadow swings round to point away from the new one.
 - [ ] Hide the frightening monster (GM token visibility off): on the player's screen the shadow falls straight down, never towards the hidden monster.
@@ -927,7 +1078,40 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] `?` then click a Recoveries number, a condition, and an ability on the sheet -> a card only you see; **Show the table** posts it to everyone; an item with a secret block shows no secret to players
 - [ ] A hero's turn start plays the class flourish at the token; Motion Calm plays a ring, Off nothing
 - [ ] Practice: tick **Practice fight**, Begin, take damage, spend a Recovery, gain a condition and change Malice -> **End practice** puts Stamina, Recoveries, resource, surges, Victories, conditions, Malice and hero tokens back, with no Victories dialog; the hero's Chronicle page never showed the practice damage. Ending it from a second GM's browser refuses and says why
+- [ ] Effects on the ribbon: as GM, the small + under a monster group's face -> pick **Stalker 2**, **Slowed**, **EoT**, **Put it on** -> a circle with a full ring appears under that face, on the token, and as a circle in the Combat tab card (hover reads "Slowed, by <whoever is acting>, EoT"). As turns pass the ring empties; at the end of Stalker 2's next turn the system takes it off
+- [ ] Click a circle -> the bar opens under the ribbon with a band from now to that creature's turn; change it to **Save ends** -> the ring turns dashed and the band shows d10 at their turn; **Take it off** -> it is gone everywhere. A click outside the bar closes it
+- [ ] As a player: the + shows only under your own hero; put **Prone** on yourself -> it lands. You can open a monster's circles but get no Take it off, except on an effect your hero caused (use the hero's ability Apply button on a monster, then open its circle)
+- [ ] A hidden monster shows no circles to players, and an effect it caused reads without "by" for them
+- [ ] Practice is the Director's alone: with a player logged in on another scene, start a **Practice fight**, roll for first, use a hero's and a monster's ability, damage the hero and give it a condition -> the player's Combat tab says "No fight right now", no ribbon shows, chat shows none of those rolls or cards (the GM sees them as whispers), no 3D dice are thrown on the player's screen, their hero's token on their scene neither shakes nor shows the condition, and Chronicle's roll feed shows none of them. End practice -> the GM's chat goes back to normal
+- [ ] Practice with effects: before Begin, give a hero **Bleeding (save ends)**. In practice, take it off, put **Dazed** on, and change another effect's ending -> **End practice** brings Bleeding back with Save ends, takes Dazed off and puts the other ending back
+- [ ] Ability then target: as a player with nobody targeted, use a melee strike -> enemies next to you get a soft ring, ones further away a dim disc, allies nothing, and a bar reads "<ability>: pick 1 · 0 of 1 picked". Click a dim one -> nothing; click a lit one -> the system's roll dialog opens with that target; after the roll your targets are cleared. Esc or Cancel stops with nothing targeted; **Without a target** opens the dialog with none
+- [ ] Targets show as a ring on the ground in the targeting person's colour, with no Foundry arrows or pips; two people targeting the same token show two rings
+- [ ] Areas: place a burst from an ability's chat card or its dialog -> every creature with any square inside the highlighted squares is targeted, a big creature with one square in too
+- [ ] Players apply their own hits: a player rolls an ability on a monster -> the Apply damage and condition buttons on their card are not grey; press Apply damage -> the monster loses that Stamina (the GM sees it), the button greys as Applied for everyone, and pressing again does nothing. Another player's card's buttons stay grey for them. With no GM logged in, pressing says a Director must be connected; the Director sees a toast naming the player, the hit, the monster and the ability. On a hex scene, picking the ability opens the system's own dialog as before (no rings)
+- [ ] Players apply, later parts: a player rolls, then the Director adds a target or re-rolls damage on that card -> Apply on the new part is refused (grey again with a toast), while the parts that were on the card when it was made still apply. A player's Apply damage on another player's hero is refused; their Apply condition on an ally still works
+- [ ] Summoner's minions (a hero with a Draw Steel summoning ability, e.g. a Circle of Graves Summoner, and a second player login; add the hero to a fight, use the ability from its chat card and press its summon button to place a squad, then **Add who's here to the tracker** or add the squad's tokens by hand): the squad has no card of its own, on either side, and no Go, no ribbon face and no place in the pick order. Inside the summoner's card, one line sits under the numbers: a caret, "N minions" (no "of 8"; the system gives no limit) and a row of dots, one per minion, a ring for each that is down
+- [ ] Open and fold: when the summoner's turn starts, that line opens by itself (names, Stamina "x/y", a bar, a small face per standing minion) and it folds again when the turn ends. Click the line while it is open on the turn -> it folds and stays folded when other things redraw; the summoner's next turn opens it again by itself. Reload the browser -> the state is forgotten (it is never saved). Tab to the line -> it is a button, Enter or Space flips it, a screen reader says expanded or collapsed, and while folded Tab skips the faces inside it. With the system's reduced-motion setting on, it flips with no slide
+- [ ] Who sees what: the Director and the summoner's player see "x/y" Stamina and the bar; a player who does not own the summoner sees only the dots, with no numbers or faces. A hidden minion is left out of the count for players. Damage the squad -> its x/y and bar move; defeat a minion in the system's tracker -> one fewer dot filled and the count drops
+- [ ] Click a face in the open strip -> the view pans to that token and its border lights for a moment; nothing is selected or targeted, and nobody else's screen moves. A minion on another scene does nothing
+- [ ] On the ribbon, a small green count sits on the summoner's face; it matches the strip and drops as minions fall. No face for the minions themselves
+- [ ] Summoner's turn on the map: when the summoner's turn starts, a thin mint ring appears at the base of the summoner's token and of each standing minion (same mint as the strip's count), swells once softly, then rests steady and does not pulse. It sits just outside each token's circle and nothing is drawn over the picture; Foundry's border, hover and target marks are unchanged (hover a minion -> its normal Foundry hover still looks as it always did). End the turn, delete a minion token, change scene or end the fight -> the rings go, with none left behind. A downed minion has no ring. As a player, a minion or summoner hidden from you has no ring, and a minion on another scene is not marked
+- [ ] Point at a minion: on the summoner's off-turn, rest the cursor on a minion's token -> after a beat the summoner's strip in the Combat tab opens and that minion's face chip gets a mint ring; the token's base ring is a little stronger and thicker than the acting ring. Move off -> after a beat (about half a second) the strip folds and both rings fall back. Sweep across several minions quickly -> the strip stays open and the chip ring moves with the cursor, with no flicker. Click the strip's line to fold it while pointing at a minion -> it stays folded. Click it open, then point at and leave a minion -> it stays open. Clicking a face chip still pans to the token and lights it
+- [ ] Rings beside the condition looks: give a minion Weakened and Restrained (any look) and an effect circle (a Draw Steel effect with a duration), then start the summoner's turn and point at that minion -> the mint ring sits under the Restrained ground part (rocks, manacles or net draw over it, not behind it), the Weakened greying still covers the token's own picture and comes off again when the status ends, the effect circle still shows on the Combat card and the ring does not hide it, and taking damage on that minion still plays the hit rock and flash with the ring in place. Remove the statuses -> the token is exactly as Foundry drew it, with only the mint ring while the turn is on
+- [ ] Motion: Configure Settings -> Motion -> Calm -> the ring fades in with no swell; Off (or the system's reduced-motion setting) -> it is steady at once and the strip opens with no slide. Leave the cursor still for a minute during a summoner's turn -> the browser's task manager shows no extra GPU use from the rings
+- [ ] A summons whose summoner is not in the fight (remove the summoner from the tracker) comes back as its own card with its own turn, as before
+- [ ] End the fight with minions still on the map (**End fight**, or delete the combat in the system's tracker) -> the Director gets one box listing them. **Keep them** leaves everything; **Remove their tokens** takes only those tokens off the scene and the actors stay in the Actors tab. A player never sees the box, and it does not appear when no minion is left, when the fight never reached round 1, or after a practice fight. A summons placed on the scene but never added to this fight is not listed
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
+
+### The Summoner's Minions tab (Draw Steel, Chronicle hero sheet)
+
+Needs a Summoner hero with a circle picked (so it has a portfolio) on the Chronicle hero sheet, and a second player login that owns another hero.
+
+- [ ] Open the Summoner's sheet in each look (the Sheet look button in the title bar) -> a Minions tab sits right after Abilities in every look, in that look's own style. Open a hero of another class -> no Minions tab, and nothing breaks
+- [ ] Outside a fight, with no minions out: the chips read the hero's formation (for example "Platoon Formation"), "Minions 0", "Range N · 5 + Reason" (N is 5 plus the hero's Reason) and "Act on your turn"; the Squads area says no minions are out; the Portfolio shows one picture card for every minion in the hero's Call Forth portfolio with "1 each" on signature minions and "3 for 2" style tags on the rest, and the line "Essence N · press a card to call forth"
+- [ ] Press a card -> Draw Steel's own Call Forth dialog opens with that minion already picked (if another one is showing, that is a miss to report), asks how many and what to spend, and places the tokens. The Essence goes down by the cost; the Minions tab redraws by itself with the new minions grouped by creature, their Stamina as "x / y Stamina" and a bar with a segment for each minion
+- [ ] Add the Summoner and the new minions to a fight (Add who's here) -> the same minions now show as squads with "x / y squad Stamina". Damage the squad -> the bar drains from the right; when it passes a notch Draw Steel asks which minion falls, and after you pick, that face dims and "1 fallen" appears
+- [ ] A card the hero can't afford is dimmed and its hover text says it needs more Essence; as a player whose account may not create actors (Foundry's permissions, "Create New Actors" off) every card is dimmed and the hover text says so
+- [ ] As the other player (not the owner of the Summoner): the tab shows the chips, the faces and the portfolio, but no Stamina numbers or bars, and pressing a card does nothing
 
 ## Character claims
 
@@ -1198,8 +1382,16 @@ Needs a creature page that players can see, owned by a player whose user is assi
 - [ ] As that player, right-click your hero's token -> a paw button "Bring out <name>"; press it -> the companion appears in the free square to the hero's right (or the nearest free one), even when players may not create tokens
 - [ ] Right-click the hero again -> "Tuck away <name>" removes it; another player sees neither button on your hero
 - [ ] A Tiny companion sits in one square drawn at half size
+- [ ] Companion sheet: as the GM, open a companion's actor (Actors tab -> its sheet menu -> Chronicle NPC and monster sheet) -> the same creature sheet as any monster, with a small line under the Stamina bar reading "Spends <hero>'s Recoveries" (heart icon), no EV and, for the GM, no Malice box. Working: those two things are gone and the line shows the hero's name. Broken: EV or Malice still showing, or no line. A creature that is not a companion still shows EV and Malice and no such line. "Maximum follows <hero>" is not shown for these companions (their maximum is the page's own number); that line appears only for a companion whose maximum the data ties to the hero
 - [ ] Move your hero next to the size 2 mount and right-click -> "Mount <mount>"; press it -> your token sits smaller on the mount's top-left square, drawn above the mount
 - [ ] Move the mount -> the rider moves with it, on every client
 - [ ] Right-click the rider or the mount -> "Dismount <rider>" puts the rider on a free square beside the mount at its full size again; dragging the rider off on its own also climbs down
 - [ ] As a player, bring out a companion with no free square nearby -> you (not only the GM) see "There is no free square near the hero"
 - [ ] A Medium hero gets no Mount button next to a Medium creature; deleting the mount leaves the rider on the map, no longer riding
+## Montages (Draw Steel)
+Needs Chronicle with the tests routes (keyxmakerx/Chronicle#3200) and a page with a Tests block holding a montage.
+- [ ] As the GM, press **Montage** in the scene controls: the form lists the page's montages only. Pick one, leave "The hero says what they try" and the road look, press Start and click a spot on the map: a dashed road runs from the party to that spot
+- [ ] As a player whose hero's turn it is, a ring sweeps round their portrait and a prompt asks what they try. Type it and pick a characteristic: the GM sees it in a stack, sets easy/medium/hard and sends it back; the player's Roll button rolls in chat as normal
+- [ ] The roll lands by itself: the road lights a segment (or the bar fills) and the Chronicle Tests block's count moves by one, with the roll in its log. Rolling the same chat message again, or a player rolling for a hero they don't own, counts nothing
+- [ ] Reach the success limit: an ending banner shows total success with the Victories; press Record and the Chronicle block shows the result
+- [ ] Start one with "Everyone at once" and the bar: every hero gets a prompt together. Close Foundry for a player mid-montage and reopen: the state is the same

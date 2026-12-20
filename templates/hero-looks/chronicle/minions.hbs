@@ -1,0 +1,77 @@
+{{!-- The Minions tab, one partial for every look (each look dresses it with its
+own tokens): a row of chips, the squads out now with their pooled Stamina as one
+segment for each minion, and the portfolio as picture cards. A card is a button
+whose action hands over to Draw Steel's own Call Forth; it reads only the
+card's minion uuid. Everything shown is Draw Steel's data, prepared in
+scripts/hero-minions.mjs. --}}
+<section class="tab minions cs-minions {{tab.cssClass}}" data-group="primary" data-tab="minions" aria-label="{{localize "CHRONICLE.HeroSheet.Minions.Label"}}">
+  {{#if minions.broken}}
+  <p class="cs-mk-empty">{{localize "CHRONICLE.HeroSheet.Minions.Broken"}}</p>
+  {{else}}
+  <ul class="cs-mk-chips">
+    {{#each minions.chips as |chip|}}
+    {{#if (eq chip.id "formation")}}
+    <li class="cs-mk-chip">{{chip.text}}</li>
+    {{else if (eq chip.id "minions")}}
+    <li class="cs-mk-chip">{{localize "CHRONICLE.HeroSheet.Minions.Minions"}} <b>{{chip.n}}</b></li>
+    {{else if (eq chip.id "range")}}
+    <li class="cs-mk-chip">{{localize "CHRONICLE.HeroSheet.Minions.Range"}} <b>{{chip.n}}</b> · {{localize "CHRONICLE.HeroSheet.Minions.RangeRule"}}</li>
+    {{else}}
+    <li class="cs-mk-chip">{{localize "CHRONICLE.HeroSheet.Minions.Turn"}}</li>
+    {{/if}}
+    {{/each}}
+  </ul>
+
+  <div class="cs-mk-head">
+    <h3 class="cs-mk-k">{{localize "CHRONICLE.HeroSheet.Minions.Squads"}}</h3>
+    <small>{{localize "CHRONICLE.HeroSheet.Minions.SquadsHint"}}</small>
+  </div>
+  {{#if minions.squads.length}}
+  <ol class="cs-mk-squads">
+    {{#each minions.squads as |squad|}}
+    <li class="cs-mk-squad">
+      <div class="cs-mk-top">
+        <div class="cs-mk-faces" aria-hidden="true">
+          {{#each squad.faces as |face|}}<img class="{{#if face.down}}down{{/if}}" src="{{face.img}}" alt="">{{/each}}
+        </div>
+        <p class="cs-mk-name">{{squad.name}} ×{{squad.total}}
+          <small>{{squad.role}}{{#if squad.fallen}} <em class="cs-mk-fell">{{localize "CHRONICLE.HeroSheet.Minions.Fallen" n=squad.fallen}}</em>{{/if}}</small>
+        </p>
+        {{#if squad.hasStamina}}
+        <p class="cs-mk-pool"><b>{{squad.stamina.value}}</b> <small>/ {{squad.stamina.max}} {{#if squad.pooled}}{{localize "CHRONICLE.HeroSheet.Minions.Pool"}}{{else}}{{localize "CHRONICLE.HeroSheet.Minions.Own"}}{{/if}}</small></p>
+        {{/if}}
+      </div>
+      {{#if squad.hasStamina}}
+      <div class="cs-mk-blade" role="img" aria-label="{{localize "CHRONICLE.HeroSheet.Minions.BarLabel" cur=squad.stamina.value max=squad.stamina.max what=(ifThen squad.pooled (localize "CHRONICLE.HeroSheet.Minions.Pool") (localize "CHRONICLE.HeroSheet.Minions.Own"))}}">
+        {{#each squad.bar.cells as |cell|}}<span class="cs-mk-seg"><i style="--f: {{cell}}"></i></span>{{/each}}
+      </div>
+      {{/if}}
+    </li>
+    {{/each}}
+  </ol>
+  {{else}}
+  <p class="cs-mk-empty">{{localize "CHRONICLE.HeroSheet.Minions.NoSquads"}}</p>
+  {{/if}}
+
+  <div class="cs-mk-head">
+    <h3 class="cs-mk-k">{{localize "CHRONICLE.HeroSheet.Minions.Portfolio"}}</h3>
+    {{#if minions.portfolio.length}}<small>{{localize "CHRONICLE.HeroSheet.Minions.PortfolioHint" resource=minions.resource n=minions.essence}}</small>{{/if}}
+  </div>
+  {{#if minions.portfolio.length}}
+  <ul class="cs-mk-port">
+    {{#each minions.portfolio as |card|}}
+    <li>
+      <button type="button" class="cs-mk-card{{#if card.disabled}} dim{{/if}}" data-action="csCallForth" data-uuid="{{card.uuid}}"{{#if card.disabled}} disabled title="{{card.why}}"{{/if}}>
+        <img src="{{card.img}}" alt="">
+        <span class="cs-mk-cost">{{card.label}}</span>
+        <span class="cs-mk-cardname">{{card.name}}</span>
+        <small>{{#if card.role}}{{card.role}}{{/if}}{{#if card.stamina}}{{#if card.role}} · {{/if}}{{localize "CHRONICLE.HeroSheet.Minions.Stamina" n=card.stamina}}{{/if}}</small>
+      </button>
+    </li>
+    {{/each}}
+  </ul>
+  {{else}}
+  <p class="cs-mk-empty">{{localize "CHRONICLE.HeroSheet.Minions.NoPortfolio"}}</p>
+  {{/if}}
+  {{/if}}
+</section>

@@ -960,7 +960,7 @@
   100% { opacity: 0; transform: translateX(calc(100cqw + 300px)) skewX(-14deg); }
 }
 @keyframes cs-hall-flip { 50% { transform: rotateY(90deg); } }
-@keyframes cs-hall-sheen { to { background-position: 250% 0, 0 0; } }
+@keyframes cs-hall-sheen { to { background-position: 250% 0, 0 0, 50% 0, 0 0; } }
 @keyframes cs-hall-name { 35% { text-shadow: 0 2px 24px #000, 0 0 50px #ffe9a8, 0 0 110px #f4d58d; } }
 @keyframes cs-hall-glint { 0%, 55% { background-position: 100% 0; } 90%, 100% { background-position: 0 0; } }
 @keyframes cs-hall-menu-in { from { opacity: 0; transform: translateY(6px); } }
@@ -974,3 +974,47 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] .cs-menu.
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] :is(.cs-hall-art .cs-portrait, .cs-hall-stam input, .cs-hall-sweep, .cs-hall-pl, .cs-hall-lvlup) { animation: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] .cs-hall-pl::after { animation: none; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="hall"] :is(.cs-hall-pl, .cs-hall-art .cs-portrait-btn .cs-portrait):hover { transform: none; }
+
+/* Quick minus and plus: Cinzel signs in the hall's gold, a square gold hairline on their own hover. */
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-step { font: 600 18px/1 var(--cs-hall-display); color: var(--cs-hall-gold-soft); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-step:hover { border-color: var(--cs-hall-gold); background: var(--cs-hero-bg); color: var(--cs-hall-gold); box-shadow: inset 0 0 0 2px var(--cs-hero-bg), inset 0 0 0 3px var(--cs-hall-gold-soft); }
+.chronicle-hero-sheet[data-cs-look="hall"] > .cs-step-note { border-color: var(--cs-hall-gold-soft); background: var(--cs-hero-bg); font-family: var(--cs-hero-face); }
+.chronicle-hero-sheet[data-cs-look="hall"] > .cs-step-note button { font-family: var(--cs-hall-display); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   The plaques keep their cut and their metals; the metal is painted, with the
+   old gradient as the fallback under it. */
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-hall-pl { --m: url("../assets/looks/plaque-iron.webp") 50% 40% / 170% auto, linear-gradient(160deg, #9aa0a6, #5a6068 50%, #2a2e33); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-hall-pl[data-metal="bronze"] { --m: url("../assets/looks/plaque-bronze.webp") 50% 40% / 170% auto, linear-gradient(160deg, #f0c9a0, #a8683a 50%, #4f2c14); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-hall-pl[data-metal="gold"] { --m: url("../assets/looks/plaque-gold.webp") 50% 40% / 170% auto, linear-gradient(160deg, #fff1b0, #d9a520 45%, #7a5408); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-hall-pl::before { background-blend-mode: overlay; }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-hall-pl::after {
+  background:
+    linear-gradient(110deg, #0000 40%, #ffffff30 50%, #0000 60%) -150% 0 / 100% 100% no-repeat,
+    linear-gradient(#0d1114b3, #0d1114e0),
+    url("../assets/looks/steel-plate.webp") 50% 0 / 300px auto,
+    #0d1114;
+}
+
+/* ---- The Minions tab in the hall ----------------------------------------- */
+/* Black plaques with a gold hairline, names in Cinzel; the pool is a gold
+   bar in square segments and the Essence tag a gold plate. */
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-minions {
+  --cs-mk-fill: linear-gradient(180deg, var(--cs-hall-gold), color-mix(in srgb, var(--cs-hall-gold) 55%, var(--cs-hero-bg)));
+  --cs-mk-tag: var(--cs-hall-gold);
+  --cs-mk-on-tag: var(--cs-hero-on-accent);
+  font-family: var(--cs-hero-face);
+}
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-chip { border-color: var(--cs-hall-gold-soft); background: var(--cs-hero-bg); font-family: var(--cs-hall-display); letter-spacing: 0.1em; text-transform: uppercase; font-size: 11px; }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-k { font-family: var(--cs-hall-display); color: var(--cs-hall-gold); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-squad { border-color: var(--cs-hall-gold-soft); background: var(--cs-hero-panel); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-name { font-family: var(--cs-hall-display); color: var(--cs-hall-ink); letter-spacing: 0.08em; text-transform: uppercase; font-size: 16px; }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-fell { background: var(--cs-hero-bad); color: var(--cs-hero-bg); border-radius: 0; }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-pool { font-family: var(--cs-hall-display); color: var(--cs-hall-ink); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-faces img { border-radius: 0; box-shadow: 0 0 0 1px var(--cs-hall-gold-soft); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-faces img.down { box-shadow: 0 0 0 1px var(--cs-hero-line); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-seg { border-radius: 0; box-shadow: inset 0 0 0 1px var(--cs-hall-gold-soft); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-card { border-color: var(--cs-hall-gold-soft); border-radius: 0; background: var(--cs-hero-panel); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-cardname { font-family: var(--cs-hall-display); color: var(--cs-hall-ink); letter-spacing: 0.08em; }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-cost { border-radius: 0; font-family: var(--cs-hall-display); }
+.chronicle-hero-sheet[data-cs-look="hall"] .cs-mk-card:hover:not(:disabled) { border-color: var(--cs-hall-gold); }

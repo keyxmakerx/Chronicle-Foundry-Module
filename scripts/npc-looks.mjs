@@ -22,8 +22,10 @@
  */
 
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
+import { STAT_BLOCK_FROM_FLAG } from './_npc-stat-block.mjs';
 import { makeChronicleHeroSheet } from './hero-looks.mjs';
 import { chroniclePageUrl, conditionList, drawSteelSupported, staminaView } from './_hero-looks.mjs';
+import { companionLines, heroOf } from './_npc-companion.mjs';
 import { LINK_FLAG, TALK_FLAG, castAction } from './npc-presence.mjs';
 import { isTalkLive } from './_npc-presence.mjs';
 import { SHOWN_FLAG } from './_negotiation-mirror.mjs';
@@ -51,6 +53,9 @@ export const DRAW_STEEL_NPC_SHEET = 'draw-steel.DrawSteelNPCSheet';
 /** The flag creature sync puts on a creature page's actor (scripts/creature-sync.mjs). */
 export const CREATURE_FLAG = 'creatureEntityId';
 
+/** Creature sync's actor flag holding the page's Chronicle owner. */
+const OWNER_FLAG = 'creatureOwnerUserId';
+
 /** How long the Director's live read of the page is reused before reading again (ms). */
 const LIVE_TTL_MS = 30 * 1000;
 
@@ -66,6 +71,15 @@ function setting(key, fallback) {
     return globalThis.game.settings.get(MODULE_ID, key) ?? fallback;
   } catch {
     return fallback;
+  }
+}
+
+/** Chronicle user id -> Foundry user id, as settings.mjs reads it. */
+function userMappings() {
+  try {
+    return JSON.parse(setting('userMappings', '{}'));
+  } catch {
+    return {};
   }
 }
 
@@ -288,6 +302,8 @@ export function makeChronicleNpcSheet(Base) {
         context.showMalice = !!globalThis.game?.user?.isGM && !sys.isMinion;
         context.malice = globalThis.game?.actors?.malice ?? null;
       }
+      // A companion has no Malice.
+      if (this.#model?.companion) context.showMalice = false;
       return context;
     }
 
@@ -530,6 +546,7 @@ export function makeChronicleNpcSheet(Base) {
       const used = combat?.getFlag?.(FLAG_SCOPE, VILLAIN_FLAG)?.[villainKey(actor.uuid)] ?? [];
       const villain = villainMarks(this.#villainActions(), used);
 
+      const companion = this.#companion();
       const token = isGM && shape === 'npc' ? this.#token() : null;
       const page = live?.entity ? pageText(live.entity.entry_html) : { open: [], secrets: [] };
 
@@ -541,13 +558,16 @@ export function makeChronicleNpcSheet(Base) {
         live: !!live,
         liveFailed: linked && isGM && this.#liveFailed,
         statBlock,
+        // A borrowed stat block is named as borrowed, for the Director only.
+        fightsAs: isGM ? (actor.getFlag?.(FLAG_SCOPE, STAT_BLOCK_FROM_FLAG)?.name || null) : null,
         chronicle: {
           stamina: staminaView({ value: stamina.value, max: stamina.max, temporary: stamina.temporary, winded: stamina.winded, min: stamina.min }),
           conditions: conditionList(actor.statuses ?? [], effects, staminaStates),
         },
         negotiation,
         villain: { ...villain, inFight: !!combat, canMark: isGM && !!combat },
-        malice: { show: isGM && !sys.isMinion, value: game?.actors?.malice?.value ?? null },
+        companion,
+        malice: { show: isGM && !sys.isMinion && !companion, value: game?.actors?.malice?.value ?? null },
         talk: {
           show: !!token,
           tokenId: token?.id ?? null,
@@ -567,6 +587,29 @@ export function makeChronicleNpcSheet(Base) {
         shapes: SHAPES.map((id) => ({ id, label: `CHRONICLE.NpcSheet.Shape.${id}`, checked: id === shape })),
         canShape: !!actor.isOwner,
       };
+    }
+
+    /**
+     * The companion lines when this creature is a hero's companion. The
+     * Stamina line is left out: a module-made companion keeps the maximum its
+     * page states, so nothing makes it follow the hero.
+     */
+    #companion() {
+      const game = globalThis.game;
+      const doc = this.document;
+      const heroId = heroOf({
+        creature: !!doc?.getFlag?.(FLAG_SCOPE, CREATURE_FLAG),
+        owner: doc?.getFlag?.(FLAG_SCOPE, OWNER_FLAG) ?? null,
+        mappings: userMappings(),
+        users: (game?.users?.contents ?? []).map((u) => ({ id: u.id, characterId: u.character?.id ?? null })),
+      });
+      const hero = heroId && heroId !== doc?.id ? game?.actors?.get?.(heroId) : null;
+      return companionLines({
+        heroName: hero?.name,
+        heroClass: hero?.system?.class?.name ?? hero?.itemTypes?.class?.[0]?.name ?? null,
+        max: doc?.system?.stamina?.max ?? null,
+        heroMax: hero?.system?.stamina?.max ?? null,
+      });
     }
 
     /** Talking: the token's talking glow, the same switch as its token HUD's. */

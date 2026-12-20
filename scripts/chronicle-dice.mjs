@@ -5,16 +5,15 @@
  * unchanged under vendor/chronicle/dice/), so a roll looks the same at the
  * table in Foundry as it does in Chronicle: the same sets, the same landing
  * shows, the same crit effects. Each client throws for itself, in its own
- * player's choice: Chronicle's dice (the default), or Dice So Nice left to
- * do it as before, or no 3D dice at all. Where Dice So Nice is on it stays
- * the default for now, and a failed start says so once and points there.
+ * player's choice: Chronicle's dice (the default) or no 3D dice at all. A
+ * failed start is said once.
  *
  * A Chronicle roll is thrown in the dice Chronicle threw it in, with
  * Chronicle's verdict on which dice crit (the GM's relay writes both on the
  * message). A Foundry roll is thrown in its player's Chronicle dice, learned
  * from the rolls they make in Chronicle, else the campaign's; in a Draw
- * Steel world a natural 19 or 20 on the two d10 crits, the rule the Draw
- * Steel package declares to Chronicle.
+ * Steel world the two d10 crit only on a main action's natural 19 or 20
+ * (crit-rule.mjs).
  *
  * Every failure leaves the roll without its dice, never the chat broken.
  */
@@ -22,17 +21,22 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
-import { LOOK_SETTING } from './dice-so-nice.mjs';
-import { readLook } from './_rune-dice.mjs';
+import { readLook } from './_dice-look.mjs';
 import { rollFlag } from './_roll-relay.mjs';
+import { messageDieVerdicts } from './crit-rule.mjs';
 import {
-  DICE_MODES, SRC_ELEMENT_ID, cleanMode, defaultMode, drawSteelCrits, engineUrls, groupsFromRolls, readLooks,
+  DICE_MODES, SRC_ELEMENT_ID, cleanMode, defaultMode, engineUrls, groupsFromRolls, readLooks,
   rememberLook, tableFor,
 } from './_dice-engine.mjs';
 
 export const MODE_SETTING = 'diceMode';
 export const CRITS_SETTING = 'diceCrits';
 export const LOOKS_SETTING = 'diceLooks';
+/** Called when this client's Thrown dice choice changes, so the Dice mat redraws. */
+export const DICE_MODE_HOOK = 'chronicleSyncDiceMode';
+
+/** World setting holding the campaign's dice look (set and colour), written by dice-look-sync.mjs. */
+export const LOOK_SETTING = 'diceLook';
 
 /** The module's vendor folder from the site root, with Foundry's route prefix. */
 function vendorBase() {
@@ -104,10 +108,9 @@ export function readyTrayStage(stage) {
   return stage.ready(diceEngineUrls());
 }
 
-let startMode = 'chronicle';
+const startMode = defaultMode();
 
 export function registerChronicleDiceSettings() {
-  startMode = defaultMode(!!game.modules?.get('dice-so-nice')?.active);
   game.settings.register(MODULE_ID, MODE_SETTING, {
     name: 'CHRONICLE.ThrownDice.Mode.Name',
     hint: 'CHRONICLE.ThrownDice.Mode.Hint',
@@ -116,6 +119,7 @@ export function registerChronicleDiceSettings() {
     type: String,
     default: startMode,
     choices: Object.fromEntries(DICE_MODES.map((m) => [m, `CHRONICLE.ThrownDice.Mode.${m}`])),
+    onChange: () => Hooks.callAll(DICE_MODE_HOOK),
   });
   game.settings.register(MODULE_ID, CRITS_SETTING, {
     name: 'CHRONICLE.ThrownDice.Crits.Name',
@@ -133,6 +137,20 @@ export function registerChronicleDiceSettings() {
     type: String,
     default: '{}',
   });
+  // The campaign's own pick, the fallback for a roller with no look of theirs.
+  // Not secret: every player's Chronicle table already shows it.
+  game.settings.register(MODULE_ID, LOOK_SETTING, {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+  });
+  // A mode no longer offered (Dice So Nice) is saved back as what it now means,
+  // so the settings list shows the choice actually in use.
+  const stored = setting(MODE_SETTING, startMode);
+  if (!DICE_MODES.includes(stored)) {
+    Promise.resolve(game.settings.set(MODULE_ID, MODE_SETTING, cleanMode(stored, startMode))).catch(() => {});
+  }
 }
 
 function setting(key, fallback) {
@@ -143,13 +161,14 @@ function setting(key, fallback) {
   }
 }
 
-function mode() {
+/** This client's Thrown dice choice: chronicle, dice-so-nice or off. */
+export function diceMode() {
   return cleanMode(setting(MODE_SETTING, startMode), startMode);
 }
 
 /** Whether this client throws this message itself. */
 function throwsHere(message) {
-  if (mode() !== 'chronicle' || !message?.isRoll) return false;
+  if (diceMode() !== 'chronicle' || !message?.isRoll) return false;
   // A whisper or blind roll this player can't read is not thrown, so its dice can't give it away.
   if (message.isContentVisible === false) return false;
   return !!groupsFromRolls(message.rolls?.map((r) => r.toJSON?.() ?? r));
@@ -162,13 +181,13 @@ function throwPlan(message) {
   const flag = rollFlag(message);
   if (flag?.origin === 'chronicle' && flag.throw) {
     const verdicts = Array.isArray(flag.throw.crits) ? flag.throw.crits : [];
-    return { groups: groupsFromRolls(rolls, verdicts), table: tableFor(flag.throw.look, { crits }), rule: undefined };
+    return { groups: groupsFromRolls(rolls, verdicts), table: tableFor(flag.throw.look, { crits }) };
   }
-  const groups = groupsFromRolls(rolls);
+  // In Draw Steel the ability decides which roll crits (a main action's natural 19 or 20), not the dice alone.
+  const groups = groupsFromRolls(rolls, game.system?.id === 'draw-steel' ? messageDieVerdicts(rolls) : undefined);
   const own = readLooks(setting(LOOKS_SETTING, '{}'))[message.author?.id];
   const look = own ?? readLook(setting(LOOK_SETTING, ''));
-  const rule = game.system?.id === 'draw-steel' ? drawSteelCrits : undefined;
-  return { groups, table: tableFor(look, { crits }), rule };
+  return { groups, table: tableFor(look, { crits }) };
 }
 
 let warned = false;
@@ -182,14 +201,13 @@ function warnOnce(err) {
 }
 
 async function throwMessage(message) {
-  const { groups, table, rule } = throwPlan(message);
+  const { groups, table } = throwPlan(message);
   const dice = await loadChronicleDice();
   const opts = { table, results: groups.map((g) => g.dice.map((d) => d.value)), describe: () => '' };
-  if (rule) opts.crits = rule;
   await dice.roll(groups, opts);
 }
 
-/** Every client: throw each new roll in chat, and keep Dice So Nice from throwing it too. */
+/** Every client: throw each new roll in chat. */
 export function registerChronicleDiceHooks() {
   Hooks.on('createChatMessage', (message) => {
     try {
@@ -199,14 +217,14 @@ export function registerChronicleDiceHooks() {
       warnOnce(err);
     }
   });
-  // Dice So Nice 6 decides in PreProcess; older versions still read the
-  // answer from Processed. Saying no in both is the same answer, so 6 sees
-  // no change there and warns about nothing.
+  // Dice So Nice is not part of this module, but a world may still have it
+  // installed: it must not throw a second set of dice. It skips every roll we
+  // throw, and every roll under Off. Version 6 decides in PreProcess, older
+  // ones read Processed; saying no in both is the same answer.
   const skip = (id, interception) => {
     try {
-      // Off means no 3D dice at all; Chronicle's dice throw these themselves.
       if (!interception) return;
-      if (mode() === 'off' || throwsHere(game.messages?.get(id))) interception.willTrigger3DRoll = false;
+      if (diceMode() === 'off' || throwsHere(game.messages?.get(id))) interception.willTrigger3DRoll = false;
     } catch (err) {
       log.warn('Chronicle dice: could not tell Dice So Nice to skip a roll', err);
     }

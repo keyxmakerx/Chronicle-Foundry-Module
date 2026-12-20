@@ -9,16 +9,15 @@
 /** Chronicle's dice sets kept in their own files (static/js/dice/sets/). */
 export const DICE_SET_FILES = Object.freeze([
   'agate', 'amber', 'arcana', 'bone', 'botanical', 'cage', 'clockwork', 'cloisonne', 'damascus',
-  'dichroic', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
+  'dichroic', 'gem', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
   'nebula', 'neon', 'oak', 'obsidian', 'opal', 'relic', 'runestone', 'rutile', 'scale',
 ]);
 
 /** Chronicle's crit effects (static/js/dice/crits/); kit holds what they share. */
-export const DICE_CRIT_FILES = Object.freeze([
-  'abyss', 'bloom', 'crows', 'dawn', 'dust', 'encore', 'engulf', 'festival', 'flutter', 'fortune',
-  'frost', 'grasp', 'hex', 'hoard', 'kit', 'koi', 'melt', 'mimic', 'omen', 'phoenix', 'prism',
-  'shackle', 'shatter', 'starfall', 'storm',
-]);
+export const DICE_CRIT_FILES = Object.freeze(['dragoneye', 'godlight', 'kit', 'pit', 'rift', 'rot', 'seal']);
+
+/** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
+export const DICE_CRIT_PICTURES = Object.freeze(['cracks', 'eye', 'pit', 'rays', 'rot', 'seal', 'smoke']);
 
 /** Where the engine's folder sits inside vendor/chronicle/, as in Chronicle's static/js/. */
 export const ENGINE_DIR = 'dice';
@@ -33,8 +32,11 @@ export const DICE_ENGINE_SOURCES = Object.freeze([
   ['dice_tray_stage.js', 'internal/plugins/rolls/static/js/dice_tray_stage.js'],
   ['cannon-es.js', 'static/vendor/cannon-es.js'],
   [`${ENGINE_DIR}/engine.js`, 'static/js/dice/engine.js'],
+  // The gem set's settings (prongs and the like), which sets/gem.js imports.
+  [`${ENGINE_DIR}/settings.js`, 'static/js/dice/settings.js'],
   ...DICE_SET_FILES.map((f) => [`${ENGINE_DIR}/sets/${f}.js`, `static/js/dice/sets/${f}.js`]),
   ...DICE_CRIT_FILES.map((f) => [`${ENGINE_DIR}/crits/${f}.js`, `static/js/dice/crits/${f}.js`]),
+  ...DICE_CRIT_PICTURES.map((f) => [`${ENGINE_DIR}/tex/grim/${f}.webp`, `static/js/dice/tex/grim/${f}.webp`]),
 ]);
 
 /** The id of the element dice.js reads its library and engine paths from. */
@@ -55,20 +57,15 @@ export function engineUrls(base) {
   };
 }
 
-/** The ways a player can have dice shown in Foundry: Chronicle's, Dice So Nice's, or none. */
-export const DICE_MODES = Object.freeze(['chronicle', 'dice-so-nice', 'off']);
+/** The ways a player can have dice shown in Foundry: Chronicle's, or none. */
+export const DICE_MODES = Object.freeze(['chronicle', 'off']);
 
-/**
- * The mode a client starts with. Where Dice So Nice is on, it stays the
- * default until Chronicle's dice have passed a live check in a real world;
- * each player can switch.
- * @param {boolean} diceSoNiceActive
- */
-export function defaultMode(diceSoNiceActive) {
-  return diceSoNiceActive ? 'dice-so-nice' : 'chronicle';
+/** What a client starts with, whatever other dice modules are installed. */
+export function defaultMode() {
+  return 'chronicle';
 }
 
-/** A stored mode, or the default when it is anything else. */
+/** A stored mode, or the default when it is anything else (a retired 'dice-so-nice' included). */
 export function cleanMode(v, fallback = 'chronicle') {
   return DICE_MODES.includes(v) ? v : fallback;
 }
@@ -145,17 +142,6 @@ export function groupsFromRolls(rolls, crits) {
     }
   }
   return groups.length ? groups : null;
-}
-
-/**
- * Draw Steel's crit, as its package declares it to Chronicle: two d10 whose
- * natural total is 19 or 20 are both a success. For dice.js's `crits`
- * option; any other group has no crit.
- */
-export function drawSteelCrits(group, values) {
-  const twoD10 = values.length === 2 && group?.dice?.length === 2 && group.dice.every((d) => d.sides === 10 && !d.tens);
-  if (twoD10 && values[0] + values[1] >= 19) return ['succ', 'succ'];
-  return values.map(() => null);
 }
 
 /** The table look dice.js takes (`opts.table`) from a cleaned look, crits off when asked. */

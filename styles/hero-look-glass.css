@@ -35,20 +35,20 @@
    Corners are 18px, the signed panel's: the sheet's smaller radii are
    min(…, var(--cs-hero-radius)). */
 .chronicle-hero-sheet[data-cs-look="glass"] {
-  --cs-hero-bg: #0b0a12;
-  --cs-hero-panel: #141a2a;
-  --cs-hero-tert: color-mix(in srgb, #5eead4 8%, transparent);
-  --cs-hero-line: color-mix(in srgb, #5eead4 18%, transparent);
+  --cs-hero-bg: var(--cs-glass-night);
+  --cs-hero-panel: var(--cs-glass-panel-a);
+  --cs-hero-tert: color-mix(in srgb, var(--cs-glass-teal) 8%, transparent);
+  --cs-hero-line: color-mix(in srgb, var(--cs-glass-teal) 18%, transparent);
   --cs-hero-text: #f4f7ff;
   --cs-hero-body: #c9d2e6;
   --cs-hero-muted: #9aa6c2;
-  --cs-hero-accent: #5eead4;
-  --cs-hero-accent-strong: #5eead4;
-  --cs-hero-accent-soft: color-mix(in srgb, #5eead4 14%, transparent);
-  --cs-hero-on-accent: #06281f;
+  --cs-hero-accent: var(--cs-glass-teal);
+  --cs-hero-accent-strong: var(--cs-glass-teal);
+  --cs-hero-accent-soft: color-mix(in srgb, var(--cs-glass-teal) 14%, transparent);
+  --cs-hero-on-accent: #1a0c05;
   --cs-hero-shadow: none;
-  --cs-hero-shadow-raised: 0 14px 30px #000000e6, 0 0 0 1px color-mix(in srgb, #5eead4 40%, transparent);
-  --cs-hero-shadow-pressed: inset 0 0 0 1px color-mix(in srgb, #5eead4 35%, transparent);
+  --cs-hero-shadow-raised: 0 14px 30px #000000e6, 0 0 0 1px color-mix(in srgb, var(--cs-glass-teal) 40%, transparent);
+  --cs-hero-shadow-pressed: inset 0 0 0 1px color-mix(in srgb, var(--cs-glass-teal) 35%, transparent);
   --cs-hero-ok: #5eead4;
   --cs-hero-warn: #fbbf24;
   --cs-hero-bad: #fb7185;
@@ -57,21 +57,45 @@
   --cs-hero-pill: 999px;
 
   /* The palette. */
-  --cs-glass-night: #0b0a12;
-  --cs-glass-wine: #1a0d14;
-  --cs-glass-crimson: #8f2233;
-  --cs-glass-plum: #4b2478;
-  --cs-glass-panel-a: #141a2a;
-  --cs-glass-panel-b: #0d1220;
-  --cs-glass-deep: #0e1424;
-  --cs-glass-teal: #5eead4;
-  --cs-glass-mint: #99f6e4;
-  --cs-glass-frost: #ccfbf1;
-  --cs-glass-periwinkle: #6366f1;
-  --cs-glass-indigo: #a5b4fc;
-  --cs-glass-violet: #c4b5fd;
-  --cs-glass-orange: #fdba74;
-  --cs-glass-rose: #fb7185;
+  --cs-glass-night: #0a0a0b;
+  --cs-glass-wine: #140d0d;
+  --cs-glass-crimson: #7a1f1f;
+  --cs-glass-plum: #2a2224;
+  --cs-glass-panel-a: #18171a;
+  --cs-glass-panel-b: #0f0e11;
+  --cs-glass-deep: #121114;
+  --cs-glass-teal: #c9733d;
+  --cs-glass-mint: #e0a070;
+  --cs-glass-frost: #f1d6bf;
+  --cs-glass-periwinkle: #5b5f66;
+  --cs-glass-indigo: #a9aeb6;
+  --cs-glass-violet: #b8a49c;
+  --cs-glass-orange: #e39a5c;
+  --cs-glass-rose: #c25a4a;
+
+  /* The glow pair each class swaps in (see "The glow follows the class"). */
+  --cs-glass-glow-fury: #b5383e;
+  --cs-glass-glow-fury-hi: #d9787a;
+  --cs-glass-glow-shadow: #8a74c4;
+  --cs-glass-glow-shadow-hi: #b3a3dd;
+  --cs-glass-glow-conduit: #c9a44a;
+  --cs-glass-glow-conduit-hi: #e2c983;
+  --cs-glass-glow-censor: #5468a4;
+  --cs-glass-glow-censor-hi: #939fcc;
+  --cs-glass-glow-elementalist: #4a9484;
+  --cs-glass-glow-elementalist-hi: #88c2b2;
+  --cs-glass-glow-null: #a39d8f;
+  --cs-glass-glow-null-hi: #d0cabb;
+  --cs-glass-glow-tactician: #8a8a48;
+  --cs-glass-glow-tactician-hi: #b9b980;
+  --cs-glass-glow-talent: #9a5a8a;
+  --cs-glass-glow-talent-hi: #c796b9;
+  --cs-glass-glow-troubadour: #c0708a;
+  --cs-glass-glow-troubadour-hi: #e0a2b5;
+  --cs-glass-glow-summoner: #4a8cab;
+  --cs-glass-glow-summoner-hi: #8cbcd3;
+  --cs-glass-glow-beastheart: #5e9a4a;
+  --cs-glass-glow-beastheart-hi: #98c286;
   --cs-glass-ink: #ffffff;
   --cs-glass-sub: #a9b4c9;
   --cs-glass-dim: #8ea0bd;
@@ -250,9 +274,9 @@
   height: var(--cs-glass-orb);
 }
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-id { grid-area: 3 / 4 / 4 / 5; min-width: 0; padding-left: 30px; container: cs-glass-id / inline-size; }
-.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-trk { grid-area: 4 / 4 / 5 / 5; padding-left: 30px; margin-top: 16px; }
-.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-const { grid-area: 5 / 3 / 6 / 5; margin-top: 24px; }
-.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-grid { grid-area: 6 / 3 / 7 / 5; margin-top: 24px; }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-trk { grid-area: 4 / 4 / 5 / 5; padding-left: 30px; margin-top: 10px; }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-const { grid-area: 5 / 3 / 6 / 5; margin-top: 8px; }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-grid { grid-area: 6 / 3 / 7 / 5; margin-top: 12px; }
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-edit { grid-area: 5 / 3 / 7 / 5; margin-top: 18px; }
 
 /* ---- The picture in its ring ------------------------------------------ */
@@ -434,7 +458,7 @@
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-lvlup:disabled { cursor: default; box-shadow: none; }
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-id .cs-name {
   margin: 4px 0 0;
-  font: 600 clamp(32px, 6.4cqi, 52px)/1.05 var(--cs-glass-display);
+  font: 600 clamp(32px, 5.6cqi, 44px)/1.05 var(--cs-glass-display);
   letter-spacing: 0.02em;
   color: var(--cs-glass-ink);
   text-shadow: 0 0 24px var(--cs-glass-teal-35);
@@ -651,7 +675,7 @@
   display: grid;
   place-content: center;
   justify-self: center;
-  width: min(104px, 100%);
+  width: min(84px, 100%);
   height: auto;
   aspect-ratio: 98 / 108;
   margin: 0;
@@ -714,7 +738,7 @@
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; }
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-cell {
   min-width: 0;
-  padding: 12px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--cs-glass-ink-10);
   border-radius: 14px;
   background: var(--cs-glass-ink-03);
@@ -778,7 +802,7 @@
   flex-wrap: nowrap;
   gap: 4px;
   height: 44px;
-  margin: 14px 0 0;
+  margin: 8px 0 0;
   padding: 6px;
   overflow: hidden;
   border: 1px solid var(--cs-glass-edge);
@@ -1119,3 +1143,68 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"].cs-move-
 /* Nothing scales under Calm, hovered or pressed. */
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"] :is(.cs-glass-hx, .cs-glass-resp, .cs-glass-lvlup, .cs-glass-mini, .cs-card-chr, .cs-card-actions .cs-btn, .cs-card-art, .cs-menu-item, .item-list-container .item-row, .window-content > nav.tabs > [data-tab], .cs-glass-pt .cs-portrait-btn):is(:hover, :active) { transform: none !important; }
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-pt .cs-portrait-btn:hover .cs-portrait { transform: none !important; }
+
+/* Quick minus and plus: round frosted lenses with a teal rim, lit on their own hover. */
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-step { border-radius: var(--cs-hero-pill); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-step:hover { border-color: var(--cs-hero-line); background: var(--cs-hero-accent-soft); color: var(--cs-glass-mint); box-shadow: 0 0 12px var(--cs-hero-accent-soft), inset 0 0 0 1px var(--cs-hero-accent-soft); backdrop-filter: blur(6px); }
+.chronicle-hero-sheet[data-cs-look="glass"] > .cs-step-note { border-color: var(--cs-hero-line); background: color-mix(in srgb, var(--cs-glass-panel-a) 88%, transparent); backdrop-filter: blur(10px); }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   Smoked glass, tiled, under the two soft lights and the panels. It paints
+   the field's sky (the window's own fill is covered by it); the scrim keeps
+   the glow readable. */
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-sky {
+  background:
+    linear-gradient(color-mix(in srgb, var(--cs-glass-black) 40%, transparent), color-mix(in srgb, var(--cs-glass-black) 55%, transparent)),
+    url("../assets/looks/glass-smoke.webp") 0 0 / 560px auto repeat,
+    linear-gradient(160deg, var(--cs-glass-wine), var(--cs-glass-night));
+}
+
+/* ---- The glow follows the class ------------------------------------------
+   The base palette above is the smoked ember. A hero's class swaps only the
+   glow pair, so the tint, the lines, the rings and the tab pill all follow
+   (the shades are mixed from --cs-glass-teal on the same element). An unknown
+   class sets no attribute and keeps the ember pair. */
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="fury"] { --cs-glass-teal: var(--cs-glass-glow-fury); --cs-glass-mint: var(--cs-glass-glow-fury-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="shadow"] { --cs-glass-teal: var(--cs-glass-glow-shadow); --cs-glass-mint: var(--cs-glass-glow-shadow-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="conduit"] { --cs-glass-teal: var(--cs-glass-glow-conduit); --cs-glass-mint: var(--cs-glass-glow-conduit-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="censor"] { --cs-glass-teal: var(--cs-glass-glow-censor); --cs-glass-mint: var(--cs-glass-glow-censor-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="elementalist"] { --cs-glass-teal: var(--cs-glass-glow-elementalist); --cs-glass-mint: var(--cs-glass-glow-elementalist-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="null"] { --cs-glass-teal: var(--cs-glass-glow-null); --cs-glass-mint: var(--cs-glass-glow-null-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="tactician"] { --cs-glass-teal: var(--cs-glass-glow-tactician); --cs-glass-mint: var(--cs-glass-glow-tactician-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="talent"] { --cs-glass-teal: var(--cs-glass-glow-talent); --cs-glass-mint: var(--cs-glass-glow-talent-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="troubadour"] { --cs-glass-teal: var(--cs-glass-glow-troubadour); --cs-glass-mint: var(--cs-glass-glow-troubadour-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="summoner"] { --cs-glass-teal: var(--cs-glass-glow-summoner); --cs-glass-mint: var(--cs-glass-glow-summoner-hi); }
+.chronicle-hero-sheet[data-cs-look="glass"][data-cs-class="beastheart"] { --cs-glass-teal: var(--cs-glass-glow-beastheart); --cs-glass-mint: var(--cs-glass-glow-beastheart-hi); }
+
+/* ---- The Minions tab in glass -------------------------------------------- */
+/* Frosted panels with round corners; the pool is a row of pills (one for each
+   minion) filled in a warm glow; cards are frosted tiles with a copper tag. */
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-minions {
+  --cs-mk-fill: linear-gradient(90deg, var(--cs-glass-rose), var(--cs-glass-orange));
+  --cs-mk-tag: linear-gradient(180deg, var(--cs-glass-mint), var(--cs-glass-teal));
+  --cs-mk-on-tag: var(--cs-glass-black);
+}
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-chip { background: var(--cs-glass-teal-10); border-color: var(--cs-glass-teal-25); color: var(--cs-glass-pill); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-chip b { color: var(--cs-glass-mint); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-k { color: var(--cs-glass-mint); letter-spacing: 0.22em; }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-squad {
+  border-color: var(--cs-glass-teal-25);
+  border-radius: min(18px, var(--cs-hero-radius));
+  background: linear-gradient(160deg, var(--cs-glass-panel-a), var(--cs-glass-panel-b));
+  box-shadow: inset 0 1px 0 var(--cs-glass-teal-16);
+}
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-faces img { border-radius: 50%; box-shadow: 0 0 0 1px var(--cs-glass-teal-50), 0 0 10px var(--cs-glass-teal-25); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-faces img.down { box-shadow: 0 0 0 1px var(--cs-glass-teal-16); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-fell { border-radius: 999px; background: var(--cs-glass-glow-fury); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-blade { height: 14px; gap: 4px; }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-seg { border-radius: 999px; background: var(--cs-glass-black); box-shadow: inset 0 0 0 1px var(--cs-glass-teal-16); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-seg i { inset: 2px; border-radius: 999px; box-shadow: 0 0 10px var(--cs-glass-teal-35); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-card {
+  border-color: var(--cs-glass-teal-25);
+  border-radius: min(18px, var(--cs-hero-radius));
+  background: linear-gradient(160deg, var(--cs-glass-panel-a), var(--cs-glass-panel-b));
+}
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-card img { border-radius: min(18px, var(--cs-hero-radius)) min(18px, var(--cs-hero-radius)) 0 0; }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-cost { border-radius: 999px; box-shadow: 0 0 12px var(--cs-glass-teal-50); }
+.chronicle-hero-sheet[data-cs-look="glass"] .cs-mk-card:hover:not(:disabled) { border-color: var(--cs-glass-teal-70); box-shadow: 0 0 18px var(--cs-glass-teal-35); }

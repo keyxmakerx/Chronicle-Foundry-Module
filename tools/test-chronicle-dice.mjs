@@ -3,8 +3,8 @@
  * Chronicle's own 3D dice in Foundry (scripts/_dice-engine.mjs,
  * scripts/chronicle-dice.mjs): the engine's same-origin URLs, the dice a
  * chat roll carries, the look and crits a roll is thrown with (Draw
- * Steel's natural 19 or 20 included), and the wiring that keeps Dice So
- * Nice from throwing the same roll twice.
+ * Steel's main-action crit included), and the wiring that keeps an installed
+ * Dice So Nice from throwing the same roll twice.
  *
  * Run: node --test tools/test-chronicle-dice.mjs
  */
@@ -15,9 +15,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DICE_ENGINE_SOURCES, cleanLook, cleanMode, defaultMode, drawSteelCrits, engineUrls, groupsFromRolls,
+  DICE_ENGINE_SOURCES, DICE_MODES, cleanLook, cleanMode, defaultMode, engineUrls, groupsFromRolls,
   readLooks, rememberLook, tableFor,
 } from '../scripts/_dice-engine.mjs';
+import { dieVerdicts } from '../scripts/_crit-rule.mjs';
 import { buildChatData, buildRollData, chronicleThrowFlag } from '../scripts/_roll-relay.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,13 +49,15 @@ test('every engine file keeps Chronicle\'s folders, so its relative imports reso
   }
 });
 
-test('Dice So Nice stays the default where it is on; a stored mode falls back to the default', () => {
-  assert.equal(defaultMode(true), 'dice-so-nice');
-  assert.equal(defaultMode(false), 'chronicle');
-  assert.equal(cleanMode('dice-so-nice'), 'dice-so-nice');
+test('the mode is Chronicle\'s dice or off; a stored Dice So Nice reads as Chronicle\'s, and Dice So Nice never changes the default', () => {
+  assert.equal(defaultMode(), 'chronicle');
+  assert.equal(defaultMode(true), 'chronicle');
+  assert.deepEqual([...DICE_MODES], ['chronicle', 'off']);
+  assert.equal(cleanMode('dice-so-nice'), 'chronicle');
+  assert.equal(cleanMode('dice-so-nice', defaultMode(true)), 'chronicle');
   assert.equal(cleanMode('off'), 'off');
   assert.equal(cleanMode('nonsense'), 'chronicle');
-  assert.equal(cleanMode(undefined, 'dice-so-nice'), 'dice-so-nice');
+  assert.equal(cleanMode(undefined), 'chronicle');
 });
 
 const term = (faces, results) => ({ class: 'Die', faces, results: results.map((r) => (typeof r === 'number' ? { result: r, active: true } : r)) });
@@ -80,22 +83,25 @@ test('a huge roll is capped, never thrown in full', () => {
   assert.equal(g[0].dice.length, 30);
 });
 
-test('Draw Steel: a natural 19 or 20 on the two d10 crits both dice; 18 does not', () => {
-  const grp = { dice: [{ sides: 10 }, { sides: 10 }] };
-  assert.deepEqual(drawSteelCrits(grp, [9, 10]), ['succ', 'succ']);
-  assert.deepEqual(drawSteelCrits(grp, [10, 10]), ['succ', 'succ']);
-  assert.deepEqual(drawSteelCrits(grp, [8, 10]), [null, null]);
-  assert.deepEqual(drawSteelCrits({ dice: [{ sides: 10 }] }, [10]), [null]);
-  assert.deepEqual(drawSteelCrits({ dice: [{ sides: 20 }, { sides: 20 }] }, [10, 10]), [null, null]);
+test('Draw Steel: only a main action\'s natural 19 or 20 gives the two d10 a crit verdict', () => {
+  const roll = (a, b, type = 'ability', ability = 'Actor.a.Item.i') => ({ options: { type, ability }, terms: [term(10, [a, b]), { class: 'OperatorTerm', operator: '+' }, { class: 'NumericTerm', number: 2 }] });
+  const verdicts = (r, judge) => dieVerdicts([r], judge);
+  assert.deepEqual(verdicts(roll(9, 10), () => true), ['succ', 'succ']);
+  assert.deepEqual(verdicts(roll(8, 10), () => false), ['', '']);
+  assert.deepEqual(verdicts(roll(9, 10), () => { throw new Error('unreadable'); }), ['', ''], 'a failure is no crit');
+  const groups = groupsFromRolls([roll(9, 10)], verdicts(roll(9, 10), () => true));
+  assert.deepEqual(groups[0].dice.map((d) => d.crit), ['succ', 'succ']);
+  const none = groupsFromRolls([roll(9, 10)], verdicts(roll(9, 10), () => false));
+  assert.deepEqual(none[0].dice.map((d) => d.crit), ['none', 'none']);
 });
 
 test('a relayed Chronicle roll carries its roller\'s dice and the server\'s crits to every client', () => {
   const payload = {
     id: 'r1', origin: 'chronicle', label: 'Might', total: 22, mode: 'public', formula: '2d10+2', modifier: 2,
     dice: [{ sides: 10, value: 9, crit: 'succ' }, { sides: 10, value: 10, crit: 'succ' }],
-    rollerDice: { set: 'opal', colour: 'fire', critSucc: 'phoenix', critFail: 'grasp', own: true },
+    rollerDice: { set: 'opal', colour: 'fire', critSucc: 'seal', critFail: 'pit', own: true },
   };
-  assert.deepEqual(chronicleThrowFlag(payload), { look: { set: 'opal', colour: 'fire', succ: 'phoenix', fail: 'grasp' }, crits: ['succ', 'succ'] });
+  assert.deepEqual(chronicleThrowFlag(payload), { look: { set: 'opal', colour: 'fire', succ: 'seal', fail: 'pit' }, crits: ['succ', 'succ'] });
   const data = buildChatData(payload, {});
   assert.deepEqual(data.flags['chronicle-sync'].roll.throw.crits, ['succ', 'succ']);
   const groups = groupsFromRolls([buildRollData(payload)], chronicleThrowFlag(payload).crits);
@@ -114,7 +120,7 @@ test('a die Chronicle\'s engine can\'t throw never shifts the crits onto another
 });
 
 test('a look keeps only plain ids, so a bad value means the default, never a bad import', () => {
-  assert.deepEqual(cleanLook({ set: '../../evil', colour: 'Fire', succ: 'storm' }), { set: '', colour: '', succ: 'storm', fail: '' });
+  assert.deepEqual(cleanLook({ set: '../../evil', colour: 'Fire', succ: 'godlight' }), { set: '', colour: '', succ: 'godlight', fail: '' });
   assert.deepEqual(tableFor({ set: 'opal', colour: '' }), { set: 'opal' });
   assert.deepEqual(tableFor({ set: 'opal' }, { crits: false }), { set: 'opal', crits: false });
 });
@@ -140,10 +146,10 @@ test('wiring: every client throws, Dice So Nice is told to skip in both its hook
   assert.match(mat, /loadVendored\(\[MAT_FILES\[0\], STAGE_FILE, \.\.\.MAT_FILES\.slice\(1\)\]\)/);
   assert.match(mat, /readyTrayStage\(shim\.diceTrayStage\)/);
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE.ThrownDice;
-  assert.ok(lang.Mode.chronicle && lang.Mode['dice-so-nice'] && lang.Mode.off && lang.Crits.Name && lang.Failed);
-  // A failed start is said once, and Off keeps Dice So Nice from throwing too.
+  assert.ok(lang.Mode.chronicle && lang.Mode.off && !lang.Mode['dice-so-nice'] && lang.Crits.Name && lang.Failed);
+  // A failed start is said once, and Off keeps an installed Dice So Nice from throwing too.
   assert.match(src, /if \(warned\) return;/);
   assert.match(src, /throwMessage\(message\)\.catch\(warnOnce\)/);
-  assert.match(src, /mode\(\) === 'off' \|\| throwsHere/);
+  assert.match(src, /diceMode\(\) === 'off' \|\| throwsHere/);
   assert.match(src, /await engine\.libs\(\)/);
 });

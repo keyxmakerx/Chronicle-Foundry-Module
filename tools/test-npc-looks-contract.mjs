@@ -63,7 +63,7 @@ const HEADER_MAY_READ = new Set([
  */
 const HEADER_FIGURES = new Set([
   'npc.villain.inFight', 'npc.page.chips.length', 'npc.page.chips', 'chip.kind', 'chip.name', 'npc.isGM',
-  'npc.negotiation.impressionText', 'npc.talk.show', 'npc.talk.pressed',
+  'npc.negotiation.impressionText', 'npc.talk.show', 'npc.talk.pressed', 'npc.companion',
 ]);
 
 /** Template helpers, keywords and literals, which are not data. */

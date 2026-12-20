@@ -44,13 +44,18 @@
     "styles/hero-look-glass.css",
     "styles/hero-look-gilded.css",
     "styles/hero-look-sky.css",
+    "styles/hero-look-instrument.css",
+    "styles/hero-look-reliquary.css",
+    "styles/hero-look-wartable.css",
     "styles/npc-looks.css",
     "styles/npc-look-hall.css",
     "styles/npc-look-steel.css",
     "styles/npc-look-glass.css",
     "styles/npc-look-gilded.css",
     "styles/npc-look-sky.css",
-    "styles/table-view.css"
+    "styles/table-view.css",
+    "styles/montage.css",
+    "styles/cutscene-hint.css"
   ],
   "languages": [
     {
@@ -67,13 +72,6 @@
         "type": "module",
         "compatibility": {},
         "reason": "Optional: Enhanced journal page support for Chronicle entity sync"
-      }
-    ],
-    "recommends": [
-      {
-        "id": "dice-so-nice",
-        "type": "module",
-        "reason": "Optional: shows the Chronicle rune dice as 3D dice. Without it, rolls show as Foundry's normal chat roll."
       }
     ]
   }

@@ -15,6 +15,7 @@ import { ShopWidget } from './shop-widget.mjs';
 import { CalendarSync } from './calendar-sync.mjs';
 import { registerCalendarBar } from './calendar-bar.mjs';
 import { SceneWeather, registerSceneWeather } from './scene-weather.mjs';
+import { registerContextEntries } from './context-entries.mjs';
 import { registerEdgeWeather, toggleEdgeWeather } from './edge-weather.mjs';
 import { registerWeatherSettings } from './weather-settings.mjs';
 import { registerWeatherWindow } from './weather-window.mjs';
@@ -29,6 +30,8 @@ import { registerPicksHeldSocket } from './picks-held-relay.mjs';
 import { registerCraftingButton } from './crafting-button.mjs';
 import { registerRuleCards } from './rule-cards.mjs';
 import { registerSpoilsPrompt } from './spoils-prompt.mjs';
+import { registerSummonCleanup } from './summon-cleanup.mjs';
+import { registerMinionMarks } from './minion-marks.mjs';
 import { registerStashChat } from './stash-chat.mjs';
 import { PlayerAsks } from './player-asks.mjs';
 import { registerPlayerAsksChat } from './player-asks-chat.mjs';
@@ -41,6 +44,8 @@ import { openScreenTab, registerScreenTab } from './chronicle-screen.mjs';
 import { initEncounterHooks } from './encounters.mjs';
 import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.mjs';
 import { registerTurnRibbon } from './turn-ribbon.mjs';
+import { registerPlayerApply } from './player-apply.mjs';
+import { registerAim } from './aim.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -49,6 +54,7 @@ import { registerPlayerLink, openLinkWindow, linkToolWanted } from './player-lin
 import { registerNpcPresence, npcSpotlightRelay } from './npc-presence.mjs';
 import { negotiationMirror } from './negotiation-mirror.mjs';
 import { rollRelay } from './roll-relay.mjs';
+import { fightRecorder } from './fight-record.mjs';
 import { registerMapSheetItems } from './map-sheet-items.mjs';
 import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './hover-art.mjs';
 import { registerCreatureForms } from './creature-forms.mjs';
@@ -57,8 +63,9 @@ import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-w
 import { watchMentionLinks } from './mention-links.mjs';
 import { applyChronicleSheetSetting, registerChronicleSheet } from './chronicle-sheet.mjs';
 import { registerHeroLooks } from './hero-looks.mjs';
+import { registerUploadGuard } from './upload-guard.mjs';
 import { registerNpcLooks } from './npc-looks.mjs';
-import { registerNpcStatBlockDrop } from './npc-stat-block.mjs';
+import { refollowBorrowers, registerNpcStatBlockDrop } from './npc-stat-block.mjs';
 import { registerTokenSizes } from './token-size.mjs';
 import { registerCompanions } from './companions.mjs';
 import { registerRiding } from './riding.mjs';
@@ -73,8 +80,9 @@ import { registerTrackerRibbon, ribbonState, toggleQuickRoll, toggleTrackerRibbo
 import { registerCardHand } from './card-hand.mjs';
 import { registerMotion } from './motion.mjs';
 import { registerHitFeel } from './hit-feel.mjs';
+import { registerCritNote } from './crit-rule.mjs';
 import { registerConditionLooks } from './condition-looks.mjs';
-import { registerDiceLookSetting, registerDiceSoNice } from './dice-so-nice.mjs';
+import { registerSpellFx } from './spell-fx.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
@@ -85,6 +93,7 @@ import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
+import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
 import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
@@ -140,6 +149,8 @@ function openDashboard(tab) {
 Hooks.once('init', () => {
   console.debug('Chronicle Sync | Initializing');
   registerSettings();
+  // Right-click entries must be hooked before the sidebar first draws.
+  registerContextEntries();
   registerHoverArtSettings();
   registerDiceTraySetting();
   registerDiceMatSettings();
@@ -151,15 +162,9 @@ Hooks.once('init', () => {
   }
   registerMotion();
   registerHitFeel();
+  registerCritNote();
   registerConditionLooks();
-  try {
-    // Every client, not only the GM: each one registers the rune dice with
-    // its own Dice So Nice, which starts after Foundry's ready.
-    registerDiceLookSetting();
-    registerDiceSoNice();
-  } catch (err) {
-    console.warn('Chronicle Sync | Dice So Nice bridge unavailable', err);
-  }
+  registerSpellFx();
   registerScreenTab();
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {
@@ -221,7 +226,7 @@ Hooks.once('init', () => {
 
   // A monster the Director drops on an NPC's sheet gives it that stat block.
   try {
-    registerNpcStatBlockDrop();
+    registerNpcStatBlockDrop(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | stat block drop unavailable', err);
   }
@@ -294,6 +299,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(sceneWeather);
   syncManager.registerModule(new ActorSync());
   const creatureSync = new CreatureSync();
+  // An NPC fighting as a creature page follows that page's edits.
+  creatureSync.onPageChanged = (id) => refollowBorrowers(id, syncManager?.api ?? null);
   syncManager.registerModule(creatureSync);
   itemSync = new ItemSync();
   syncManager.registerModule(itemSync);
@@ -304,6 +311,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(npcSpotlightRelay);
   syncManager.registerModule(negotiationMirror);
   syncManager.registerModule(rollRelay);
+  syncManager.registerModule(fightRecorder);
   syncManager.registerModule(diceLookSync);
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
@@ -346,7 +354,11 @@ Hooks.once('ready', async () => {
   try {
     // Players' turn asks reach the GM; every client redraws on sheet changes.
     registerFightSocket();
+    registerPlayerApply(fightTabOn());
+    registerAim(fightTabOn());
     registerTurnRibbon();
+    registerSummonCleanup();
+    registerMinionMarks();
     // With Chronicle's Combat tab off, the world carries none of its listeners.
     if (fightTabOn()) {
       registerExplain();
@@ -429,6 +441,12 @@ Hooks.once('ready', async () => {
     registerTrackerRibbon(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
+  }
+  try {
+    // Draw Steel montages run on the scene and counted into their Chronicle test.
+    if (isDrawSteel()) registerMontage(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | Montages unavailable', err);
   }
   try {
     // The hand of cards on the table, with the decks to draw from.
@@ -668,6 +686,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       diceMat: () => { openDiceMat(); },
       widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
+      montage: isDrawSteel() ? () => { openMontage(); } : undefined,
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
@@ -677,6 +696,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       syncNow: game.i18n.localize('CHRONICLE.SceneControl.SyncNow'),
       screen: game.i18n.localize('CHRONICLE.SceneControl.Screen'),
       tableTools: game.i18n.localize('CHRONICLE.SceneControl.TableTools'),
+      montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
@@ -825,6 +845,7 @@ Hooks.on('renderSidebar', () => {
  * Access via `game.modules.get('chronicle-sync').api`.
  */
 Hooks.once('ready', () => {
+  registerUploadGuard();
   const module = game.modules.get('chronicle-sync');
   if (module) {
     module.api = {
