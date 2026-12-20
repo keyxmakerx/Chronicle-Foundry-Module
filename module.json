@@ -44,6 +44,9 @@
     "styles/hero-look-glass.css",
     "styles/hero-look-gilded.css",
     "styles/hero-look-sky.css",
+    "styles/hero-look-instrument.css",
+    "styles/hero-look-reliquary.css",
+    "styles/hero-look-wartable.css",
     "styles/npc-looks.css",
     "styles/npc-look-hall.css",
     "styles/npc-look-steel.css",
@@ -51,7 +54,8 @@
     "styles/npc-look-gilded.css",
     "styles/npc-look-sky.css",
     "styles/table-view.css",
-    "styles/montage.css"
+    "styles/montage.css",
+    "styles/cutscene-hint.css"
   ],
   "languages": [
     {

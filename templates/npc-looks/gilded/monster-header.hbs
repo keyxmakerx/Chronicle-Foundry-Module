@@ -57,9 +57,11 @@ Steel's own NPC header shows. Malice and the fight's marks are in the boxes. --}
       </ul>
       {{/if}}
       {{#if npc.villain.inFight}}<p class="cs-gc-sub">{{localize "CHRONICLE.NpcSheet.InFight"}}</p>{{/if}}
+      {{#unless npc.companion}}
       <p class="cs-gc-vic">
         <span>{{localize "DRAW_STEEL.Actor.base.EVLabel.Label"}} <b>{{system.evLabel}}</b></span>
       </p>
+      {{/unless}}
     </div>
   </div>
 </header>

@@ -1,0 +1,1098 @@
+/* The instrument look on the Chronicle hero sheet
+   (scripts/hero-looks.mjs, templates/hero-looks/instrument/): a hero as the
+   control panel of a war engine. Blackened iron and dull brass, painted
+   (assets/looks/instrument-*.webp). Stamina is a pressure gauge whose needle
+   settles on the value, with a red warning lamp lit while the hero is winded;
+   Recoveries are brass rivets, the heroic resource and surges amber lamps,
+   characteristics engraved brass dials. Square corners, weight over speed.
+
+   Always dark: the sheet puts the window in Foundry's dark theme. Every
+   colour is in the token block below; rules below it read the tokens.
+   Unlayered and scoped to [data-cs-look="instrument"], like hero-looks.css,
+   which it follows. */
+
+/* Oswald 600 is declared in chronicle-sheet.css; 500 and 700 here. */
+@font-face {
+  font-family: "Chronicle Oswald";
+  src: url("../fonts/Oswald-500-latin.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Oswald";
+  src: url("../fonts/Oswald-700-latin.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The look's values for the sheet's tokens, then its own --cs-ins-* ones.
+   Corners are 0px, not 0: the sheet's radii are min(…, var(--cs-hero-radius)),
+   which needs a length. */
+.chronicle-hero-sheet[data-cs-look="instrument"] {
+  --cs-hero-bg: #07080a;
+  --cs-hero-panel: #121418;
+  --cs-hero-tert: color-mix(in srgb, #c9a55e 8%, transparent);
+  --cs-hero-line: color-mix(in srgb, #ffffff 11%, transparent);
+  --cs-hero-text: #e9e4d8;
+  --cs-hero-body: #c9c4b8;
+  --cs-hero-muted: #a39d90;
+  --cs-hero-accent: #c9a55e;
+  --cs-hero-accent-strong: #f0d79a;
+  --cs-hero-accent-soft: color-mix(in srgb, #c9a55e 14%, transparent);
+  --cs-hero-on-accent: #1a1407;
+  --cs-hero-shadow: none;
+  --cs-hero-shadow-raised: 0 14px 30px #000000ee;
+  --cs-hero-shadow-pressed: inset 0 0 0 1px color-mix(in srgb, #c9a55e 35%, transparent);
+  --cs-hero-ok: #7ee08a;
+  --cs-hero-warn: #f2b84b;
+  --cs-hero-bad: #ff7a5c;
+  --cs-hero-face: "Chronicle Inter", Inter, system-ui, sans-serif;
+  --cs-hero-radius: 0px;
+  --cs-hero-pill: 0px;
+  --cs-ins-display: "Chronicle Oswald", Oswald, "Arial Narrow", sans-serif;
+  --cs-ins-black: #000000;
+  --cs-ins-white: #ffffff;
+  --cs-ins-iron-lo: #07080a;
+  --cs-ins-iron: #121418;
+  --cs-ins-iron-mid: #1d2025;
+  --cs-ins-iron-hi: #3a3e45;
+  --cs-ins-edge: #6d7178;
+  --cs-ins-text: #e9e4d8;
+  --cs-ins-body-text: #c9c4b8;
+  --cs-ins-muted: #a39d90;
+  --cs-ins-brass-hi: #f0d79a;
+  --cs-ins-brass: #c9a55e;
+  --cs-ins-brass-mid: #8f7440;
+  --cs-ins-brass-lo: #4a3a1c;
+  --cs-ins-engrave: #1a1407;
+  --cs-ins-engrave-lit: #f6e2ad;
+  --cs-ins-face-ink: #1c1712;
+  --cs-ins-face-red: #9c1d14;
+  --cs-ins-needle: #191a1c;
+  --cs-ins-needle-tip: #b3261b;
+  --cs-ins-lamp-glow: #ff3a1e;
+  --cs-ins-red: #d1362b;
+  --cs-ins-amber: #ffb347;
+  --cs-ins-amber-lo: #7a3c08;
+  --cs-ins-amber-off: #2a1a0c;
+  --cs-ins-violet-hi: #ddd6fe;
+  --cs-ins-violet-lo: #7c3aed;
+  --cs-ins-shade: color-mix(in srgb, #000000 62%, transparent);
+  --cs-ins-shade-soft: color-mix(in srgb, #000000 38%, transparent);
+  --cs-ins-line: color-mix(in srgb, #c9a55e 30%, transparent);
+  --cs-ins-glint: color-mix(in srgb, #ffffff 10%, transparent);
+  --cs-ins-ease-settle: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --cs-ins-ease-press: cubic-bezier(0.3, 0, 0.2, 1);
+  color-scheme: dark;
+  background: var(--cs-ins-iron-lo);
+  color: var(--cs-ins-body-text);
+  font-family: var(--cs-hero-face);
+  border: 1px solid var(--cs-ins-iron-hi);
+  box-shadow: 0 0 0 1px var(--cs-ins-black), 0 18px 40px var(--cs-ins-black);
+}
+
+/* ---- The window: an iron title bar, a thin brass scrollbar ------------- */
+.chronicle-hero-sheet[data-cs-look="instrument"] .window-header {
+  background: linear-gradient(var(--cs-ins-iron-mid), var(--cs-ins-iron));
+  border-bottom: 1px solid var(--cs-ins-brass-lo);
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint);
+  color: var(--cs-ins-muted);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .window-header .window-title {
+  font: 500 13px/1 var(--cs-ins-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cs-ins-text);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .window-header :is(button, a):hover { color: var(--cs-ins-brass-hi); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .window-content {
+  font-size: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cs-ins-brass) 50%, transparent) transparent;
+}
+
+/* ---- The full sheet: rail | name, gauges, plates, tabs ------------------ */
+
+/* The plate: painted iron, held down by a scrim so the figures read. The
+   content box is the size the rail hangs from. */
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto 1fr;
+  align-content: start;
+  padding: 0;
+  container: cs-ins / size;
+  background:
+    linear-gradient(var(--cs-ins-shade) 0 120px, var(--cs-ins-shade-soft) 260px, var(--cs-ins-shade-soft)),
+    radial-gradient(120% 90% at 55% 0%, transparent 30%, var(--cs-ins-shade) 100%),
+    url("../assets/looks/instrument-iron.webp") center top / cover no-repeat,
+    var(--cs-ins-iron-lo);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] :is(.cs-ins-head, .cs-ins-stats) { display: contents; }
+
+/* ---- The rail: picture, level, class, skills, respite ------------------ */
+/* Two sticky layers share the first column (the header's and the boxes'), so
+   everything on the rail holds still while the page scrolls. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-rail,
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-railstats {
+  position: sticky;
+  top: 0;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  align-self: start;
+  width: 300px;
+  height: 100cqh;
+  pointer-events: none;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-rail > *,
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-railstats > * { pointer-events: auto; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-rail {
+  z-index: 3;
+  background: linear-gradient(90deg, var(--cs-ins-shade-soft), transparent 70%);
+  border-right: 3px solid var(--cs-ins-brass-lo);
+  box-shadow: 1px 0 0 var(--cs-ins-glint), inset -1px 0 0 var(--cs-ins-black);
+  overflow: hidden;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-railstats { z-index: 4; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-frame {
+  position: absolute;
+  left: 25px;
+  top: 12px;
+  width: 250px;
+  height: 356px;
+  filter: drop-shadow(0 10px 14px var(--cs-ins-black));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("../assets/looks/instrument-frame.webp") center / 100% 100% no-repeat;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-portrait-btn {
+  position: absolute;
+  inset: 21.6% 18.6% 12.6% 19%;
+  overflow: hidden;
+  display: block;
+  background: var(--cs-ins-iron-lo);
+  border-radius: 0;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-portrait {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  object-fit: var(--avatar-object-fit, cover);
+  object-position: var(--avatar-object-position, 50% 18%);
+  display: block;
+  filter: saturate(0.72) contrast(1.05) brightness(0.92);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-portrait-btn:hover .cs-portrait { box-shadow: none; filter: saturate(0.8) contrast(1.05) brightness(1.02); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-portrait-btn:focus-visible { outline: 2px solid var(--cs-ins-brass-hi); outline-offset: 2px; }
+
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-level { position: absolute; left: 200px; top: 290px; width: 92px; height: 92px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvl {
+  width: 92px;
+  height: 92px;
+  margin: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: url("../assets/looks/instrument-dial.webp") center / contain no-repeat;
+  filter: drop-shadow(0 6px 8px var(--cs-ins-black));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvl small {
+  font: 500 9px/1 var(--cs-ins-display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cs-ins-engrave);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvl b {
+  font: 700 30px/1 var(--cs-ins-display);
+  color: var(--cs-ins-engrave);
+  text-shadow: 0 1px 0 var(--cs-ins-engrave-lit);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvlup {
+  position: absolute;
+  left: -16px;
+  top: 54px;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  color: var(--cs-ins-engrave);
+  background: radial-gradient(circle at 40% 35%, var(--cs-ins-amber), var(--cs-ins-amber-lo) 75%);
+  box-shadow: 0 0 0 2px var(--cs-ins-brass-lo), 0 0 14px var(--cs-ins-amber), 0 4px 6px var(--cs-ins-black);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvlup:hover:not(:disabled) { filter: brightness(1.15); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvlup:active:not(:disabled) { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvlup:disabled { cursor: default; }
+
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-classplate {
+  position: absolute;
+  left: 22px;
+  top: 384px;
+  width: 246px;
+  height: 70px;
+  background: url("../assets/looks/instrument-plate.webp") center / 100% 100% no-repeat;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  filter: drop-shadow(0 6px 8px var(--cs-ins-black));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cls {
+  margin: 0;
+  font: 700 23px/1 var(--cs-ins-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cs-ins-engrave);
+  text-shadow: 0 1px 0 var(--cs-ins-engrave-lit);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cls a { color: inherit; text-decoration: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-subcls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  margin: 0;
+  font: 500 12px/1 var(--cs-ins-display);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--cs-ins-brass);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-subcls span + span::before { content: "·"; padding: 0 0.6em; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-subcls a { color: inherit; text-decoration: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] :is(.cs-ins-cls, .cs-ins-subcls) a:hover { color: var(--cs-ins-brass-hi); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cls a:hover { color: var(--cs-ins-black); }
+
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-k {
+  margin: 0;
+  font: 500 11px/1 var(--cs-ins-display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cs-ins-brass);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] button.cs-ins-k {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-decoration: underline 1px var(--cs-ins-line);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] button.cs-ins-k:hover { color: var(--cs-ins-brass-hi); }
+
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-skills { position: absolute; left: 24px; top: 492px; width: 252px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; padding: 0; list-style: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-tags li {
+  position: relative;
+  padding: 6px 9px 6px 15px;
+  font: 500 12px/1 var(--cs-ins-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cs-ins-text);
+  background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron-mid));
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 2px 3px var(--cs-ins-black);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-tags li::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--cs-ins-brass-hi), var(--cs-ins-brass-lo));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-none { margin: 8px 0 0; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0 0 0 8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cs-ins-iron-hi);
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint);
+  color: var(--cs-ins-brass-hi);
+  font: 500 10.5px/1.3 var(--cs-ins-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-mini:hover { background: var(--cs-ins-brass); color: var(--cs-ins-engrave); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-mini:active { translate: 0 2px; }
+
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-btn {
+  position: absolute;
+  left: 24px;
+  bottom: 22px;
+  width: 252px;
+  height: 44px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  font: 700 14px/1 var(--cs-ins-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cs-ins-brass-hi);
+  background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron));
+  border: 2px solid var(--cs-ins-brass-mid);
+  text-shadow: none;
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint), inset 0 -3px 0 var(--cs-ins-black), 0 6px 10px var(--cs-ins-black);
+  transition: transform 120ms var(--cs-ins-ease-press);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-btn i { margin-right: 8px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-btn:hover { color: var(--cs-ins-white); border-color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-btn:active { transform: translateY(2px); }
+
+/* Cogs behind the gauge and in the rail. They turn only in the ambient block at the foot. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog { position: absolute; background: url("../assets/looks/instrument-cog.webp") center / contain no-repeat; opacity: 0.8; pointer-events: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-a { width: 170px; height: 170px; left: -70px; top: 540px; opacity: 0.55; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-b { width: 120px; height: 120px; left: -58px; top: 120px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-c { width: 74px; height: 74px; left: 180px; top: 150px; opacity: 0.7; }
+
+/* ---- The name, origins, XP and victories -------------------------------- */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-id {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0 20px 0 24px;
+  padding: 12px 0 16px;
+  container: cs-ins-id / inline-size;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-id .cs-name {
+  margin: 0;
+  font: 700 clamp(30px, 6.4cqi, 42px)/1 var(--cs-ins-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cs-ins-text);
+  text-shadow: 0 -1px 0 var(--cs-ins-black), 0 2px 0 var(--cs-ins-black), 0 3px 12px var(--cs-ins-black);
+  overflow-wrap: break-word;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-name-edit input {
+  height: 56px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cs-ins-iron-lo);
+  box-shadow: inset 0 3px 6px var(--cs-ins-black), inset 0 0 0 1px var(--cs-ins-line), inset 0 -2px 0 var(--cs-ins-brass);
+  color: var(--cs-ins-text);
+  font: 700 clamp(26px, 6cqi, 40px) var(--cs-ins-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-name-edit input:focus { outline: none; box-shadow: inset 0 3px 6px var(--cs-ins-black), inset 0 0 0 1px var(--cs-ins-brass), inset 0 -3px 0 var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 9px 0 0; padding: 0; list-style: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-sub li {
+  font: 500 13px/1 var(--cs-ins-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cs-ins-body-text);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-sub li + li::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 12px 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--cs-ins-brass-hi), var(--cs-ins-brass-lo));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-vit b { color: var(--cs-ins-brass-hi); font-weight: 700; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-origin a { color: inherit; text-decoration: none; background: linear-gradient(var(--cs-ins-brass), var(--cs-ins-brass)) 0 100% / 0 2px no-repeat; padding-bottom: 3px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-origin a:hover { color: var(--cs-ins-white); background-size: 100% 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-origin a:focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-kind { margin-right: 6px; font-size: 10px; letter-spacing: 0.2em; color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-del { margin-left: 0.4em; font-size: 12px; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-del:hover { color: var(--cs-ins-white); background: var(--cs-ins-red); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-todo { color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-todo a { color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-prog-edit { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-prog-edit label { font: 500 11px var(--cs-ins-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-prog-edit input { width: 72px; height: 28px; border: 0; border-radius: 0; background: var(--cs-ins-iron-lo); box-shadow: inset 0 2px 4px var(--cs-ins-black), inset 0 0 0 1px var(--cs-ins-line); color: var(--cs-ins-text); font: 500 15px var(--cs-ins-display); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-prog-edit input:focus { outline: none; box-shadow: inset 0 2px 4px var(--cs-ins-black), inset 0 0 0 1px var(--cs-ins-brass), inset 0 -2px 0 var(--cs-ins-brass); }
+
+/* Number fields: dark wells, a brass edge at once on focus. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-field input[type="number"] {
+  height: 30px;
+  color: var(--cs-ins-text);
+  font-family: var(--cs-ins-display);
+  font-weight: 500;
+  transition: none;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-field input[type="number"]:hover { border-color: transparent; background: var(--cs-ins-iron-lo); box-shadow: inset 0 0 0 1px var(--cs-ins-line); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-field input[type="number"]:focus { border-color: transparent; background: var(--cs-ins-iron-lo); box-shadow: inset 0 0 0 1px var(--cs-ins-brass), inset 0 -2px 0 var(--cs-ins-brass); outline: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-field input[type="number"]:disabled { color: var(--cs-hero-muted); }
+
+/* ---- The gauge cluster ---------------------------------------------------- */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cluster {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  height: 236px;
+  min-width: 0;
+  margin: 0 20px 0 24px;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-gauge {
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 206px;
+  height: 206px;
+  background: url("../assets/looks/instrument-gauge.webp") center / contain no-repeat;
+  filter: drop-shadow(0 12px 16px var(--cs-ins-black));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-scale { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-scale .zone { fill: none; stroke: var(--cs-ins-face-red); stroke-width: 5; opacity: 0.85; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-scale .ticks line { stroke: var(--cs-ins-face-ink); stroke-linecap: butt; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-scale .ticks .min { stroke-width: 0.9; opacity: 0.75; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-scale .ticks .maj { stroke-width: 2.2; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-scale .nums text { font: 700 10.5px var(--cs-ins-display); fill: var(--cs-ins-face-ink); text-anchor: middle; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-needle-wob { position: absolute; inset: 0; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-needle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 76px;
+  margin: -66px 0 0 -4px;
+  transform-origin: 50% 66px;
+  transform: rotate(var(--a, -135deg));
+  background: linear-gradient(to top, var(--cs-ins-needle) 62%, var(--cs-ins-needle-tip) 62%);
+  clip-path: polygon(50% 0, 100% 80%, 80% 100%, 20% 100%, 0 80%);
+  filter: drop-shadow(2px 3px 1px var(--cs-ins-shade));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, var(--cs-ins-brass-hi), var(--cs-ins-brass-mid) 55%, var(--cs-ins-brass-lo));
+  box-shadow: 0 2px 3px var(--cs-ins-shade);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-read { position: absolute; inset: 0; pointer-events: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-read > * { pointer-events: auto; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-gauge .cs-ins-k {
+  position: absolute;
+  left: 50%;
+  top: 39%;
+  transform: translateX(-50%);
+  font-size: 8.5px;
+  letter-spacing: 0.22em;
+  color: var(--cs-ins-face-ink);
+  text-decoration: none;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-gauge button.cs-ins-k:hover { color: var(--cs-ins-face-red); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-stam {
+  position: absolute;
+  left: 50%;
+  top: 69%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  padding: 2px 6px 3px;
+  background: linear-gradient(var(--cs-ins-iron-lo), var(--cs-ins-iron-mid));
+  box-shadow: inset 0 2px 3px var(--cs-ins-black), 0 0 0 1.5px var(--cs-ins-brass-mid);
+  font: 700 22px/1 var(--cs-ins-display);
+  color: var(--cs-ins-text);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-stam .cs-field input[type="number"] { height: auto; padding: 0; border: 0; background: none; box-shadow: none; text-align: right; font: inherit; color: inherit; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-stam .cs-field input[type="number"]:focus { box-shadow: inset 0 -2px 0 var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-stam small { font-size: 14px; color: var(--cs-ins-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-wind {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 500 11px/1 var(--cs-ins-display);
+  font-style: normal;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cs-ins-body-text);
+  padding: 5px 10px;
+  background: var(--cs-ins-shade);
+  border-left: 3px solid var(--cs-ins-face-red);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-state {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  transform: translateX(-50%);
+  font: 700 9px var(--cs-ins-display);
+  color: var(--cs-ins-face-red);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+/* A needle at rest (dying or dead) reads from its dial's first mark; the lamp is lit. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-gauge:is([data-band="dying"], [data-band="dead"]) .cs-ins-stam { box-shadow: inset 0 2px 3px var(--cs-ins-black), 0 0 0 1.5px var(--cs-ins-face-red); }
+
+/* The warning lamp: dark glass unless winded. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp { position: absolute; left: 172px; top: -4px; width: 50px; height: 50px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp i { position: absolute; inset: 0; background: url("../assets/looks/instrument-lamp.webp") center / contain no-repeat; border-radius: 50%; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp .off { filter: brightness(0.38) saturate(0.5); box-shadow: 0 4px 8px var(--cs-ins-black); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp .lit { opacity: 0; box-shadow: 0 0 22px 4px var(--cs-ins-lamp-glow); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp[data-on="true"] .lit { opacity: 1; }
+
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-temp {
+  position: absolute;
+  left: 160px;
+  top: 212px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 500 11px/1 var(--cs-ins-display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cs-ins-brass);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-temp input[type="number"] { width: 3ch; height: auto; padding: 0 2px; border: 0; background: none; box-shadow: none; font: 700 15px/1 var(--cs-ins-display); color: var(--cs-ins-text); }
+
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-steam { position: absolute; left: 120px; top: -60px; width: 120px; height: 200px; pointer-events: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-steam i { position: absolute; bottom: 0; width: 70px; height: 150px; background: url("../assets/looks/instrument-steam.webp") center bottom / contain no-repeat; mix-blend-mode: screen; opacity: 0; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-steam i:nth-child(2) { left: 40px; height: 120px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-b, .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-c { z-index: 4; }
+
+/* Characteristics: engraved brass dials. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dials { position: absolute; left: 248px; top: 0; right: 0; display: flex; justify-content: space-between; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial {
+  width: 92px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transition: transform 120ms var(--cs-ins-ease-press);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial b {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, color-mix(in srgb, var(--cs-ins-brass-hi) 28%, transparent) 0 30%, transparent 46%), url("../assets/looks/instrument-dial.webp") center / contain no-repeat;
+  font: 700 31px/1 var(--cs-ins-display);
+  color: var(--cs-ins-engrave);
+  text-shadow: 0 1px 0 var(--cs-ins-engrave-lit);
+  filter: drop-shadow(0 7px 8px var(--cs-ins-black));
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial span {
+  font: 500 11px/1 var(--cs-ins-display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cs-ins-text);
+  padding: 5px 8px;
+  background: var(--cs-ins-shade);
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial:hover:not(:disabled) b { filter: drop-shadow(0 7px 8px var(--cs-ins-black)) brightness(1.12); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial:active:not(:disabled) { transform: translateY(2px); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial:focus-visible { outline: 2px solid var(--cs-ins-brass-hi); outline-offset: 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial:disabled { cursor: default; }
+
+/* Recoveries, heroic resource and surges in one recessed iron strip. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-res {
+  position: absolute;
+  left: 248px;
+  right: 0;
+  top: 140px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 18px;
+  background: linear-gradient(var(--cs-ins-iron-lo), var(--cs-ins-iron));
+  box-shadow: inset 0 3px 8px var(--cs-ins-black), 0 1px 0 var(--cs-ins-glint);
+  border: 1px solid var(--cs-ins-black);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-grp { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px; row-gap: 7px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-grp > .cs-ins-k { grid-column: 1 / -1; justify-self: start; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-rivets { display: flex; gap: 1px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-rivets i { width: 19px; height: 19px; background: url("../assets/looks/instrument-rivet.webp") center / contain no-repeat; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-rivets i:not(.on) { filter: brightness(0.3) saturate(0.3); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-res:has(.cs-ins-epic) .cs-ins-rivets i { width: 15px; height: 15px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-bulbs { display: flex; flex-wrap: wrap; gap: 4px; max-width: 76px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-bulbs i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, var(--cs-ins-brass-hi), var(--cs-ins-amber) 30%, var(--cs-ins-amber-lo) 80%);
+  box-shadow: 0 0 0 2px var(--cs-ins-iron-lo), 0 0 9px var(--cs-ins-amber);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-epic .cs-ins-bulbs i { background: radial-gradient(circle at 38% 32%, var(--cs-ins-violet-hi), var(--cs-ins-violet-lo) 75%); box-shadow: 0 0 0 2px var(--cs-ins-iron-lo), 0 0 9px var(--cs-ins-violet-lo); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-n { display: flex; align-items: baseline; font: 700 22px/1 var(--cs-ins-display); color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-n .cs-field input[type="number"] { height: auto; width: 2ch; padding: 0; border: 0; background: none; box-shadow: none; text-align: right; font: inherit; color: inherit; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-n .cs-field input[type="number"]:focus { box-shadow: inset 0 -2px 0 var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-n small { font-size: 13px; color: var(--cs-ins-muted); margin-left: 1px; }
+
+/* Movement and combat read-outs. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-plates {
+  grid-column: 2;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+  margin: 4px 20px 0 24px;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-plate {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 16px;
+  align-items: center;
+  min-height: 56px;
+  padding: 9px 14px;
+  background: linear-gradient(var(--cs-ins-iron-mid), var(--cs-ins-iron));
+  border: 1px solid var(--cs-ins-black);
+  border-top: 2px solid var(--cs-ins-brass-lo);
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 6px 12px var(--cs-ins-shade);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-plate .cs-ins-k { grid-column: 1 / -1; font-size: 10px; margin-bottom: 4px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-big { margin: 0; font: 700 22px/1 var(--cs-ins-display); color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-big small { font: 500 11px var(--cs-ins-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-ins-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-text { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-size: 13px; color: var(--cs-ins-body-text); }
+
+/* ---- The tabs: a recessed iron strip, the open one raised under a brass bar */
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  grid-column: 2;
+  grid-row: 4;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  height: 36px;
+  margin: 14px 20px 0 24px;
+  padding: 0;
+  border: 1px solid var(--cs-ins-black);
+  background: linear-gradient(var(--cs-ins-iron-lo), var(--cs-ins-iron));
+  box-shadow: inset 0 2px 5px var(--cs-ins-black), 0 0 0 6px color-mix(in srgb, var(--cs-ins-iron-lo) 94%, transparent);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs > [data-tab] {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font: 500 12px/1 var(--cs-ins-display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--cs-ins-muted);
+  transition: none;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs > [data-tab]:hover { color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs > [data-tab]:active { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs > [data-tab].active {
+  color: var(--cs-ins-brass-hi);
+  font-weight: 700;
+  background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron-mid));
+  box-shadow: inset 0 -3px 0 var(--cs-ins-brass), inset 0 1px 0 var(--cs-ins-glint);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs > [data-tab]:focus-visible { outline: none; color: var(--cs-ins-white); box-shadow: inset 0 -3px 0 var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > section.tab {
+  grid-column: 2;
+  grid-row: 5;
+  min-width: 0;
+  margin: 0 20px 0 24px;
+  padding: 6px 0 24px;
+}
+
+/* ---- Draw Steel's tabs in iron ------------------------------------------ */
+/* Each group's heading is a brass caption; each entry an iron strip with a
+   brass edge that brightens on hover and when open. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-header {
+  height: 24px;
+  padding: 0 8px 0 12px;
+  margin-bottom: 4px;
+  border-radius: 0;
+  font: 500 11px/1 var(--cs-ins-display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cs-ins-muted);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-header .item-name { color: var(--cs-ins-brass); font: 500 11px/1 var(--cs-ins-display); letter-spacing: 0.18em; text-transform: uppercase; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container + .item-list-container { margin-top: 6px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-list { display: grid; gap: 4px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-list .item { border: 0; background: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-list .item:nth-child(even) { background: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row {
+  min-height: 50px;
+  padding: 6px 12px;
+  border: 0;
+  border-left: 3px solid var(--cs-ins-brass-mid);
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--cs-ins-iron-mid), color-mix(in srgb, var(--cs-ins-iron) 88%, transparent));
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 3px 6px var(--cs-ins-shade);
+  font-size: 13px;
+  color: var(--cs-ins-body-text);
+  transition: none;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row:hover { background: linear-gradient(90deg, var(--cs-ins-iron-hi), var(--cs-ins-iron)); border-left-color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row:active { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item:has(> .document-description.expanded) > .item-row { border-left-color: var(--cs-ins-brass-hi); background: linear-gradient(90deg, var(--cs-ins-iron-hi), var(--cs-ins-iron)); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row .item-name .name .label,
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row .item-name .label { font: 700 16px/1.1 var(--cs-ins-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row .item-name.rollable:hover .label { color: var(--cs-ins-brass-hi); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row .item-name .keywords { font-size: 12px; color: var(--cs-ins-muted); margin-top: 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-row .item-name img { border: 0; border-radius: 0; box-shadow: 0 0 0 2px var(--cs-ins-brass-lo); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-cost { color: var(--cs-ins-amber); font-weight: 600; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-controls a { color: var(--cs-ins-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-controls a:hover { color: var(--cs-ins-brass-hi); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .item-controls a:focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 1px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .item-list-container .document-description.expanded { padding: 8px 12px 12px; font-size: 14.5px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] section.tab :is(fieldset legend, h3, h4) { font: 500 11.5px var(--cs-ins-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] section.tab fieldset { border-color: var(--cs-ins-line); border-radius: 0; }
+.chronicle-hero-sheet[data-cs-look="instrument"] section.tab :is(a, button):focus-visible { outline: 2px solid var(--cs-hero-accent); outline-offset: 2px; }
+
+/* Edit mode: Draw Steel's editors as iron plates. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-edit {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  min-width: 0;
+  margin: 0 20px 0 24px;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-edit fieldset { border: 0; border-radius: 0; background: color-mix(in srgb, var(--cs-ins-iron-lo) 70%, transparent); box-shadow: inset 0 0 0 1px var(--cs-ins-line); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-edit legend { padding: 4px 14px 3px 10px; font: 500 11.5px var(--cs-ins-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--cs-ins-brass); background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron-mid)); box-shadow: inset 3px 0 0 var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-edit :is(input, select):not([type="checkbox"]):not([type="radio"]) { border: 0; border-radius: 0; background-color: var(--cs-ins-iron-lo); box-shadow: inset 0 2px 4px var(--cs-ins-black), inset 0 0 0 1px var(--cs-ins-line); color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-edit :is(input, select):not([type="checkbox"]):not([type="radio"]):focus { outline: none; box-shadow: inset 0 2px 4px var(--cs-ins-black), inset 0 0 0 1px var(--cs-ins-brass), inset 0 -2px 0 var(--cs-ins-brass); }
+
+/* ---- Narrower windows ---------------------------------------------------- */
+@container cs-hero (max-width: 1040px) {
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dials { left: 232px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial, .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial b { width: 78px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial b { height: 78px; font-size: 27px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dial span { font-size: 10px; letter-spacing: 0.12em; padding: 4px 6px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-res { left: 232px; top: 126px; gap: 8px; padding: 0 12px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-gauge { width: 190px; height: 190px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp { left: 158px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-temp { left: 150px; top: 198px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cluster { height: 224px; }
+}
+/* Too narrow for the rail beside the gauges: the rail becomes a strip across
+   the top, the picture and level on its left, the class and respite beside them. */
+@container cs-hero (max-width: 860px) {
+  .chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto 1fr;
+  }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-rail {
+    position: relative;
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    height: 148px;
+    border-right: 0;
+    border-bottom: 3px solid var(--cs-ins-brass-lo);
+    box-shadow: 0 1px 0 var(--cs-ins-glint);
+  }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-railstats { position: relative; grid-column: 1; grid-row: 2; width: auto; height: auto; padding: 10px 20px 0; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-skills { position: static; width: auto; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-frame { left: 16px; top: 8px; width: 100px; height: 140px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-level { left: 124px; top: 10px; width: 64px; height: 64px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvl { width: 64px; height: 64px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvl small { font-size: 7px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvl b { font-size: 22px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lvlup { left: 40px; top: 44px; width: 26px; height: 26px; font-size: 12px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-classplate { left: 200px; top: 14px; width: 190px; height: 54px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cls { font-size: 18px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-subcls { font-size: 11px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-btn { left: 200px; bottom: 14px; width: 190px; height: 38px; font-size: 12px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] :is(.cs-ins-cog-a, .cs-ins-cog-c) { display: none; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-id { grid-column: 1; grid-row: 3; margin: 0 20px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cluster { grid-column: 1; grid-row: 4; margin: 0 20px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-plates { grid-column: 1; grid-row: 5; margin: 4px 20px 0; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-edit { grid-column: 1; grid-row: 4 / 6; margin: 0 20px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs { grid-column: 1; grid-row: 6; margin: 14px 20px 0; }
+  .chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > section.tab { grid-column: 1; grid-row: 7; margin: 0 20px; }
+}
+@container cs-hero (max-width: 700px) {
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cluster { height: auto; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-start; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-gauge, .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp, .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-temp, .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dials, .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-res { position: relative; left: auto; top: auto; right: auto; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp { position: absolute; left: 150px; top: -4px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-gauge { flex: none; margin-bottom: 26px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-temp { align-self: flex-end; margin-bottom: 26px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-dials { flex: 1 1 100%; flex-wrap: wrap; gap: 8px; justify-content: space-around; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-res { flex: 1 1 100%; height: auto; min-height: 66px; flex-wrap: wrap; padding: 8px 14px; }
+  .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-plates { grid-template-columns: minmax(0, 1fr); }
+  .chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs { height: auto; flex-wrap: wrap; }
+  .chronicle-hero-sheet[data-cs-look="instrument"]:not(.cs-folded) .window-content > nav.tabs > [data-tab] { flex: 1 1 30%; padding: 10px 6px; letter-spacing: 0.1em; }
+}
+
+/* ---- Folded: the card on an iron plate, its picture in a plain frame ----- */
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-folded .window-content {
+  background: linear-gradient(160deg, var(--cs-ins-iron-hi), var(--cs-ins-iron) 60%, var(--cs-ins-iron-lo));
+  box-shadow: inset 0 0 0 1px var(--cs-ins-line);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-art {
+  border-radius: 0;
+  box-shadow: 0 0 0 2px var(--cs-ins-brass-lo), 0 0 0 4px var(--cs-ins-iron-lo), 0 6px 14px var(--cs-ins-black);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-art img { object-position: var(--avatar-object-position, 50% 20%); filter: saturate(0.8) contrast(1.05) brightness(0.95); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-art:hover img { transform: none; filter: saturate(0.9) contrast(1.05) brightness(1.1); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-art:focus-visible { outline: 2px solid var(--cs-ins-brass-hi); outline-offset: 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-name { font: 700 24px/1.1 var(--cs-ins-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--cs-ins-text); overflow-wrap: break-word; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-sub { font: 500 11px var(--cs-ins-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-stam .cs-bar { height: 10px; border-radius: 0; background: var(--cs-ins-iron-lo); box-shadow: inset 0 2px 3px var(--cs-ins-black), 0 0 0 1px var(--cs-ins-brass-lo); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-stam .cs-bar i { background: linear-gradient(var(--cs-ins-brass-hi), var(--cs-ins-brass-mid)); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-stam[data-band="winded"] .cs-bar i { background: linear-gradient(var(--cs-ins-amber), var(--cs-ins-amber-lo)); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-stam:is([data-band="dying"], [data-band="dead"]) .cs-bar i { background: linear-gradient(var(--cs-ins-red), var(--cs-ins-face-red)); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-stam .cs-bar u { display: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-num b { font-family: var(--cs-ins-display); font-weight: 700; color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-rec { gap: 4px; padding: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-rec i { height: 9px; border-radius: 50%; background: var(--cs-ins-iron-lo); box-shadow: inset 0 0 0 1px var(--cs-ins-line); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-rec i.on { background: radial-gradient(circle at 38% 32%, var(--cs-ins-brass-hi), var(--cs-ins-brass-mid) 60%, var(--cs-ins-brass-lo)); box-shadow: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-chr { padding: 4px 1px 5px; border: 0; border-radius: 0; background: var(--cs-ins-iron-lo); box-shadow: inset 0 1px 0 var(--cs-ins-glint), inset 0 0 0 1px var(--cs-ins-line); transition: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-chr b { font-family: var(--cs-ins-display); font-weight: 700; color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-chr span { font: 500 8px var(--cs-ins-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-chr:hover:not(:disabled) { background: var(--cs-ins-iron-hi); box-shadow: inset 0 0 0 1px var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-chr:active:not(:disabled) { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-actions .cs-btn { margin: 0; padding: 7px 4px; border: 0; border-radius: 0; background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron)); box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 0 0 1px var(--cs-ins-brass-lo); color: var(--cs-ins-text); font: 500 10.5px var(--cs-ins-display); letter-spacing: 0.12em; text-transform: uppercase; transition: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-actions .cs-btn:hover { box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 0 0 1px var(--cs-ins-brass); color: var(--cs-ins-brass-hi); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-actions .cs-btn:active { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-actions .cs-btn-main { background: linear-gradient(var(--cs-ins-brass), var(--cs-ins-brass-mid)); color: var(--cs-ins-engrave); box-shadow: inset 0 -2px 0 var(--cs-ins-brass-lo); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-card-actions .cs-btn-main:hover { background: linear-gradient(var(--cs-ins-brass-hi), var(--cs-ins-brass)); color: var(--cs-ins-engrave); filter: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-fold .cs-card { animation: cs-instrument-card-in 350ms var(--cs-ins-ease-settle) both; }
+
+/* ---- Menus: an iron plate under a brass rule ----------------------------- */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu {
+  padding: 5px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron-mid) 60%, var(--cs-ins-iron));
+  box-shadow: 0 22px 44px var(--cs-ins-shade), 0 0 0 1px var(--cs-ins-black), inset 0 0 0 1px var(--cs-ins-glint), inset 0 2px 0 var(--cs-ins-brass);
+  font: 500 14px/1.25 var(--cs-hero-face);
+  animation: cs-instrument-menu-in 140ms ease-out both;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu.cs-menu-out { animation: cs-instrument-menu-out 90ms steps(2) both; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-head { font: 500 10px var(--cs-ins-display); letter-spacing: 0.2em; color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu hr { height: 2px; border: 0; background: var(--cs-ins-iron-lo); box-shadow: 0 1px 0 var(--cs-ins-glint); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-item { padding: 7px 12px 7px 10px; border-radius: 0; transition: none; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-item:is(:hover, :focus-visible) { background: var(--cs-ins-brass); color: var(--cs-ins-engrave); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-item:focus-visible { outline: none; box-shadow: inset 5px 0 0 var(--cs-ins-engrave); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-item:active:not([aria-disabled="true"]) { background: var(--cs-ins-brass-mid); color: var(--cs-ins-engrave); translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-item:is(:hover, :focus-visible) :is(.cs-menu-icon, .cs-menu-text small, .cs-menu-tag) { color: var(--cs-ins-engrave); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-label { font-weight: 600; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-tag { font-family: var(--cs-ins-display); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu-item[aria-checked="true"] .cs-menu-icon { color: var(--cs-ins-brass); }
+
+/* ---- The Minions tab in iron ---------------------------------------------- */
+/* Chips are brass-edged plates; a squad is an iron strip with a gauge bar (one
+   segment for each minion); the portfolio is picture cards with an amber tag. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-minions {
+  --cs-mk-fill: linear-gradient(var(--cs-ins-red), var(--cs-ins-face-red));
+  --cs-mk-tag: linear-gradient(var(--cs-ins-amber), var(--cs-ins-amber-lo));
+  --cs-mk-on-tag: var(--cs-ins-engrave);
+  font-family: var(--cs-ins-display);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-chips { gap: 6px; margin-top: 6px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-chip {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--cs-ins-iron-mid), var(--cs-ins-iron));
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 0 0 1px var(--cs-ins-black), 0 2px 4px var(--cs-ins-shade);
+  border-left: 3px solid var(--cs-ins-brass-mid);
+  color: var(--cs-ins-text);
+  font: 500 11px/1.4 var(--cs-ins-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-chip b { color: var(--cs-ins-brass-hi); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-head { gap: 4px 12px; margin: 16px 0 8px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-k { font: 500 11px/1.5 var(--cs-ins-display); letter-spacing: 0.2em; color: var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-head small { font: 500 12px var(--cs-ins-display); letter-spacing: 0.04em; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-empty { font: 500 13px/1.45 var(--cs-ins-display); letter-spacing: 0.03em; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-squad {
+  padding: 12px 16px 14px;
+  border: 0;
+  border-left: 3px solid var(--cs-ins-brass-mid);
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--cs-ins-iron-mid), color-mix(in srgb, var(--cs-ins-iron) 88%, transparent));
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 3px 6px var(--cs-ins-shade);
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-faces img { border-radius: 0; box-shadow: 0 0 0 2px var(--cs-ins-brass-lo); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-faces img.down { box-shadow: 0 0 0 2px var(--cs-ins-black); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-name { font: 700 17px/1.25 var(--cs-ins-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-name small { font: 500 11px/1.7 var(--cs-ins-display); letter-spacing: 0.14em; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-fell { margin-left: 8px; padding: 1px 7px; border-radius: 0; letter-spacing: 0.12em; color: var(--cs-ins-white); background: var(--cs-ins-face-red); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-pool { font: 700 22px/1.1 var(--cs-ins-display); color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-pool small { font: 500 12px var(--cs-ins-display); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-blade { gap: 3px; height: 20px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-seg { border-radius: 0; background: var(--cs-ins-iron-lo); box-shadow: inset 0 2px 3px var(--cs-ins-black), 0 0 0 1px var(--cs-ins-brass-lo); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-port { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-card {
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--cs-ins-iron-mid), var(--cs-ins-iron));
+  box-shadow: inset 0 1px 0 var(--cs-ins-glint), 0 0 0 1px var(--cs-ins-black), 0 3px 6px var(--cs-ins-shade);
+  transition: none;
+}
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-cardname { font: 700 12px/1.2 var(--cs-ins-display); letter-spacing: 0.08em; color: var(--cs-ins-text); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-card small { font: 500 11px var(--cs-ins-display); letter-spacing: 0.04em; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-cost { border-radius: 0; font: 700 14px/1.3 var(--cs-ins-display); box-shadow: 0 0 0 1px var(--cs-ins-black); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-card:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--cs-ins-brass), inset 0 -3px 0 var(--cs-ins-brass), 0 3px 6px var(--cs-ins-shade); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-card:active:not(:disabled) { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-card:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--cs-ins-brass), inset 0 -3px 0 var(--cs-ins-brass); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-mk-card.dim { opacity: 0.5; }
+
+/* Quick minus and plus: engraved brass keys beside the numbers. The Stamina
+   number sits on the dial, so its keys hang under it. */
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-step { width: 24px; font: 500 18px/1 var(--cs-ins-display); color: var(--cs-hero-body); background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron)); border-radius: 0; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-step:hover { border-color: transparent; background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron-mid)); color: var(--cs-hero-accent); box-shadow: inset 0 -2px 0 var(--cs-hero-accent); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-step:active { background: var(--cs-ins-iron-lo); }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-stam .cs-step { top: calc(100% + 3px); right: auto; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-stam .cs-step[data-cs-step="-1"] { left: 0; }
+.chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-stam .cs-step[data-cs-step="1"] { left: 28px; }
+.chronicle-hero-sheet[data-cs-look="instrument"] > .cs-step-note { border-color: var(--cs-hero-line); background: linear-gradient(var(--cs-ins-iron-hi), var(--cs-ins-iron)); }
+.chronicle-hero-sheet[data-cs-look="instrument"] > .cs-step-note button { font-family: var(--cs-ins-display); letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; }
+
+/* ---- Moves: weighty and mechanical ----------------------------------------
+   The sheet puts a cs-move-* class on the window for each (scripts/hero-looks.mjs):
+   opening, a hit, a heal, a level gained, Edit mode entered. Off and
+   reduced motion stop them with the rest of Chronicle's windows
+   (styles/chronicle-sync.css); Calm, below, keeps only the fades. */
+
+/* Opening: the needle sweeps up from its stop and settles on the value, the
+   warning lamp blinks as it passes the red band, the boxes slide in. */
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-open .cs-ins-needle { animation: cs-instrument-settle 2300ms var(--cs-ins-ease-settle) both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-open .cs-ins-lamp[data-on="false"] .lit { animation: cs-instrument-lamp-pass 2300ms linear both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-open .cs-ins-rail { animation: cs-instrument-slide 380ms var(--cs-ins-ease-settle) both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-open :is(.cs-ins-id, .cs-ins-plates) { animation: cs-instrument-rise 380ms 120ms var(--cs-ins-ease-settle) both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-open .cs-ins-dial { animation: cs-instrument-drop 380ms calc(var(--i, 0) * 70ms + 250ms) var(--cs-ins-ease-settle) both; }
+
+/* A hit: the panel shudders, the needle is knocked past its mark and
+   settles back, the lamp flares if the hero is now winded. */
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-hit .window-content { animation: cs-instrument-jolt 320ms steps(1); }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-hit .cs-ins-needle { animation: cs-instrument-knock 1100ms var(--cs-ins-ease-settle) both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-hit .cs-ins-lamp[data-on="true"] .lit { animation: cs-instrument-lamp-flare 900ms ease-out; }
+
+/* A heal: the needle climbs to its mark and a puff of steam goes up. */
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-heal .cs-ins-needle { animation: cs-instrument-climb 1300ms var(--cs-ins-ease-settle) both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-heal .cs-ins-steam i { animation: cs-instrument-puff 1300ms ease-out both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-heal .cs-ins-steam i:nth-child(2) { animation-delay: 160ms; }
+
+/* A level gained: the level dial spins, the cogs whirr, the dials drop in again. */
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-level .cs-ins-lvl { animation: cs-instrument-spin 1200ms var(--cs-ins-ease-settle); }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-level .cs-ins-cog { animation: cs-instrument-whirr 1600ms var(--cs-ins-ease-settle); }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-level .cs-ins-dial { animation: cs-instrument-drop 380ms calc(var(--i, 0) * 70ms + 500ms) var(--cs-ins-ease-settle) both; }
+
+/* Edit mode: the editors slide in one after another. */
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-editin .cs-edit > * { animation: cs-instrument-slide 250ms var(--cs-ins-ease-settle) both; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-editin .cs-edit > :nth-child(2) { animation-delay: 45ms; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-editin .cs-edit > :nth-child(3) { animation-delay: 90ms; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-editin .cs-edit > :nth-child(4) { animation-delay: 135ms; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-editin .cs-edit > :nth-child(n + 5) { animation-delay: 180ms; }
+.chronicle-hero-sheet[data-cs-look="instrument"].cs-move-editin .cs-name-edit input { animation: cs-instrument-fade 300ms ease-out both; }
+
+@keyframes cs-instrument-fade { from { opacity: 0; } }
+@keyframes cs-instrument-slide { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes cs-instrument-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes cs-instrument-drop { from { opacity: 0; transform: translateY(-28px); } }
+@keyframes cs-instrument-settle {
+  0% { transform: rotate(-135deg); }
+  42% { transform: rotate(calc(var(--a) + 16deg)); }
+  60% { transform: rotate(calc(var(--a) - 7deg)); }
+  76% { transform: rotate(calc(var(--a) + 3deg)); }
+  89% { transform: rotate(calc(var(--a) - 1deg)); }
+  100% { transform: rotate(var(--a)); }
+}
+@keyframes cs-instrument-knock {
+  0% { transform: rotate(calc(var(--a) + 22deg)); }
+  30% { transform: rotate(calc(var(--a) - 9deg)); }
+  55% { transform: rotate(calc(var(--a) + 4deg)); }
+  78% { transform: rotate(calc(var(--a) - 1.5deg)); }
+  100% { transform: rotate(var(--a)); }
+}
+@keyframes cs-instrument-climb {
+  0% { transform: rotate(calc(var(--a) - 28deg)); }
+  62% { transform: rotate(calc(var(--a) + 6deg)); }
+  82% { transform: rotate(calc(var(--a) - 2deg)); }
+  100% { transform: rotate(var(--a)); }
+}
+@keyframes cs-instrument-jolt {
+  0% { transform: translate(6px, -3px); }
+  25% { transform: translate(-4px, 3px); }
+  50% { transform: translate(3px, -1px); }
+  75% { transform: translate(-1px, 1px); }
+  100% { transform: none; }
+}
+@keyframes cs-instrument-lamp-pass { 0%, 22% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes cs-instrument-lamp-flare { 0% { opacity: 1; filter: brightness(1.6); } 100% { opacity: 1; filter: none; } }
+@keyframes cs-instrument-puff {
+  0% { opacity: 0; transform: translateY(24px) scaleY(0.7); }
+  30% { opacity: 0.6; }
+  100% { opacity: 0; transform: translateY(-48px) scaleY(1.2); }
+}
+@keyframes cs-instrument-spin { to { transform: rotate(360deg); } }
+@keyframes cs-instrument-whirr { 50% { rotate: 70deg; } to { rotate: 0deg; } }
+@keyframes cs-instrument-card-in { from { opacity: 0; transform: translateY(-40px); } }
+@keyframes cs-instrument-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes cs-instrument-menu-out { to { opacity: 0; } }
+
+/* Calm: every move becomes a fade. Nothing travels or turns; the needle
+   simply rests on its value. */
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="instrument"] :is(.cs-ins-rail, .cs-ins-id, .cs-ins-plates, .cs-ins-dial, .cs-edit > *, .cs-card, .cs-menu, .window-content > nav.tabs > [data-tab]) { animation-name: cs-instrument-fade; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="instrument"] .cs-menu.cs-menu-out { animation-name: cs-instrument-fade; animation-direction: reverse; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="instrument"] :is(.cs-ins-needle, .cs-ins-lvl, .cs-ins-cog, .cs-ins-steam i, .cs-ins-lamp .lit) { animation: none; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="instrument"].cs-move-hit .window-content { animation: none; }
+html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="instrument"] :is(button, a, [data-tab], .item-row, .cs-menu-item):active { translate: none !important; transform: none !important; }
+
+/* ---- Gentle ambient motion --------------------------------------------------
+   Cogs turn, the needle trembles and steam rises off the gauge: every loop is
+   a transform or opacity. None of it runs under Calm or Off motion or reduced
+   motion, and it rests with the window (cs-motion-rest) when the person
+   steps away. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-needle-wob { animation: cs-instrument-wob 1.7s ease-in-out infinite alternate; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-lamp[data-on="true"] .lit { animation: cs-instrument-lamp-on 1.6s ease-in-out infinite alternate; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-a { animation: cs-instrument-turn 46s linear infinite; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-b { animation: cs-instrument-turn 32s linear infinite reverse; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-cog-c { animation: cs-instrument-turn 19.7s linear infinite; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-steam i { animation: cs-instrument-steam 5.2s ease-out infinite; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"] .cs-ins-steam i:nth-child(2) { animation-duration: 6.4s; animation-delay: 2.1s; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="instrument"].cs-motion-rest :is(.cs-ins-needle-wob, .cs-ins-lamp .lit, .cs-ins-cog, .cs-ins-steam i) { animation-play-state: paused; }
+}
+@keyframes cs-instrument-wob { from { transform: rotate(-0.5deg); } to { transform: rotate(0.6deg); } }
+@keyframes cs-instrument-lamp-on { from { opacity: 0.7; } to { opacity: 1; } }
+@keyframes cs-instrument-turn { to { transform: rotate(360deg); } }
+@keyframes cs-instrument-steam {
+  0% { opacity: 0; transform: translateY(24px) scaleY(0.7); }
+  30% { opacity: 0.32; }
+  100% { opacity: 0; transform: translateY(-40px) scaleY(1.15); }
+}

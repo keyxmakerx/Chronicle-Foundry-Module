@@ -27,6 +27,7 @@
  */
 
 import { chronicleUserFor } from './_stash-relay.mjs';
+import { naturalOf } from './_crit-rule.mjs';
 
 /** Module-socket message types, all under the module channel. */
 export const CUTSCENE_MSG = Object.freeze({
@@ -55,6 +56,19 @@ export const CUTSCENE_WS = Object.freeze({
 
 /** Ways a moment can be answered, as Chronicle names them. */
 export const ANSWER_WAYS = Object.freeze(['write', 'director']);
+
+/** The way a moment that asks for a test is answered. */
+export const ROLL_WAY = 'roll';
+
+/** The characteristics and difficulties Chronicle's roll moments name. */
+export const ROLL_TESTS = Object.freeze(['might', 'agility', 'reason', 'intuition', 'presence']);
+export const ROLL_DIFFICULTIES = Object.freeze(['easy', 'medium', 'hard']);
+
+/** Chronicle refuses a reported total outside this, so the module never sends one. */
+export const ROLL_TOTAL_MAX = 100;
+
+/** The two d10s' sum from which a test counts as a natural crit. */
+export const ROLL_CRIT_FROM = 19;
 
 /** The longest written answer, and the longest line, Chronicle keeps. */
 export const ANSWER_MAX = 280;
@@ -403,13 +417,6 @@ function momentOf(v) {
 }
 
 /**
- * A player's answer as it may go to Chronicle: a known way, and words only
- * for a written one, trimmed and folded as Chronicle stores them. Null when
- * there is nothing to send.
- * @param {any} raw
- * @returns {{way: string, text: string}|null}
- */
-/**
  * What a player is told when Chronicle refuses their answer: Chronicle's own
  * words for a refusal it explains (400, 409, 429), the moment being gone for
  * a 404 (its words there are a generic "not found"), and null otherwise so
@@ -424,13 +431,88 @@ export function answerRefusal(status, said) {
   return null;
 }
 
+/**
+ * A player's answer as it may go to Chronicle: a known way, and words only
+ * for a written one, trimmed and folded as Chronicle stores them. A roll
+ * carries the total and crit the player's own roll made. Null when there is
+ * nothing to send.
+ * @param {any} raw
+ * @returns {{way: string, text: string, total?: number, crit?: boolean}|null}
+ */
 export function cleanAnswer(raw) {
-  if (!plainObject(raw) || !ANSWER_WAYS.includes(raw.way)) return null;
+  if (!plainObject(raw)) return null;
+  if (raw.way === ROLL_WAY) return cleanRoll(raw);
+  if (!ANSWER_WAYS.includes(raw.way)) return null;
   if (raw.way !== 'write') return { way: raw.way, text: '' };
   // eslint-disable-next-line no-control-regex
   const text = typeof raw.text === 'string' ? raw.text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '';
   if (!text || [...text].length > ANSWER_MAX) return null;
   return { way: 'write', text };
+}
+
+/**
+ * A rolled answer: a whole total Chronicle will take, and whether it was a
+ * crit. Null for anything else, so a bad roll is never sent.
+ * @param {any} raw
+ * @returns {{way: 'roll', text: '', total: number, crit: boolean}|null}
+ */
+export function cleanRoll(raw) {
+  const total = raw?.total;
+  if (!Number.isInteger(total) || Math.abs(total) > ROLL_TOTAL_MAX) return null;
+  return { way: ROLL_WAY, text: '', total, crit: raw.crit === true };
+}
+
+/**
+ * Whether a roll was a natural crit: its two d10s, before modifiers, made
+ * 19 or 20. Draw Steel's own isCritical is not asked, since it counts a
+ * crit for rolls the rules never crit on.
+ * @param {any} roll - a Roll or its plain JSON
+ */
+export function isNaturalCrit(roll) {
+  const n = naturalOf(roll);
+  return n !== null && n >= ROLL_CRIT_FROM;
+}
+
+/**
+ * The test a moment asks for, read from the scene the client holds: null
+ * when the moment asks for none or names a test or difficulty Chronicle
+ * does not know.
+ * @param {any} scene
+ * @param {number} moment
+ * @returns {{test: string, difficulty: string}|null}
+ */
+export function rollSpecOf(scene, moment) {
+  const roll = scene?.moments?.[moment]?.roll;
+  if (!plainObject(roll) || !ROLL_TESTS.includes(roll.test) || !ROLL_DIFFICULTIES.includes(roll.difficulty)) return null;
+  return { test: roll.test, difficulty: roll.difficulty };
+}
+
+/**
+ * What the GM's client posts for a player's answer, for the member the
+ * player is matched to. A roll sends its total and crit and no text.
+ * @param {string} member
+ * @param {{way: string, text: string, total?: number, crit?: boolean}} ans - from cleanAnswer
+ */
+export function answerBody(member, ans) {
+  if (ans.way === ROLL_WAY) return { user: member, way: ROLL_WAY, total: ans.total, crit: ans.crit === true };
+  return { user: member, way: ans.way, text: ans.text };
+}
+
+/**
+ * Chronicle's answer to a roll, checked for the engine: the roll as the
+ * server made of it, with its tier and the line that tier reads. Null when
+ * it is not one.
+ * @param {any} raw
+ * @returns {{moment: number, way: 'roll', total: number, tier: number, crit: boolean, line: string}|null}
+ */
+export function cleanRolled(raw) {
+  if (!plainObject(raw) || !Number.isInteger(raw.total) || !Number.isInteger(raw.tier) || raw.tier < 1 || raw.tier > 3) return null;
+  const moment = momentOf(raw.moment);
+  if (moment === null) return null;
+  return {
+    moment, way: ROLL_WAY, total: raw.total, tier: raw.tier, crit: raw.crit === true,
+    line: typeof raw.line === 'string' ? raw.line.slice(0, 200) : '',
+  };
 }
 
 /**
@@ -515,15 +597,17 @@ export function mayReadLines(entry, senderId, mappings, moment) {
 /**
  * What a reloaded screen catches up on from one of Chronicle's member
  * showings: whether it still holds on a moment, the moments let go, and
- * that member's own answers.
+ * that member's own answers (a roll with its total, tier, crit and line).
  * @param {any} raw
  * @returns {{holding: boolean, released: number[], answers: Array<{moment: number, way: string, text: string}>}}
  */
 export function pastOf(raw) {
   const released = (Array.isArray(raw?.released) ? raw.released : []).filter((i) => momentOf(i) !== null);
   const answers = (Array.isArray(raw?.answers) ? raw.answers : [])
-    .filter((a) => plainObject(a) && momentOf(a.moment) !== null && ANSWER_WAYS.includes(a.way))
-    .map((a) => ({ moment: a.moment, way: a.way, text: a.way === 'write' && typeof a.text === 'string' ? a.text.slice(0, ANSWER_MAX) : '' }));
+    .map((a) => (plainObject(a) && a.way === ROLL_WAY ? cleanRolled(a) : a))
+    .filter((a) => plainObject(a) && momentOf(a.moment) !== null && (ANSWER_WAYS.includes(a.way) || a.way === ROLL_WAY))
+    .map((a) => (a.way === ROLL_WAY ? a
+      : { moment: a.moment, way: a.way, text: a.way === 'write' && typeof a.text === 'string' ? a.text.slice(0, ANSWER_MAX) : '' }));
   return { holding: raw?.holding === true, released, answers };
 }
 

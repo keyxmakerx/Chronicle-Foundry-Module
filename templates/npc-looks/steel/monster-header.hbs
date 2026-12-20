@@ -53,7 +53,7 @@ edge, the mark and the words. The frame, rivets and charge are decoration. --}}
       {{#each monsterKeywords as |keyword|}}
       <li class="cs-steel-origin"><span class="cs-steel-kind">{{localize "CHRONICLE.NpcSheet.Keyword"}}</span><span class="cs-steel-origin-name">{{keyword}}</span></li>
       {{/each}}
-      <li class="cs-steel-vit">{{localize "DRAW_STEEL.Actor.base.EVLabel.Label"}} <b>{{system.evLabel}}</b></li>
+      {{#unless npc.companion}}<li class="cs-steel-vit">{{localize "DRAW_STEEL.Actor.base.EVLabel.Label"}} <b>{{system.evLabel}}</b></li>{{/unless}}
       {{#unless isPlay}}
       <li><button type="button" class="cs-mini cs-steel-mini" data-action="editMonsterMetadata" data-tooltip="CHRONICLE.NpcSheet.EditMetadata" aria-label="{{localize "CHRONICLE.NpcSheet.EditMetadata"}}"><i class="fa-solid fa-gear" inert></i></button></li>
       {{/unless}}

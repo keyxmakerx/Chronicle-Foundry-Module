@@ -245,9 +245,9 @@
   grid-column: 2;
   grid-row: 2 / 4;
   place-self: start center;
-  width: min(100%, 340px);
+  width: min(100%, 290px);
   aspect-ratio: 1;
-  margin-top: 22px;
+  margin-top: 14px;
 }
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-moon { position: relative; }
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-ring { position: relative; z-index: 1; overflow: visible; pointer-events: none; }
@@ -353,7 +353,7 @@
   grid-row: 2;
   align-self: start;
   min-width: 0;
-  padding-top: 20px;
+  padding-top: 10px;
   container: cs-sky-id / inline-size;
 }
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-eye {
@@ -428,7 +428,7 @@
    only splits a word too long for the line on its own. */
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-id .cs-name {
   margin: 10px 0 0;
-  font: 300 clamp(30px, 9.8cqi, 66px)/1.04 var(--cs-sky-display);
+  font: 300 clamp(30px, 8.4cqi, 52px)/1.04 var(--cs-sky-display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--cs-sky-ink);
@@ -504,9 +504,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 14px 30px;
+  gap: 10px 30px;
   min-width: 0;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-num { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-k {
@@ -633,9 +633,9 @@
   grid-row: 4 / 6;
   justify-self: start;
   width: 100%;
-  max-width: 590px;
+  max-width: 480px;
   aspect-ratio: 590 / 240;
-  margin-top: 26px;
+  margin-top: 10px;
   container: cs-sky-const / inline-size;
 }
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-lines {
@@ -790,7 +790,7 @@
   grid-column: 2 / 5;
   grid-row: 6;
   min-width: 0;
-  padding: 26px 0 36px 18px;
+  padding: 12px 0 36px 18px;
 }
 
 /* ---- Draw Steel's tabs in the sky -------------------------------------
@@ -1173,3 +1173,95 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="sky"] .item-list
 .chronicle-hero-sheet[data-cs-look="sky"] .cs-step:hover { border-color: var(--cs-hero-accent); background: color-mix(in srgb, var(--cs-hero-panel) 70%, transparent); color: var(--cs-hero-accent); text-shadow: 0 0 8px var(--cs-hero-accent); box-shadow: 0 0 14px var(--cs-hero-accent-soft); }
 .chronicle-hero-sheet[data-cs-look="sky"] > .cs-step-note { border-color: var(--cs-hero-line); background: color-mix(in srgb, var(--cs-hero-panel) 85%, transparent); font-family: var(--cs-sky-serif); font-style: italic; font-size: 15px; }
 .chronicle-hero-sheet[data-cs-look="sky"] > .cs-step-note button { font-family: var(--cs-sky-display); font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; font-size: 11px; }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   The painted night replaces the flat gradient behind the moon, stars and
+   hills; the moon's side is darkened so the numbers stay readable. */
+.chronicle-hero-sheet[data-cs-look="sky"]:not(.cs-folded) .window-content {
+  background:
+    radial-gradient(60% 45% at 62% 30%, color-mix(in srgb, var(--cs-sky-top) 55%, transparent), transparent 75%),
+    linear-gradient(color-mix(in srgb, var(--cs-sky-top) 10%, transparent), color-mix(in srgb, var(--cs-sky-top) 30%, transparent)),
+    url("../assets/looks/sky-night.webp") 50% 100% / cover no-repeat,
+    var(--cs-sky-gradient);
+}
+
+/* ---- Gentle ambient motion ------------------------------------------------
+   High cloud drifts across the sky and low mist rolls over the ridges: a
+   transform-only slide of a tiled picture, faded top and bottom by a mask.
+   Stopped by Calm and Off motion and reduced motion; rests with the window. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::before,
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: calc(100% + 1600px);
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-size: 1600px 100%;
+    mix-blend-mode: screen;
+    -webkit-mask: linear-gradient(transparent, black 30%, black 65%, transparent);
+    mask: linear-gradient(transparent, black 30%, black 65%, transparent);
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::before {
+    top: 4%;
+    height: 280px;
+    z-index: 0;
+    opacity: 0.58;
+    background-image: url("../assets/looks/clouds-a.webp");
+    animation: cs-sky-drift 95s linear infinite;
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-sky::after {
+    bottom: -30px;
+    height: 250px;
+    z-index: 2;
+    opacity: 0.75;
+    background-image: url("../assets/looks/clouds-b.webp");
+    animation: cs-sky-drift 70s linear infinite reverse;
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"] .cs-sky-hills { z-index: 1; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"].cs-motion-rest .cs-sky-sky::before,
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="sky"].cs-motion-rest .cs-sky-sky::after { animation-play-state: paused; }
+}
+@keyframes cs-sky-drift { from { transform: translateX(0); } to { transform: translateX(-1600px); } }
+
+/* ---- The Minions tab in sky ---------------------------------------------- */
+/* Nothing boxed: thin lines on the sky, round faces like small moons, the
+   pool a row of fine glowing rules (one for each minion), cards rounded
+   with a pale gold tag. Small text keeps the sky's dark halo. */
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-minions {
+  --cs-mk-fill: linear-gradient(90deg, var(--cs-sky-ember), var(--cs-sky-gold));
+  --cs-mk-tag: var(--cs-sky-gold);
+  --cs-mk-on-tag: var(--cs-sky-top);
+  font-family: var(--cs-sky-display);
+  text-shadow: var(--cs-sky-text-halo);
+}
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-chip { border-color: var(--cs-sky-line); background: var(--cs-sky-wash); color: var(--cs-sky-soft); font-family: var(--cs-sky-display); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-chip b { color: var(--cs-sky-gold); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-k { font-family: var(--cs-sky-display); color: var(--cs-sky-gold); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-head small { color: var(--cs-sky-dim); font-family: var(--cs-sky-serif); font-size: 14px; font-style: italic; }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-squad {
+  border: 0;
+  border-bottom: 1px solid var(--cs-sky-line);
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--cs-sky-wash), transparent);
+  padding: 12px 6px 14px;
+}
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-faces img { border-radius: 50%; box-shadow: 0 0 0 1px var(--cs-sky-line-strong), 0 0 12px var(--cs-sky-wash); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-faces img.down { box-shadow: 0 0 0 1px var(--cs-sky-line); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-name { font-family: var(--cs-sky-display); color: var(--cs-sky-ink); letter-spacing: 0.1em; }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-name small { color: var(--cs-sky-dim); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-fell { border-radius: 999px; background: var(--cs-sky-blood); color: var(--cs-sky-ink); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-pool { font-family: var(--cs-sky-serif); font-weight: 500; font-size: 30px; color: var(--cs-sky-ink); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-pool small { font-family: var(--cs-sky-display); color: var(--cs-sky-dim); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-blade { height: 8px; gap: 6px; }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-seg { border-radius: 999px; background: var(--cs-sky-wash); box-shadow: inset 0 0 0 1px var(--cs-sky-line); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-seg i { inset: 1px; border-radius: 999px; box-shadow: 0 0 8px var(--cs-sky-ember); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-card {
+  border-color: var(--cs-sky-line);
+  border-radius: min(16px, var(--cs-hero-radius));
+  background: linear-gradient(180deg, var(--cs-sky-card-mid), var(--cs-sky-card-low));
+}
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-cardname { font-family: var(--cs-sky-display); color: var(--cs-sky-ink); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-cost { border-radius: 999px; font-family: var(--cs-sky-display); }
+.chronicle-hero-sheet[data-cs-look="sky"] .cs-mk-card:hover:not(:disabled) { border-color: var(--cs-sky-gold); box-shadow: 0 0 18px var(--cs-sky-wash); }

@@ -33,10 +33,10 @@ const KNOWN_ACTIONS = new Set([
   'createPseudoDocument', 'deletePseudoDocument', 'renderPseudoDocumentSheet',
 ]);
 
-/** The sheet's own actions: the portrait menu, the card's way back to the full sheet, the Abilities tab's and the test panel's. */
+/** The sheet's own actions: the portrait menu, the card's way back to the full sheet, the Abilities tab's, the Minions tab's and the test panel's. */
 const CHRONICLE_ACTIONS = new Set([
   'csPortraitMenu', 'csUnfold', 'csFold', 'csLookPicker',
-  'csRollAbility', 'csAbilityOdds', 'csAbilityNudge', 'csAbilityStory', 'csAbilityOpen',
+  'csRollAbility', 'csAbilityOdds', 'csAbilityNudge', 'csAbilityStory', 'csAbilityOpen', 'csCallForth',
   'csTestClose', 'csTestOdds', 'csTestNudge', 'csTestRoll',
 ]);
 
@@ -47,7 +47,7 @@ const CHRONICLE_ACTIONS = new Set([
 const WRAPPED_ACTIONS = ['toggleDocumentDescription', 'roll'];
 
 /** The parts each look draws with its own templates. */
-const LOOK_PARTS = ['header', 'stats', 'card', 'abilities'];
+const LOOK_PARTS = ['header', 'stats', 'card', 'abilities', 'minions'];
 
 /** Draw Steel's stat editors, as its own stats template includes them. */
 const DS_STAT_PARTIALS = ['characteristics', 'combat', 'movement', 'immunities-weaknesses']

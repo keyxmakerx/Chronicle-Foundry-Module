@@ -10,12 +10,15 @@
  * parts a look draws with its own templates; the rest are the first look's.
  */
 export const HERO_LOOKS = Object.freeze([
-  Object.freeze({ id: 'chronicle', label: 'CHRONICLE.HeroSheet.Looks.chronicle', parts: Object.freeze(['header', 'stats', 'card', 'abilities']) }),
+  Object.freeze({ id: 'chronicle', label: 'CHRONICLE.HeroSheet.Looks.chronicle', parts: Object.freeze(['header', 'stats', 'card', 'abilities', 'minions']) }),
   Object.freeze({ id: 'hall', label: 'CHRONICLE.HeroSheet.Looks.hall', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'steel', label: 'CHRONICLE.HeroSheet.Looks.steel', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'glass', label: 'CHRONICLE.HeroSheet.Looks.glass', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'gilded', label: 'CHRONICLE.HeroSheet.Looks.gilded', parts: Object.freeze(['header', 'stats']) }),
   Object.freeze({ id: 'sky', label: 'CHRONICLE.HeroSheet.Looks.sky', parts: Object.freeze(['header', 'stats']) }),
+  Object.freeze({ id: 'instrument', label: 'CHRONICLE.HeroSheet.Looks.instrument', parts: Object.freeze(['header', 'stats']) }),
+  Object.freeze({ id: 'reliquary', label: 'CHRONICLE.HeroSheet.Looks.reliquary', parts: Object.freeze(['header', 'stats']) }),
+  Object.freeze({ id: 'wartable', label: 'CHRONICLE.HeroSheet.Looks.wartable', parts: Object.freeze(['header', 'stats']) }),
 ]);
 
 export const DEFAULT_LOOK = HERO_LOOKS[0].id;
@@ -259,7 +262,10 @@ export function chronicleParts(baseParts, own) {
 }
 
 /** Tab order on the Chronicle sheet; tabs Draw Steel adds later go last. */
-const TAB_ORDER = ['abilities', 'features', 'equipment', 'projects', 'effects', 'biography'];
+const TAB_ORDER = ['abilities', 'minions', 'features', 'equipment', 'projects', 'effects', 'biography'];
+
+/** The Summoner's own tab; the sheet takes it away for a hero with no minions. */
+export const MINIONS_TAB = Object.freeze({ id: 'minions', label: 'CHRONICLE.HeroSheet.Minions.Tab' });
 
 /**
  * Draw Steel's tab group without the Stats tab, whose boxes sit above the
@@ -273,7 +279,9 @@ export function chronicleTabs(baseTabs) {
     const i = TAB_ORDER.indexOf(id);
     return i === -1 ? TAB_ORDER.length : i;
   };
-  const tabs = (primary.tabs ?? [])
+  const have = primary.tabs ?? [];
+  const own = !have.length || have.some((t) => t.id === 'minions') ? [] : [MINIONS_TAB];
+  const tabs = [...have, ...own]
     .filter((t) => t.id !== 'stats')
     .map((t, i) => ({ t, i }))
     .sort((a, b) => rank(a.t.id) - rank(b.t.id) || a.i - b.i)
@@ -360,6 +368,24 @@ export function plaqueMetal(value) {
   const v = num(value) ?? 0;
   if (v >= 2) return 'gold';
   return v >= 1 ? 'bronze' : 'iron';
+}
+
+/**
+ * The gilded look's words under each characteristic, by rank among the five
+ * rather than by value: only the highest reads as a master's gift and only
+ * the lowest as the weakest suit, so a hero with Reason -1 and Intuition +0
+ * has one weakest suit, not two. Ties share a word; five equal values are all
+ * a steady hand.
+ * @param {Record<string, {value?: unknown}>} characteristics
+ * @returns {Record<string, 'gold'|'bronze'|'iron'>}
+ */
+export function suitRanks(characteristics) {
+  const vals = Object.entries(characteristics ?? {}).map(([key, c]) => [key, num(c?.value) ?? 0]);
+  if (!vals.length) return {};
+  const nums = vals.map(([, v]) => v);
+  const hi = Math.max(...nums);
+  const lo = Math.min(...nums);
+  return Object.fromEntries(vals.map(([key, v]) => [key, hi === lo ? 'bronze' : v === hi ? 'gold' : v === lo ? 'iron' : 'bronze']));
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;

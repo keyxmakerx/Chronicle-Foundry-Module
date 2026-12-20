@@ -29,5 +29,6 @@ Steel's own sheet does. --}}
     {{#if (eq npc.chronicle.stamina.band "winded")}}<strong class="cs-state">{{localize "CHRONICLE.HeroSheet.Winded"}}</strong>{{/if}}
     {{#if (eq npc.chronicle.stamina.band "dying")}}<strong class="cs-state">{{localize "CHRONICLE.HeroSheet.Dying"}}</strong>{{/if}}
     {{#if (eq npc.chronicle.stamina.band "dead")}}<strong class="cs-state">{{localize "CHRONICLE.HeroSheet.Dead"}}</strong>{{/if}}
+    {{> "modules/chronicle-sync/templates/npc-looks/companion-lines.hbs"}}
   </p>
 </div>

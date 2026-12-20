@@ -42,10 +42,10 @@ test('a directory row resolves on either Foundry row shape', () => {
   assert.equal(journalFromRow([{ dataset: {} }]), null);
 });
 
-test('the shop menu listens on both directory hook names and records the slug', () => {
+test('the shop menu binds its journal entry (hooked at init by context-entries.mjs) and records the slug', () => {
   const widget = readFileSync(new URL('../scripts/shop-widget.mjs', import.meta.url), 'utf8');
-  assert.match(widget, /Hooks\.on\('getJournalEntryContext', addOpenShop\)/);
-  assert.match(widget, /Hooks\.on\('getJournalEntryContextOptions', addOpenShop\)/);
+  assert.match(widget, /bindContextEntry\('openShop'/);
+  assert.doesNotMatch(widget, /Hooks\.on\('getJournalEntryContext/);
   assert.doesNotMatch(widget, /=== 'Shop'/);
   const sync = readFileSync(new URL('../scripts/journal-sync.mjs', import.meta.url), 'utf8');
   assert.equal((sync.match(/entity\.type_slug/g) || []).length, 3, 'create, update and link all record the slug');

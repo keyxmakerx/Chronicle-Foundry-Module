@@ -1,0 +1,9 @@
+{{!-- The two quiet lines of a hero's companion, under the Stamina bar: where
+its maximum comes from (only when the data makes it so) and whose Recoveries it
+spends. Drawn only for a companion with a known hero. --}}
+{{#if npc.companion}}
+<span class="cs-comp-lines">
+  {{#if npc.companion.follows}}<span class="cs-comp-line"><i class="fa-solid fa-link" aria-hidden="true" inert></i>{{localize "CHRONICLE.NpcSheet.Companion.Follows" hero=npc.companion.hero}}</span>{{/if}}
+  <span class="cs-comp-line"><i class="fa-solid fa-heart" aria-hidden="true" inert></i>{{localize "CHRONICLE.NpcSheet.Companion.Recoveries" hero=npc.companion.hero}}</span>
+</span>
+{{/if}}

@@ -356,3 +356,20 @@ html[data-cs-motion="calm"] .chronicle-npc-sheet .cs-only-you { animation-name: 
 .chat-message .cs-arg-word:hover { text-decoration: underline; }
 .chat-message .cs-arg-word:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
 .chat-message .cs-arg-word:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+
+/* A hero's companion: two quiet lines in the small line under the Stamina bar,
+   muted, each with a small accent icon. Every look sets these tokens. */
+.chronicle-npc-sheet .cs-comp-lines {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-hero-muted);
+}
+.chronicle-npc-sheet .cs-comp-line { display: inline-flex; align-items: center; gap: 6px; }
+.chronicle-npc-sheet .cs-comp-line i { font-size: 11px; color: var(--cs-hero-accent); }

@@ -783,6 +783,66 @@ each client sets it from the matched Foundry user. Chronicle's tray script
 
 Re-verify by: 2027-02-28 (Chronicle's rolls route and `roll.made` broadcast, `rollerDice`; keyxmakerx/Chronicle-Foundry-Module#240)
 
+### Fight records
+
+The active GM's client keeps a compact record of each real fight while it is
+played and sends the whole of it, so the campaign AI can tell what happened
+after the Combat is gone. **Used by:** `scripts/fight-record.mjs` (active GM
+only; rules in `scripts/_fight-record.mjs`).
+
+| Method | Path | Notes |
+|---|---|---|
+| PUT | `/fights/:fightKey` | Replaces the record for that fight. `fightKey` is the Foundry Combat id (`^[A-Za-z0-9]{1,40}$`). The module sends once the fight starts (round 1), when each round ends and when the Combat is deleted (`status` `ended`); sends never overlap for one fight, a failed one is logged and the next send carries everything, and a finished record is tried twice before it is let go. A 404 stops sending for the session (an older Chronicle). The roster and each combatant's `hidden` are refreshed right before every send. A finished record that fails twice is kept in the GM's client setting (the newest 5) and sent again when the recorder next starts. |
+
+Body (camelCase JSON):
+
+```json
+{
+  "name": "the planned encounter's name when one planned the fight, else the scene's, else 'A fight' (at most 120)",
+  "encounterId": "optional: the one Chronicle encounter whose tokens fought (left out for none or several)",
+  "scene": "optional, at most 120",
+  "status": "running | ended",
+  "startedAt": "RFC 3339", "endedAt": "RFC 3339, ended only",
+  "round": 3,
+  "outcome": "ended only: 'The heroes won' when there are enemies and every one is down, else empty (at most 200)",
+  "combatants": [{"key": "combatant id", "name": "at most 100", "side": "heroes|enemies|others", "hidden": false, "pageId": "Chronicle page id when the actor is linked, else empty", "down": false}],
+  "events": [{"round": 1, "turn": "combatant key whose turn it was, or empty", "kind": "turn|ability|damage|heal|condition|condition_end|down|up|malice|note", "who": "key or empty", "target": "key or empty", "label": "plain text, at most 120", "amount": null, "left": null, "tier": null, "total": null}]
+}
+```
+
+Caps and what is in it:
+
+- At most 200 combatants. At most 3000 events: the module keeps the first 2999
+  and ends a cut record with one `note` saying the rest was cut, so a body
+  never has more than 3000.
+- Plain text only (tags removed). `amount`, `left`, `tier` (1 to 3) and `total`
+  are whole numbers or `null`.
+- Kinds: `turn` (a round begins, with `who` empty, or `who`'s turn begins),
+  `ability` (one per target when the card names several; `total` is the first
+  roll's, `tier` a power roll's tier), `damage` and `heal` (`amount` the size of
+  the Stamina change, `left` the new Stamina), `condition` and `condition_end`
+  (`label` the condition), `down` (Stamina at 0 or below, or marked defeated)
+  and `up` (back above 0), `malice` (`amount` the new Malice), `note`.
+- The module marks nothing GM-only. It sets `hidden` truthfully at each send
+  (token or combatant hidden); Chronicle's server removes Malice, hidden
+  creatures and non-hero Stamina before a player sees any of it.
+- Every combatant always carries an explicit boolean `hidden`. A combatant
+  that left the table (a token deleted mid-fight) stays in `combatants` with
+  its last name, side, `hidden` and `down`, so its events are not orphaned
+  (current ones first, within the 200).
+- One client records a fight. If the active GM changes mid-fight, or a client
+  first sees a Combat already past round 1, that client records nothing for
+  it rather than send a partial record over the real one; the earlier client's
+  record stays as last sent (a fight that then ends is not marked ended).
+- `ability` events are made only from chat cards that carry a Draw Steel
+  ability; a plain roll is already in Chronicle's roll log. A linked actor
+  shared by several tokens gets one `damage`/`heal`/`condition` event, on its
+  first combatant.
+- Never recorded: practice fights, whispered or blind chat messages, and fights
+  while the world setting `fightRecords` is off.
+
+Re-verify by: 2027-02-28 (Chronicle's `PUT /campaigns/:id/fights/:fightKey` route, which was written against this body)
+
 ---
 
 ### Sync Mappings
@@ -1443,7 +1503,7 @@ Returns a single event by ID.
 | Route | Behavior |
 |---|---|
 | `GET /calendar/structure` | Returns the calendar structure |
-| `GET /calendar/weather` | Returns current weather state, or `{}` if none set |
+| `GET /calendar/weather` | Returns the party's weather today, or `{}` if none set. An owner's kind adds `extras` (`lightning`, `dark`); `?audience=players` answers as a player sees it and echoes `"audience":"players"`, also on `{}`. **Used by:** `scene-weather.mjs` for every scene that follows the party (players get it only with the echo). Re-verify by: 2027-01-19 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `GetWeather`) |
 | `PUT /calendar/settings`, `/months`, `/weekdays` | Retired: answer 410 |
 | `PUT /calendar/weather` | Retired: answers 410; weather is set per day in Chronicle's calendar |
 | `GET /calendar/export` | Retired: answers 410; calendars are in the campaign export |
@@ -2021,10 +2081,10 @@ the module socket.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/cutscenes/showings?user=<chronicleUserId>` | That member's showings still inside their rewatch window, newest first: `{"data":[{showingId, name, shownAt, rewatchUntil, scene, holding?, released?, answers?}],"total":N}` (a bare array is read too). `shownAt` and `rewatchUntil` are RFC 3339 times; `scene` is the scene as shown (below). `holding` is true while the showing waits on the Director at a moment; `released` lists the moments let go; `answers` are that member's own, `[{moment, way, text}]`. The module asks only for the member the asking Foundry user is matched to (`userMappings`, looked up by the socket's sender id), never one named in the request. |
-| POST | `/cutscenes/showings/:shid/moments/:m/answer` | A player's answer at moment `m`, relayed by the GM's client: `{user, way, text}`, `way` one of `write` (text 1–280 characters) or `director` (no text). Owner or co-DM key, `PermWrite`. Answers `{moment, way, text}`; 404 when `user` is not one of the showing's viewers, 409 once the moment is let go, the showing is stopped, or the Director already decided that answer, 400 for an empty or unoffered answer, each with a `message` a player may read. The module sends only the member the sending Foundry user is matched to. |
+| GET | `/cutscenes/showings?user=<chronicleUserId>` | That member's showings still inside their rewatch window, newest first: `{"data":[{showingId, name, shownAt, rewatchUntil, scene, holding?, released?, answers?}],"total":N}` (a bare array is read too). `shownAt` and `rewatchUntil` are RFC 3339 times; `scene` is the scene as shown (below). `holding` is true while the showing waits on the Director at a moment; `released` lists the moments let go; `answers` are that member's own, `[{moment, way, text}]`, and a roll's also `total`, `tier`, `crit`, `line`. The module asks only for the member the asking Foundry user is matched to (`userMappings`, looked up by the socket's sender id), never one named in the request. |
+| POST | `/cutscenes/showings/:shid/moments/:m/answer` | A player's answer at moment `m`, relayed by the GM's client: `{user, way, text}`, `way` one of `write` (text 1–280 characters) or `director` (no text); for a moment that asks for a roll, `{user, way: "roll", total, crit}`: the total of the player's own Draw Steel test (a whole number, −100 to 100) and whether its two d10s made 19 or 20. Owner or co-DM key, `PermWrite`. Answers `{moment, way, text}`, or for a roll `{moment, way: "roll", total, tier, crit, line}`, which the module hands the player's scene unchanged (a roll already made is answered again, not replaced); 404 when `user` is not one of the showing's viewers, 409 once the moment is let go, the showing is stopped, or the Director already decided that answer, 400 for an empty or unoffered answer, each with a `message` a player may read. The module sends only the member the sending Foundry user is matched to. |
 
-A scene (camelCase JSON): `{id, name, background:{kind, seconds, params}, overlays:[{kind, at, seconds, params}], text:[{say, at, seconds, style}], moments?:[{at, ask, ways:[{kind}], to?}], ending:{kind, after?}}`. A moment never carries the Director's note. The module passes it unchanged (keeping only these keys) to Chronicle's engine, vendored at `vendor/chronicle/cutscene_engine.js`, which draws nothing for a kind it does not know and sets `say` as text, never markup.
+A scene (camelCase JSON): `{id, name, background:{kind, seconds, params}, overlays:[{kind, at, seconds, params}], text:[{say, at, seconds, style}], moments?:[{at, ask, ways:[{kind}], to?, roll?:{test, difficulty, picks}}], ending:{kind, after?}}`. A moment never carries the Director's note. A moment with a `roll` (`test` one of might, agility, reason, intuition, presence; `difficulty` easy, medium or hard) offers the one way `roll`; the scene never carries the tiers' lines, only the answer does. A tap scene ends by itself after a wait (the engine's `onClose('wait')`). The module passes it unchanged (keeping only these keys) to Chronicle's engine, vendored at `vendor/chronicle/cutscene_engine.js`, which draws nothing for a kind it does not know and sets `say` as text, never markup.
 
 Re-verify by: 2027-01-28 (Chronicle `internal/plugins/cutscenes/`, the syncapi routes for showings and answers, `static/js/cutscene_engine.js`)
 

@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NPC_LOOK_DIR, SHAPES, allNpcLookTemplates, answerKey, hasStatBlock, impressionShown, meterPips, motiveKey, motiveRows,
+  NPC_LOOKS, NPC_LOOK_DIR, SHAPES, allNpcLookTemplates, answerKey, hasStatBlock, impressionShown, meterPips, motiveKey, motiveRows,
   negotiationView, npcChanges, npcLook, npcLookTemplate, npcPageId, npcParts, npcTabs, onlyYouView, openingTab, pageChips,
   pageText, peopleRows, sheetShape, villainKey, villainMarks, withVillainUse,
 } from '../scripts/_npc-looks.mjs';
@@ -33,8 +33,10 @@ test('npcPageId: the page character sync made it from, then the creature page, t
   assert.equal(npcPageId({ pageId: '' }), null);
 });
 
-test('templates: every hero look has NPC templates, a look without them draws the Chronicle look, shared panes stay shared', () => {
-  for (const { id } of HERO_LOOKS) assert.equal(npcLook(id), id);
+test('templates: a hero look with NPC templates draws them, one without draws the Chronicle look, shared panes stay shared', () => {
+  for (const { id } of HERO_LOOKS) assert.equal(npcLook(id), NPC_LOOKS.includes(id) ? id : 'chronicle', id);
+  for (const id of ['hall', 'steel', 'glass', 'gilded', 'sky']) assert.ok(NPC_LOOKS.includes(id), id);
+  for (const id of ['instrument', 'reliquary', 'wartable']) assert.equal(npcLook(id), 'chronicle', id);
   assert.equal(npcLook('someday'), 'chronicle');
   assert.equal(npcLookTemplate('someday', 'npc', 'header'), `${NPC_LOOK_DIR}/chronicle/npc-header.hbs`);
   assert.equal(npcLookTemplate('chronicle', 'npc', 'header'), `${NPC_LOOK_DIR}/chronicle/npc-header.hbs`);

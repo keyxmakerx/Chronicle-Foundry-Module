@@ -6,7 +6,7 @@
  * arithmetic. `tools/test-npc-look-gilded.mjs`.
  */
 
-import { plaqueMetal } from './_hero-looks.mjs';
+import { plaqueMetal, suitRanks } from './_hero-looks.mjs';
 
 /** The most Interest Draw Steel's tracker holds. */
 const INTEREST_MAX = 5;
@@ -75,7 +75,7 @@ export function maliceCoins(value) {
  * @param {object} npc  the sheet's own figures (`npc.*` in the templates)
  * @param {object} system  the actor's prepared system data
  * @param {{characteristics?: Record<string, {value?: number}>}} env
- * @returns {{metals: Record<string, string>, malicePips: boolean[], interestFill: number, interestBand: string, windedMark: object|null}}
+ * @returns {{metals: Record<string, string>, suits: Record<string, string>, malicePips: boolean[], interestFill: number, interestBand: string, windedMark: object|null}}
  */
 export function npcLookContext(npc, system, env = {}) {
   const metals = {};
@@ -83,6 +83,7 @@ export function npcLookContext(npc, system, env = {}) {
   const interest = interestDial(npc?.negotiation?.interest);
   return {
     metals,
+    suits: suitRanks(env.characteristics),
     malicePips: maliceCoins(npc?.malice?.value),
     interestFill: interest.fill,
     interestBand: interest.band,

@@ -43,9 +43,11 @@ Draw Steel's own NPC header shows; Malice sits in the boxes, for the Director. -
       {{/each}}
     </ul>
     {{/if}}
+    {{#unless npc.companion}}
     <p class="cs-hall-vic">
       <span>{{localize "DRAW_STEEL.Actor.base.EVLabel.Label"}} <b>{{system.evLabel}}</b></span>
     </p>
+    {{/unless}}
     {{#if npc.villain.inFight}}<p class="cs-hall-note">{{localize "CHRONICLE.NpcSheet.InFight"}}</p>{{/if}}
   </div>
 </header>

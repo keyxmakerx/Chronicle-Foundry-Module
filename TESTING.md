@@ -57,6 +57,13 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] As the GM, roll from a player's hero sheet -> the hero speaks
 - [ ] A hero with no linked actor in Foundry -> the roll shows under the player's name, no console errors
 
+## Fight records
+
+- [ ] As the GM with Chronicle connected, start a real fight (not practice) on a scene with a hero and two creatures, play one round (use an ability on a creature, damage it, put a condition on a hero), then end the fight. Ask the campaign AI "what happened in the last fight?" -> it names the fight, the round, who used what on whom, the damage, the condition and that the heroes won once every creature was down
+- [ ] Reload Foundry in the middle of a fight, finish it, and ask again -> the earlier turns are still in the account
+- [ ] A practice fight -> the AI knows nothing of it. Turn off Fight records in Chronicle Sync → Settings → What syncs (the GM-only settings window) and run a fight -> nothing new
+- [ ] A whispered or blind roll made in the fight is not in the account; a hidden creature is not named to a player asking the AI
+
 ## Chronicle's thrown dice
 
 - [ ] Settings → Chronicle Sync → Thrown dice starts on "Chronicle's dice", with or without Dice So Nice installed
@@ -246,7 +253,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 
 ### Built-in calendar (strip)
 - [ ] With Calendar sync on and nothing else changed, no strip shows
-- [ ] Configure Settings -> Show Chronicle's calendar on (Calendar look: Strip) -> a thin strip sits at the top centre: date, time and a weather icon over a small sky coloured for the hour; snow, rain or night stars move in it to match Chronicle
+- [ ] Widgets drawer -> turn the calendar on (look: Strip) -> a thin strip sits at the top centre: date, time and a weather icon over a small sky coloured for the hour; snow, rain or night stars move in it to match Chronicle
 - [ ] Hover the strip -> it widens to show season, temperature and moons
 - [ ] Drag the strip by its dots anywhere -> it stays there after a reload, and each player's spot is their own
 - [ ] Click the lock on the strip -> the dots disappear and the strip (or its small globe) cannot be dragged; click again to unlock. Per player, survives a reload
@@ -264,7 +271,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Configure Settings -> Calendar temperature unit °F -> only your strip switches to °F
 
 ### Built-in calendar (Sky Clock)
-- [ ] Configure Settings -> Calendar look -> **Sky Clock** -> a round glass globe replaces the strip in the top-right corner, left of the sidebar: Chronicle's sky for the hour, the day as a weathered stone number, the month name under it. Other players keep their own look
+- [ ] Calendar's shapes button -> **Sky Clock** -> a round glass globe replaces the strip in the top-right corner, left of the sidebar: Chronicle's sky for the hour, the day as a weathered stone number, the month name under it. Other players keep their own look
 - [ ] The sky in the globe matches Chronicle's calendar page at the same hour: sun or stars, moons and their phases, the day's weather. A blood moon or eclipse day in Chronicle shows it
 - [ ] Snow or rain in Chronicle -> it falls in front of the stone number; fog drifts over it; a storm flashes now and then
 - [ ] Rain in Chronicle -> a few faint drops land round the glass rim, slide and fade, never over the number; blood rain reddish, acid rain greenish; clear or fog none
@@ -281,7 +288,7 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Open a shop room after the globe has shown -> the shop still works (both use the same Chronicle scripts)
 
 ### Built-in calendar (Hourglass)
-- [ ] Configure Settings -> Calendar look -> **Hourglass** -> a small hourglass replaces the strip, with no card behind it: a painted frame of old walnut caps and two worn brass posts, the clear glass sitting inside it (its top end tucked under the top cap, its bottom end in the lower cap's bowl). Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday). Pale hour marks are etched on the front of the top bulb, and the sand's flat surface passes one every three hours
+- [ ] Calendar's shapes button -> **Hourglass** -> a small hourglass replaces the strip, with no card behind it: a painted frame of old walnut caps and two worn brass posts, the clear glass sitting inside it (its top end tucked under the top cap, its bottom end in the lower cap's bowl). Chronicle's sky for the hour shows in the top bulb above the sand; the sand below is how much of the day has gone (about half at midday). Pale hour marks are etched on the front of the top bulb, and the sand's flat surface passes one every three hours
 - [ ] Add two events with a start time to today in Chronicle -> each shows as a glowing stone in the lower sand once its time has passed, buried deeper by later sand; hover a stone -> a label gives its time and name. All-day events and other days' events make no stone
 - [ ] At rest nothing shows but the hourglass. Hover the glass -> the time and date appear beside it, with a short line pointing at the sand's surface, on the side away from the lock, shrink, look and x, which fan out close round the hourglass (not far out round a square). Hovering never shows the browser's own grey date box. Drag the hourglass to the other half of the screen -> the fan and the reading swap sides, and the hour marks move to the reading's side. Drag the glass itself -> it moves and stays there after a reload; a click that doesn't move still opens the day panel. Move onto the glass and grab it at once, before the fan has opened -> it still drags and is never put away. Drag the Sky Clock freely, then drop its tile from the Widgets drawer on the other side -> it goes to the drawer's spot. With the day panel open, switch looks from the fan -> the panel closes. Lock -> dragging the glass no longer moves it. Shrink -> the small globe; click that -> the hourglass comes back
 - [ ] Click the glass -> Chronicle's calendar window opens (the month view when not connected)
@@ -291,12 +298,13 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] A browser with WebGL turned off (or hardware acceleration off) -> the Sky Clock shows instead, with a note in the console; nothing is left empty
 - [ ] Watch the browser's task manager with the glass idle for a minute -> it uses little GPU; with the tab hidden it draws nothing
 - [ ] Click the hourglass -> a panel opens beside it: the date, the time with weather, season and temperature, the moons, today's moments with their colours, what's coming up, and Month and Open in Chronicle at the foot. GM: −1 h, +1 h and +1 day change Chronicle's time and the panel follows. Escape, the panel's x or a click elsewhere closes it
-- [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it, and Configure Settings -> Calendar look shows the same choice. Arrow keys move through the menu, Escape closes it
+- [ ] Hover any form of the calendar (strip, Sky Clock, hourglass, small globe) -> the fan has a shapes button; click it -> a menu lists Strip, Sky Clock and Hourglass with the current one marked; pick one -> the calendar changes to it. Arrow keys move through the menu, Escape closes it
 - [ ] A fresh client that never picked a look gets the hourglass
 
 ### Edge weather
 Needs a Chronicle with weather by place, a place page with its own climate, and that page synced as a journal.
-- [ ] GM: Scenes sidebar -> right-click a scene -> **Chronicle weather** -> pick the place -> Link -> a toast says the scene now shows the weather at that place. View the scene: on a rainy day in Chronicle, rain slants round the edges of the screen and the middle stays clear; scroll and zoom -> the middle stays clear wherever you look. Broken: rain over the middle, or over the left sidebar or chat
+- [ ] GM, with nothing set on any scene: on a rainy day for the party in Chronicle's calendar, any scene you view has rain slanting round the edges of the screen and the middle stays clear; scroll and zoom -> the middle stays clear wherever you look. A player sees the same. Change the party's weather in Chronicle -> every scene follows. Broken: rain over the middle, or over the left sidebar or chat
+- [ ] GM: Scenes sidebar -> right-click a scene -> **Chronicle weather** is on the menu (and Open shop and Give a map still are on a shop's and a map's journal row). Pick a place -> Save -> a toast says the scene now shows the weather at that place. Pick **No weather on this scene** -> the edges clear for everyone on that scene only. Pick **Where the party is** -> back to the calendar's weather. Broken: no entry on the menu
 - [ ] Click, drag a token and measure through the rain at the edge -> everything works as without it; vision and lighting look the same
 - [ ] In Chronicle, move the calendar to a snowy day -> within a couple of seconds the rain stops falling (the last drops land, no new ones start), then snow begins at the top edge. Set a clear day -> the snow thins and the edges clear completely. Broken: the whole frame fading or blinking out at once
 - [ ] Player: with the party marked at that place in Chronicle's calendar, the player sees the same weather. Mark the party somewhere else -> the player's edges clear while the GM still sees the place's weather
@@ -485,7 +493,7 @@ Needs Draw Steel 1.1.0 or later; on an older Draw Steel the sheet is not offered
 - [ ] Click a characteristic on the card -> Draw Steel's roll dialog for it; Respite -> Draw Steel's respite
 - [ ] Abilities on the card -> the full sheet, on the Abilities tab; Open -> the full sheet at the size and place it had before folding
 - [ ] Close the card and open the hero again -> it opens as the card, where it was left. A second player on another computer still gets the full sheet until they fold it themselves
-- [ ] Sheet look -> a menu headed "Sheet look for <hero>": "Chronicle", ticked and marked "now", "The portrait hall", "Steel and banner", "Arcane glass", "The gilded card", "Night sky", a line, then "Draw Steel's own sheet". With Draw Steel Plus switched on, "Draw Steel Plus", marked "found installed", sits above it. Arrow keys move, Escape closes it and puts focus back on the palette button, a click elsewhere closes it. In every look the menu is solid: nothing of the sheet shows through it
+- [ ] Sheet look -> a menu headed "Sheet look for <hero>": "Chronicle", ticked and marked "now", "The portrait hall", "Steel and banner", "Arcane glass", "The gilded card", "Night sky", "The instrument", "The reliquary", "The war table", a line, then "Draw Steel's own sheet". With Draw Steel Plus switched on, "Draw Steel Plus", marked "found installed", sits above it. Arrow keys move, Escape closes it and puts focus back on the palette button, a click elsewhere closes it. In every look the menu is solid: nothing of the sheet shows through it
 - [ ] Pick "Draw Steel's own sheet" -> the window closes and the hero opens in Draw Steel's sheet (come back through Sheet configuration). With Draw Steel Plus on, pick it -> the hero opens in Draw Steel Plus's sheet
 - [ ] Click the portrait -> a menu: "See the full picture" (the GM can show it to everyone from there), "See the token" (for owners, when the hero has its own token picture), and "Change picture or token", which opens the hero's Chronicle page in a pop-up window. That last row shows only on a hero linked to Chronicle, for the GM or a player whose Foundry user is linked to a Chronicle account
 - [ ] In Edit mode, the portrait menu starts with "Choose a picture file" -> Foundry's file picker; the picked picture becomes the portrait
@@ -590,6 +598,65 @@ Open a hero in the Chronicle hero sheet, then palette button in the title bar ->
 - [ ] Press Tab through the sheet -> a thin gold ring shows on each star, button, tab and field
 - [ ] A Limited viewer sees the moon with the picture (no Stamina ring), name, class, origins, level, XP and victories, the tab row and Biography, and nothing else; when the GM damages or heals the hero, nothing flashes or falls for them
 - [ ] Picking the night sky changes nothing in Chronicle: the hero's history in Chronicle shows no new entry
+
+#### The instrument look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The instrument". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to blackened iron and brass: an iron rail down the left with the hero's picture in a riveted frame, a brass level dial over its corner, the class on an engraved plate with the subclass under it, the skills as small iron tags and Take Respite at the foot; on the right the name in iron capitals over the origins, XP and Victories, a round pressure gauge, five brass dials for the characteristics, an iron strip for Recoveries, the heroic resource and Surges, then Movement and Combat plates and the tab row
+- [ ] The gauge: the needle rests at 21 on a dial printed 0, 8, 16, 24, 33, with a red band from 0 to 16 (the winded figure); the Stamina number sits in a box under the needle with "/33", and "Winded 16" and "Temporary" are under the gauge. The warning lamp above the gauge is dark glass
+- [ ] On first opening, the needle sweeps up and settles on its value in about two seconds and then trembles a little; the cogs turn slowly and steam rises off the gauge. Set Motion (module settings) to Calm -> the needle just rests on its value, no cogs or steam, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Type 16 into Stamina -> the needle drops into the red band, the lamp lights red and "Winded" is printed on the dial. Type 0, then -4 -> the needle rests on 0 and the dial says "Dying", the lamp stays lit; -16 or less says "Dead". Type 60 -> the needle stops at the end of the dial. Type 21 again -> lamp dark, "Winded" gone
+- [ ] Damage the hero (its token on the map) -> the needle is knocked past its mark and settles back and the window shudders for a moment; heal it -> the needle climbs and a puff of steam goes up. A hero level 10 or more also shows an Epic group (violet lamps) in the iron strip
+- [ ] A hero with a different maximum (say 90 and winded 45) -> the dial is printed 0, 40, 90 with fewer ticks and the red band to 45; the needle matches the number
+- [ ] Recoveries are brass rivets, lit while unspent; spend one with its label -> one rivet goes dark. The heroic resource and Surges show one amber lamp each (up to ten) beside their numbers; type in any of them and the number saves
+- [ ] Click a brass dial -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the dials are inert
+- [ ] Click the portrait -> the portrait menu; click the level dial's arrow button (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1000 wide the dials shrink; under about 860 the rail becomes a strip across the top with everything else in one column; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as iron strips with a brass edge; scrolling keeps the tab row at the top and the rail still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards in iron and amber
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, sliding in one after another
+- [ ] Fold -> the card on an iron plate with a brass Stamina bar and rivet dots, all five characteristic names readable; Open -> the instrument again, at its size
+- [ ] Press Tab through the sheet -> a thin brass ring shows on each dial, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no gauge, no skills)
+- [ ] Picking the instrument changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look (NPC sheets have no instrument version)
+
+#### The reliquary look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The reliquary". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to a dark chapel: on the left the hero's picture in a gilded frame with candle clusters at its feet, the class on a stone ledge with a pale level medal, the skills under it and Take Respite at the foot; on the right the name cut into a stone lintel, the origins, XP and Victories, a rack of ten candles, five parchment tags hanging on chains for the characteristics, a strip for Recoveries, the heroic resource and Surges, then Movement and Combat and the tab row
+- [ ] The candle rack: 21 of 33 shows 6 candles lit (the others are snuffed stubs), with a red thread over the rack at the winded figure (16, between the 5th and 6th candle) and "Winded 16" and "Temporary" under the number
+- [ ] Type 16 -> 5 lit, "Winded" beside the Stamina label; 1 -> one candle still lit; 0 and -4 -> every candle out and the label says "Dying"; -16 or less says "Dead". Type 60 -> all ten lit. Type 21 again -> 6 lit, no state label. A hero with a different maximum (90, winded 45) lights the same ten candles in proportion with the thread halfway
+- [ ] On first opening the candles light up and the flames settle in about two seconds, then flicker softly and the room glow breathes. Set Motion (module settings) to Calm -> no flicker or glow, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Damage the hero (its token on the map) -> the flames gutter and the window shudders for a moment; heal it -> the candles brighten. A hero level 10 or more also shows an Epic group (pearls) beside the resource
+- [ ] Recoveries are pearls, one dark for each spent; the heroic resource shows red drops and Surges an amber one. Type in any of them and the number saves
+- [ ] Click a parchment tag -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the tags are inert
+- [ ] Click the portrait -> the portrait menu; click the level medal's arrow (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1040 wide the tags shrink; under about 860 the picture column becomes a strip across the top; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as torn parchment strips; scrolling keeps the tab row at the top and the left column still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards in parchment and gold
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, sliding in one after another
+- [ ] Fold -> the card on dark stone with a candle-gold Stamina bar and pearl dots, all five characteristic names readable; Open -> the reliquary again, at its size
+- [ ] Press Tab through the sheet -> a thin gold ring shows on each tag, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no candles, no skills)
+- [ ] Picking the reliquary changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look
+
+#### The war table look
+Open a hero in the Chronicle hero sheet, then palette button in the title bar -> "The war table". Use a hero with Stamina 21 of 33, winded at 16, so the numbers below match.
+- [ ] The window grows to about 1100 by 760 and turns to a general's campaign table: worn leather with a campaign map under the papers; on the left the hero's picture in a pinned wooden frame with the level on a dark wax seal over its corner, the class and subclass on a paper slip, the skills and the speed and size notes on two more slips, and Take Respite at the foot; on the right the name on a pinned label over the origins, XP and Victories, five red wax seals for the characteristics, the Stamina rope, one paper slip for Recoveries, the heroic resource and Surges, then the tab row
+- [ ] The Stamina rope: a brass pin on the rope at 21 of the strip printed 0, 8, 24, 33 with a red thread tied at 16 and "16 Winded" under it; the rope past the pin is in shadow; the number sits on a paper tag with "/33" and "Stamina", "Temporary" is to the right of the strip
+- [ ] On first opening the papers drop onto the table one after another, the seals are stamped and the pin is pushed in, in about a second and a half; afterwards the lantern light breathes and a few specks of dust drift. Set Motion (module settings) to Calm -> no light or dust, only short fades; Off -> nothing moves. The same with the computer's "reduce motion" setting on
+- [ ] Type 16 into Stamina -> the pin moves onto the thread and "Winded" is written on the tag. Type 0, then -4 -> the pin rests at 0 and the tag says "Dying"; -16 or less says "Dead". Type 60 -> the pin stops at the end of the strip. Type 21 again -> the label is gone
+- [ ] A hero with a different maximum (say 90 and winded 45) -> the strip is printed 0, 22, 67, 90 with the thread halfway, and the pin matches the number
+- [ ] Damage the hero (its token on the map) -> the rope jolts, the pin is knocked and the thread glows; heal it -> the lantern flares and a warm light runs over the rope. A hero level 10 or more also shows an Epic group on the slip
+- [ ] Recoveries are map pins, brass while unspent; spend one with its label -> one pin goes to a dark hole. The heroic resource and Surges show one drop of wax each (up to ten) beside their numbers; type in any of them and the number saves
+- [ ] Click a wax seal -> Draw Steel's roll dialog for that characteristic. With no permission to roll, the seals are inert
+- [ ] Click the portrait -> the portrait menu; click the level seal's arrow button (when Level up shows) -> Draw Steel's level-up
+- [ ] Drag the window narrower: about 1000 wide the seals shrink; under about 860 the rail becomes a strip across the top with everything else in one column; no sideways scroll at 600
+- [ ] Every tab (Abilities, Features, Equipment, Projects, Effects, Biography) works as on Draw Steel's sheet, as paper orders each held by a brass pin; scrolling keeps the tab row at the top and the left column still
+- [ ] A Summoner's Minions tab: chips, squads with a segmented bar and portfolio cards on paper and leather
+- [ ] Edit mode (padlock): the name field, origins with remove and add, XP and Victories fields, and Draw Steel's editors, fading in one after another
+- [ ] Fold -> the card on worn leather with a brass Stamina bar and pearl dots, all five characteristic names readable; Open -> the war table again, at its size
+- [ ] Press Tab through the sheet -> a thin brass ring shows on each seal, button, tab and field
+- [ ] A Limited viewer sees the picture, name, class, origins, level, XP and victories, the tab row and Biography, and nothing else (no rope, no skills)
+- [ ] Picking the war table changes nothing in Chronicle: the hero's history in Chronicle shows no new entry. An NPC set to this look draws in the Chronicle look
 
 ### Chronicle NPC and monster sheet (Draw Steel)
 Needs Draw Steel 1.1.0 or later and a Chronicle connection. Pick it on an NPC: open the NPC, title bar menu (three dots) -> Sheet -> Sheet: "Chronicle NPC and monster sheet" -> Save. Draw Steel's sheet stays the world's default. Have one NPC from a Chronicle character page with a negotiation tracker (Orsen Vey), and one creature from a Chronicle creature page with villain actions (a goblin war chief).
@@ -851,7 +918,7 @@ Needs Card decks switched on in Chronicle, a hero deck held by Mira's hero with 
 
 Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a steps tracker, one Director-only, one shown to a chosen player), a few rolling tables (one Director only), a waiting Homebrew ask, and a GM and a linked player logged in on two browsers.
 
-- [ ] Off by default: neither the GM nor the player sees a ribbon. Settings -> Configure Settings -> Chronicle Sync -> **Show the tracker ribbon** turns it on for that person only; the other browser stays without one
+- [ ] Off by default: neither the GM nor the player sees a ribbon. the Widgets drawer's **tracker ribbon** switch turns it on for that person only; the other browser stays without one
 - [ ] Configure Controls lists **Show or hide the tracker ribbon** with no key bound; binding one toggles the ribbon
 - [ ] It appears with a small rise-in, centred above the hotbar. Drag it by the dotted grip, reload -> it is where you left it, and the other person's is not moved; it never goes off screen, even after making the window smaller
 - [ ] **Shrink** (minus button) makes a small pill with the tracker count; drag it; click it -> the ribbon is back. After a drag, the first click on a chip still works (it is not swallowed). Moving or shrinking the ribbon does not make it flash or reload. Motion set to Off: no animation at all
@@ -1034,6 +1101,17 @@ Needs a Draw Steel world with two player logins (one hero each), a scene with bo
 - [ ] A summons whose summoner is not in the fight (remove the summoner from the tracker) comes back as its own card with its own turn, as before
 - [ ] End the fight with minions still on the map (**End fight**, or delete the combat in the system's tracker) -> the Director gets one box listing them. **Keep them** leaves everything; **Remove their tokens** takes only those tokens off the scene and the actors stay in the Actors tab. A player never sees the box, and it does not appear when no minion is left, when the fight never reached round 1, or after a practice fight. A summons placed on the scene but never added to this fight is not listed
 - [ ] **Use Chronicle's Combat tab** off again (reload) -> the system's own tracker is back, with no ribbon and no flourishes
+
+### The Summoner's Minions tab (Draw Steel, Chronicle hero sheet)
+
+Needs a Summoner hero with a circle picked (so it has a portfolio) on the Chronicle hero sheet, and a second player login that owns another hero.
+
+- [ ] Open the Summoner's sheet in each look (the Sheet look button in the title bar) -> a Minions tab sits right after Abilities in every look, in that look's own style. Open a hero of another class -> no Minions tab, and nothing breaks
+- [ ] Outside a fight, with no minions out: the chips read the hero's formation (for example "Platoon Formation"), "Minions 0", "Range N · 5 + Reason" (N is 5 plus the hero's Reason) and "Act on your turn"; the Squads area says no minions are out; the Portfolio shows one picture card for every minion in the hero's Call Forth portfolio with "1 each" on signature minions and "3 for 2" style tags on the rest, and the line "Essence N · press a card to call forth"
+- [ ] Press a card -> Draw Steel's own Call Forth dialog opens with that minion already picked (if another one is showing, that is a miss to report), asks how many and what to spend, and places the tokens. The Essence goes down by the cost; the Minions tab redraws by itself with the new minions grouped by creature, their Stamina as "x / y Stamina" and a bar with a segment for each minion
+- [ ] Add the Summoner and the new minions to a fight (Add who's here) -> the same minions now show as squads with "x / y squad Stamina". Damage the squad -> the bar drains from the right; when it passes a notch Draw Steel asks which minion falls, and after you pick, that face dims and "1 fallen" appears
+- [ ] A card the hero can't afford is dimmed and its hover text says it needs more Essence; as a player whose account may not create actors (Foundry's permissions, "Create New Actors" off) every card is dimmed and the hover text says so
+- [ ] As the other player (not the owner of the Summoner): the tab shows the chips, the faces and the portfolio, but no Stamina numbers or bars, and pressing a card does nothing
 
 ## Character claims
 
@@ -1304,6 +1382,7 @@ Needs a creature page that players can see, owned by a player whose user is assi
 - [ ] As that player, right-click your hero's token -> a paw button "Bring out <name>"; press it -> the companion appears in the free square to the hero's right (or the nearest free one), even when players may not create tokens
 - [ ] Right-click the hero again -> "Tuck away <name>" removes it; another player sees neither button on your hero
 - [ ] A Tiny companion sits in one square drawn at half size
+- [ ] Companion sheet: as the GM, open a companion's actor (Actors tab -> its sheet menu -> Chronicle NPC and monster sheet) -> the same creature sheet as any monster, with a small line under the Stamina bar reading "Spends <hero>'s Recoveries" (heart icon), no EV and, for the GM, no Malice box. Working: those two things are gone and the line shows the hero's name. Broken: EV or Malice still showing, or no line. A creature that is not a companion still shows EV and Malice and no such line. "Maximum follows <hero>" is not shown for these companions (their maximum is the page's own number); that line appears only for a companion whose maximum the data ties to the hero
 - [ ] Move your hero next to the size 2 mount and right-click -> "Mount <mount>"; press it -> your token sits smaller on the mount's top-left square, drawn above the mount
 - [ ] Move the mount -> the rider moves with it, on every client
 - [ ] Right-click the rider or the mount -> "Dismount <rider>" puts the rider on a free square beside the mount at its full size again; dragging the rider off on its own also climbs down

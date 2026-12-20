@@ -92,6 +92,24 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
   });
 
+  // The fight recorder reads this on every event, so it needs no reload.
+  game.settings.register(MODULE_ID, 'fightRecords', {
+    name: 'CHRONICLE.SettingsWindow.FightRecords.Name',
+    hint: 'CHRONICLE.SettingsWindow.FightRecords.Hint',
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: true,
+  });
+
+  // The GM's own in-progress fight records, so a reload mid-fight continues them.
+  game.settings.register(MODULE_ID, 'fightRecordDrafts', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+  });
+
   // Per-feature toggles.
   game.settings.register(MODULE_ID, 'syncJournals', {
     name: game.i18n.localize('CHRONICLE.Settings.SyncJournals.Name'),
@@ -304,6 +322,16 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
   });
 
+  // The party's weather today as players see it, {r}: what every scene shows
+  // unless the GM pinned a place or turned it off.
+  game.settings.register(MODULE_ID, 'partyWeather', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleSyncSceneWeather'),
+  });
+
   // The weather round the edge of the view, each person's own: on or off
   // (the weather icon flips this), how rich it is, how far in it reaches and
   // whether the icon flashes when the weather changes. Auto quality follows
@@ -359,11 +387,12 @@ export function registerSettings() {
   });
 
   // The calendar strip is an extra each person turns on; nothing shows by default.
+  // These widget switches live in the Widgets drawer, not the settings list.
   game.settings.register(MODULE_ID, 'calendarStrip', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarStrip.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CalendarStrip.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: Boolean,
     default: false,
     onChange: () => Hooks.callAll('chronicleSyncCalendarSnapshot'),
@@ -374,7 +403,7 @@ export function registerSettings() {
     name: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.TrackerRibbon.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: Boolean,
     default: false,
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
@@ -423,7 +452,7 @@ export function registerSettings() {
     name: game.i18n.localize('CHRONICLE.Settings.CardHand.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CardHand.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: Boolean,
     default: true,
     onChange: () => Hooks.callAll('chronicleCardHandChanged'),
@@ -443,7 +472,7 @@ export function registerSettings() {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Hint'),
     scope: 'client',
-    config: true,
+    config: false,
     type: String,
     choices: {
       strip: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Strip'),

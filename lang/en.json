@@ -21,6 +21,10 @@
     },
     "NpcSheet": {
       "Name": "Chronicle NPC and monster sheet",
+      "Companion": {
+        "Follows": "Maximum follows {hero}",
+        "Recoveries": "Spends {hero}'s Recoveries"
+      },
       "Tabs": {
         "talk": "Talk",
         "people": "People"
@@ -206,6 +210,35 @@
           "3": "Succeed, maybe with a reward"
         }
       },
+      "Minions": {
+        "Tab": "Minions",
+        "Label": "Your minions",
+        "Minions": "Minions",
+        "Range": "Range",
+        "RangeRule": "5 + Reason",
+        "Turn": "Act on your turn",
+        "Squads": "Squads",
+        "SquadsHint": "a minion falls each time the pool drops past a notch",
+        "OwnHint": "each segment is one minion's Stamina",
+        "Fallen": "{n} fallen",
+        "FallenFace": "Fallen",
+        "Pool": "squad Stamina",
+        "Own": "Stamina",
+        "BarLabel": "{cur} of {max} {what}",
+        "NoSquads": "No minions are out. Call one forth from the portfolio below.",
+        "Portfolio": "Portfolio",
+        "PortfolioHint": "{resource} {n} · press a card to call forth",
+        "NoPortfolio": "No minions in the portfolio yet.",
+        "Each": "1 each",
+        "For": "{cost} for {count}",
+        "Stamina": "{n} Stamina",
+        "Failed": "Call Forth didn't go through. Try it from the ability on the Abilities tab.",
+        "NotOwner": "Only this hero's owner can call minions forth.",
+        "NoCallForth": "This hero has no Call Forth ability to summon with.",
+        "NoCreate": "Calling forth makes the minion an actor in the world, and your account isn't allowed to create actors. Ask your GM.",
+        "NoEssence": "Not enough {resource}.",
+        "Broken": "The Minions tab could not be read. Draw Steel's own sheet still has everything."
+      },
       "Abilities": {
         "Roll": "Roll",
         "Use": "Use",
@@ -234,11 +267,15 @@
         "steel": "Steel and banner",
         "glass": "Arcane glass",
         "gilded": "The gilded card",
-        "sky": "Night sky"
+        "sky": "Night sky",
+        "instrument": "The instrument",
+        "reliquary": "The reliquary",
+        "wartable": "The war table"
       },
       "Remove": "Remove",
       "StillToChoose": "Still to choose",
       "LevelN": "Level {level}",
+      "LevelWord": "Level",
       "HeroToken": "Hero token",
       "Thresholds": "Winded {winded} · Dying 0 · Dead {dead}",
       "Winded": "Winded",
@@ -451,11 +488,13 @@
     "EdgeWeather": {
       "Menu": "Chronicle weather",
       "Title": "Chronicle weather for {scene}",
-      "Intro": "Pick the Chronicle place this scene shows. Its weather for the calendar's day appears round the edges of everyone's view and changes when the day does. Players see it only on days their own calendar shows that weather.",
-      "Place": "Place",
-      "NoPages": "No Chronicle pages are synced into this world yet. Sync your journals first, then link a place.",
-      "Link": "Link",
-      "Unlink": "Unlink",
+      "Intro": "Which weather this scene shows round the edges of everyone's view. It follows the calendar's day. Players see a place's weather only on days their own calendar shows that weather.",
+      "Place": "Weather from",
+      "Party": "Where the party is (the calendar's weather)",
+      "Off": "No weather on this scene",
+      "Places": "A Chronicle place",
+      "Save": "Save",
+      "Following": "{scene} shows the party's weather from the calendar.",
       "Linked": "{scene} now shows the weather at {place}.",
       "Unlinked": "{scene} no longer shows Chronicle weather.",
       "NoRoute": "This Chronicle can't send weather by place yet. Update Chronicle to show it on maps."
@@ -982,6 +1021,8 @@
         "StatTypeOff": "{count} pages, sync off for this type",
         "StatTypeOffOne": "1 page, sync off for this type",
         "NotLinked": "{count} not linked",
+        "WhereJournals": "These are journals in this world (Journal tab in the sidebar) with no Chronicle page. Click a name to open it.",
+        "OpenJournalHint": "Open this journal in Foundry",
         "NoMatch": "No pages match that search.",
         "Truncated": "This list stops at {count} pages, and the campaign has more. Pages past that are not shown here.",
         "SyncIsOff": "Page sync is off, so nothing here syncs by itself.",
@@ -1464,6 +1505,17 @@
       "MomentJoined": "Joins the story",
       "MomentFrom": "from",
       "MomentSomeone": "Someone",
+      "MomentRoll": "Roll",
+      "MomentTest": "test",
+      "MomentTier": "Tier",
+      "MomentCrit": "natural crit",
+      "MomentNoHero": "You have no hero in Foundry to roll for. Ask your GM to set your character.",
+      "MomentRollFailed": "Your roll didn't go through. Press Roll to try again.",
+      "MomentRollCancelled": "You haven't rolled yet. Press Roll when you're ready.",
+      "HintLead": "Watch it again any time: ",
+      "HintSatchel": "Satchel",
+      "HintSep": "›",
+      "HintTab": "Cut scenes",
       "MomentAdding": "{name} is adding to the story…",
       "MomentAddingMany": "{names} and {last} are adding to the story…",
       "MomentAnsweringOne": "{name} is answering this one.",
@@ -1546,6 +1598,10 @@
       "OnChronicle": "That is done on Chronicle's Crafting page.",
       "BenchOnChronicle": "The bench and its steps are on Chronicle for now. Rolling here works without it.",
       "OpenBench": "Work at the bench on Chronicle"
+    },
+    "FightRecord": {
+      "AFight": "A fight",
+      "ARoll": "A roll"
     },
     "Spoils": {
       "Title": "The fight is over",
@@ -2551,6 +2607,10 @@
           "Name": "Shops",
           "Hint": "Shop rooms and stock"
         }
+      },
+      "FightRecords": {
+        "Name": "Fight records",
+        "Hint": "While a fight is played, send what happened to Chronicle so the campaign AI can tell it afterwards. Practice fights are never sent"
       },
       "Creatures": {
         "Name": "Creatures",

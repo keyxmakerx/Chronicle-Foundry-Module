@@ -51,6 +51,7 @@ and actions. Edit: Draw Steel's own stat editors. --}}
         {{formInput systemFields.stamina.fields.temporary value=system.stamina.temporary dataset=datasets.notSource}}
       </label>
       <span class="cs-gn-wat"><i class="cs-gn-wdot" aria-hidden="true"></i>{{localize "CHRONICLE.HeroSheet.Thresholds" winded=system.stamina.winded dead=system.stamina.min}}</span>
+      {{> "modules/chronicle-sync/templates/npc-looks/companion-lines.hbs"}}
     </div>
 
     {{#if npc.villain.total}}
@@ -115,7 +116,7 @@ and actions. Edit: Draw Steel's own stat editors. --}}
         <span class="cs-gc-coin" aria-hidden="true"><b>{{numberFormat chr.value sign=true}}</b></span>
         <span class="cs-gc-rt">
           <span class="cs-gc-nm">{{chr.field.label}}</span>
-          <i class="cs-gc-rk" aria-hidden="true">{{localize (concat "CHRONICLE.HeroSheet.Suit." (lookup @root.npc.look.metals key))}}</i>
+          <i class="cs-gc-rk" aria-hidden="true">{{localize (concat "CHRONICLE.HeroSheet.Suit." (lookup @root.npc.look.suits key))}}</i>
         </span>
         <span class="cs-hidden-label">{{numberFormat chr.value sign=true}}</span>
       </button>

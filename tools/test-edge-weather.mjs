@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CLEAR_INNER, EDGE_MASK, QUALITY, REACH, changeSignal, coveredAt, edgeDistance, edgeMask, edgePlan, effectiveQuality,
   flashLimiter, nextStrike, playersReading, qualityFromPerformance, reachInner, weatherKey, windDrift,
-  frostOf, hexRgb,
+  frostOf, hasWeather, hexRgb, weatherSource,
 } from '../scripts/_edge-weather.mjs';
 import { boltPath, drawEdge, FROST_S, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
 
@@ -392,4 +392,14 @@ test('frost creeps in over FROST_S and thaws as the cold goes', () => {
   const stop = { on: false, at: 10 };
   assert.ok(cover(10 + LIFE_S / 2, stop) < steady * 0.6, 'it thaws when the cold stops');
   assert.ok(cover(10 + LIFE_S, stop) < 1e-6, 'and is gone at the end');
+});
+
+test('a scene follows the party unless the GM pinned a place or turned it off', () => {
+  assert.deepEqual(weatherSource(undefined, undefined), { mode: 'party' });
+  assert.deepEqual(weatherSource('', false), { mode: 'party' });
+  assert.deepEqual(weatherSource('page-1', undefined), { mode: 'place', place: 'page-1' });
+  assert.deepEqual(weatherSource('page-1', true), { mode: 'off' }, 'off wins over a stale pin');
+  assert.equal(hasWeather({}), false, 'Chronicle answers {} when there is no weather');
+  assert.equal(hasWeather({ audience: 'players' }), false);
+  assert.equal(hasWeather({ preset_id: 'rain' }), true);
 });

@@ -28,10 +28,12 @@ parts out beside the header's in one grid. --}}
 
   <div class="cs-glass-trk">
     {{> "modules/chronicle-sync/templates/npc-looks/glass/stamina-tile.hbs"}}
+    {{#unless npc.companion}}
     <div class="cs-glass-box cs-glass-plain">
       <span class="cs-glass-lb">{{localize "DRAW_STEEL.Actor.base.EVLabel.Label"}}</span>
       <b class="cs-glass-n">{{system.evLabel}}</b>
     </div>
+    {{/unless}}
     {{> "modules/chronicle-sync/templates/npc-looks/glass/combat-tiles.hbs"}}
     {{#if showMalice}}
     <div class="cs-glass-box cs-glass-plain cs-dr-dm cs-dm-only" data-tooltip="CHRONICLE.NpcSheet.MaliceTip">

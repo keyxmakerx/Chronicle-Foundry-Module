@@ -22,6 +22,7 @@
 import { changeSignal, coveredAt, edgeMask, edgePlan, effectiveQuality, flashLimiter, nextStrike, QUALITY, reachInner, weatherKey } from './_edge-weather.mjs';
 import { BOLT_S, drawEdge, LIFE_S, lifeDone, preparePlan } from './_edge-weather-draw.mjs';
 import { currentMotion } from './motion.mjs';
+import { sceneReading } from './scene-weather.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
 import { getSetting, setSetting } from './settings.mjs';
 import { MODULE_ID } from './constants.mjs';
@@ -147,12 +148,7 @@ class EdgeWeatherLayer {
 
   /** Today's reading for the viewed scene: the GM's own view, else the players' one. */
   reading() {
-    const id = globalThis.canvas?.scene?.id;
-    if (!id) return null;
-    const gm = game.user?.isGM ? this.sw?.gmReading(id) : null;
-    if (gm) return gm;
-    const entry = (getSetting('sceneWeather') || {})[id];
-    return entry?.r ?? null;
+    return sceneReading(globalThis.canvas?.scene ?? null, this.sw);
   }
 
   async loadLooks() {

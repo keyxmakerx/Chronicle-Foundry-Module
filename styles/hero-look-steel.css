@@ -32,6 +32,8 @@
    Every colour in this file is in this block. Corners are 0px, not 0: the
    sheet's radii are min(…, var(--cs-hero-radius)), which needs a length. */
 .chronicle-hero-sheet[data-cs-look="steel"] {
+  /* The medal's chain links, as a mask: only their shape is used. */
+  --cs-steel-chain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='18'%3E%3Crect x='2.1' y='1.1' width='7.8' height='10' rx='3.9' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Crect x='4.8' y='8' width='2.4' height='11' rx='1.2' fill='%23fff'/%3E%3Crect x='4.8' y='-10' width='2.4' height='11' rx='1.2' fill='%23fff'/%3E%3C/svg%3E");
   --cs-hero-bg: #0e1013;
   --cs-hero-panel: #16191e;
   --cs-hero-tert: color-mix(in srgb, #e7b75a 8%, transparent);
@@ -272,7 +274,7 @@
   flex: none;
   width: 56px;
   height: 56px;
-  margin: 14px 0 0;
+  margin: 30px 0 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -282,6 +284,22 @@
   font: 700 28px/1 var(--cs-steel-display);
   text-shadow: none;
 }
+/* The medal hangs on a short chain from the shield's point: alternate links
+   face on and edge on, cut from a gold gradient so they catch the light. It
+   is part of the medal, so it swings and spins with it. */
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  width: 12px;
+  height: 36px;
+  margin-left: -6px;
+  background: linear-gradient(90deg, var(--cs-steel-gold-lo), var(--cs-steel-gold-hi) 40%, var(--cs-steel-gold) 65%, var(--cs-steel-gold-lo));
+  -webkit-mask: var(--cs-steel-chain) 0 100% / 12px 18px repeat-y;
+  mask: var(--cs-steel-chain) 0 100% / 12px 18px repeat-y;
+  pointer-events: none;
+}
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl b { font-weight: 700; }
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl { cursor: pointer; }
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl:hover:not(:disabled) { filter: brightness(1.12); }
@@ -289,7 +307,8 @@
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl:disabled { cursor: default; }
 .chronicle-hero-sheet[data-cs-look="steel"] button.cs-steel-lvl:focus-visible { outline: 2px solid var(--cs-steel-white); outline-offset: 5px; }
 /* Level ready: a stencilled amber arrow, a glow ring and a gentle rock on
-   the banner. A viewer who cannot level the hero sees the plain medal. */
+   the chain, from its top link. A viewer who cannot level the hero sees the
+   plain medal. */
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvlup i {
   position: absolute;
   right: -22px;
@@ -302,7 +321,7 @@
 }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvlup:disabled i { display: none; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvlup:not(:disabled) {
-  transform-origin: 50% -14px;
+  transform-origin: 50% -32px;
   box-shadow: 0 0 0 3px var(--cs-steel-cloth-mid), 0 0 0 4px var(--cs-steel-gold), 0 0 0 7px color-mix(in srgb, var(--cs-steel-gold) 25%, transparent), 0 0 20px color-mix(in srgb, var(--cs-steel-gold) 60%, transparent);
   animation: cs-steel-rock 2.2s infinite;
 }
@@ -345,7 +364,7 @@
 }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-id > :is(.cs-name, .cs-name-edit, .cs-steel-prog-edit) { grid-column: 1 / -1; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-id .cs-name {
-  font: 700 clamp(34px, 8cqi, 62px)/1.02 var(--cs-steel-display);
+  font: 700 clamp(34px, 8cqi, 44px)/1.02 var(--cs-steel-display);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--cs-steel-white);
@@ -471,10 +490,10 @@
   grid-row: 2;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
   margin-right: 46px;
-  padding-top: 18px;
+  padding-top: 12px;
   color: var(--cs-hero-body);
   container: cs-steel-stats / inline-size;
 }
@@ -618,7 +637,7 @@
 
 /* The characteristics: steel-rimmed shields that roll when pressed. The cut
    is drawn on the layers, so the focus ring is not clipped away. */
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-shields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-shields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh {
   position: relative;
   display: flex;
@@ -626,7 +645,7 @@
   align-items: center;
   justify-content: center;
   width: auto;
-  height: 124px;
+  height: 82px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -646,7 +665,7 @@
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::before { inset: 0; background: linear-gradient(160deg, var(--cs-steel-pale), var(--cs-steel-rim-mid) 40%, var(--cs-steel-raise-hi)); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::after { inset: 4px; background: linear-gradient(180deg, var(--cs-steel-face-hi), var(--cs-steel-face-lo)); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh > * { position: relative; z-index: 1; }
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { margin-top: -14px; font: 700 44px/1 var(--cs-steel-display); color: var(--cs-steel-white); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { margin-top: -10px; font: 700 32px/1 var(--cs-steel-display); color: var(--cs-steel-white); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh span {
   max-width: calc(100% - 10px);
   overflow: hidden;
@@ -663,17 +682,17 @@
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh:disabled { cursor: default; }
 
 /* Movement, combat and skills: dark plates with a cut corner. */
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cols { display: grid; grid-template-columns: 1fr 1.3fr 1.4fr; gap: 10px; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-plate {
   min-width: 0;
-  padding: 10px 14px;
+  padding: 6px 12px;
   background: color-mix(in srgb, var(--cs-steel-ink) 60%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-steel-white) 11%, transparent);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-wide { grid-column: 1 / -1; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-wide { grid-column: auto; }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-plate p { margin: 0; }
-.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-big { font: 700 30px/1.1 var(--cs-steel-display); color: var(--cs-steel-white); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-big { font: 700 22px/1.1 var(--cs-steel-display); color: var(--cs-steel-white); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-big small { font: 400 12px var(--cs-steel-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--cs-hero-muted); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-text { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; font-size: 13px; color: var(--cs-hero-body); }
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-skills .cs-steel-k { display: flex; align-items: center; }
@@ -811,8 +830,8 @@
   .chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .window-content > nav.tabs > [data-tab] { padding: 9px 8px; letter-spacing: 0.1em; }
   .chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .window-content > section.tab { margin-right: 28px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-shields { gap: 8px; }
-  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh { height: 104px; }
-  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { font-size: 36px; }
+  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh { height: 82px; }
+  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh b { font-size: 30px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh span { font-size: 10px; letter-spacing: 0.1em; }
 }
 /* Too narrow for the banner beside the boxes: it becomes a pennant across
@@ -846,6 +865,7 @@
   }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-crest { grid-area: crest; width: 84px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl { grid-area: lvl; width: 48px; height: 48px; margin: 0; font-size: 24px; }
+  .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl::before { display: none; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cls { grid-area: cls; margin: 0; align-self: end; text-align: left; font-size: 24px; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-col { grid-area: col; margin: 2px 0 0; align-self: start; text-align: left; }
   .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-id { grid-column: 1; grid-row: 2; margin: 0 28px; padding-top: 22px; }
@@ -1013,6 +1033,86 @@
 @keyframes cs-steel-menu-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes cs-steel-menu-out { to { opacity: 0; } }
 
+/* ---- The Minions tab in steel ------------------------------------------ */
+/* Chips lean like the plates; a squad is a cut-corner plate with a notched
+   blade (one segment for each minion, the tip an arrowhead); the portfolio is
+   picture cards with a violet Essence tag. */
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-minions {
+  --cs-mk-fill: linear-gradient(180deg, var(--cs-steel-blade-hi), var(--cs-steel-blade-lo));
+  --cs-mk-tag: linear-gradient(180deg, var(--cs-steel-insight-hi), var(--cs-steel-insight-lo));
+  --cs-mk-on-tag: var(--cs-steel-white);
+  font-family: var(--cs-steel-display);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-chips { gap: 6px; margin-top: 6px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-chip {
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--cs-steel-ink) 80%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-steel-white) 12%, transparent);
+  color: var(--cs-steel-pale);
+  font: 600 11px/1.5 var(--cs-steel-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: skewX(-12deg);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-chip b { color: var(--cs-steel-gold); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-head { gap: 4px 12px; margin: 16px 0 8px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-k { font: 500 11px/1.5 var(--cs-steel-display); letter-spacing: 0.2em; color: var(--cs-steel-gold); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-head small { font: 500 12px var(--cs-steel-display); letter-spacing: 0.04em; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-empty { font: 500 13px/1.45 var(--cs-steel-display); letter-spacing: 0.03em; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-squad {
+  padding: 12px 16px 14px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--cs-steel-ink) 60%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-steel-white) 11%, transparent);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-faces img { border-radius: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--cs-steel-gold) 55%, transparent); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-faces img.down { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cs-steel-black) 55%, transparent); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-name { font: 600 17px/1.25 var(--cs-steel-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--cs-steel-white); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-name small { font: 500 11px/1.7 var(--cs-steel-display); letter-spacing: 0.14em; color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-fell { margin-left: 8px; padding: 1px 7px; border-radius: 0; letter-spacing: 0.12em; color: var(--cs-steel-white); background: var(--cs-steel-red); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-pool { font: 600 22px/1.1 var(--cs-steel-display); color: var(--cs-steel-white); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-pool small { font: 500 12px var(--cs-steel-display); color: var(--cs-hero-muted); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-blade {
+  gap: 0;
+  height: 22px;
+  background: var(--cs-steel-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-steel-white) 14%, transparent);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-seg { border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-seg:last-child { margin-right: 14px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-seg i { inset: 3px 0; width: calc(100% * var(--f)); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-seg:first-child i { left: 3px; width: calc((100% - 3px) * var(--f)); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-seg + .cs-mk-seg::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  z-index: 1;
+  width: 3px;
+  background: var(--cs-steel-black);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--cs-steel-white) 16%, transparent);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-port { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-card {
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--cs-steel-ink) 75%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-steel-white) 12%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  transition: none;
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-cardname { font: 600 12px/1.2 var(--cs-steel-display); letter-spacing: 0.06em; color: var(--cs-steel-white); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-card small { font: 500 11px var(--cs-steel-display); letter-spacing: 0.04em; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-cost { border-radius: 0; font: 600 14px/1.3 var(--cs-steel-display); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cs-steel-black) 55%, transparent); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-card:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--cs-steel-gold), inset 0 -3px 0 var(--cs-steel-gold); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-card:active:not(:disabled) { translate: 0 2px; }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-card:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--cs-steel-gold), inset 0 -3px 0 var(--cs-steel-gold); }
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-mk-card.dim { opacity: 0.5; }
+
 /* Calm: every move becomes a fade. Nothing travels or turns, the banner
    holds still, and the white flash stays since it only changes colour. */
 html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="steel"] :is(.cs-steel-banner, .cs-steel-id, .cs-steel-vitals, .cs-steel-sh, .cs-edit > *, .cs-card, .cs-menu, .window-content > nav.tabs > [data-tab]) { animation-name: cs-steel-fade; }
@@ -1034,3 +1134,97 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="steel"] :is(butt
 .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-stam .cs-step[data-cs-step="1"] { left: calc(100% + 32px + var(--cs-step-past, 0px)); }
 .chronicle-hero-sheet[data-cs-look="steel"] > .cs-step-note { border-color: var(--cs-hero-line); background: linear-gradient(180deg, var(--cs-steel-raise), var(--cs-steel-plate-lo)); }
 .chronicle-hero-sheet[data-cs-look="steel"] > .cs-step-note button { font-family: var(--cs-steel-display); letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; }
+
+/* ---- Painted surfaces ----------------------------------------------------
+   The painting replaces only fills; every shape, number and layout above
+   stays. The gradients under the pictures are kept as the fallback and the
+   scrim that holds text legible. */
+.chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .window-content {
+  background:
+    radial-gradient(60% 40% at 80% 10%, color-mix(in srgb, var(--cs-steel-white) 6%, transparent), transparent),
+    linear-gradient(color-mix(in srgb, var(--cs-steel-ink) 45%, transparent), color-mix(in srgb, var(--cs-steel-ink) 62%, transparent)),
+    url("../assets/looks/steel-plate.webp") 50% 0 / cover no-repeat,
+    var(--cs-steel-plate-lo);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-cloth {
+  background:
+    linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--cs-steel-black) 35%, transparent)),
+    url("../assets/looks/banner-cloth.webp") 50% 0 / cover,
+    var(--cs-steel-cloth-mid);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-lvl {
+  background: url("../assets/looks/gold-coin.webp") 50% 50% / 124% auto, var(--cs-steel-gold);
+  color: var(--cs-steel-cloth-lo);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--cs-steel-gold-hi) 55%, transparent);
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::before {
+  background: url("../assets/looks/steel-plate.webp") 20% 30% / 420px auto, linear-gradient(160deg, var(--cs-steel-pale), var(--cs-steel-rim-mid) 40%, var(--cs-steel-raise-hi));
+  background-blend-mode: overlay;
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh:hover:not(:disabled)::before,
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh:focus-visible::before {
+  background: url("../assets/looks/steel-plate.webp") 20% 30% / 420px auto, linear-gradient(160deg, var(--cs-steel-gold-hi), var(--cs-steel-gold) 45%, var(--cs-steel-gold-lo));
+  background-blend-mode: overlay;
+}
+.chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-sh::after {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-steel-ink) 55%, transparent), color-mix(in srgb, var(--cs-steel-ink) 78%, transparent)),
+    url("../assets/looks/steel-plate.webp") 30% 20% / 300px auto,
+    var(--cs-steel-face-lo);
+}
+
+/* ---- Gentle ambient motion ------------------------------------------------
+   Every loop is transform or opacity, or an SVG filter on the cloth alone.
+   None of it runs under Calm or Off motion or reduced motion, and it rests
+   with the window (cs-motion-rest) when the person steps away. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The cloth ripples in a slow breeze; the portrait on top stays still.
+     The war banner takes its own cloth; the guild's stripes stay flat. */
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-banner:not([data-cloth="guild"]) .cs-steel-cloth { isolation: isolate; background: none; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-banner:not([data-cloth="guild"]) .cs-steel-cloth::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    z-index: -1;
+    background:
+      linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--cs-steel-black) 35%, transparent)),
+      url("../assets/looks/banner-cloth.webp") 50% 0 / cover,
+      var(--cs-steel-cloth-mid);
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-banner[data-cloth="war"] .cs-steel-cloth::before {
+    background:
+      linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--cs-steel-black) 35%, transparent)),
+      url("../assets/looks/banner-war.webp") 50% 0 / cover,
+      var(--cs-steel-cloth-mid);
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-motion-rest) .cs-steel-banner:not([data-cloth="guild"]) .cs-steel-cloth::before { filter: url(#cs-cloth-wave); }
+  /* The gold trim sits over the moving cloth, so the edge stays clean. */
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"] .cs-steel-banner:not([data-cloth="guild"]) .cs-steel-cloth::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 5px var(--cs-steel-cloth-mid), inset 0 0 0 6px color-mix(in srgb, var(--cs-steel-gold) 60%, transparent);
+  }
+
+  /* Dust drifts up through the light over the plate. An alpha picture at
+     normal blend: the frame is its own stacking context, so a screen blend
+     would have nothing to blend with. */
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .cs-steel-frame { overflow: hidden; }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"]:not(.cs-folded) .cs-steel-frame::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: calc(100% + 512px);
+    pointer-events: none;
+    background: url("../assets/looks/embers.webp") 0 0 / 512px 512px repeat;
+    opacity: 0.3;
+    filter: grayscale(1);
+    animation: cs-steel-rise 60s linear infinite;
+  }
+  html:not([data-cs-motion="calm"], [data-cs-motion="off"]) .chronicle-hero-sheet[data-cs-look="steel"].cs-motion-rest .cs-steel-frame::after { animation-play-state: paused; }
+}
+@keyframes cs-steel-rise { from { transform: translateY(0); } to { transform: translateY(-512px); } }

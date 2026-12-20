@@ -24,18 +24,25 @@
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { closeHeroMenu, openHeroMenu } from './hero-menu.mjs';
 import { abilityFigures, nudge, pickedNetOf, refreshOdds, rollFromList, syncInert } from './hero-abilities.mjs';
+import { callForth, hasMinionsTab, minionsContext, registerMinionsRedraw } from './hero-minions.mjs';
 import { rollTest, skillChoices, testFigures, testPanelHtml } from './hero-tests.mjs';
 import { closeVitalSteps, wireVitalSteps } from './vital-steps.mjs';
+import { applyClassGlow } from './_hero-class.mjs';
+import { ensureClothFilter } from './_look-motion.mjs';
+import { startMotionRest } from './_map-motion-rest.mjs';
 import {
   DEFAULT_LOOK, DRAW_STEEL_PLUS_MODULE, DRAW_STEEL_PLUS_SHEET, DRAW_STEEL_SHEET, HERO_LOOKS, LOOK_FLAG,
   allLookTemplates, chronicleParts, chroniclePageUrl, chronicleTabs, conditionList, countDiamonds, drawSteelSupported,
-  fitRenderParts, lookTemplate, pickerRows, plaqueMetal, portraitRows, recoveryDots, resolveLook, ringSegments,
+  fitRenderParts, lookTemplate, pickerRows, plaqueMetal, portraitRows, suitRanks, recoveryDots, resolveLook, ringSegments,
   sheetChanges, skillNames, staminaView, withFold,
 } from './_hero-looks.mjs';
 import * as glassLook from './_hero-look-glass.mjs';
 import * as gildedLook from './_hero-look-gilded.mjs';
 import * as skyLook from './_hero-look-sky.mjs';
 import * as steelLook from './_hero-look-steel.mjs';
+import * as wartableLook from './_hero-look-wartable.mjs';
+import * as reliquaryLook from './_hero-look-reliquary.mjs';
+import * as instrumentLook from './_hero-look-instrument.mjs';
 
 /** The GM's default look for every hero, and whether players may change it. */
 export const LOOK_DEFAULT_SETTING = 'heroLookDefault';
@@ -53,19 +60,22 @@ const LOOK_SIZE = {
   glass: { width: 1100, height: 760 },
   gilded: { width: 1100, height: 760 },
   sky: { width: 1100, height: 760 },
+  instrument: { width: 1100, height: 760 },
+  reliquary: { width: 1100, height: 760 },
+  wartable: { width: 1100, height: 760 },
 };
 
 /** Each newer look's own figures and move timings (scripts/_hero-look-<look>.mjs). */
-const LOOK_EXTRAS = { steel: steelLook, glass: glassLook, gilded: gildedLook, sky: skyLook };
+const LOOK_EXTRAS = { steel: steelLook, glass: glassLook, gilded: gildedLook, sky: skyLook, instrument: instrumentLook, reliquary: reliquaryLook, wartable: wartableLook };
 
 /** Looks that play their own opening move, so Chronicle's window grow stays off them. */
-const OWN_OPENING_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky']);
+const OWN_OPENING_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky', 'instrument', 'reliquary', 'wartable']);
 
 /**
  * Looks drawn dark whatever Foundry's theme, so Draw Steel's own fields and
  * editors inside them take Foundry's dark colours too.
  */
-const DARK_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky']);
+const DARK_LOOKS = new Set(['hall', 'steel', 'glass', 'gilded', 'sky', 'instrument', 'reliquary', 'wartable']);
 
 /**
  * Put a window in Foundry's dark theme, or give back the theme classes it had.
@@ -152,6 +162,7 @@ export function makeChronicleHeroSheet(Base) {
         csLookPicker: ChronicleHeroSheet.#onLookPicker,
         csFold: ChronicleHeroSheet.#onFold,
         csUnfold: ChronicleHeroSheet.#onUnfold,
+        csCallForth: ChronicleHeroSheet.#onCallForth,
         csRollAbility: ChronicleHeroSheet.#onRollAbility,
         csAbilityOdds: ChronicleHeroSheet.#onAbilityOdds,
         csAbilityNudge: ChronicleHeroSheet.#onAbilityNudge,
@@ -175,6 +186,8 @@ export function makeChronicleHeroSheet(Base) {
           templates: [...(Base.PARTS?.stats?.templates ?? [])],
         },
       }),
+      // Summoners only (dropped in _configureRenderParts for anyone else).
+      minions: { template: 'modules/chronicle-sync/templates/hero-looks/chronicle/minions.hbs', scrollable: [''] },
       // The folded sheet. Never drawn with the others.
       card: { template: 'modules/chronicle-sync/templates/hero-looks/chronicle/card.hbs' },
     };
@@ -201,6 +214,9 @@ export function makeChronicleHeroSheet(Base) {
 
     /** What the window holds now, "card" or "full", so a change of state clears it first. */
     #drawn = null;
+
+    /** Stops the idle rest of this window's looping scenery, and the window it watches. */
+    #rest = null;
 
     /** The menu button that had focus when a redraw closed its menu. */
     #refocus = null;
@@ -340,8 +356,35 @@ export function makeChronicleHeroSheet(Base) {
       };
       if (this.folded) return { card: inLook('card', parts.card ?? { ...this.constructor.PARTS.card }) };
       delete parts.card;
+      if (!this.#hasMinions()) delete parts.minions;
       for (const id of Object.keys(parts)) parts[id] = inLook(id, parts[id]);
       return parts;
+    }
+
+    /** Only a Summoner gets the Minions tab. */
+    #hasMinions() {
+      try {
+        return hasMinionsTab(this.document);
+      } catch (err) {
+        console.warn('Chronicle Sync | could not tell whether the hero is a Summoner', err);
+        return false;
+      }
+    }
+
+    /** @override */
+    _prepareTabs(group) {
+      const tabs = super._prepareTabs(group);
+      if (group !== 'primary' || !tabs.minions || this.#hasMinions()) return tabs;
+      delete tabs.minions;
+      if (this.tabGroups?.primary === 'minions') {
+        const first = tabs.abilities ?? Object.values(tabs)[0];
+        if (first) {
+          this.tabGroups.primary = first.id;
+          first.active = true;
+          first.cssClass = [first.cssClass, 'active'].filter(Boolean).join(' ');
+        }
+      }
+      return tabs;
     }
 
     /** @override */
@@ -350,6 +393,7 @@ export function makeChronicleHeroSheet(Base) {
       // On the frame, so the first paint already has the look and the fold.
       if (frame?.dataset) frame.dataset.csLook = this.look;
       frame?.classList?.toggle('cs-folded', this.folded);
+      applyClassGlow(frame, this.look, this.document?.system?.class?.name);
       // Read by Chronicle's window grow (scripts/motion.mjs), which this look's opening replaces.
       frame?.classList?.toggle('cs-own-opening', OWN_OPENING_LOOKS.has(this.look) && !this.folded);
       forceDarkTheme(frame, DARK_LOOKS.has(this.look));
@@ -371,6 +415,14 @@ export function makeChronicleHeroSheet(Base) {
         // The row's own figures: whether it rolls, and the odds' bonus and Draw Steel's edges.
         for (const group of Object.values(context.abilities ?? {})) {
           for (const entry of group?.abilities ?? []) entry.cs = abilityFigures(entry.item);
+        }
+      }
+      if (partId === 'minions') {
+        try {
+          context.minions = await minionsContext(this.document);
+        } catch (err) {
+          console.warn('Chronicle Sync | the Minions tab could not be read', err);
+          context.minions = { chips: [], squads: [], portfolio: [], broken: true };
         }
       }
       if (partId === 'card') {
@@ -399,9 +451,20 @@ export function makeChronicleHeroSheet(Base) {
       if (!this.element) return;
       this.element.dataset.csLook = this.look;
       this.element.classList.toggle('cs-folded', this.folded);
+      applyClassGlow(this.element, this.look, this.document?.system?.class?.name);
       this.element.classList.toggle('cs-own-opening', OWN_OPENING_LOOKS.has(this.look) && !this.folded);
       forceDarkTheme(this.element, DARK_LOOKS.has(this.look));
       this.#drawn = this.folded ? 'card' : 'full';
+      try {
+        // The steel banner's ripple needs its filter in the page; the loops rest when idle.
+        if (this.look === 'steel') ensureClothFilter();
+        if (this.#rest?.el !== this.element) {
+          this.#rest?.stop();
+          this.#rest = { el: this.element, stop: startMotionRest(this.element) };
+        }
+      } catch (err) {
+        console.warn('Chronicle Sync | look scenery not started', err);
+      }
       try {
         this.#playMoves(options);
       } catch (err) {
@@ -661,6 +724,13 @@ export function makeChronicleHeroSheet(Base) {
       if (chevron) await ChronicleHeroSheet.#onToggleDescription.call(this, event, chevron);
     }
 
+    /** A portfolio card: Draw Steel's own Call Forth, which asks how many and places them. */
+    static async #onCallForth(event, target) {
+      const uuid = target?.dataset?.uuid;
+      if (!uuid || target.disabled || !this.document?.isOwner) return;
+      await callForth(this.document, uuid);
+    }
+
     static async #onRollAbility(event, target) {
       if (!this.document?.isOwner) return;
       const item = this._getEmbeddedDocument?.(target);
@@ -752,6 +822,8 @@ export function makeChronicleHeroSheet(Base) {
     /** A panel left open doesn't come back when the sheet is opened again. */
     _onClose(options) {
       this.#testOpen = null;
+      this.#rest?.stop();
+      this.#rest = null;
       try {
         closeVitalSteps(this);
       } catch (err) {
@@ -960,6 +1032,7 @@ export function makeChronicleHeroSheet(Base) {
         showEpic: (sys.level ?? 0) >= 10,
         // The portrait hall's plaques, ring and diamonds.
         metals: Object.fromEntries(Object.entries(sys.characteristics ?? {}).map(([key, c]) => [key, plaqueMetal(c?.value)])),
+        suits: suitRanks(sys.characteristics),
         ring: ringSegments(sys.recoveries?.value, sys.recoveries?.max),
         primaryDiamonds: countDiamonds(sys.hero?.primary?.value),
         surgeDiamonds: countDiamonds(sys.hero?.surges),
@@ -983,6 +1056,7 @@ export function registerHeroLooks() {
   const Base = globalThis.ds?.applications?.sheets?.DrawSteelHeroSheet;
   if (typeof Base !== 'function') return false;
   registerHeroLookSettings();
+  registerMinionsRedraw();
   const Sheet = makeChronicleHeroSheet(Base);
   const options = { types: ['hero'], makeDefault: false, label: 'CHRONICLE.HeroSheet.Name' };
   const Actors = globalThis.foundry?.documents?.collections?.Actors;
