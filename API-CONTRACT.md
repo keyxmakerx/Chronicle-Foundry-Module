@@ -1592,10 +1592,12 @@ ignored where the look is drawn. Re-verify by: 2027-01-14 (Chronicle
 `effect_looks`, absent when the owner chose nothing: `defaults` (condition to look),
 `offered` (condition to the looks players may pick; an absent condition offers every
 look, an empty list none), `abilities` (ability key as above, to condition to look),
-`no_guess` (true turns off guessing a restrained look from the ability's name) and
+`kinds` (`weapon`, `magic`, `psionic` or `other`, to condition to look: the look for
+every ability of that kind, below an ability's own and above the name guess; the
+module takes an ability's kind from its keywords, `abilityKind`), `no_guess` (true turns off guessing a restrained look from the ability's name) and
 `token_frame` (Chronicle's default token frame; not read). The GM's sync reads it on
-every connect into the world setting `effectLooks` (`SyncManager.fetchEffectLooks`),
-so a change in Chronicle reaches Foundry at the next connect. Re-verify by:
+every connect, and again on each `effect_looks.changed`, into the world setting
+`effectLooks` (`SyncManager.fetchEffectLooks`), so a saved change reaches tokens at once. Re-verify by:
 2027-01-14 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`,
 `internal/plugins/campaigns/effect_looks.go`)
 
@@ -2322,6 +2324,7 @@ Chronicle's own open pages) is known and ignored without a console warning.
 | `cutscene.foundry_answering` | `{ showingId, moment, userId, name, viewers:[chronicleUserId…] }`; the same audience; never the answer's words | A viewer answered at a moment; the module tells the showing's other viewers in Foundry who is adding to the story |
 | `cutscene.foundry_go` | `{ showingId, moment, lines:[{line, from}], viewers:[chronicleUserId…] }`; the same audience | The Director let a moment go; `lines` are what joined the story there |
 | `trackers.changed` | `{ campaignId }`; the Foundry-module socket | A page tracker changed; open tabs read the board again |
+| `effect_looks.changed` | `{ campaignId }`; Directors only; not in the change feed | The owner saved Customize's Tokens and effects; the GM's client reads `GET /` again for `effect_looks` |
 | `homebrew.ask` | `{ id, state }` (the run id; `waiting` or `roll`); Directors and the asker | A Homebrew rule stopped at "Ask the Director" or at a player's roll; the list is read again and a card posted |
 | `homebrew.answered` | `{ id, state }` (`yes`, `no`, `other`, `taken_back`, `rolled`, `missed`, `set_aside`) | An ask was answered, taken back, or its roll made or set aside; the card is settled and the list read again |
 | `roll.made` | A roll (see "Shared rolls" below); `resourceId` is the roll id. Public, gm and blind rolls in full; a self roll only to its owner's key | A roll was made at Chronicle's table or crafting, or recorded from Foundry |

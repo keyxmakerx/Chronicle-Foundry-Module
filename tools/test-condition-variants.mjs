@@ -2,7 +2,7 @@
 /**
  * Which look a condition shows: the causing creature's own pick wins, a
  * hero's only when the campaign offers it, then the campaign's look for the
- * ability, the name guess for restrained, the campaign's look for the
+ * ability, its look for that kind of ability, the name guess for restrained, the campaign's look for the
  * condition and last the condition's first look. Also that a page's
  * token_effects become a clean actor flag, and that every extra look draws at
  * every beat without throwing.
@@ -11,7 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOKS } from '../scripts/_condition-looks-draw.mjs';
-import { LOOK_CATALOGUE, VARIANT_LOOKS, abilityLookKey, pageLooks, pageLooksChange, pickLook } from '../scripts/_condition-variants.mjs';
+import { ABILITY_KINDS, LOOK_CATALOGUE, VARIANT_LOOKS, abilityKind, abilityLookKey, pageLooks, pageLooksChange, pickLook } from '../scripts/_condition-variants.mjs';
 
 /** A 2D context that accepts every call. */
 function fakeContext() {
@@ -68,6 +68,27 @@ test('the order: creature pick, campaign ability, guess, campaign default, fallb
   assert.equal(pickLook('restrained', { abilityNames: ['Grab'], fallback: 'stone' }), 'stone');
   assert.equal(pickLook('restrained', { abilityNames: ['Grab'], campaign: { no_guess: true }, fallback: 'stone' }), 'stone');
   assert.equal(pickLook('restrained', { abilityNames: ['Net'], campaign: { no_guess: true }, fallback: 'stone' }), 'stone');
+});
+
+test('a kind of ability: keywords pick one group, and its look sits under the ability’s', () => {
+  assert.deepEqual([...ABILITY_KINDS], ['weapon', 'magic', 'psionic', 'other']);
+  assert.equal(abilityKind(new Set(['melee', 'strike', 'weapon'])), 'weapon');
+  assert.equal(abilityKind(['Magic', 'Weapon']), 'magic');
+  assert.equal(abilityKind(new Set(['psionic', 'magic'])), 'psionic');
+  assert.equal(abilityKind(new Set(['area'])), 'other');
+  assert.equal(abilityKind(null), '');
+  assert.equal(abilityKind('weapon'), '');
+  const campaign = {
+    defaults: { restrained: 'lines' },
+    kinds: { weapon: { restrained: 'stone' }, magic: { restrained: 'nonsense' } },
+    abilities: { 'iron grip': { restrained: 'manacles' } },
+  };
+  assert.equal(pickLook('restrained', { abilityNames: ['Iron Grip'], kind: 'weapon', campaign }), 'manacles');
+  // The owner's group choice wins over the guess from a net in the name.
+  assert.equal(pickLook('restrained', { abilityNames: ['Snare Net'], kind: 'weapon', campaign }), 'stone');
+  assert.equal(pickLook('restrained', { abilityNames: ['Snare Net'], kind: 'psionic', campaign }), 'net');
+  assert.equal(pickLook('restrained', { abilityNames: ['Grab'], kind: 'magic', campaign }), 'lines');
+  assert.equal(pickLook('restrained', { abilityNames: ['Grab'], kind: 'bogus', campaign }), 'lines');
 });
 
 test('a hero gets only the looks the campaign offers', () => {

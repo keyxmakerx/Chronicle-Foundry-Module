@@ -19,6 +19,7 @@
 
 import { FLAG_SCOPE } from './constants.mjs';
 import { CREATURE_FLAG, FOLDER_FLAG } from './creature-sync.mjs';
+import { GENERIC_TOKEN } from './_creature-pictures.mjs';
 import { confirmDialog } from './_dialogs.mjs';
 import { escapeHtml, noticeText } from './_escape-html.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
@@ -90,6 +91,8 @@ function actorCandidates() {
     name: a.name,
     linkedEntityId: a.getFlag(FLAG_SCOPE, CREATURE_FLAG) || '',
     inCreatureFolder: !!a.folder && folderIds.has(a.folder.id),
+    // Still on the generic token: its page has no token of its own yet.
+    generic: a.prototypeToken?.texture?.src === GENERIC_TOKEN,
   }));
 }
 
@@ -344,7 +347,7 @@ export class EncountersPane {
         actions = `<button type="button" class="dms-ebtn" data-enc-act="toggle" data-key="${escapeHtml(r.key)}">${escapeHtml(r.state === 'hidden' ? t('Show') : t('Hide'))}</button>`;
       }
       return `<div class="dms-erow" data-state="${r.state}">
-        <span class="dms-en">${escapeHtml(r.name)}<small>${escapeHtml(meta)}${found || r.state !== 'out' ? '' : fromPack ? ` · ${escapeHtml(f('FromCompendium', { pack: fromPack.pack }))}` : fromPage ? ` · ${escapeHtml(t('FromPage'))}` : ` · <em>${escapeHtml(t('NoActor'))}</em>`}</small></span>
+        <span class="dms-en">${escapeHtml(r.name)}<small>${escapeHtml(meta)}${found?.actor?.generic ? ` · <span class="dms-egeneric" title="${escapeHtml(t('GenericTokenTip'))}">${escapeHtml(t('GenericToken'))}</span>` : ''}${found || r.state !== 'out' ? '' : fromPack ? ` · ${escapeHtml(f('FromCompendium', { pack: fromPack.pack }))}` : fromPage ? ` · ${escapeHtml(t('FromPage'))}` : ` · <em>${escapeHtml(t('NoActor'))}</em>`}</small></span>
         <span class="dms-est dms-est-${r.state}">${escapeHtml(t(`State.${r.state}`))}${badge ? `<small>${escapeHtml(t(`Tracker.${badge}`))}</small>` : ''}</span>
         <span class="dms-eact">${actions}</span>
       </div>`;
