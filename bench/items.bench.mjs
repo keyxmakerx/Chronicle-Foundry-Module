@@ -223,3 +223,28 @@ test('an item\'s count changed in Foundry keeps the attuned mark and notes Chron
   assert.equal(meta.attuned, true);
   assert.equal(meta.notes, 'a gift');
 }, { settings: ON }));
+
+test('an item deleted in Foundry and kept in Chronicle stays off the sheet, and one given again arrives', () => scenario('fvtt-items-kept-off', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const { hero, item, actor } = await heroAndItem(seed, world, 'Lantern');
+  const first = await give(seed, hero, item);
+  await waitFor(() => itemFor(actor, item.id), 10000, 'item added');
+  await settle();
+  world.answerConfirm = false;
+  await itemFor(actor, item.id).delete();
+  await waitFor(() => actor.getFlag(FLAG, 'keptOffItems')?.length === 1, 10000, 'the No to be noted');
+  // Any change to the character's inventory looks at every line again.
+  const other = await entityOfType(seed, 'Rope', /item/i);
+  await give(seed, hero, other);
+  await waitFor(() => itemFor(actor, other.id), 10000, 'the other item');
+  await settle();
+  assert.ok(!itemFor(actor, item.id), 'not brought back');
+  await closeWorld(world);
+  await openWorld(world, MODULES);
+  assert.ok(!itemFor(actor, item.id), 'nor on the next open');
+  await seed.chronicle.del(`/relations/${first.id}`);
+  await give(seed, hero, item);
+  await waitFor(() => itemFor(actor, item.id), 10000, 'the item given again');
+  await settle();
+  assert.equal(actor.getFlag(FLAG, 'keptOffItems'), undefined, 'the old line is forgotten');
+}, { settings: ON }));

@@ -36,6 +36,12 @@ import { handoutCandidates, handoutMapId, handoutSeenOnlyByHolders, ownersHoldMa
 import { carryHandoutMaps } from './map-handouts.mjs';
 
 /**
+ * Actor flag: relation ids whose item was deleted here and kept in Chronicle.
+ * The item stays off this sheet for as long as Chronicle keeps that line.
+ */
+const KEPT_OFF_FLAG = 'keptOffItems';
+
+/**
  * An item's equipped state and where it keeps it: `system.equipped` when the
  * item type has one, else the flag a treasure keeps Chronicle's value in.
  * @param {Item} item
@@ -179,7 +185,7 @@ export class ItemSync {
   async sendHeld(change) {
     const { actorId, itemId, relationId, userId } = change.data;
     if (change.kind === 'item.delete') {
-      if (relationId) this._queueRelationDelete(relationId, change.label, userId ?? game.user.id);
+      if (relationId) this._queueRelationDelete(relationId, change.label, userId ?? game.user.id, actorId ?? change.key.split(':')[1]);
       return;
     }
     const item = game.actors.get(actorId)?.items?.get(itemId);
@@ -295,7 +301,14 @@ export class ItemSync {
     const playerEyes = seenByPlayers(actor.ownership, (id) => !!game.users?.get(id)?.isGM, L?.LIMITED ?? 1);
     const plan = planInventory(list, items, { playerEyes });
     // Its item was just deleted here and the GM is being asked about the line.
-    plan.create = plan.create.filter((r) => !this._askingDelete.has(String(r.id)));
+    // Or the GM said to keep the line in Chronicle: it stays off this sheet.
+    const keptOff = this._keptOff(actor);
+    plan.create = plan.create.filter((r) => !this._askingDelete.has(String(r.id)) && !keptOff.includes(String(r.id)));
+    // An item back on the sheet, or a line Chronicle dropped, ends that.
+    const back = new Set(plan.adopt.map((a) => String(a.relationId)));
+    const still = keptOff.filter((id) => !back.has(id) && list.some((r) => String(r?.id) === id));
+    if (still.length !== keptOff.length) await this._setKeptOff(actor, still);
+    if (!holds()) return;
     if (playerEyes) this._tellHiddenHeld(actor, dmOnlyHeld(list, items));
     // The only delete: an item a stash move the GM just applied took off
     // this character. Every other gone relation is only unlinked. The move's
@@ -549,7 +562,7 @@ export class ItemSync {
       this._syncManager.holdChange({ key, part: 'characters', kind: 'item.delete', label, data: { relationId, userId } });
       return;
     }
-    this._queueRelationDelete(relationId, label, userId);
+    this._queueRelationDelete(relationId, label, userId, actor.id);
   }
 
   /**
@@ -558,14 +571,19 @@ export class ItemSync {
    * @param {string} relationId
    * @param {string} name - shown in the prompt.
    * @param {string} userId - who removed the item, for the History row.
+   * @param {string} actorId - whose item it was.
    * @private
    */
-  _queueRelationDelete(relationId, name, userId) {
+  _queueRelationDelete(relationId, name, userId, actorId) {
     const id = String(relationId);
     this._askingDelete.add(id);
     queueRemoteDelete({
       label: name,
-      kept: () => { this._askingDelete.delete(id); },
+      kept: async () => {
+        const actor = game.actors.get(actorId);
+        if (actor) await this._setKeptOff(actor, [...new Set([...this._keptOff(actor), id])]);
+        this._askingDelete.delete(id);
+      },
       run: async () => {
         try {
           await this._api.delete(`/relations/${relationId}`);
@@ -578,6 +596,17 @@ export class ItemSync {
         }
       },
     });
+  }
+
+  /** @returns {string[]} relation ids kept in Chronicle but off this sheet. @private */
+  _keptOff(actor) {
+    const ids = actor.getFlag(FLAG_SCOPE, KEPT_OFF_FLAG);
+    return Array.isArray(ids) ? ids.map(String) : [];
+  }
+
+  /** @private */
+  _setKeptOff(actor, ids) {
+    return actor.update(ids.length ? { [`flags.${FLAG_SCOPE}.${KEPT_OFF_FLAG}`]: ids } : flagRemoval(FLAG_SCOPE, KEPT_OFF_FLAG), { [APPLY_OPTION]: true });
   }
 
   /**

@@ -181,6 +181,15 @@ export async function seedCampaign(label = 'bench') {
   };
   // Sidebar folders are web routes too: make one in a category, nest it
   // under another, and file a page into it.
+  /** Change categories as the Customizer's Save does; `items` is its draft, by category key. */
+  const customizeCategories = async (items) => {
+    const at = `/campaigns/${campaignId}/customize`;
+    const saved = await web.putJSON(`${at}/draft`, { version: 0, draft: { categories: { items } } });
+    if (saved.status >= 300) throw new Error(`category draft failed: HTTP ${saved.status} ${(await saved.text()).slice(0, 200)}`);
+    const r = await web.postJSON(`${at}/publish`, { version: (await saved.json()).version });
+    const out = await r.json();
+    if (r.status >= 300 || out.failed?.length) throw new Error(`category save failed: HTTP ${r.status} ${JSON.stringify(out).slice(0, 300)}`);
+  };
   const createFolder = async (name, entityTypeId, parentId = null) => {
     const r = await web.postJSON(`/campaigns/${campaignId}/sidebar-nodes`, { name, entity_type_id: entityTypeId });
     const text = await r.text();
@@ -295,7 +304,7 @@ export async function seedCampaign(label = 'bench') {
     if (r.status >= 300) throw new Error(`notifications failed: HTTP ${r.status}`);
     return r.json();
   };
-  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, tieCompanion, createFolder, fileInFolder, declareFields, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
+  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, tieCompanion, createFolder, customizeCategories, fileInFolder, declareFields, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
 }
 
 /** A REST client scoped to one campaign, for scenario setup and assertions. */

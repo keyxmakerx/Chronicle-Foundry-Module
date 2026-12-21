@@ -1532,6 +1532,14 @@ export class SyncManager {
     return null;
   }
 
+  /**
+   * Whether a page of this name may be one a failed create made after all: a
+   * create of that kind is kept, and its retry looks for the page and links it.
+   */
+  isKeptCreate(kind, name) {
+    return this.heldChanges().some((c) => c.kind === kind && c.data.unsent && c.label === name);
+  }
+
   /** Forget one part of a waiting change that a newer send has made old. */
   forgetHeld(key, field) {
     const change = this.heldFor(key);

@@ -335,6 +335,7 @@ class BenchItem extends BenchDocument {
     if (!Object.keys(change).length) return this;
     mergeInto(this._source, change);
     this._refresh();
+    this.parent._prepare();
     this._world.log.writes.push({ op: 'update', type: this.documentName, id: this.id, parent: this.parent.id, change, options });
     change._id = this.id;
     this._world.Hooks.callAll(`update${this.documentName}`, this, change, options, this._world.authorId());
@@ -358,6 +359,19 @@ class BenchActor extends BenchDocument {
       const item = new BenchItem(world, this, i);
       this.items.set(item.id, item);
     }
+    this._prepare();
+  }
+
+  _refresh() {
+    super._refresh();
+    this._prepare();
+  }
+
+  /** `world.prepareActor` works out a system's numbers over a copy of the stored data, as Foundry does. */
+  _prepare() {
+    if (!this._world.prepareActor || !this.items) return;
+    this.system = clone(this._source.system);
+    this._world.prepareActor(this);
   }
 
   toObject() {
@@ -376,6 +390,7 @@ class BenchActor extends BenchDocument {
     for (const data of list) {
       const doc = new BenchItem(this._world, this, data, docName);
       this._embedded(type).set(doc.id, doc);
+      this._prepare();
       made.push(doc);
       this._world.log.writes.push({ op: 'create', type: docName, id: doc.id, parent: this.id, options });
       this._world.Hooks.callAll(`create${docName}`, doc, options, this._world.authorId());
@@ -403,6 +418,7 @@ class BenchActor extends BenchDocument {
       const doc = this._embedded(type).get(id);
       if (!doc) continue;
       this._embedded(type).delete(id);
+      this._prepare();
       out.push(doc);
       this._world.log.writes.push({ op: 'delete', type: docName, id, parent: this.id, options });
       this._world.Hooks.callAll(`delete${docName}`, doc, options, this._world.authorId());

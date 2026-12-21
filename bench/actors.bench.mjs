@@ -1395,3 +1395,86 @@ test('a player\'s look for a state: the map token wears it while the layer is on
   await settle();
   await closeWorld(world);
 }, { settings: ON }));
+
+// Fifth edition keeps a hero's maximum HP as null and works it out from the
+// class, unless a number is typed in. Ten a level stands in for its sum.
+const HP_FIELDS = { fields: [
+  { key: 'level', type: 'number', foundry_path: 'system.details.level', foundry_writable: false },
+  { key: 'hp_max', type: 'number', foundry_path: 'system.attributes.hp.max' },
+  { key: 'hp_current', type: 'number', foundry_path: 'system.attributes.hp.value' },
+] };
+const FIFTH = { modules: ['journals', 'actors'], characterFields: HP_FIELDS };
+
+function fifthEditionHeroes(world) {
+  globalThis.CONFIG = { Actor: { dataModels: { character: { schema: {
+    getField: (path) => (path === 'attributes.hp.max' ? { nullable: true, initial: null } : { nullable: false, initial: 0 }),
+  } } } } };
+  world.prepareActor = (actor) => {
+    const levels = actor.items.contents.filter((i) => i.type === 'class').reduce((n, i) => n + i.system.levels, 0);
+    const system = actor.system;
+    (system.details ??= {}).level = levels;
+    const hp = (system.attributes ??= {}).hp ??= {};
+    hp.max ??= levels * 10;
+  };
+}
+
+/** A fifth edition hero made in Chronicle with a maximum of 12, once its actor is here. */
+async function fifthEditionHero(seed, world, name) {
+  const types = await seed.chronicle.entityTypes();
+  const type = types.find((t) => t.slug === 'character' || /character/i.test(t.name));
+  await seed.declareFields(type.id, HP_FIELDS.fields.map(({ key, type: t }) => ({ key, type: t })));
+  const e = await seed.chronicle.post('/entities', { name, entity_type_id: type.id, is_private: false, fields_data: { hp_max: 12, hp_current: 7 } });
+  await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+  await settle();
+  return { e, actor: actorFor(world, e.id), fields: async () => (await seed.chronicle.get(`/entities/${e.id}`)).fields_data };
+}
+const storedMax = (actor) => actor._source.system.attributes.hp.max;
+
+test('a level-up in Foundry raises a hero\'s maximum HP on both sides, and later Chronicle edits, a reopen and a full sync leave it to the sheet', () => scenario('fdy-level-up-hp', async ({ seed, world }) => {
+  fifthEditionHeroes(world);
+  await openWorld(world, FIFTH);
+  const { e, actor, fields } = await fifthEditionHero(seed, world, 'Tarrin');
+  assert.equal(actor.system.attributes.hp.max, 12, 'with no class, Chronicle\'s number shows');
+
+  await actor.createEmbeddedDocuments('Item', [{ name: 'Fighter', type: 'class', system: { levels: 1 } }]);
+  await settle();
+  assert.equal(storedMax(actor), null, 'the class takes over');
+  assert.equal((await fields()).hp_max, 10);
+
+  const reqs = await recordRequests(async () => {
+    await actor.items.contents[0].update({ 'system.levels': 4 });
+    await settle();
+  });
+  assert.deepEqual([(await fields()).hp_max, (await fields()).level], [40, 4]);
+  assert.equal(writes(reqs).filter((r) => r.url === `/entities/${e.id}/fields`).length, 1, 'one fields push');
+
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp_max: 33, hp_current: 9 } });
+  await waitFor(() => actor.system.attributes.hp.value === 9, 10000, 'current HP applied');
+  await settle();
+  assert.deepEqual([storedMax(actor), actor.system.attributes.hp.max], [null, 40]);
+  await closeWorld(world);
+
+  await openWorld(world, FIFTH);
+  await actor.items.contents[0].update({ 'system.levels': 5 });
+  await settle();
+  await world.syncManager._modules.find((m) => m.constructor.name === 'ActorSync').repushActor(actor.id);
+  await settle();
+  assert.deepEqual([storedMax(actor), actor.system.attributes.hp.max, (await fields()).hp_max], [null, 50, 50]);
+}, { settings: ON }));
+
+test('a maximum HP typed on the sheet is kept through a full sync, and emptying the box hands it back to the class on both sides', () => scenario('fdy-typed-max-hp', async ({ seed, world }) => {
+  fifthEditionHeroes(world);
+  await openWorld(world, FIFTH);
+  const { actor, fields } = await fifthEditionHero(seed, world, 'Odra');
+  await actor.createEmbeddedDocuments('Item', [{ name: 'Fighter', type: 'class', system: { levels: 4 } }]);
+  await settle();
+  await actor.update({ 'system.attributes.hp.max': 25 });
+  await settle();
+  await world.syncManager._modules.find((m) => m.constructor.name === 'ActorSync').repushActor(actor.id);
+  await settle();
+  assert.deepEqual([storedMax(actor), (await fields()).hp_max], [25, 25]);
+
+  await actor.update({ 'system.attributes.hp.max': null });
+  await settle();
+  assert.deepEqual([storedMax(actor), actor.system.attributes.hp.max, (await fields()).hp_max], [null, 40, 40]);
+}, { settings: ON }));
