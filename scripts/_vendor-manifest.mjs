@@ -5,14 +5,14 @@
  * checks it against the files.
  */
 export const VENDOR_MANIFEST = Object.freeze({
-  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "07f6fc574d28" },
+  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "edc75a5f47bf" },
   "core.js": { engine: "effects", source: "static/js/fx/core.js", digest: "b6e5f49aa96d" },
   "score.js": { engine: "effects", source: "static/js/fx/score.js", digest: "d6284dbe8687" },
   "bodies.js": { engine: "effects", source: "static/js/fx/bodies.js", digest: "7b46f9e94401" },
   "sound.js": { engine: "effects", source: "static/js/fx/sound.js", digest: "972d8567b64d" },
   "stage.js": { engine: "effects", source: "static/js/fx/stage.js", digest: "01e7aa4c452d" },
   "ladder.js": { engine: "effects", source: "static/js/fx/ladder.js", digest: "80176931b79f" },
-  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "b7ce428b40e1" },
+  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "487ab6af928c" },
   "cut_tex/eye_round.webp": { engine: "effects", source: "static/js/fx/cut_tex/eye_round.webp", digest: "7a6be756bc46" },
   "cut_tex/eye_round_m.png": { engine: "effects", source: "static/js/fx/cut_tex/eye_round_m.png", digest: "e84b5a012ed9" },
   "cut_tex/eye_round_open.webp": { engine: "effects", source: "static/js/fx/cut_tex/eye_round_open.webp", digest: "6d51fcfd4001" },
