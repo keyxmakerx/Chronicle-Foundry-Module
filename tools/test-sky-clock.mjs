@@ -20,7 +20,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(REPO_ROOT, 'vendor', 'chronicle');
 const SKY_FILES = ['sky_world.js', 'sky_looks.js', 'sky_moon.js', 'sky_events.js', 'sky_2d.js', 'sky_shaders.js', 'gl_shared.js', 'sky_real.js', 'sky_gl.js', 'sky_pane.js'];
 // The realistic sky's pictures, kept in vendor/chronicle/sky_tex/.
-const SKY_TEX = ['fx_bits.webp', 'fx_bolts.webp', 'fx_comet.webp', 'fx_corona.webp', 'fx_funnel.webp', 'fx_ghosts.webp', 'fx_lens.webp', 'fx_levi.webp', 'fx_rift.webp', 'fx_smoke.webp', 'fx_volcano.webp', 'land_city.webp', 'land_coast.webp', 'land_desert.webp', 'land_forest.webp', 'land_mountains.webp', 'land_swamp.webp', 'milky.webp', 'sky_aether.webp', 'sky_altocu.webp', 'sky_aurora.webp', 'sky_cirrus.webp', 'sky_cumulus.webp', 'sky_dust.webp', 'sky_flames.webp', 'sky_fog.webp', 'sky_ink.webp', 'sky_mammatus.webp', 'sky_nlc.webp', 'sky_overcast.webp', 'sky_rain.webp', 'sky_storm.webp', 'sky_strato.webp'];
+const SKY_TEX = ['fx_bits.webp', 'fx_bolts.webp', 'fx_comet.webp', 'fx_corona.webp', 'fx_funnel.webp', 'fx_ghosts.webp', 'fx_lens.webp', 'fx_levi.webp', 'fx_rift.webp', 'fx_smoke.webp', 'fx_volcano.webp', 'land_city.webp', 'land_coast.webp', 'land_desert.webp', 'land_forest.webp', 'land_mountains.webp', 'land_swamp.webp', 'milky.webp', 'sky_aether.webp', 'sky_altocu.webp', 'sky_aurora.webp', 'sky_cirrus.webp', 'sky_cumulus.webp', 'sky_dust.webp', 'sky_flames.webp', 'sky_fog.webp', 'sky_ink.webp', 'sky_mammatus.webp', 'sky_nlc.webp', 'sky_overcast.webp', 'sky_rain.webp', 'sky_sand.webp', 'sky_storm.webp', 'sky_strato.webp'];
 const free = { left: 50, top: 0, right: 1000, bottom: 800 };
 
 test('corners sit inside the free screen, clear of the sidebar and tool bar', () => {

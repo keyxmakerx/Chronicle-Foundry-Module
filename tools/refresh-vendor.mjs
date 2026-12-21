@@ -57,6 +57,7 @@ const SKY_TEX = [
   'sky_nlc.webp',
   'sky_overcast.webp',
   'sky_rain.webp',
+  'sky_sand.webp',
   'sky_storm.webp',
   'sky_strato.webp',
 ];
