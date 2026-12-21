@@ -21,6 +21,7 @@ import {
   GLOBE, MINI, clearOf, cornerByKey, cornerOf, cornerSpots, cradleLayout, figureLight,
   framesPerSecond, freeSpot, frontOf, frontWeather, glassDrops, mixWeather, nearestCorner, plainRecipe, skyCalendar, skyEvents, skyWeather, stoneWeather,
 } from './_sky-clock.mjs';
+import { carve, light, stoneLight } from './_stone-figure.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
@@ -61,61 +62,16 @@ function reducedMotion() {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
 
-/* ── The stone: grain and weathering, made once and laid over the figure. ── */
+/* ── The stone ── */
 
-function grainCanvas() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 160; const g = cv.getContext('2d');
-  // Mottling at two scales, smoothed up from coarse noise: real stone varies in tone across its face, not only in specks.
-  for (const [n, a, salt] of [[10, 0.26, 290], [40, 0.16, 295]]) {
-    const m = document.createElement('canvas'); m.width = m.height = n; const mg = m.getContext('2d');
-    for (let i = 0; i < n * n; i++) {
-      const v = rnd(i, salt) > 0.85 ? 255 : 0;
-      mg.fillStyle = `rgba(${v},${v},${v},${(rnd(i, salt + 1) * a).toFixed(3)})`; mg.fillRect(i % n, Math.floor(i / n), 1, 1);
-    }
-    g.imageSmoothingEnabled = true; g.drawImage(m, 0, 0, 160, 160);
-  }
-  for (let i = 0; i < 2600; i++) {
-    const v = rnd(i, 300) > 0.5 ? 255 : 0;
-    g.fillStyle = `rgba(${v},${v},${v},${(0.06 + rnd(i, 301) * 0.16).toFixed(3)})`;
-    g.fillRect(rnd(i, 302) * 160, rnd(i, 303) * 160, 1 + rnd(i, 304), 1 + rnd(i, 305));
-  }
-  g.strokeStyle = 'rgba(40,36,30,0.18)'; g.lineWidth = 0.7;
-  for (let k = 0; k < 5; k++) {
-    g.beginPath(); let x = rnd(k, 310) * 160; let y = rnd(k, 311) * 160; g.moveTo(x, y);
-    for (let j = 0; j < 6; j++) { x += (rnd(k * 9 + j, 312) - 0.3) * 30; y += (rnd(k * 9 + j, 313) - 0.5) * 22; g.lineTo(x, y); }
-    g.stroke();
-  }
-  return cv;
-}
-
-/** Rain-streaked grime, pitting and a few lichen spots: old stone left out on the hill. */
-function weatherCanvas() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 160; const g = cv.getContext('2d');
-  for (let i = 0; i < 70; i++) {
-    const x = rnd(i, 320) * 160; const y = rnd(i, 321) * 160; const r = 2 + rnd(i, 322) * 6;
-    const gd = g.createRadialGradient(x, y, 0, x, y, r);
-    gd.addColorStop(0, `rgba(28,24,20,${(0.12 + rnd(i, 323) * 0.18).toFixed(3)})`); gd.addColorStop(1, 'rgba(28,24,20,0)');
-    g.fillStyle = gd; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  for (let s = 0; s < 26; s++) {
-    const sx = rnd(s, 330) * 160; const sy = rnd(s, 331) * 120; const sl = 14 + rnd(s, 332) * 40;
-    const sg = g.createLinearGradient(0, sy, 0, sy + sl);
-    sg.addColorStop(0, 'rgba(22,20,18,0)'); sg.addColorStop(0.4, `rgba(22,20,18,${(0.12 + rnd(s, 333) * 0.14).toFixed(3)})`); sg.addColorStop(1, 'rgba(22,20,18,0)');
-    g.fillStyle = sg; g.fillRect(sx, sy, 1 + rnd(s, 334) * 2.2, sl);
-  }
-  for (let q = 0; q < 900; q++) {
-    g.fillStyle = `rgba(10,8,6,${(0.2 + rnd(q, 340) * 0.3).toFixed(3)})`;
-    g.fillRect(rnd(q, 341) * 160, rnd(q, 342) * 160, 0.8 + rnd(q, 343) * 1.2, 0.8 + rnd(q, 344));
-  }
-  for (let l = 0; l < 14; l++) {
-    const lx = rnd(l, 350) * 160; const ly = rnd(l, 351) * 160;
-    for (let m = 0; m < 9; m++) {
-      // Lichen stays darker than the stone's lit face, so it never reads as snow left behind.
-      g.fillStyle = `${rnd(l, 352) > 0.5 ? 'rgba(74,86,50,' : 'rgba(90,78,44,'}${(0.3 + rnd(l * 9 + m, 353) * 0.25).toFixed(3)})`;
-      g.beginPath(); g.arc(lx + (rnd(l * 9 + m, 354) - 0.5) * 6, ly + (rnd(l * 9 + m, 355) - 0.5) * 6, 0.6 + rnd(l * 9 + m, 356) * 1.2, 0, TAU); g.fill();
-    }
-  }
-  return cv;
+/** The photographed rock the figure is cut from, asked for once; until it is here the figure is plain. */
+let rock = null;
+function loadRock() {
+  rock ||= new Promise((resolve, reject) => {
+    const im = new Image(); im.onload = () => resolve(im); im.onerror = () => { rock = null; reject(new Error('the stone picture did not load')); };
+    im.src = new URL('../assets/globe/stone.webp', import.meta.url).href;
+  });
+  return rock;
 }
 
 /**
@@ -169,36 +125,23 @@ function crackLines(sh, bx, by, fs) {
 }
 
 /**
- * Worn stone: notches broken out of the outline and a few hairline cracks
- * running in from them. A notch is centred outside the edge so it bites into
- * the outline without opening a hole in the face, and a soft shadow round it
- * gives it depth instead of a flat dark spot.
+ * Worn stone: notches broken out of the outline. A notch is centred outside
+ * the edge, so it bites into the outline without opening a hole in the face.
  */
 function crumble(F, sh, bx, by, fs, seed, ext) {
   const u = fs / 60;
-  // Cut along the figure's depth as well (ext is the step of each layer behind the face), so a notch goes clean through.
-  const notch = (p, i) => {
+  F.save();
+  F.globalCompositeOperation = 'destination-out'; F.fillStyle = '#000';
+  // The foot stays whole: it sits in the ground, where nothing breaks off it.
+  sh.chips.filter((p, i) => i % 5 < 2 && p[3] < 0.5 && p[1] < -fs * 0.08).forEach((p, i) => {
     const r = (1 + rnd(i + seed * 3, 410) * 1.2) * u; const x = bx + p[0] + p[2] * r * 0.55; const y = by + p[1] + p[3] * r * 0.55; const a0 = rnd(i, 411) * 6.28;
+    // Cut along the figure's depth as well (ext is the step of each layer behind the face), so a notch goes clean through.
     for (let k = 0; k <= ext.n; k++) {
       F.beginPath();
       for (let j = 0; j < 5; j++) { const a = a0 + j * 1.257 + (rnd(i * 5 + j, 413) - 0.5) * 0.7; const rr = r * (0.35 + rnd(i * 5 + j, 412) * 0.85); F.lineTo(x + ext.x * k + Math.cos(a) * rr * (1 - k / (ext.n + 1)), y + ext.y * k + Math.sin(a) * rr * (1 - k / (ext.n + 1))); }
       F.fill();
     }
-    return [x, y, r];
-  };
-  F.save();
-  F.globalCompositeOperation = 'destination-out'; F.fillStyle = '#000';
-  // The foot stays whole: it sits in the ground, where nothing breaks off it.
-  const cut = sh.chips.filter((p, i) => i % 5 < 2 && p[3] < 0.5 && p[1] < -fs * 0.08).map((p, i) => notch(p, i));
-  F.globalCompositeOperation = 'source-atop';
-  for (const [x, y, r] of cut) {
-    const sg = F.createRadialGradient(x, y, r * 0.6, x, y, r * 1.8);
-    sg.addColorStop(0, 'rgba(10,8,7,0.32)'); sg.addColorStop(1, 'rgba(10,8,7,0)');
-    F.fillStyle = sg; F.fillRect(x - r * 1.8, y - r * 1.8, r * 3.6, r * 3.6);
-  } F.strokeStyle = 'rgba(8,6,5,0.55)'; F.lineWidth = Math.max(0.6, 0.5 * u);
-  for (const line of crackLines(sh, bx, by, fs)) {
-    F.beginPath(); line.forEach(([x, y], j) => (j ? F.lineTo(x, y) : F.moveTo(x, y))); F.stroke();
-  }
+  });
   F.restore();
 }
 
@@ -283,7 +226,7 @@ export class SkyClock {
     this.stir = 0; this.glitter = 0; this.frameN = 0; this.nextFlash = 3;
     this.raf = 0; this.lastDraw = -1; this.lastInput = performance.now();
     this.cradle = null; this.nudge = 0; this.drag = null; this.busy = false;
-    this.grain = grainCanvas(); this.weathering = weatherCanvas();
+    this.stone = null; this.rock = null;
     this.FIG = document.createElement('canvas'); this.FG = this.FIG.getContext('2d');
     this.FIG2 = document.createElement('canvas'); this.F2 = this.FIG2.getContext('2d');
     this.MASK = document.createElement('canvas'); this.MK = this.MASK.getContext('2d');
@@ -299,6 +242,7 @@ export class SkyClock {
     document.addEventListener('keydown', this._esc, true);
     window.addEventListener('resize', this._resize);
     this.loadSky();
+    loadRock().then((im) => { this.rock = im; this.paintNow(); }).catch((err) => console.debug('Chronicle Sync | Sky Clock: plain day number', err?.message));
     document.fonts?.load(`40px ${FIG_FONT}`).then(() => { SHAPES.clear(); this.paintNow(); }).catch(() => {});
   }
 
@@ -364,7 +308,8 @@ export class SkyClock {
       this.LOOKS = window.SkyLooks;
       // The weather read before the sky loaded was a stand-in; read it again from the sky's own recipe.
       if (this.view) { this.wxA = this.wxB = this.weatherOf(this.view); this.wxK = 1; this.roll = null; }
-      this._glChange = () => this.paintNow();
+      // The painted sky comes up through the basic one, which takes a few frames even where the globe is at rest.
+      this._glChange = () => { this.paintNow(); if (this.hold.rise) this.pace(); };
       window.SkyGL?.onChange(this._glChange);
       this.makeModel();
       this.paintNow();
@@ -775,14 +720,14 @@ export class SkyClock {
     const depth = D > 60 ? 4 : 2;
     const ext = { x: -lx * 0.55, y: -ly * 0.45 + 0.25, n: depth };
     for (let i = depth; i >= 1; i--) { FG.fillStyle = rgb(side); FG.fillText(txt, bx + ext.x * i, by + ext.y * i); }
-    const gr = FG.createLinearGradient(0, by - fs * 0.75, 0, by);
-    gr.addColorStop(0, rgb(face)); gr.addColorStop(1, rgb(under));
-    FG.fillStyle = gr; FG.fillText(txt, bx, by);
-    const seed = Number(txt) || 0;
-    FG.save(); FG.globalCompositeOperation = 'source-atop'; FG.globalAlpha = 0.9; FG.drawImage(this.grain, (seed * 37) % 40 - 40, -20, 200, 200); FG.restore();
-    FG.save(); FG.globalCompositeOperation = 'source-atop'; FG.drawImage(this.weathering, (seed * 53) % 50 - 50, by - fs * 0.95, 220, 220 * fs / 160); FG.restore();
-    const shape = shapeOf(txt, font, fs);
+    const seed = Number(txt) || 0; const shape = shapeOf(txt, font, fs);
     crumble(FG, shape, bx, by, fs, seed, ext);
+    const lit3 = this.stoneFace(txt, font, fs, bx, by, shape, seed, { x: lx, y: ly, k: L.k, warm: L.warm, twi, amb, S });
+    if (lit3) { FG.setTransform(1, 0, 0, 1, 0, 0); FG.drawImage(lit3.cv, lit3.x, lit3.y); FG.setTransform(dpr, 0, 0, dpr, 0, 0); } else {
+      const gr = FG.createLinearGradient(0, by - fs * 0.75, 0, by);
+      gr.addColorStop(0, rgb(face)); gr.addColorStop(1, rgb(under));
+      FG.fillStyle = gr; FG.fillText(txt, bx, by);
+    }
     // The worn outline, kept so the edge light and what settles follow the notches too.
     const MK = this.MK; MK.setTransform(1, 0, 0, 1, 0, 0); MK.clearRect(0, 0, this.MASK.width, this.MASK.height); MK.drawImage(FIG, 0, 0);
     this.stoneMarks(FG, S, shape, bx, by, fs, t);
@@ -793,18 +738,16 @@ export class SkyClock {
       F2.globalCompositeOperation = 'source-in'; F2.fillStyle = col; F2.fillRect(0, 0, this.FIG2.width, this.FIG2.height);
       FG.setTransform(1, 0, 0, 1, 0, 0); FG.drawImage(this.FIG2, 0, 0); FG.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    // Matte stone: a soft chiselled edge toward the light, a shaded one away from it. Wet stone shines there.
-    const hi = (0.22 + 0.2 * L.k + 0.4 * S.wet).toFixed(3);
-    edge(-lx * 0.9, -ly * 0.9, L.warm ? `rgba(255,${236 + Math.round(10 * S.wet)},${206 + Math.round(30 * S.wet)},${hi})` : `rgba(${200 + Math.round(30 * S.wet)},${212 + Math.round(25 * S.wet)},240,${hi})`);
-    edge(lx * 0.9, ly * 0.9, 'rgba(14,12,10,0.4)');
     // Frost rimes every edge; magic glows along the shaded one.
     if (S.rime > 0.05) for (const [dx, dy] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) edge(dx, dy, `rgba(214,236,255,${(0.5 * S.rime).toFixed(3)})`);
     if (S.glow?.k > 0.05) edge(lx * 1.2, ly * 1.2, rgb(S.glow.c, (0.45 * S.glow.k * (0.7 + 0.3 * Math.sin(t * 1.7))).toFixed(3)));
     // What settles on the tops: snow (deeper the harder it falls), hail, then sand or ash.
     const cap = D > 60 ? 1.5 : 1;
-    if (S.snow > 0.05) edge(0, cap * (1 + 0.7 * S.snow), `rgba(255,255,255,${(0.95 * Math.min(1, S.snow * 1.1)).toFixed(3)})`);
-    if (S.hail > 0.05) edge(0, cap * 0.8, `rgba(226,236,248,${(0.7 * S.hail).toFixed(3)})`);
-    if (S.dust?.k > 0.05) edge(0, cap * 1.1, rgb(S.dust.c, (0.85 * S.dust.k).toFixed(3)));
+    // By night it is only as bright as the moon makes it.
+    const dim = L.warm ? 1 : 0.62;
+    if (S.snow > 0.05) edge(0, cap * (1 + 0.7 * S.snow), `rgba(${Math.round(255 * dim)},${Math.round(255 * dim)},${Math.round(255 * Math.min(1, dim * 1.08))},${(0.95 * Math.min(1, S.snow * 1.1)).toFixed(3)})`);
+    if (S.hail > 0.05) edge(0, cap * 0.8, `rgba(${Math.round(226 * dim)},${Math.round(236 * dim)},${Math.round(248 * dim)},${(0.7 * S.hail).toFixed(3)})`);
+    if (S.dust?.k > 0.05) edge(0, cap * 1.1, rgb(S.dust.c.map((c) => c * dim * 0.85), (0.85 * S.dust.k).toFixed(3)));
     if (fade > 0) { g.save(); g.globalAlpha = fade; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(FIG, 0, 0); g.restore(); }
     if (fade > 0.5) this.restingOnTops(g, S, shape, bx, by, fs, t);
     if (changing) {
@@ -822,6 +765,36 @@ export class SkyClock {
       g.fillText(monthLabel(this.view).toUpperCase(), bx, D * 0.925);
       g.restore();
     }
+  }
+
+  /**
+   * The figure's face cut from the rock and lit from the sky behind it, as a
+   * picture and where it goes (canvas pixels); null until the rock is here.
+   * It is cut once a number and lit again only when the light has changed.
+   */
+  stoneFace(txt, font, fs, bx, by, shape, seed, L) {
+    if (!this.rock) return null;
+    const dpr = this.dpr; const F2 = this.F2; const cutKey = [txt, font, this.D, dpr].join('|');
+    if (this.stone?.cutKey !== cutKey) {
+      F2.setTransform(dpr, 0, 0, dpr, 0, 0); F2.globalCompositeOperation = 'source-over'; F2.clearRect(0, 0, this.D, this.D);
+      F2.font = font; F2.textAlign = 'center'; F2.textBaseline = 'alphabetic'; F2.fillStyle = '#000';
+      F2.fillText(txt, bx, by);
+      const wide = F2.measureText(txt).width;
+      crumble(F2, shape, bx, by, fs, seed, { x: 0, y: 0, n: 0 });
+      const x = Math.max(0, Math.floor((bx - wide / 2 - 2) * dpr)); const y = Math.max(0, Math.floor((by - fs * 0.85) * dpr));
+      const w = Math.min(this.back.width - x, Math.ceil((wide + 4) * dpr)); const h = Math.min(this.back.height - y, Math.ceil(fs * 0.95 * dpr));
+      const px = F2.getImageData(x, y, w, h).data; const alpha = new Float32Array(w * h);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
+      // Each day is cut from its own corner of the rock.
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true });
+      const size = this.rock.width; const k = Math.min(size / w, size / h, 380 / (fs * dpr)); const sw = w * k; const sh = h * k;
+      c.drawImage(this.rock, rnd(seed, 300) * (size - sw), rnd(seed, 301) * (size - sh), sw, sh, 0, 0, w, h);
+      this.stone = { cutKey, cv, c, x, y, img: c.createImageData(w, h), cut: carve(alpha, c.getImageData(0, 0, w, h).data, w, h, Math.max(1.5, fs * dpr * 0.055)) };
+    }
+    const T = this.stone; const S = L.S;
+    const litKey = [L.x, L.y, L.k, L.twi].map((v) => Math.round(v * 25)).concat(L.warm, L.amb.map((v) => Math.round(v / 6)), JSON.stringify([S.wet, S.soot, S.heat, S.grey, S.snow, S.hail, S.dust].map((v) => (typeof v === 'number' ? Math.round(v * 20) : v)))).join('|');
+    if (T.litKey !== litKey) { T.litKey = litKey; T.c.putImageData(new ImageData(light(T.cut, stoneLight(L), T.img.data), T.cut.w), 0, 0); }
+    return T;
   }
 
   /**
@@ -1010,7 +983,7 @@ export class SkyClock {
   /* ── Pace: one loop, a low frame rate, nothing when nobody is looking. ── */
 
   moving() {
-    return !!this.glide || !!this.roll || this.stir > 0.03 || this.glitter > 0.03 || now() - this.figT0 < CRUMBLE_S;
+    return !!this.hold.rise || !!this.glide || !!this.roll || this.stir > 0.03 || this.glitter > 0.03 || now() - this.figT0 < CRUMBLE_S;
   }
 
   /** Rain, snow or hail coming down in front of the figure. */
