@@ -196,6 +196,27 @@ test('an ability becomes a Draw Steel ability item flagged as made by sync', () 
   assert.equal(Object.values(odd.system.power.effects)[0].type, 'applied', 'the tiers are kept');
 });
 
+test('a test the targets make is theirs to roll, not the creature\'s', () => {
+  const howl = abilityItem({
+    name: 'Howl', type: 'villain', distance: '5 burst', target: 'Each enemy in the area',
+    tier1: '9 damage; {@condition frightened} ({@duration save-ends|save ends})', tier2: 'Frightened (EoT)', tier3: 'No effect',
+    effect: 'Each target makes an Intuition test.',
+  }, { key: 'k', hash: 'h', flagScope: SCOPE });
+  assert.deepEqual(howl.system.power.roll, { formula: '', characteristics: ['intuition'], reactive: true });
+  const applied = Object.values(howl.system.power.effects).find((e) => e.type === 'applied');
+  assert.deepEqual(applied.applied.tier1.effects, { frightened: { condition: 'always', end: 'save', properties: [] } }, 'a condition the best result escapes keeps its Apply button');
+  assert.deepEqual(applied.applied.tier3.effects, {});
+
+  const either = abilityItem({ name: 'Quake', tier1: 'push 3', tier2: 'push 2', tier3: 'push 1', effect: 'Each target must make either a Might test or an Agility test.' },
+    { key: 'k', hash: 'h', flagScope: SCOPE });
+  assert.deepEqual(either.system.power.roll.characteristics, ['might', 'agility']);
+
+  // The creature rolls its own power roll even when the text also mentions a test.
+  const own = abilityItem({ name: 'Detonator', power_roll: '2d10 + 2', tier1: '4 damage', tier2: '6 damage', tier3: '10 damage', effect: 'A creature can attempt an Agility test to remove it.' },
+    { key: 'k', hash: 'h', flagScope: SCOPE });
+  assert.deepEqual(own.system.power.roll, { formula: '2', characteristics: [], reactive: false });
+});
+
 test('a page\'s abilities and villain actions are keyed by list and name, duplicates numbered', () => {
   const fields = {
     abilities_json: JSON.stringify([SNIPER, BASILISK, { ...SNIPER }]),
