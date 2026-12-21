@@ -25,7 +25,7 @@ export const CONVERTER_VERSION = 2;
  * Bump when only a creature's conversion changes, so creature actors are
  * rebuilt once and the hero abilities sharing `fingerprint` are left alone.
  */
-export const CREATURE_CONVERSION = 2;
+export const CREATURE_CONVERSION = 3;
 
 /** Item flag naming the Chronicle ability an item was made from. */
 export const ABILITY_FLAG = 'creatureAbility';
@@ -197,9 +197,10 @@ function effectId(prefix, name = '') {
 /**
  * The tiers' clauses as the system's power roll effects. A condition or
  * movement that a higher tier drops goes back to text: the system carries a
- * tier's wording up to the next tier, so it would read wrong there.
+ * tier's wording up to the next tier, so it would read wrong there. It carries
+ * nothing in a test the targets make, whose worst result is tier 1.
  */
-export function powerEffects(tierTexts, known = {}) {
+export function powerEffects(tierTexts, known = {}, { reactive = false } = {}) {
   const tiers = tierTexts.map((t) => parseTier(t, known));
   const has = (pred) => tiers.map((cl) => cl.some(pred));
   const steady = (flags) => flags.every((f, i) => i === 0 || f || !flags[i - 1]);
@@ -213,7 +214,7 @@ export function powerEffects(tierTexts, known = {}) {
     const [kind, name] = k.split(':');
     const flags = has((c) => c.kind === kind && (c.condition ?? c.movement) === name);
     const twice = tiers.some((cl) => cl.filter((c) => c.kind === kind && (c.condition ?? c.movement) === name).length > 1);
-    if (!steady(flags) || twice) keep.delete(k);
+    if ((!reactive && !steady(flags)) || twice) keep.delete(k);
   }
 
   const effects = {};
@@ -296,6 +297,16 @@ export function rollBonus(text) {
   return String(m[1] === '-' || m[1] === '\u2212' ? -n : n);
 }
 
+/**
+ * The characteristics of a test the targets make ("Each target makes a Might
+ * test"), or [] when the text asks for none.
+ */
+export function testCharacteristics(text) {
+  const names = Object.values(CHARACTERISTICS);
+  const found = [...plainText(text).matchAll(/\b(might|agility|reason|intuition|presence) test\b/gi)].map((m) => m[1].toLowerCase());
+  return names.filter((n) => found.includes(n));
+}
+
 /** A short, stable fingerprint; not for security, only to notice a change. */
 export function fingerprint(value) {
   const s = `${CONVERTER_VERSION}:${JSON.stringify(value ?? null)}`;
@@ -323,6 +334,10 @@ export function abilityItem(ability, { villain = false, known = {}, key, hash, f
   const tierTexts = TIERS.map((t) => ability[t] ?? '');
   const hasTiers = tierTexts.some((t) => plainText(t));
   const bonus = rollBonus(ability.power_roll);
+  // Tiers with no power roll of the creature's own are a test its targets make:
+  // the system then gives them the test buttons and rolls nothing for the creature.
+  const tests = hasTiers && !plainText(ability.power_roll) ? testCharacteristics(ability.effect || ability.description) : [];
+  const reactive = tests.length > 0;
   const special = {};
   const distanceText = plainText(ability.distance);
   const distance = parseDistance(distanceText);
@@ -357,8 +372,8 @@ export function abilityItem(ability, { villain = false, known = {}, key, hash, f
       distance,
       target: parseTarget(ability.target),
       power: {
-        roll: { formula: bonus ?? '0', characteristics: [], reactive: false },
-        effects: hasTiers ? powerEffects(tierTexts, known) : {},
+        roll: reactive ? { formula: '', characteristics: tests, reactive } : { formula: bonus ?? '0', characteristics: [], reactive },
+        effects: hasTiers ? powerEffects(tierTexts, known, { reactive }) : {},
       },
       effects: special,
     },
