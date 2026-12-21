@@ -127,7 +127,7 @@ export function stoneLight({ x, y, k, warm, twi, amb, S }) {
   const power = warm ? 0.5 + 3 * k : 0.35 + 1.5 * k;
   let sun = beam.map((c) => c * power);
   // The sky lights whatever the sun doesn't; by night a little is always left, so the number can be read.
-  let sky = amb.map((c, i) => 0.3 * [0.8, 0.92, 1.1][i] + 1.5 * lin(c));
+  let sky = amb.map((c, i) => (warm ? 0.3 : 0.55) * [0.8, 0.92, 1.1][i] + 1.5 * lin(c));
   if (S.grey) { const g = (c) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => v + (m - v) * S.grey); }; sun = g(sun); sky = g(sky); }
   const dark = (1 - 0.5 * S.wet) * (1 - 0.65 * S.soot) * (1 + 0.5 * S.heat);
   const cover = S.snow > 0.05 ? { c: [0.8, 0.85, 0.92], k: Math.min(1, S.snow * 1.2) }

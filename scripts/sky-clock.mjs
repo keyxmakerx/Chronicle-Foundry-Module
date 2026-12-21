@@ -64,15 +64,23 @@ function reducedMotion() {
 
 /* ── The stone ── */
 
-/** The photographed rock the figure is cut from, asked for once; until it is here the figure is plain. */
-let rock = null;
-function loadRock() {
-  rock ||= new Promise((resolve, reject) => {
-    const im = new Image(); im.onload = () => resolve(im); im.onerror = () => { rock = null; reject(new Error('the stone picture did not load')); };
-    im.src = new URL('../assets/globe/stone.webp', import.meta.url).href;
-  });
-  return rock;
+/** The globe's own pictures, each asked for once and again only after a failure. */
+const PICTURES = new Map();
+function loadPicture(path) {
+  if (!PICTURES.has(path)) {
+    PICTURES.set(path, new Promise((resolve, reject) => {
+      const im = new Image(); im.onload = () => resolve(im); im.onerror = () => { PICTURES.delete(path); reject(new Error(`${path} did not load`)); };
+      // Asked for openly, so its pixels may be read when the module's files come from another address.
+      im.crossOrigin = 'anonymous';
+      im.src = new URL(path, import.meta.url).href;
+    }));
+  }
+  return PICTURES.get(path);
 }
+/** The photographed rock the figure is cut from; until it is here the figure is plain. */
+const loadRock = () => loadPicture('../assets/globe/stone.webp');
+/** Chronicle's lap of photographed fog, for the mist that drifts in front of the figure. */
+const loadMist = () => loadPicture('../vendor/chronicle/sky_tex/sky_fog.webp').then(mistCanvas);
 
 /**
  * The figure's shape as points: its edge (for chips and cracks), its tops
@@ -191,6 +199,16 @@ function stepParticles(list, dt, fall, t) {
   }
 }
 
+/** The fog picture as mist: its light becomes how thick the mist is. */
+function mistCanvas(im) {
+  const cv = document.createElement('canvas'); cv.width = 1536; cv.height = 128; const c = cv.getContext('2d', { willReadFrequently: true });
+  c.drawImage(im, 0, 0, cv.width, cv.height);
+  const px = c.getImageData(0, 0, cv.width, cv.height); const d = px.data;
+  for (let i = 0; i < d.length; i += 4) { d[i + 3] = d[i]; d[i] = 225; d[i + 1] = 230; d[i + 2] = 238; }
+  c.putImageData(px, 0, 0);
+  return cv;
+}
+
 /** One soft-edged flake, drawn at every size. */
 function flakeCanvas() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d');
@@ -226,7 +244,7 @@ export class SkyClock {
     this.stir = 0; this.glitter = 0; this.frameN = 0; this.nextFlash = 3;
     this.raf = 0; this.lastDraw = -1; this.lastInput = performance.now();
     this.cradle = null; this.nudge = 0; this.drag = null; this.busy = false;
-    this.stone = null; this.rock = null;
+    this.stone = null; this.rock = null; this.mist = null; this.mistAsked = false; this.frontLit = 1; this.glare = 0;
     this.FIG = document.createElement('canvas'); this.FG = this.FIG.getContext('2d');
     this.FIG2 = document.createElement('canvas'); this.F2 = this.FIG2.getContext('2d');
     this.MASK = document.createElement('canvas'); this.MK = this.MASK.getContext('2d');
@@ -243,7 +261,7 @@ export class SkyClock {
     window.addEventListener('resize', this._resize);
     this.loadSky();
     loadRock().then((im) => { this.rock = im; this.paintNow(); }).catch((err) => console.debug('Chronicle Sync | Sky Clock: plain day number', err?.message));
-    document.fonts?.load(`40px ${FIG_FONT}`).then(() => { SHAPES.clear(); this.paintNow(); }).catch(() => {});
+    document.fonts?.load(`40px ${FIG_FONT}`).then(() => { SHAPES.clear(); this.stone = null; this.paintNow(); }).catch(() => {});
   }
 
   /**
@@ -680,6 +698,10 @@ export class SkyClock {
 
     const L0 = figureLight(st);
     const L = { x: L0.x * D, y: L0.y * D, k: L0.k, warm: L0.warm };
+    // What stands before the figure, and the shine on the glass, are only as bright as the sky they catch.
+    this.frontLit = L.warm ? 0.55 + 0.45 * L.k : 0.3 + 0.35 * L.k;
+    const glare = Math.round((L.warm ? 0.22 + 0.12 * L.k : 0.1 + 0.05 * L.k) * 100) / 100;
+    if (glare !== this.glare) { this.glare = glare; this.el.style.setProperty('--csc-glare', String(glare)); }
     let lx = L.x - bx; let ly = L.y - (by - fs * 0.35); const ln = Math.hypot(lx, ly) || 1; lx /= ln; ly /= ln;
     const amb = st ? mixC(srgb(st.P.zen), srgb(st.P.hor), 0.65) : [60, 70, 110];
     const altDeg = st ? st.altEff : 30;
@@ -722,7 +744,7 @@ export class SkyClock {
     for (let i = depth; i >= 1; i--) { FG.fillStyle = rgb(side); FG.fillText(txt, bx + ext.x * i, by + ext.y * i); }
     const seed = Number(txt) || 0; const shape = shapeOf(txt, font, fs);
     crumble(FG, shape, bx, by, fs, seed, ext);
-    const lit3 = this.stoneFace(txt, font, fs, bx, by, shape, seed, { x: lx, y: ly, k: L.k, warm: L.warm, twi, amb, S });
+    const lit3 = this.stoneFaceOrNone(txt, font, fs, bx, by, shape, seed, { x: lx, y: ly, k: L.k, warm: L.warm, twi, amb, S });
     if (lit3) { FG.setTransform(1, 0, 0, 1, 0, 0); FG.drawImage(lit3.cv, lit3.x, lit3.y); FG.setTransform(dpr, 0, 0, dpr, 0, 0); } else {
       const gr = FG.createLinearGradient(0, by - fs * 0.75, 0, by);
       gr.addColorStop(0, rgb(face)); gr.addColorStop(1, rgb(under));
@@ -764,6 +786,15 @@ export class SkyClock {
       g.fillStyle = lum > 150 ? 'rgba(30,34,52,0.62)' : 'rgba(255,255,255,0.62)';
       g.fillText(monthLabel(this.view).toUpperCase(), bx, D * 0.925);
       g.restore();
+    }
+  }
+
+  /** The stone face, or null when its pixels can't be read: the rock is let go and the figure stays plain. */
+  stoneFaceOrNone(...args) {
+    try { return this.stoneFace(...args); } catch (err) {
+      console.debug('Chronicle Sync | Sky Clock: plain day number', err?.message);
+      this.rock = null; this.stone = null;
+      return null;
     }
   }
 
@@ -912,13 +943,20 @@ export class SkyClock {
         g.beginPath(); g.arc(x, y, 0.9 + d.v * 0.5, 0, TAU); g.fill();
       }
     }
-    const fog = F.fog;
-    if (fog > 0.01) {
-      for (let b = 0; b < 3; b++) {
-        const bx = ((t * (4 + b * 3) + b * 50) % (D * 2)) - D; const by = D * (0.42 + b * 0.16);
-        const gr = g.createLinearGradient(0, by - 14, 0, by + 14);
-        gr.addColorStop(0, 'rgba(225,230,238,0)'); gr.addColorStop(0.5, `rgba(225,230,238,${(0.34 * fog).toFixed(3)})`); gr.addColorStop(1, 'rgba(225,230,238,0)');
-        g.fillStyle = gr; g.fillRect(bx, by - 14, D * 2, 28);
+    if (F.fog > 0.01) {
+      if (!this.mist && !this.mistAsked) {
+        this.mistAsked = true;
+        loadMist().then((cv) => { this.mist = cv; this.paintNow(); }).catch((err) => console.debug('Chronicle Sync | Sky Clock: no mist', err?.message));
+      }
+      // Two banks of it, the near one lower, wider and quicker; by night only as pale as the moon makes them.
+      if (this.mist) {
+        for (const [w, h, top, sp, off, a] of [[7, 0.5, 0.3, 1.6, 0.13, 0.5], [9.5, 0.6, 0.5, 3.4, 0.62, 0.65]]) {
+          const W = D * w; const x = -((t * sp + off * W) % W);
+          g.globalAlpha = a * F.fog * this.frontLit;
+          g.drawImage(this.mist, x, D * top, W, D * h);
+          if (x + W < D) g.drawImage(this.mist, x + W, D * top, W, D * h);
+        }
+        g.globalAlpha = 1;
       }
     }
     if (this.glitter > 0.01) {
