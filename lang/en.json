@@ -2713,7 +2713,7 @@
       },
       "Look": {
         "Name": "Spell look",
-        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability throws bolts as a comet and draws beams as a lance (in fire, frost, shadow and lightning), lands fire, frost and shadow cube blasts as a blast and sprays cones, and draws everything else as matter. Comet and Lance only draw aimed at a target; anything else falls back to matter. Blast and Spray only draw cube blasts and cones in fire, frost and shadow, and Painted only fire, frost and shadow bolts (Painted, long comet changes only the fire); other spells keep their best look.",
+        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability throws bolts as a comet and draws beams as a lance (in fire, frost, shadow and lightning), lands fire, frost and shadow cube blasts as a blast, sets the same blast off round the caster for bursts, and sprays cones, and draws everything else as matter. Comet and Lance only draw aimed at a target; anything else falls back to matter. Blast and Spray only draw cube blasts, bursts and cones in fire, frost and shadow, and Painted only fire, frost and shadow bolts (Painted, long comet changes only the fire); other spells keep their best look.",
         "auto": "Best for each ability",
         "matter": "Matter",
         "light": "Crisp light",

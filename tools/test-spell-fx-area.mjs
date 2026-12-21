@@ -29,7 +29,9 @@ test('a burst is guessed a blast and a cone a spray, in fire, frost and shadow o
   }
   assert.equal(guessLook('burst', 'lightning'), 'matter', 'no lightning blast');
   assert.equal(guessLook('cone', 'lightning'), 'matter', 'no lightning spray');
-  assert.equal(guessLook('ring', 'fire'), 'matter', 'a ring round the caster keeps its look');
+  for (const e of ['fire', 'frost', 'shadow']) assert.equal(guessLook('ring', e), 'blast', `a ring round the caster is the blast, set off where they stand (${e})`);
+  assert.equal(guessLook('ring', 'lightning'), 'matter');
+  assert.equal(guessLook('aura', 'fire'), 'matter', 'an aura keeps its look');
   assert.deepEqual(AREA_LOOKS, ['blast', 'spray']);
   for (const look of AREA_LOOKS) {
     assert.ok(STRIKE_LOOKS.includes(look) && ALL_LOOKS.includes(look), look);
@@ -60,7 +62,8 @@ test('a blast or a spray where it cannot be drawn plays that shape\'s own guess'
   assert.equal(pickSpell({ shape: 'bolt', element: 'fire' }, { worldLook: 'blast' }).look, 'comet', 'a world on Blast still throws bolts as comets');
   assert.equal(pickSpell({ shape: 'beam', element: 'frost' }, { worldLook: 'spray' }).look, 'lance');
   assert.equal(pickSpell({ shape: 'cone', element: 'fire' }, { worldLook: 'blast' }).look, 'spray', 'a cone on Blast is a spray');
-  assert.equal(pickSpell({ shape: 'ring', element: 'shadow' }, { worldLook: 'blast' }).look, 'matter');
+  assert.equal(pickSpell({ shape: 'ring', element: 'shadow' }, { worldLook: 'blast' }).look, 'blast');
+  assert.equal(pickSpell({ shape: 'aura', element: 'shadow' }, { worldLook: 'blast' }).look, 'matter');
   assert.equal(pickSpell({ shape: 'burst', element: 'lightning' }, { worldLook: 'blast' }).look, 'matter', 'no lightning blast');
   for (const look of AREA_LOOKS) {
     assert.equal(strikeFallback(look), 'matter', 'a computer that cannot build it plays the old look');
