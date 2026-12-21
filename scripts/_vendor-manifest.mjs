@@ -12,7 +12,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "sound.js": { engine: "effects", source: "static/js/fx/sound.js", digest: "972d8567b64d" },
   "stage.js": { engine: "effects", source: "static/js/fx/stage.js", digest: "01e7aa4c452d" },
   "ladder.js": { engine: "effects", source: "static/js/fx/ladder.js", digest: "80176931b79f" },
-  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "fd20ef0b0299" },
+  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "26d8f25b4644" },
   "cut_tex/eye_round.webp": { engine: "effects", source: "static/js/fx/cut_tex/eye_round.webp", digest: "7a6be756bc46" },
   "cut_tex/eye_round_m.png": { engine: "effects", source: "static/js/fx/cut_tex/eye_round_m.png", digest: "e84b5a012ed9" },
   "cut_tex/eye_round_open.webp": { engine: "effects", source: "static/js/fx/cut_tex/eye_round_open.webp", digest: "6d51fcfd4001" },
