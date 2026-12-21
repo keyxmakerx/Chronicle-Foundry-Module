@@ -30,7 +30,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "sky_moon.js": { engine: "sky", source: "static/js/widgets/sky_moon.js", digest: "2a530ca4278a" },
   "sky_pane.js": { engine: "sky", source: "static/js/widgets/sky_pane.js", digest: "2fcd055560a6" },
   "sky_real.js": { engine: "sky", source: "static/js/widgets/sky_real.js", digest: "47b911513009" },
-  "sky_shaders.js": { engine: "sky", source: "static/js/widgets/sky_shaders.js", digest: "69d867f76379" },
+  "sky_shaders.js": { engine: "sky", source: "static/js/widgets/sky_shaders.js", digest: "6532c2f0234b" },
   "sky_world.js": { engine: "sky", source: "static/js/widgets/sky_world.js", digest: "e906b18ebcb2" },
   "sky_tex/fx_bits.webp": { engine: "sky", source: "static/js/widgets/sky_tex/fx_bits.webp", digest: "206371f5cd22" },
   "sky_tex/fx_bolts.webp": { engine: "sky", source: "static/js/widgets/sky_tex/fx_bolts.webp", digest: "fcec0c30ea1b" },
