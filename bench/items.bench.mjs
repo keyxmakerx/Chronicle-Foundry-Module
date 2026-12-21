@@ -205,3 +205,21 @@ test('a carried item becomes a treasure filled from its page, the page\'s edits 
     delete globalThis.CONFIG;
   }
 }, { settings: ON }));
+
+test('an item\'s count changed in Foundry keeps the attuned mark and notes Chronicle has on it', () => scenario('fvtt-items-meta', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const { hero, item, actor } = await heroAndItem(seed, world, 'Ring');
+  const rel = await seed.chronicle.post(`/entities/${hero.id}/relations`, {
+    target_entity_id: item.id, relation_type: 'Has Item', reverse_relation_type: 'In Inventory Of', metadata: { quantity: 1, attuned: true, notes: 'a gift' },
+  });
+  await waitFor(() => itemFor(actor, item.id), 10000, 'item added');
+  await settle();
+  await itemFor(actor, item.id).update({ 'system.quantity': 2 });
+  await settle();
+  const list = await seed.chronicle.get(`/entities/${hero.id}/relations`);
+  const { metadata } = (Array.isArray(list) ? list : list.data).find((r) => r.id === rel.id);
+  const meta = typeof metadata === 'string' ? JSON.parse(metadata) : metadata;
+  assert.equal(meta.quantity, 2);
+  assert.equal(meta.attuned, true);
+  assert.equal(meta.notes, 'a gift');
+}, { settings: ON }));

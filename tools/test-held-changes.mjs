@@ -2,7 +2,7 @@
 /** Direction and held changes (scripts/_held-changes.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pushGate, pullGate, parseHeld, holdChange, dropHeld } from '../scripts/_held-changes.mjs';
+import { pushGate, pullGate, parseHeld, holdChange, dropHeld, refusedForGood } from '../scripts/_held-changes.mjs';
 
 test('direction decides which way a change may go', () => {
   assert.equal(pushGate('both', true, 'journals'), 'send');
@@ -54,4 +54,11 @@ test('a saved list that cannot be read is empty, and bad entries are left out', 
   assert.deepEqual(parseHeld(''), []);
   const kept = parseHeld(JSON.stringify([{ key: 'k', part: 'journals', kind: 'update', data: 3 }, { part: 'x' }, null]));
   assert.deepEqual(kept, [{ key: 'k', part: 'journals', kind: 'update', label: '', at: '', data: {} }]);
+});
+
+test('only an answer that would not change is final: anything else is kept and sent again', () => {
+  for (const status of [400, 404, 409, 413, 422]) assert.equal(refusedForGood({ status }), true, String(status));
+  for (const status of [401, 403, 408, 429, 500, 502, 503]) assert.equal(refusedForGood({ status }), false, String(status));
+  assert.equal(refusedForGood(new TypeError('fetch failed')), false);
+  assert.equal(refusedForGood(undefined), false);
 });

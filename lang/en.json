@@ -392,7 +392,8 @@
       "Placeholder": "GM-only text, kept in Chronicle",
       "NotSent": "Chronicle: your edit of \"{name}\" wasn't sent, because its GM-only text changed in Chronicle. Bring it in from the sync dashboard, then edit again.",
       "PlayerEditNotSent": "Chronicle: a player's edit of \"{name}\" wasn't sent, because the page has GM-only text. It stays in Foundry until Chronicle next changes the page. To keep it, make the same edit yourself.",
-      "PlayerEditNotAllowed": "Chronicle: a player's edit of \"{name}\" wasn't sent, because Chronicle doesn't let that player edit the page. Match the player to their Chronicle member and give them editing there, or make the edit yourself."
+      "PlayerEditNotAllowed": "Chronicle: a player's edit of \"{name}\" wasn't sent, because Chronicle doesn't let that player edit the page. Match the player to their Chronicle member and give them editing there, or make the edit yourself.",
+      "PageKept": "Chronicle: {pages} in \"{name}\" is hidden from players, so it stays in Foundry and isn't sent to Chronicle."
     },
     "ShopRoom": {
       "OpenShop": "Open Chronicle Shop",

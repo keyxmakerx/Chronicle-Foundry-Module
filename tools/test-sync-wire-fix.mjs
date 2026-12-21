@@ -28,6 +28,7 @@ globalThis.Actor = globalThis.Actor || class {};
 const { SyncManager } = await import('../scripts/sync-manager.mjs');
 const { ItemSync } = await import('../scripts/item-sync.mjs');
 const { SyncDashboard } = await import('../scripts/sync-dashboard.mjs');
+const { JournalSync } = await import('../scripts/journal-sync.mjs');
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Fix 1 — sync.status listener revives initial sync
@@ -81,33 +82,51 @@ function recordingApi() {
   return { calls, get: rec('GET'), post: rec('POST'), put: rec('PUT'), delete: rec('DELETE') };
 }
 
+const writesOf = (api) => api.calls.filter((c) => c.method !== 'GET');
+
+/** A manager whose journals part sends through `api`. */
+function managerFor(api) {
+  const journals = new JournalSync();
+  journals._api = api;
+  return { api, _modules: [journals] };
+}
+
+test('making private a page shared with chosen people drops their grants, which its private switch leaves', async () => {
+  const api = recordingApi();
+  api.get = async () => ({ visibility: 'custom', is_private: true, permissions: [{ subject_type: 'user', subject_id: 'm1', permission: 'view' }] });
+  await managerFor(api)._modules[0].setPagePrivacy('ent-1', true);
+  assert.deepEqual(writesOf(api), [{ method: 'PUT', path: '/entities/ent-1/permissions', body: { visibility: 'default', is_private: true, permissions: [] } }]);
+});
+
 test('fix4: _onToggleVisibility POSTs /entities/:id/reveal with {is_private} (never a bare PUT)', async () => {
   const api = recordingApi();
   // `api` is a getter over `_syncManager.api`, so inject through the manager.
   const dash = Object.assign(Object.create(SyncDashboard.prototype), {
-    _syncManager: { api }, _cache: { entities: [] }, render: () => {},
+    _syncManager: managerFor(api), _cache: { entities: [] }, render: () => {},
   });
   await dash._onToggleVisibility('ent-42', false);
-  assert.equal(api.calls.length, 1);
-  assert.equal(api.calls[0].method, 'POST');
-  assert.equal(api.calls[0].path, '/entities/ent-42/reveal');
-  assert.deepEqual(api.calls[0].body, { is_private: true });
+  const sent = writesOf(api);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].method, 'POST');
+  assert.equal(sent[0].path, '/entities/ent-42/reveal');
+  assert.deepEqual(sent[0].body, { is_private: true });
   assert.equal(api.calls.some((c) => c.method === 'PUT'), false, 'no bare entity PUT');
 });
 
 test('fix4: _onBulkSetVisibility POSTs /reveal for each selected entity', async () => {
   const api = recordingApi();
   const dash = Object.assign(Object.create(SyncDashboard.prototype), {
-    _syncManager: { api },
+    _syncManager: managerFor(api),
     _selectedEntities: new Set(['a', 'b']),
     _cache: {},
     _logActivity: () => {},
     render: () => {},
   });
   await dash._onBulkSetVisibility(true);
-  assert.equal(api.calls.length, 2);
-  assert.ok(api.calls.every((c) => c.method === 'POST' && /\/reveal$/.test(c.path)));
-  assert.ok(api.calls.every((c) => c.body.is_private === true));
+  const sent = writesOf(api);
+  assert.equal(sent.length, 2);
+  assert.ok(sent.every((c) => c.method === 'POST' && /\/reveal$/.test(c.path)));
+  assert.ok(sent.every((c) => c.body.is_private === true));
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -198,12 +217,13 @@ test('fix5: update uses PUT /relations/:relationId with an object metadata body'
   const is = makeItemSync(api);
   const item = makeItem({ flags: { relationId: 42 }, system: { quantity: 5, equipped: true } }, { entityId: 'actor-1' });
   await is._handleUpdateItem(item, { system: { quantity: 5 } }, {}, 'u1');
-  assert.equal(api.calls.length, 1);
-  assert.equal(api.calls[0].method, 'PUT');
-  assert.equal(api.calls[0].path, '/relations/42', 'flat route, not /entities/:id/relations/:id/metadata');
-  assert.equal(typeof api.calls[0].body.metadata, 'object');
-  assert.equal(api.calls[0].body.metadata.quantity, 5);
-  assert.equal(api.calls[0].body.metadata.equipped, true);
+  const [sent, ...rest] = writesOf(api);
+  assert.equal(rest.length, 0);
+  assert.equal(sent.method, 'PUT');
+  assert.equal(sent.path, '/relations/42', 'flat route, not /entities/:id/relations/:id/metadata');
+  assert.equal(typeof sent.body.metadata, 'object');
+  assert.equal(sent.body.metadata.quantity, 5);
+  assert.equal(sent.body.metadata.equipped, true);
 });
 
 test('an item change that touches neither quantity nor equipped sends nothing', async () => {
@@ -212,5 +232,5 @@ test('an item change that touches neither quantity nor equipped sends nothing', 
   const item = makeItem({ flags: { relationId: 42 }, system: { quantity: 5, equipped: true } }, { entityId: 'actor-1' });
   await is._handleUpdateItem(item, { system: { uses: { spent: 1 } } }, {}, 'u1');
   await is._handleUpdateItem(item, { system: { equipped: false } }, {}, 'u1');
-  assert.equal(api.calls.length, 1, 'only the equipped change was sent');
+  assert.equal(writesOf(api).length, 1, 'only the equipped change was sent');
 });

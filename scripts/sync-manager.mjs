@@ -29,7 +29,8 @@ import LinkRecord from './link-record.mjs';
 import { fetchChronicleVersion } from './_chronicle-version.mjs';
 import { checkVendoredAssets } from './_vendor-check.mjs';
 import { connectionAction } from './_connection-change.mjs';
-import { pushGate, pullGate, parseHeld, holdChange, dropHeld } from './_held-changes.mjs';
+import { RemovedLinks, REMOVED_LINKS_SETTING } from './_removed-links.mjs';
+import { pushGate, pullGate, parseHeld, holdChange, dropHeld, refusedForGood } from './_held-changes.mjs';
 
 /**
  * How long the connection must stay continuously connected after a reconnect
@@ -38,6 +39,16 @@ import { pushGate, pullGate, parseHeld, holdChange, dropHeld } from './_held-cha
  * @type {number}
  */
 const RECONNECT_RESYNC_DEBOUNCE_MS = 3000;
+
+/** How long another GM's client gives the active GM's to make a new document first. */
+const SECOND_GM_WAIT_MS = 4000;
+
+/** Pause before a kept change is tried again while connected, doubling up to the longest. */
+const KEPT_RETRY_MIN_MS = 30000;
+const KEPT_RETRY_MAX_MS = 5 * 60000;
+
+/** 403 answers in a row after which a kept change is given up. */
+const KEPT_DENIED_MAX = 5;
 
 /** Waits before a failed catch-up is tried again while still connected. */
 const SYNC_RETRY_DELAYS_MS = [30_000, 60_000, 120_000];
@@ -137,6 +148,18 @@ export class SyncManager {
 
     /** @type {Array<object>|null} Foundry changes waiting for "Sync now"; read from the setting on first use. */
     this._held = null;
+    /** Which document held a page Chronicle deleted. */
+    this.removedLinks = new RemovedLinks({
+      get: () => getSetting(REMOVED_LINKS_SETTING),
+      set: (json) => setSetting(REMOVED_LINKS_SETTING, json),
+    });
+    /** Key -> the send under way for a kept change, so two triggers send it once. */
+    this._sendingKept = new Map();
+    /** Key -> how often in a row Chronicle answered a kept change with 403. */
+    this._deniedKept = new Map();
+    /** Timer and pause (ms) before kept changes are tried again while connected. */
+    this._keptTimer = null;
+    this._keptPause = KEPT_RETRY_MIN_MS;
     /** @type {Promise<void>} Saves of the waiting list, one after another. */
     this._heldSave = Promise.resolve();
     /** @type {Set<string>} Chronicle changes that arrived while live sync is off. */
@@ -414,6 +437,25 @@ export class SyncManager {
   }
 
   /**
+   * Whether another GM is the active one. Every GM's client runs sync, and
+   * the active GM's may not, so the others act too but give it time first.
+   * @private
+   */
+  _isSecondGM() {
+    const active = game.users?.activeGM;
+    return !!active && active.id !== game.user?.id;
+  }
+
+  /**
+   * Wait before making a document for a page Chronicle just made, unless this
+   * is the active GM's client. Two clients would otherwise each make one; the
+   * caller looks for an existing one again afterwards.
+   */
+  async letActiveGMGoFirst() {
+    if (this._isSecondGM()) await new Promise((resolve) => { setTimeout(resolve, SECOND_GM_WAIT_MS); });
+  }
+
+  /**
    * Debounce a reconnect re-pull. Each reconnect 'connected' event resets the
    * timer, so a flapping connection only triggers one re-pull after it has
    * been stable for `RECONNECT_RESYNC_DEBOUNCE_MS`.
@@ -424,7 +466,7 @@ export class SyncManager {
     this._reconnectResyncTimer = setTimeout(() => {
       this._reconnectResyncTimer = null;
       this._resyncAfterReconnect();
-    }, RECONNECT_RESYNC_DEBOUNCE_MS);
+    }, RECONNECT_RESYNC_DEBOUNCE_MS + (this._isSecondGM() ? SECOND_GM_WAIT_MS : 0));
   }
 
   /**
@@ -810,6 +852,7 @@ export class SyncManager {
     if (this._monsterDebounce) { clearTimeout(this._monsterDebounce); this._monsterDebounce = null; }
     if (this._sceneDebounce) { clearTimeout(this._sceneDebounce); this._sceneDebounce = null; }
     if (this._rematchTimer) { clearTimeout(this._rematchTimer); this._rematchTimer = null; }
+    if (this._keptTimer) { clearTimeout(this._keptTimer); this._keptTimer = null; }
     for (const mod of this._modules) {
       if (typeof mod.destroy === 'function') {
         mod.destroy();
@@ -1050,6 +1093,10 @@ export class SyncManager {
       await this.fetchAndCacheMembers();
       // How the campaign's conditions look on tokens; every client draws from it.
       await this.fetchEffectLooks();
+
+      // Before anything is pulled, or Chronicle's older value would replace
+      // what a failed push left only here.
+      await this._sendKept();
 
       // Pull sync mappings modified since last sync, following has_more
       // (the endpoint returns 100 rows per call).
@@ -1396,6 +1443,101 @@ export class SyncManager {
   holdChange(change, merge) {
     this._held = holdChange(this.heldChanges(), change, merge);
     this._saveHeld();
+  }
+
+  /**
+   * Keep a Foundry change Chronicle could not be reached for, so neither a
+   * reload nor the next pull loses it. It is sent again on the next connect,
+   * before anything is pulled, and every so often while connected.
+   * @param {{key: string, part: string, kind: string, label?: string, data?: object}} change
+   * @param {Error} err - why it failed.
+   * @param {{merge?: Function, call?: {method: string, path: string}}} [opts] -
+   *   `call` names the write, for the Health tab's list of waiting changes.
+   * @returns {boolean} false when Chronicle refused it, so sending the same
+   *   again would only be refused again.
+   */
+  keepUnsent(change, err, { merge, call } = {}) {
+    if (refusedForGood(err)) return false;
+    this.holdChange({ ...change, data: { ...change.data, unsent: true } }, merge);
+    if (call) {
+      this.api?.queueForRetry?.(call.method, call.path, null, undefined, { run: () => this._sendOneKept(change.key, { rethrow: true }) });
+    }
+    this._scheduleKept();
+    return true;
+  }
+
+  /** Try the kept changes again soon: a push has just gone through. */
+  sendKept() {
+    if (this.heldChanges().some((c) => c.data.unsent)) this._sendKept();
+  }
+
+  /** @private */
+  _scheduleKept() {
+    if (this._keptTimer || !this._started) return;
+    this._keptTimer = setTimeout(async () => {
+      this._keptTimer = null;
+      this._keptPause = Math.min(this._keptPause * 2, KEPT_RETRY_MAX_MS);
+      // While disconnected, the connect sends them.
+      if (this.api?.state === 'connected') await this._sendKept();
+      if (this.heldChanges().some((c) => c.data.unsent)) this._scheduleKept();
+      else this._keptPause = KEPT_RETRY_MIN_MS;
+    }, this._keptPause);
+  }
+
+  /** Send every kept change whose part sends now. Failures stay kept. @private */
+  async _sendKept() {
+    for (const change of [...this.heldChanges()]) {
+      if (!change.data.unsent) continue;
+      const gate = this.pushGate(change.part);
+      if (gate === 'send') await this._sendOneKept(change.key);
+      // The part now only takes from Chronicle.
+      else if (gate === 'drop') this.dropHeld(change.key);
+    }
+  }
+
+  /**
+   * @param {string} key
+   * @param {{rethrow?: boolean}} [opts]
+   * @private
+   */
+  async _sendOneKept(key, { rethrow = false } = {}) {
+    const running = this._sendingKept.get(key) ?? this._runOneKept(key).finally(() => this._sendingKept.delete(key));
+    this._sendingKept.set(key, running);
+    const err = await running;
+    if (err && rethrow) throw err;
+  }
+
+  /** @returns {Promise<Error|null>} the failure, if any. @private */
+  async _runOneKept(key) {
+    const change = this.heldFor(key);
+    if (!change || this.pushGate(change.part) !== 'send') return null;
+    const mod = this._modules.find((m) => m.heldKinds?.includes(change.kind));
+    if (mod?.isSending?.(key)) return null;
+    try {
+      if (mod) await mod.sendHeld(change);
+    } catch (err) {
+      // A 403 can be a key blocked for now or a page it may never write, so it
+      // gets a few tries: kept for ever, it would hold back Chronicle's text.
+      const denied = err?.status === 403 ? (this._deniedKept.get(key) ?? 0) + 1 : 0;
+      this._deniedKept.set(key, denied);
+      if (!refusedForGood(err) && denied < KEPT_DENIED_MAX) return err;
+      this._deniedKept.delete(key);
+      console.warn(`Chronicle: refused the kept change to "${change.label}"`, err);
+      this.logActivity('error', `"${change.label}" was not sent: Chronicle refused it (${err?.message || 'unknown error'})`);
+      this.dropHeld(key);
+      return err;
+    }
+    // A newer change kept while this one was on its way still waits.
+    if (this.heldFor(key) === change) this.dropHeld(key);
+    return null;
+  }
+
+  /** Forget one part of a waiting change that a newer send has made old. */
+  forgetHeld(key, field) {
+    const change = this.heldFor(key);
+    if (!change || !(field in change.data)) return;
+    const { [field]: _old, ...data } = change.data;
+    this.holdChange({ ...change, data });
   }
 
   /** Forget a waiting change (its document is gone, or it was sent). */

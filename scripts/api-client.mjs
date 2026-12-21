@@ -79,6 +79,8 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   'downtime.',
   'npc.',
   'system_state.',
+  // How the campaign's conditions look on tokens changed (no payload): read again.
+  'effect_looks.',
   'hero_layers.',
   'creature_add.',
   'roll.',
@@ -679,11 +681,13 @@ export class ChronicleAPI {
    * @param {string} path - API path.
    * @param {object|null} body - Request body (will be JSON-stringified).
    * @param {number} [maxRetries=3] - Maximum retry attempts.
-   * @param {{onConflict?: (body: object|null) => Promise<void>}} [opts] -
+   * @param {{onConflict?: (body: object|null) => Promise<void>, run?: () => Promise<void>}} [opts] -
    *   `onConflict` takes a 409 on replay (the page changed in Chronicle
    *   meanwhile) the way a live push would; without it a 409 is final.
+   *   `run` replaces the plain resend: it sends the change itself, read
+   *   fresh, and throws when it did not get through.
    */
-  queueForRetry(method, path, body = null, maxRetries = 3, { onConflict } = {}) {
+  queueForRetry(method, path, body = null, maxRetries = 3, { onConflict, run } = {}) {
     if (method === 'GET') return; // Never retry reads.
     // A newer write to the same place replaces the older one, so a replay
     // never sends a stale body after (or instead of) a newer one.
@@ -703,6 +707,7 @@ export class ChronicleAPI {
       // would land on whichever campaign is set when it replays.
       campaignId: getSetting('campaignId'),
       onConflict: typeof onConflict === 'function' ? onConflict : null,
+      run: typeof run === 'function' ? run : null,
     });
     console.debug(`Chronicle: Queued ${method} ${path} for retry (${this._retryQueue.length} pending)`);
   }
@@ -741,10 +746,13 @@ export class ChronicleAPI {
         continue;
       }
       try {
-        await this.fetch(item.path, {
-          method: item.method,
-          body: item.body,
-        });
+        if (item.run) await item.run();
+        else {
+          await this.fetch(item.path, {
+            method: item.method,
+            body: item.body,
+          });
+        }
         this._replayedAt.set(`${item.method} ${item.path}`, Date.now());
         success++;
       } catch (err) {

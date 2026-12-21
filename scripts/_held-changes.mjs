@@ -94,3 +94,16 @@ export function holdChange(list, change, merge) {
 export function dropHeld(list, key) {
   return list.some((r) => r.key === key) ? list.filter((r) => r.key !== key) : list;
 }
+
+/** Answers that stay the same however often the same change is sent. */
+const FINAL_STATUSES = new Set([400, 404, 405, 409, 410, 413, 422]);
+
+/**
+ * Whether Chronicle read a change and refused it. Anything else (no answer,
+ * a server error, a key that is blocked for now) may go through later.
+ * @param {{status?: number}|undefined} err
+ * @returns {boolean}
+ */
+export function refusedForGood(err) {
+  return FINAL_STATUSES.has(err?.status);
+}
