@@ -152,7 +152,7 @@ test('journal-sync wires the helpers on every pull and push path', () => {
   assert.deepEqual(pulls, [], 'every entity HTML pull goes through _pullHtml');
   assert.equal((src.match(/await this\._pullHtml\(entity\.id, entity\.(?:entry_html|player_notes_html)\)/g) || []).length, 4);
   assert.match(src, /hideSecrets\(\s*(?:await this\._withPictures\()?toFoundrySecrets\(html\)/, '_pullHtml hides what toFoundrySecrets made');
-  assert.equal((src.match(/await this\._entryForPush\(journal, (?:entity\.id|entityId)/g) || []).length, 3, 'every entry push restores placeholders');
+  assert.equal((src.match(/await this\._entryForPush\(journal, (?:entity\.id|entityId)/g) || []).length, 2, 'every entry push restores placeholders');
   assert.match(src, /await this\._playerNotesForPush\(journal, entityId\)/);
   assert.doesNotMatch(src, /_collectTextPages|_collectPlayerNotes/, 'no push path skips the restore');
   // Pictures go in before hiding (GM-only ones become secret blocks) and

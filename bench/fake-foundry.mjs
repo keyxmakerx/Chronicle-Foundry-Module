@@ -236,7 +236,7 @@ class BenchDocument {
 /** Embedded page: lives in its journal's `pages`, fires JournalEntryPage hooks. */
 class BenchPage extends BenchDocument {
   constructor(world, parent, data) {
-    super(world, 'JournalEntryPage', { type: 'text', text: { content: '', format: 1 }, sort: 0, ...data });
+    super(world, 'JournalEntryPage', { type: 'text', text: { content: '', format: 1 }, sort: 0, ownership: { default: -1 }, ...data });
     this._parent = parent;
     this.parent = parent;
   }
