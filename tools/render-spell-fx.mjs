@@ -13,7 +13,7 @@
  * token discs: each must draw, stay off the far corner, turn no more than 5%
  * of the canvas white in any frame, and leave the map clear at its end. The
  * blast, the spray and lightning are also drawn aimed up and to the left,
- * and without their pictures. Pictures are served from assets/fx at the
+ * and without their pictures; the blast also set off round the caster. Pictures are served from assets/fx at the
  * module's own URL, so the textured paths are what get drawn, and the run
  * fails if any of them doesn't load.
  * Their sheet is written beside the first (`-strike` before the extension),
@@ -154,9 +154,10 @@ for (const look of STRIKE_LOOKS) for (const element of strikeElements(look)) {
   if (only.length && !only.includes(`${look}/${element}`)) continue;
   const program = strikeProgram(look, element);
   const added = AREA_LOOKS.includes(look) || element === 'lightning';
-  for (const [aim, caster, target] of STRIKE_AIMS) for (const pictures of [true, false]) {
+  const aims = look === 'blast' ? [...STRIKE_AIMS, ['self', { x: 320, y: 185 }, { x: 320, y: 185 }]] : STRIKE_AIMS;
+  for (const [aim, caster, target] of aims) for (const pictures of [true, false]) {
     if (!added && (aim !== 'right' || !pictures)) continue;
-    if (aim === 'turned' && !pictures) continue;
+    if (aim !== 'right' && !pictures) continue;
     // The added looks are also played through at 30 frames a second to count their flashes.
     const flashes = added && aim === 'right' && pictures ? Array.from({ length: Math.floor(STRIKE_LENGTH * 30) }, (_, i) => ({ rt: i / 30, t: strikeClock(look, i / 30) })) : [];
     strikeJobs.push({ look, element, program, aim, pictures, caster, target, el: STRIKE_ELEMENTS[element], frame: strikeFrame(strikeAt(caster, target), 360), times: [...STRIKE_TIMES, STRIKE_LENGTH - 0.01].map((t) => ({ rt: t, t: strikeClock(look, t) })), flashes });

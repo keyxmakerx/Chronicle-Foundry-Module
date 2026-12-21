@@ -197,10 +197,12 @@ test('a bolt is guessed a comet, a beam a lance, a burst a blast and a cone a sp
   assert.equal(guessLook('beam', 'frost'), 'lance');
   assert.equal(guessLook('bolt', 'lightning'), 'comet', 'the comet is drawn in lightning');
   assert.equal(guessLook('beam', 'lightning'), 'lance');
-  for (const shape of ['ring', 'aura']) assert.equal(guessLook(shape, 'fire'), 'matter', shape);
+  assert.equal(guessLook('ring', 'fire'), 'blast');
+  assert.equal(guessLook('aura', 'fire'), 'matter');
   assert.deepEqual(pickSpell({ shape: 'bolt', element: 'fire' }), { shape: 'bolt', element: 'fire', look: 'comet' }, 'with no look given, the guess');
   assert.equal(pickSpell({ shape: 'beam', element: 'shadow' }).look, 'lance');
-  assert.equal(pickSpell({ shape: 'ring', element: 'frost' }).look, 'matter');
+  assert.equal(pickSpell({ shape: 'ring', element: 'frost' }).look, 'blast');
+  assert.equal(pickSpell({ shape: 'ring', element: 'lightning' }).look, 'matter');
   assert.deepEqual(realSpellPicked('wink'), { shape: 'bolt', element: 'shadow', look: 'comet' }, 'a real magic shot at range');
   assert.deepEqual(realSpellPicked('flame'), { shape: 'beam', element: 'fire', look: 'lance' }, 'a real line');
   assert.equal(realSpellPicked('cacophony').look, 'matter', 'a real burst of sound stays as it was');
@@ -401,7 +403,7 @@ test('the painted bolt is picked only by a choice, with the same words and order
 test('the painted bolt is only thrown: anywhere else it plays that shape\'s own look', () => {
   assert.equal(pickSpell({ shape: 'beam', element: 'fire' }, { worldLook: 'painted' }).look, 'lance', 'a beam stays a lance');
   assert.equal(pickSpell({ shape: 'burst', element: 'frost' }, { worldLook: 'painted-comet' }).look, 'blast', 'a burst stays a blast');
-  assert.equal(pickSpell({ shape: 'ring', element: 'shadow' }, { worldLook: 'painted' }).look, 'matter');
+  assert.equal(pickSpell({ shape: 'ring', element: 'shadow' }, { worldLook: 'painted' }).look, 'blast');
   assert.equal(pickSpell({ shape: 'bolt', element: 'lightning' }, { worldLook: 'painted' }).look, 'comet', 'no painted lightning: the lightning comet');
   assert.equal(strikeFallback('painted'), 'comet', 'no pictures, or no shader: a comet');
   assert.equal(strikeFallback('painted-comet'), 'comet');

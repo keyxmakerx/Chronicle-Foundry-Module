@@ -1150,13 +1150,14 @@ html[data-cs-motion="calm"] .chronicle-hero-sheet[data-cs-look="glass"] .cs-glas
 .chronicle-hero-sheet[data-cs-look="glass"] > .cs-step-note { border-color: var(--cs-hero-line); background: color-mix(in srgb, var(--cs-glass-panel-a) 88%, transparent); backdrop-filter: blur(10px); }
 
 /* ---- Painted surfaces ----------------------------------------------------
-   Smoked glass, tiled, under the two soft lights and the panels. It paints
+   Smoked glass, one picture across the window so its embers never repeat,
+   under the two soft lights and the panels. It paints
    the field's sky (the window's own fill is covered by it); the scrim keeps
    the glow readable. */
 .chronicle-hero-sheet[data-cs-look="glass"] .cs-glass-sky {
   background:
     linear-gradient(color-mix(in srgb, var(--cs-glass-black) 40%, transparent), color-mix(in srgb, var(--cs-glass-black) 55%, transparent)),
-    url("../assets/looks/glass-smoke.webp") 0 0 / 560px auto repeat,
+    url("../assets/looks/glass-smoke.webp") 50% 0 / cover no-repeat,
     linear-gradient(160deg, var(--cs-glass-wine), var(--cs-glass-night));
 }
 
