@@ -28,6 +28,7 @@ const CUT_TEX = [
   'fire_bed.webp',
   'fire_m.png',
   'fire_s.webp',
+  'iris.webp',
   'milky.webp',
   'smoke.webp',
   'storm.webp',

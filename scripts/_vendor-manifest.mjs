@@ -5,14 +5,14 @@
  * checks it against the files.
  */
 export const VENDOR_MANIFEST = Object.freeze({
-  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "933406231c1f" },
+  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "07f6fc574d28" },
   "core.js": { engine: "effects", source: "static/js/fx/core.js", digest: "b6e5f49aa96d" },
   "score.js": { engine: "effects", source: "static/js/fx/score.js", digest: "d6284dbe8687" },
   "bodies.js": { engine: "effects", source: "static/js/fx/bodies.js", digest: "7b46f9e94401" },
   "sound.js": { engine: "effects", source: "static/js/fx/sound.js", digest: "972d8567b64d" },
   "stage.js": { engine: "effects", source: "static/js/fx/stage.js", digest: "01e7aa4c452d" },
   "ladder.js": { engine: "effects", source: "static/js/fx/ladder.js", digest: "80176931b79f" },
-  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "26d8f25b4644" },
+  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "b7ce428b40e1" },
   "cut_tex/eye_round.webp": { engine: "effects", source: "static/js/fx/cut_tex/eye_round.webp", digest: "7a6be756bc46" },
   "cut_tex/eye_round_m.png": { engine: "effects", source: "static/js/fx/cut_tex/eye_round_m.png", digest: "e84b5a012ed9" },
   "cut_tex/eye_round_open.webp": { engine: "effects", source: "static/js/fx/cut_tex/eye_round_open.webp", digest: "6d51fcfd4001" },
@@ -25,6 +25,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "cut_tex/fire_bed.webp": { engine: "effects", source: "static/js/fx/cut_tex/fire_bed.webp", digest: "f301020e0679" },
   "cut_tex/fire_m.png": { engine: "effects", source: "static/js/fx/cut_tex/fire_m.png", digest: "16b52c1d2160" },
   "cut_tex/fire_s.webp": { engine: "effects", source: "static/js/fx/cut_tex/fire_s.webp", digest: "3420cd1e9496" },
+  "cut_tex/iris.webp": { engine: "effects", source: "static/js/fx/cut_tex/iris.webp", digest: "57e0a7d889f5" },
   "cut_tex/milky.webp": { engine: "effects", source: "static/js/fx/cut_tex/milky.webp", digest: "ed2e9f78ff62" },
   "cut_tex/smoke.webp": { engine: "effects", source: "static/js/fx/cut_tex/smoke.webp", digest: "c0fd749262a0" },
   "cut_tex/storm.webp": { engine: "effects", source: "static/js/fx/cut_tex/storm.webp", digest: "96b0e468ca15" },
