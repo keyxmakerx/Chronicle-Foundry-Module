@@ -248,6 +248,15 @@ function stepParticles(list, dt, fall, t) {
   }
 }
 
+/** One soft-edged flake, drawn at every size. */
+function flakeCanvas() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d');
+  const gd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gd.addColorStop(0, 'rgba(255,255,255,1)'); gd.addColorStop(0.35, 'rgba(255,255,255,0.8)'); gd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gd; g.fillRect(0, 0, 32, 32);
+  return cv;
+}
+
 /* ── The globe ── */
 
 
@@ -911,9 +920,15 @@ export class SkyClock {
     const sn = Math.min(1, F.snow);
     if (sn > 0.01) {
       if (dt) stepParticles(FLAKES, dt, 1 + 0.6 * Math.max(0, F.snow - 1), t);
-      g.fillStyle = `rgba(255,255,255,${(0.92 * sn).toFixed(3)})`;
       const n = Math.round(FLAKES.length * Math.min(1, 0.4 + 0.6 * F.snow));
-      for (let k = 0; k < n; k++) { const p = FLAKES[k]; g.beginPath(); g.arc(p.x * D, p.y * D, p.r, 0, TAU); g.fill(); }
+      this.flake ||= flakeCanvas();
+      for (let k = 0; k < n; k++) {
+        // The larger a flake, the nearer and more out of focus, so it is fainter as well as softer.
+        const p = FLAKES[k]; const r = p.r * 1.7;
+        g.globalAlpha = sn * (1.15 - 0.36 * p.r);
+        g.drawImage(this.flake, p.x * D - r, p.y * D - r, r * 2, r * 2);
+      }
+      g.globalAlpha = 1;
     }
     // Hail: hard white pellets, falling fast and straight.
     if (F.hail > 0.01) {
