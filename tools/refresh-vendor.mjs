@@ -113,6 +113,8 @@ const CUT_FILM = [
 export const SOURCES = [
   ['cutscenes', 'static/js/cutscene_engine.js'],
   ...['core', 'score', 'bodies', 'sound', 'stage', 'ladder', 'cutscene_fx'].map((f) => ['effects', `static/js/fx/${f}.js`]),
+  // Which look each named ability plays, as the Effects tab previews it.
+  ['effects', 'static/js/condition_looks/hero_styles.js'],
   // The cut scenes' pictures, kept in cut_tex/ beside cutscene_fx.js, which looks for them there.
   ...CUT_TEX.map((f) => ['effects', `static/js/fx/cut_tex/${f}`, `cut_tex/${f}`]),
   // The filmed scenes, kept in cut_film/ beside cutscene_engine.js, which looks for them there.

@@ -658,6 +658,7 @@ First-level ability looks.
 
 - [ ] Healing Grace on an ally -> a warm thread closes their wounds. Faith Is Our Armor -> iron shards ring the ally. Battle Cry -> three embers burn into the ally's edge. On an enemy these play nothing
 - [ ] Staggering Curse on a monster -> a ring of thorns. Judgment or Mark -> a sigil drops onto the token and smoulders until the effect ends. Mind Spike -> rings, then a spike
+- [ ] Abilities on Chronicle's list, played by a Conduit: Sacrificial Offer on a monster -> the curse, not a dark comet. Warrior's Prayer on a monster -> the bolt its damage draws. Defend with a monster targeted -> nothing on the monster. Broken: the hero's **Effects** tab previews one thing and the table shows another
 - [ ] Black Ash Teleport, then move the caster's token within 10 seconds -> black ash is dragged to where it lands. Moving with no ability used -> nothing
 
 Hero styles and shapes. Needs a hero linked to a Chronicle page. The campaign sets styles and shapes in Chronicle: Customize → **Tokens and effects** → **Hero styles**. A hero's own pick: their page → **Editor** on the picture → **Effects**. Each change shows the next time the ability is used.
