@@ -22,7 +22,8 @@ export const DICE_CRIT_PICTURES = Object.freeze(['cracks', 'eye', 'pit', 'rays',
 
 /** The painted slabs the stones, and the blood in Spellglass, are drawn from (static/js/dice/tex/stone/). */
 export const DICE_STONE_PICTURES = Object.freeze([
-  'abalone', 'blood', 'ice', 'lava', 'malachite', 'marble', 'meteor', 'nero', 'opal',
+  'abalone', 'blood', 'bloodstone', 'copper', 'eye', 'feather', 'ice', 'lapis', 'lava', 'malachite',
+  'marble', 'meteor', 'moth', 'nero', 'opal', 'ossuary', 'ship', 'skull', 'tree',
 ]);
 
 /** Where the engine's folder sits inside vendor/chronicle/, as in Chronicle's static/js/. */
