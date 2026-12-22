@@ -49,7 +49,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "cut_film/time.webp": { engine: "effects", source: "static/js/cut_film/time.webp", digest: "f63c7ff3f85c" },
   "gl_shared.js": { engine: "sky", source: "static/js/widgets/gl_shared.js", digest: "58b87bf38ac1" },
   "shop_room.js": { engine: "shop", source: "static/js/widgets/shop_room.js", digest: "23181d5a9444" },
-  "shop_room_counter.js": { engine: "shop", source: "static/js/widgets/shop_room_counter.js", digest: "0cbcac2e8da0" },
+  "shop_room_counter.js": { engine: "shop", source: "static/js/widgets/shop_room_counter.js", digest: "308f3aae58de" },
   "shop_room_icons.js": { engine: "shop", source: "static/js/widgets/shop_room_icons.js", digest: "c20c1dbc2311" },
   "shop_room_keeper.js": { engine: "shop", source: "static/js/widgets/shop_room_keeper.js", digest: "948ecfe7e3ca" },
   "shop_room_paper.js": { engine: "shop", source: "static/js/widgets/shop_room_paper.js", digest: "58550cb3b961" },
@@ -177,7 +177,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "dice/tex/stone/ship.webp": { engine: "dice", source: "static/js/dice/tex/stone/ship.webp", digest: "c3f6e9cccd33" },
   "dice/tex/stone/skull.webp": { engine: "dice", source: "static/js/dice/tex/stone/skull.webp", digest: "29cf19f1a647" },
   "dice/tex/stone/tree.webp": { engine: "dice", source: "static/js/dice/tex/stone/tree.webp", digest: "ba1da310c94c" },
-  "deck_card_markup.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_card_markup.js", digest: "6d638999d4e6" },
+  "deck_card_markup.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_card_markup.js", digest: "4068036be2c8" },
   "deck_cards.js": { engine: "decks", source: "internal/plugins/decks/static/js/deck_cards.js", digest: "8e5592648ca7" },
   "decks_card.css": { engine: "decks", source: "static/css/decks_card.css", digest: "a3cdfed6fd67" },
 });
