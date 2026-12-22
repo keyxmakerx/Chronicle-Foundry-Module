@@ -21,7 +21,7 @@ import {
   GLOBE, MINI, clearOf, cornerByKey, cornerOf, cornerSpots, cradleLayout, figureLight,
   framesPerSecond, freeSpot, frontOf, frontWeather, glassDrops, mixWeather, nearestCorner, plainRecipe, skyCalendar, skyEvents, skyWeather, stoneWeather,
 } from './_sky-clock.mjs';
-import { carve, light, stoneLight } from './_stone-figure.mjs';
+import { carve, dullness, light, relightWait, stoneLight } from './_stone-figure.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
@@ -241,7 +241,7 @@ export class SkyClock {
     this.stir = 0; this.glitter = 0; this.frameN = 0; this.nextFlash = 3;
     this.raf = 0; this.lastDraw = -1; this.lastInput = performance.now();
     this.cradle = null; this.nudge = 0; this.drag = null; this.busy = false;
-    this.stone = null; this.rock = null; this.mist = null; this.mistAsked = false; this.frontLit = 1; this.glare = 0;
+    this.stone = null; this.rock = null; this.relight = 0; this.mist = null; this.mistAsked = false; this.frontLit = 1; this.glare = 0;
     this.FIG = document.createElement('canvas'); this.FG = this.FIG.getContext('2d');
     this.FIG2 = document.createElement('canvas'); this.F2 = this.FIG2.getContext('2d');
     this.MASK = document.createElement('canvas'); this.MK = this.MASK.getContext('2d');
@@ -704,12 +704,13 @@ export class SkyClock {
     const altDeg = st ? st.altEff : 30;
     const twi = clamp(1 - Math.abs(altDeg) / 12, 0, 1) * (L.warm ? 1 : 0);
     const over = st ? clamp(st.wx.cloud || 0, 0, 1) : 0;
+    const S = this.W?.stone || stoneWeather(null);
+    const dull = dullness(L.warm, over, S.snow);
     const lit = 0.8 + 0.45 * L.k;
     // Only a hint of the sky's colour, so the dark stone never blends into the sky behind it.
     let face = mixC([STONE[0] * lit, STONE[1] * lit, STONE[2] * lit], amb, 0.08);
     face = mixC(face, [150, 96, 60], twi * 0.18);
     // The weather colours the stone itself: rain darkens it, heat bleaches it, smoke blackens it.
-    const S = this.W?.stone || stoneWeather(null);
     face = mixC(face, [face[0] * 0.6, face[1] * 0.63, face[2] * 0.7], S.wet * 0.85);
     face = mixC(face, [face[0] + 26, face[1] + 18, face[2] + 6], S.heat * 0.55);
     face = mixC(face, [26, 22, 20], S.soot * 0.6);
@@ -738,6 +739,9 @@ export class SkyClock {
     if (im) { g.globalAlpha = 0.42 * sA; g.drawImage(this.FIG2, -bx, -by, D, D); } else { g.fillStyle = `rgba(8,10,24,${(0.3 * sA).toFixed(3)})`; g.fillText(txt, 0, 0); }
     g.restore();
 
+    // Behind the stones when the light is dull: a breath of dark haze, so they stand clear of a sky as grey as they are.
+    if (im && dull > 0.02) { g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.filter = `blur(${(D * 0.035).toFixed(1)}px)`; g.globalAlpha = 0.75 * dull * fade; g.drawImage(this.FIG2, 0, 0, D, D); g.drawImage(this.FIG2, 0, 0, D, D); g.restore(); }
+
     // The figure itself, drawn apart so its edge light and snow land only on it.
     FG.setTransform(dpr, 0, 0, dpr, 0, 0); FG.clearRect(0, 0, D, D);
     FG.font = font; FG.textAlign = 'center'; FG.textBaseline = 'alphabetic';
@@ -750,7 +754,7 @@ export class SkyClock {
       for (let i = depth; i >= 1; i--) { FG.fillStyle = rgb(side); FG.fillText(txt, bx + ext.x * i, by + ext.y * i); }
     }
     const seed = Number(txt) || 0; const shape = shapeOf(txt, font, fs, im);
-    const lit3 = im && this.stoneFaceOrNone(txt, font, fs, bx, by, seed, { x: lx, y: ly, k: L.k, warm: L.warm, twi, amb, S, soft: Math.max(over, S.snow) });
+    const lit3 = im && this.stoneFaceOrNone(txt, font, fs, bx, by, seed, { x: lx, y: ly, k: L.k, warm: L.warm, twi, amb, S, soft: Math.max(over, S.snow), dull });
     if (lit3) { FG.setTransform(1, 0, 0, 1, 0, 0); FG.drawImage(lit3.cv, lit3.x, lit3.y); FG.setTransform(dpr, 0, 0, dpr, 0, 0); } else {
       const gr = FG.createLinearGradient(0, by - fs * 0.75, 0, by);
       gr.addColorStop(0, rgb(face)); gr.addColorStop(1, rgb(under));
@@ -821,7 +825,9 @@ export class SkyClock {
 
   /**
    * The stones and the rubble at their foot, lit from the sky behind them, as
-   * a picture and where it goes (canvas pixels). It is cut once a number and lit again only when the light has changed.
+   * a picture and where it goes (canvas pixels). They
+   * are cut once a number and lit again only when the light has changed, a few
+   * times a second at most.
    */
   stoneFace(txt, font, fs, bx, by, seed, L) {
     const dpr = this.dpr; const cutKey = [txt, font, this.D, dpr].join('|');
@@ -833,11 +839,16 @@ export class SkyClock {
       const pixels = (im) => { c.setTransform(dpr, 0, 0, dpr, -x, -y); c.clearRect(0, 0, this.D, this.D); drawHewn(c, im, txt, bx, by, fs); return c.getImageData(0, 0, w, h).data; };
       const px = pixels(this.rock); const alpha = new Float32Array(w * h);
       for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
-      this.stone = { cutKey, cv, c, x, y, img: c.createImageData(w, h), cut: carve(alpha, px, pixels(this.rock.depth), w, h, fs * dpr * 0.12, 0.78, seed + 1) };
+      this.stone = { cutKey, litAt: null, cv, c, x, y, img: c.createImageData(w, h), cut: carve(alpha, px, pixels(this.rock.depth), w, h, fs * dpr * 0.12, 0.78, seed + 1) };
     }
     const T = this.stone; const S = L.S;
-    const litKey = [L.x, L.y, L.k, L.twi, L.soft].map((v) => Math.round(v * 25)).concat(L.warm, L.amb.map((v) => Math.round(v / 6)), JSON.stringify([S.wet, S.soot, S.heat, S.grey, S.snow, S.hail, S.dust].map((v) => (typeof v === 'number' ? Math.round(v * 20) : v)))).join('|');
-    if (T.litKey !== litKey) { T.litKey = litKey; T.c.putImageData(new ImageData(light(T.cut, stoneLight(L), T.img.data), T.cut.w), 0, 0); }
+    const litKey = [L.x, L.y, L.k, L.twi, L.soft, L.dull].map((v) => Math.round(v * 25)).concat(L.warm, L.amb.map((v) => Math.round(v / 6)), JSON.stringify([S.wet, S.soot, S.heat, S.grey, S.snow, S.hail, S.dust].map((v) => (typeof v === 'number' ? Math.round(v * 20) : v)))).join('|');
+    if (T.litKey !== litKey) {
+      const wait = relightWait(T.litAt, performance.now());
+      // Too soon after the last one: the stones keep their light, and are lit once more when the wait is over, moving or not.
+      if (wait) { this.relight ||= setTimeout(() => { this.relight = 0; if (!this.gone) this.paintNow(); }, wait); return T; }
+      T.litKey = litKey; T.litAt = performance.now(); T.c.putImageData(new ImageData(light(T.cut, stoneLight(L), T.img.data), T.cut.w), 0, 0);
+    }
     return T;
   }
 
@@ -1105,6 +1116,7 @@ export class SkyClock {
 
   destroy() {
     this.gone = true;
+    clearTimeout(this.relight);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     for (const ev of ['pointermove', 'keydown', 'pointerdown', 'wheel']) document.removeEventListener(ev, this._wake);

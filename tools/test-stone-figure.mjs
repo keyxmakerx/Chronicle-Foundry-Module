@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { carve, light, stoneLight } from '../scripts/_stone-figure.mjs';
+import { RELIGHT_MS, carve, dullness, light, relightWait, stoneLight } from '../scripts/_stone-figure.mjs';
 
 const W = 60; const H = 60;
 const block = () => Float32Array.from({ length: W * H }, (_, i) => { const x = i % W; const y = Math.floor(i / W); return x >= 10 && x < 50 && y >= 10 && y < 50 ? 1 : 0; });
@@ -67,6 +67,22 @@ test('a ledge throws its shadow away from the light, and cloud softens it', () =
 test('a crack is darker than the face it runs through', () => {
   const cracked = carve(block(), rock, heights((x, y) => (Math.abs(x - 30) < 2 ? 20 : worn(x, y))), W, H, 6);
   assert.ok(lum(paint(sky(), cracked), 29, 32, 22, 38) < lum(paint(sky()), 29, 32, 22, 38) - 15);
+});
+
+test('dull light lifts the face so the number reads, and clear days and snow are left alone', () => {
+  assert.equal(dullness(true, 0.4, 0), 0);
+  assert.equal(dullness(true, 1, 1), 0);
+  assert.equal(dullness(true, 1, 0), 1);
+  assert.equal(dullness(false, 0, 0), 1);
+  const rain = { k: 0.3, soft: 1 };
+  assert.ok(lum(paint(sky({ ...rain, dull: 1 }, { wet: 1 })), ...FACE) > lum(paint(sky(rain, { wet: 1 })), ...FACE) + 10);
+});
+
+test('the stones are lit at once the first time, then only a few times a second', () => {
+  assert.equal(relightWait(null, 5), 0);
+  assert.equal(relightWait(1000, 1100), RELIGHT_MS - 100);
+  assert.equal(relightWait(1000, 1000 + RELIGHT_MS), 0);
+  assert.ok(1000 / RELIGHT_MS <= 4);
 });
 
 /** A webp file's size in pixels, from its header. */

@@ -137,15 +137,28 @@ export function light(S, L, out) {
   return out;
 }
 
+/** How little the stone stands out from the sky (0 not at all dull, 1 night or thick cloud). Snowlight is bright behind it. */
+export function dullness(warm, cloud, snow) {
+  if (!warm) return 1;
+  const k = clamp01((cloud - 0.55) / 0.3);
+  return k * k * (3 - 2 * k) * (1 - clamp01(snow));
+}
+
+/** The least time between two relights of the stones, in ms: each one costs a good part of a frame. */
+export const RELIGHT_MS = 250;
+/** How long a change of light still has to wait, in ms, after stones last lit at `last` (null: never). */
+export const relightWait = (last, now) => (last === null ? 0 : Math.max(0, RELIGHT_MS - (now - last)));
+
 const lin = (c) => (c / 255) ** 2.2;
 
 /**
  * The light on the stone from the moment's sky: `x`, `y` toward the sun or
  * moon, its strength `k`, `warm` for the sun, `twi` for how low it stands,
  * `amb` the sky's own colour (0..255) and `S` the weather on the stone
- * (`stoneWeather`). `soft` is how much cloud stands in front of the sun.
+ * (`stoneWeather`). `soft` is how much cloud stands in front of the sun,
+ * `dull` how hard the light makes the number to read (`dullness`).
  */
-export function stoneLight({ x, y, k, warm, twi, amb, S, soft = 0 }) {
+export function stoneLight({ x, y, k, warm, twi, amb, S, soft = 0, dull = 0 }) {
   const low = warm ? twi : 0;
   const beam = warm ? [1.05, 0.9 - 0.36 * low, 0.7 - 0.45 * low] : [0.76, 0.85, 1];
   const power = warm ? 0.5 + 3 * k : 0.75 + 2.3 * k;
@@ -155,6 +168,8 @@ export function stoneLight({ x, y, k, warm, twi, amb, S, soft = 0 }) {
   if (S.grey) { const g = (c) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => v + (m - v) * S.grey); }; sun = g(sun); sky = g(sky); }
   // Cloud scatters the light: less from the sun's own side, more from the whole sky.
   if (warm && soft) { sun = sun.map((c) => c * (1 - 0.5 * soft)); sky = sky.map((c, i) => c * (1 + 0.35 * soft) + sun[i] * 0.22 * soft); }
+  // Where the sky behind is as grey or dark as the stone, the face is lit a little more so the number still reads.
+  const lift = 1 + ((warm ? 0.45 : 0.9) + 0.6 * S.wet) * dull; sun = sun.map((c) => c * lift); sky = sky.map((c) => c * lift);
   const dark = (1 - 0.62 * S.wet) * (1 - 0.65 * S.soot) * (1 + 0.5 * S.heat);
   const cover = S.snow > 0.05 ? { c: [0.8, 0.85, 0.92], k: Math.min(1, S.snow * 1.2) }
     : S.hail > 0.05 ? { c: [0.66, 0.72, 0.8], k: S.hail * 0.7 }
