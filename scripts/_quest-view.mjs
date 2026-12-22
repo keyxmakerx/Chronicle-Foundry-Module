@@ -13,6 +13,8 @@ const WORDS = {
   StatusNotStarted: 'Not started', StatusActive: 'Active', StatusDone: 'Done', StatusFailed: 'Failed',
   UntitledQuest: 'Untitled quest', UntitledPage: 'Untitled page', CategoryLabel: '{name} (category)', Category: 'Category',
   AMap: 'A map', Map: 'Map', Someone: 'Someone', NoticeHidden: 'A quest', Board: 'Board',
+  PageUnseen: 'Page hidden from players', NoticeUnseen: 'Notice hidden on its quest page',
+  ShowQuestPage: 'Show the quest page to players', ShowPage: 'Show the page to players',
 };
 let say = (key, data) => fill(WORDS[key] ?? key, data);
 function fill(text, data) {
@@ -95,6 +97,27 @@ function placeStyle(it) {
 }
 
 /**
+ * Why players can't see a pin the board itself shows, for the GM's copy only:
+ * the mark's words and, where the page itself is hidden, the page to show.
+ */
+function unseenMark(it) {
+  // A board-hidden pin says so already, as on Chronicle's board.
+  if (it.hidden === true || !it.unseen) return {};
+  const notice = it.kind === 'notice';
+  if (it.unseen === 'notice') return { unseen: 'notice', unseenText: say('NoticeUnseen') };
+  const page = notice ? it.questId : it.entityId;
+  return {
+    unseen: 'page', unseenText: say('PageUnseen'),
+    ...(typeof page === 'string' && page ? { revealId: page, revealText: say(notice ? 'ShowQuestPage' : 'ShowPage') } : {}),
+  };
+}
+
+/** Whether a pin's page is still kept from players, after showing it. */
+export function stillUnseen(view, itemId) {
+  return unwrapList(view?.boards).some((b) => unwrapList(b?.items).some((it) => it?.id === itemId && it.unseen === 'page'));
+}
+
+/**
  * One board, ready to draw. Strings are kept only when both ends are on the
  * board this viewer got, so a hidden end never shows where it was.
  * @param {object} board - a BoardView from Chronicle
@@ -111,6 +134,7 @@ export function boardModel(board, { isGM, apiUrl = '' } = {}) {
       const settled = it.status === 'done' || it.status === 'failed';
       pins.push({
         ...base, isNotice: true, questId: typeof it.questId === 'string' ? it.questId : '',
+        ...(isGM ? unseenMark(it) : {}),
         kicker: it.kicker || '', title: it.title || say('UntitledQuest'), blurb: it.blurb || '', reward: it.reward || '',
         stamp: settled ? statusLabel(it.status) : '',
         days: settled ? '' : daysText(it.daysLeft),
@@ -122,7 +146,7 @@ export function boardModel(board, { isGM, apiUrl = '' } = {}) {
     } else if (it.kind === 'page' || it.kind === 'map') {
       const name = it.concealed ? '' : (it.name || '');
       pins.push({
-        ...base, isPage: true, name: name || say(it.kind === 'map' ? 'AMap' : 'Someone'),
+        ...base, ...(isGM ? unseenMark(it) : {}), isPage: true, name: name || say(it.kind === 'map' ? 'AMap' : 'Someone'),
         initial: (name.replace(/^(The|A|An) /i, '').trim()[0] || '?').toUpperCase(),
         image: imageURL(it.imageUrl, apiUrl), sub: it.kind === 'map' ? say('Map') : (it.typeName || ''),
       });

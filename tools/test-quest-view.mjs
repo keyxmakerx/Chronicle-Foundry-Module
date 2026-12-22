@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  unwrapList, daysText, homeOptions, parseHomeKey, boardModel, boardEditUrl, imageURL,
+  unwrapList, daysText, homeOptions, parseHomeKey, boardModel, boardEditUrl, imageURL, stillUnseen,
   sheetModel, shareHundredths, fmtShare, handOutPlan, payReason, stepsWith, setQuestWords,
 } from '../scripts/_quest-view.mjs';
 
@@ -32,6 +32,30 @@ test('home keys parse only to safe values', () => {
   assert.deepEqual(parseHomeKey('category:12'), { kind: 'category', id: '12' });
   assert.deepEqual(parseHomeKey('page:abc-1'), { kind: 'page', id: 'abc-1' });
   for (const bad of ['category:abc', 'page:a/b', 'page:', 'other:1', '', null, 'page:../x']) assert.equal(parseHomeKey(bad), null, bad);
+});
+
+const unseenItems = [
+  { id: 'n', kind: 'notice', questId: 'q1', title: 'Rats', unseen: 'page' },
+  { id: 'n2', kind: 'notice', questId: 'q2', title: 'Bats', unseen: 'notice' },
+  { id: 'p', kind: 'page', entityId: 'e1', name: 'Duke', unseen: 'page' },
+  { id: 'h', kind: 'page', entityId: 'e2', name: 'Spy', unseen: 'page', hidden: true },
+];
+
+test('the GM is told why players cannot see a pin, and which page to show', () => {
+  const [n, n2, p, h] = boardModel({ items: unseenItems }, { isGM: true }).pins;
+  assert.deepEqual([n.unseen, n.unseenText, n.revealId, n.revealText], ['page', 'Page hidden from players', 'q1', 'Show the quest page to players']);
+  assert.deepEqual([n2.unseen, n2.unseenText, n2.revealId], ['notice', 'Notice hidden on its quest page', undefined]);
+  assert.deepEqual([p.revealId, p.revealText], ['e1', 'Show the page to players']);
+  assert.equal(h.unseen, undefined, 'a board-hidden pin already says so');
+  assert.equal(stillUnseen({ boards: [{ items: unseenItems }] }, 'p'), true);
+  assert.equal(stillUnseen({ boards: [{ items: unseenItems }] }, 'n2'), false);
+  assert.equal(stillUnseen({ boards: [] }, 'p'), false);
+});
+
+test('a player\'s board never carries the mark, whatever it was sent', () => {
+  for (const pin of boardModel({ items: unseenItems }, { isGM: false }).pins) {
+    for (const key of ['unseen', 'unseenText', 'revealId', 'revealText']) assert.equal(key in pin, false, `${pin.id} ${key}`);
+  }
 });
 
 test('a board keeps strings only between pins this viewer got', () => {

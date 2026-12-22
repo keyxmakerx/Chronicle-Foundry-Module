@@ -21,7 +21,7 @@ import { getSetting } from './settings.mjs';
 import { MODULE_ID, FLAG_SCOPE } from './constants.mjs';
 import {
   homeOptions, parseHomeKey, boardModel, boardEditUrl, sheetModel, handOutPlan, payReason,
-  shareHundredths, fmtShare, stepsWith, unwrapList, STATUSES, statusLabel, setQuestWords,
+  shareHundredths, fmtShare, stepsWith, stillUnseen, unwrapList, STATUSES, statusLabel, setQuestWords,
 } from './_quest-view.mjs';
 import {
   QUEST_MESSAGE, sanitizeQuestRequest, questRequestPath, relayStatus, isQuestId, makeAskLimiter,
@@ -136,6 +136,7 @@ export class QuestBoardWindow extends HandlebarsApplicationMixin(ApplicationV2) 
       prevBoard: QuestBoardWindow._onPrev,
       nextBoard: QuestBoardWindow._onNext,
       openQuest: QuestBoardWindow._onOpenQuest,
+      revealPage: QuestBoardWindow._onRevealPage,
       retry: QuestBoardWindow._onRetry,
     },
   };
@@ -235,6 +236,25 @@ export class QuestBoardWindow extends HandlebarsApplicationMixin(ApplicationV2) 
     const id = target?.dataset?.quest;
     if (id) this.openQuest(id);
     else ui.notifications.info(t('NoSheet'));
+  }
+
+  /**
+   * Show a pin's page to players, then say what came of it: a page shared
+   * with chosen players, or in a GM-only category, stays kept from the rest.
+   */
+  static async _onRevealPage(_event, target) {
+    const { page, item } = target?.dataset ?? {};
+    if (!game.user.isGM || !page) return;
+    try {
+      await gmApi().post(`/entities/${encodeURIComponent(page)}/reveal`, { is_private: false });
+    } catch (err) {
+      ui.notifications.error(errorText(err));
+      return;
+    }
+    await this.refresh();
+    if (this._error) return;
+    if (stillUnseen(this._view, item)) ui.notifications.warn(t('StillUnseen'));
+    else ui.notifications.info(t('NowSeen'));
   }
 
   /** A notice opens its quest in a sheet window; the Satchel opens it in place. */

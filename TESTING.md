@@ -1158,6 +1158,7 @@ Needs a Chronicle with quest boards (a category or a place page with at least on
 - [ ] As GM, tick a step, toggle its eye, change the status -> Chronicle's page shows the same after a refresh; an edit made in Chronicle shows in the open Foundry window without reopening it
 - [ ] As GM, **Hand out** with a coin reward and two characters -> each sheet gets its share, with "as a reward for <quest>" in its money history; with an item reward -> the item lands on the chosen character; the ledger reads "Handed out to the party"
 - [ ] As a player, the board shows only what Chronicle shows a player: no hidden notices, no hidden steps (a "More steps the party has yet to learn" line instead), no ledger
+- [ ] As GM, pin a page players can't see: it reads **Page hidden from players** under it (a notice hidden on its quest page reads **Notice hidden on its quest page**); hover and press the open-lock button -> the mark goes and "Players can see it now." shows. Broken: no mark, or a player's board shows one
 - [ ] A journal synced from a Chronicle quest page has an **Open quest** button in its header
 - [ ] With no GM connected, a player's board says it needs the GM to be connected
 
