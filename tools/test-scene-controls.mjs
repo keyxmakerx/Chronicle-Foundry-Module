@@ -163,3 +163,15 @@ test('the Dice mat button is for connected worlds only', () => {
   addChronicleControls(controls, { isGM: true, notebook: false, run, titles });
   assert.ok(!names(controls).includes('dice-mat'));
 });
+
+test('the shop street is on the table tools of the GM and of players, once connected', () => {
+  const withShops = { run: { ...run, shops() {} }, titles: { ...titles, shops: 'Open the shop street' } };
+  for (const [isGM, group] of [[true, DIRECTOR_GROUP], [false, PLAYER_GROUP]]) {
+    const on = {};
+    addChronicleControls(on, { isGM, notebook: true, ...withShops });
+    assert.equal(on[group].tools.shops.title, 'Open the shop street');
+    const off = {};
+    addChronicleControls(off, { isGM, notebook: false, ...withShops });
+    assert.ok(!off[group]?.tools.shops);
+  }
+});

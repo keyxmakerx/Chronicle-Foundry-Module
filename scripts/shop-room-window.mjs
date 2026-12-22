@@ -31,6 +31,8 @@ import {
   createLiveRooms, describeSale, roomPictureId, sanitizeShopBuyReply, sanitizeShopBuyRequest,
   sanitizeShopRoomMessage, shopEndpoints, MAX_ROOM_REPLY_CHARS, SHOP_ROOM_FILES, SHOP_ROOM_MESSAGE,
 } from './_shop-room-data.mjs';
+import { outsideForPlayers } from './_shop-street-data.mjs';
+import { fetchStreet, hostShopArt, keepOnScreen, mountStreet } from './shop-outside.mjs';
 
 /** Each buying request spends the GM's key and rate budget; a looping client is cut off. */
 const buyLimit = makeAskLimiter();
@@ -40,11 +42,14 @@ const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 // How long a player waits for the GM's client to answer. The buyers read
 // holds up the room's first draw, so it gives up sooner (no basket) than a
 // purchase does.
-const REQUEST_TIMEOUT_MS = { buyers: 8000, open: 10000, buy: 20000 };
+const REQUEST_TIMEOUT_MS = { buyers: 8000, open: 10000, street: 10000, buy: 20000 };
 // After a sale the widget reloads its own goods and shows what was bought;
 // a room update arriving in this window updates the data without redrawing,
 // so that line stays on screen.
 const QUIET_MS = 5000;
+/** The window's width with the painted building in it, and with only the plain door. */
+const OUTSIDE_WIDTH = 560;
+const DOOR_WIDTH = 380;
 
 let shim = null;
 let widgetLoad = null;
@@ -78,13 +83,14 @@ const t = (key) => game.i18n.localize(`CHRONICLE.ShopRoom.${key}`);
 /**
  * Player side: ask the GM's client to make a buying call for this user. The
  * answer shows a character's coins and every client may see socket traffic,
- * so it comes back encrypted to a key only this request holds.
+ * so it comes back encrypted to a key only this request holds. `limit` is how
+ * long an answer may be, when it isn't the usual.
  */
-async function requestFromGM(shopId, action, body) {
+export async function requestFromGM(shopId, action, body, limit = action === 'open' ? MAX_ROOM_REPLY_CHARS : undefined) {
   if (!game.users.activeGM) return { status: 503, body: { message: t('NoGM') } };
   const requestId = foundry.utils.randomID(16);
   const pair = await generateRequestKeys();
-  replyKeys.set(requestId, { key: pair.privateKey, limit: action === 'open' ? MAX_ROOM_REPLY_CHARS : undefined });
+  replyKeys.set(requestId, { key: pair.privateKey, limit });
   return new Promise((resolve) => {
     const finish = (reply) => {
       clearTimeout(timer);
@@ -114,6 +120,7 @@ function loadShopRoomWidget() {
     // or sky shows; open rooms hear of new wares from this window rather than
     // a socket of their own, which can't reach Chronicle from Foundry.
     if (window.ShopRoomCounter) window.ShopRoomCounter.pictureSrc = (id) => pictureUrls.get(String(id || '').toLowerCase()) || '';
+    hostShopArt();
     if (window.ShopRoom) window.ShopRoom.live = (campaignId, shopId, onChange) => liveRooms.listen(campaignId, shopId, onChange);
     return def;
   })();
@@ -152,8 +159,8 @@ export class ShopRoomWindow extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
     classes: ['chronicle-shop-room-window', 'cs-borderless'],
     window: { title: 'Shop', icon: 'fa-solid fa-store', resizable: true },
-    // Closed, the window holds just the shop's door; the room inside fills the screen.
-    position: { width: 380, height: 'auto' },
+    // Closed, the window holds the shop from outside; the room inside fills the screen.
+    position: { width: DOOR_WIDTH, height: 'auto' },
   };
 
   /**
@@ -162,13 +169,14 @@ export class ShopRoomWindow extends ApplicationV2 {
    * @param {string} opts.campaignId
    * @param {string} opts.shopId
    * @param {string} opts.name
-   * @param {object} [opts.room] - {layout, goods, image} when shown by the GM.
+   * @param {object} [opts.room] - {layout, goods, image, outside} when shown by the GM.
    * @param {boolean} [opts.selfOpened] - A player opened it from the shop's journal, so the GM's "Stop showing" leaves it open.
    * @param {boolean} [opts.closed] - No GM is online to serve the room; the window says the shop is closed.
    * @param {boolean} [opts.enter] - Walk straight into the room, as from the door on the shop's journal page.
+   * @param {(shopId: string, name: string) => void} [opts.openShop] - GM: opens another shop pressed here.
    * @param {Function} [opts.onClose]
    */
-  constructor({ api, campaignId, shopId, name, room, selfOpened, closed, enter, onClose }) {
+  constructor({ api, campaignId, shopId, name, room, selfOpened, closed, enter, openShop, onClose }) {
     super({ id: `chronicle-shop-room-${shopId}`, window: { title: name } });
     this._api = api;
     this._campaignId = campaignId;
@@ -177,11 +185,16 @@ export class ShopRoomWindow extends ApplicationV2 {
     this._room = room || null;
     this.selfOpened = !!selfOpened;
     this._closed = !!closed;
+    this._openShop = openShop;
     this._onCloseCallback = onClose;
     this._enter = !!enter;
     this._leaveCloses = false;
     this._enterObs = null;
     this._host = null;
+    /** Where the painted building stands, above the room's own door. */
+    this._outside = null;
+    this._unmountOutside = null;
+    this._mountedOutside = '';
     this._def = null;
     this._shown = false;
     this._quietUntil = 0;
@@ -202,13 +215,20 @@ export class ShopRoomWindow extends ApplicationV2 {
 
   /** Read the room from Chronicle (GM only). */
   async _fetchRoom() {
-    const [room, entity] = await Promise.all([
+    const [room, entity, outside] = await Promise.all([
       this._api.get(`/armory/shops/${this._shopId}/room`),
       this._api.get(`/entities/${this._shopId}`).catch(() => null),
+      // Without its building the shop still has its plain door. A read that
+      // fails keeps the one drawn, so an open room isn't redrawn for it.
+      fetchStreet(this._api, { shopId: this._shopId }).catch((err) => {
+        console.warn('Chronicle: could not read the shop\'s building', err);
+        return this._room?.outside ?? null;
+      }),
     ]);
     if (entity?.name) this._name = entity.name;
     const layout = room?.layout ?? null;
     const out = { layout, goods: Array.isArray(room?.goods) ? room.goods : [], image: keeperImageSrc(entity?.image_path) };
+    if (outside) out.outside = outside;
     const picId = roomPictureId(layout);
     this._ownPicture = null;
     if (picId) {
@@ -240,7 +260,9 @@ export class ShopRoomWindow extends ApplicationV2 {
 
   _replaceHTML(result, content) {
     if (this._host) return; // The widget owns its own redraws.
-    content.replaceChildren(result);
+    this._outside = document.createElement('div');
+    this._outside.className = 'chronicle-shop-outside';
+    content.replaceChildren(this._outside, result);
     this._host = result;
   }
 
@@ -276,7 +298,7 @@ export class ShopRoomWindow extends ApplicationV2 {
       if (seen) pictureUrls.set(seen.id, seen.url);
       else if (this._pictureId) pictureUrls.delete(this._pictureId);
       this._pictureId = seen?.id || '';
-      const layoutKey = JSON.stringify([this._room.layout ?? null, this._room.image || '', this._name, this._pictureId]);
+      const layoutKey = JSON.stringify([this._room.layout ?? null, this._room.image || '', this._name, this._pictureId, !!this._room.outside]);
       const sameRoom = layoutKey === this._mountedLayout && !!this._host.firstChild;
       // Only the wares changed: an open room reads them again and keeps its
       // basket, cut to what is left. Just after a sale the widget has already
@@ -286,11 +308,56 @@ export class ShopRoomWindow extends ApplicationV2 {
         this._mount(ok ? this._room.image : '');
         this._mountedLayout = layoutKey;
       }
+      await this._showOutside();
       if (this._shown) this._emit('show');
     } catch (err) {
       console.error('Chronicle: could not show shop room', err);
       this._showError(game.i18n.localize('CHRONICLE.ShopRoom.LoadFailed'));
     }
+  }
+
+  /**
+   * Draw the shop's painted building over its door. The room's widget hears
+   * of it from the street's and gives up its plain door, and the room then
+   * grows out of the painted one. Never fails the shop itself.
+   */
+  async _showOutside() {
+    const view = this._room?.outside || null;
+    const key = view ? JSON.stringify(view) : '';
+    if (key === this._mountedOutside || !this._outside) return;
+    this._mountedOutside = key;
+    this._unmountOutside?.();
+    this._unmountOutside = null;
+    if (!view) return;
+    try {
+      this._widen();
+      const unmount = await mountStreet(this._outside, {
+        campaignId: this._campaignId, shopId: this._shopId, view, onShop: (id, name) => this._openBeside(id, name),
+      });
+      // Closed, or given a newer building, while this one loaded.
+      if (this._mountedOutside !== key) unmount();
+      else this._unmountOutside = unmount;
+      keepOnScreen(this);
+    } catch (err) {
+      console.warn('Chronicle: could not draw the shop\'s building', err);
+    }
+  }
+
+  /** Make room for the building, keeping the window centred on where it was. */
+  _widen() {
+    const { left, width } = this.position;
+    if (width !== DOOR_WIDTH) return; // Sized by the person, or already wide.
+    const wide = Math.min(OUTSIDE_WIDTH, window.innerWidth - 16);
+    this.setPosition({
+      width: wide,
+      left: Math.max(8, Math.min(left - (wide - width) / 2, window.innerWidth - wide - 8)),
+    });
+  }
+
+  /** A dealer beside this shop was pressed. */
+  _openBeside(shopId, name) {
+    if (this._api) this._openShop?.(shopId, name);
+    else openShopFromJournal(shopId, name);
   }
 
   _mount(image) {
@@ -512,6 +579,8 @@ export class ShopRoomWindow extends ApplicationV2 {
     if (action === 'show') {
       Object.assign(msg, { campaignId: this._campaignId, name: this._name, image: this._room?.image || '', layout: this._room?.layout ?? null, goods: this._room?.goods || [] });
       if (this._room?.picture) msg.picture = this._room.picture;
+      const outside = outsideForPlayers(this._room?.outside, this._shopId);
+      if (outside) msg.outside = outside;
     }
     game.socket.emit(SOCKET_CHANNEL, msg);
   }
@@ -524,6 +593,9 @@ export class ShopRoomWindow extends ApplicationV2 {
     }
     this._enterObs?.disconnect();
     this._leaveCloses = false;
+    this._mountedOutside = '';
+    this._unmountOutside?.();
+    this._unmountOutside = null;
     if (this._host && this._def && this._host.firstChild) this._def.destroy(this._host);
     if (this._onCloseCallback) this._onCloseCallback();
     return super.close(options);

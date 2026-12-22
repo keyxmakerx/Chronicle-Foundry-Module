@@ -1656,6 +1656,21 @@ addon. 404 when the shop is missing, not a shop, or hidden from the key.
 `goods` are the shop's `sells` relations a plain player can see (no `dmOnly`
 rows, no items hidden from players), so the room can be shown to every player.
 
+#### GET /armory/shops/street?audience=players&shop=
+The painted shops (`scripts/shop-outside.mjs`). Needs the armory addon; an
+older Chronicle answers 404 and shops keep their plain door. It answers as the
+key's own viewer, or with `audience=players` as any player sees it, which is
+what the module sends to players who open the street. `shop` keeps that shop,
+the dealers beside it and its town's look.
+
+**Response:**
+```json
+{ "open": true, "truncated": false,
+  "shops": [ { "id": "uuid", "name": "The Gilded Anvil", "url": "/campaigns/…",
+               "townId": "uuid", "townName": "Harrowgate", "saved": true, "front": { "...": "the storefront" } } ],
+  "looks": { "town-uuid": { "place": "city", "weather": "rain", "hour": "dusk", "follow": true } } }
+```
+
 #### GET /armory/shops/:entityId/buyers?actingUserId=
 #### POST /armory/shops/:entityId/buy
 The shop room's buying calls (`scripts/shop-room-window.mjs`), made by the

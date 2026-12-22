@@ -190,23 +190,50 @@ html[data-cs-motion="off"] :is(.cs-grow, .cs-settle, .cs-peek) {
 }
 
 /* Shop room window. The room itself is Chronicle's widget with its own
-   injected styles. Closed, the window holds the shop's door on a dark
-   ground in every Foundry theme, so the light door drawing always shows;
-   inside, the room fills the screen from its own dialog. Like the calendar
-   window it has no frame, and its slim title bar shares the dark ground. */
+   injected styles. Closed, the window holds the shop's painted building, or
+   from an older Chronicle its plain door, on a dark ground in every Foundry
+   theme; inside, the room fills the screen from its own dialog. Like the
+   calendar window it has no frame, and its slim title bar shares the dark
+   ground. The street of every shop is a window of the same kind. */
 .chronicle-shop-room-window {
   min-width: 320px;
 }
 
-.chronicle-shop-room-window.cs-borderless { border: 0; background: #0d0d10; }
-.chronicle-shop-room-window.cs-borderless .window-header { min-height: 0; padding-block: 4px; border-bottom: 0; background: transparent; color: #efe7da; font-size: 12px; }
+:is(.chronicle-shop-room-window, .chronicle-shop-street-window).cs-borderless { border: 0; background: #0d0d10; }
+:is(.chronicle-shop-room-window, .chronicle-shop-street-window).cs-borderless .window-header { min-height: 0; padding-block: 4px; border-bottom: 0; background: transparent; color: #efe7da; font-size: 12px; }
 
-.chronicle-shop-room-window .window-content {
+:is(.chronicle-shop-room-window, .chronicle-shop-street-window) .window-content {
   padding: 0;
   border: 0;
   overflow: auto;
   background: #0d0d10;
 }
+
+/* Chronicle's street stylesheet reads these from Chronicle's page. Its rules
+   are outside any layer, so what the window must change (a scene edge to
+   edge, with no frame of its own) is marked important, which wins from here. */
+.chronicle-shop-outside {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --elev-resting: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --elev-hover: 0 6px 16px -4px rgb(0 0 0 / 0.12);
+  --elev-dragged: 0 16px 36px -8px rgb(0 0 0 / 0.22);
+  --color-bg-secondary: #231c17;
+  --color-bg-tertiary: #3a3029;
+  --color-text-primary: #efe7da;
+  --color-text-body: #d8cfc0;
+  --color-text-muted: #b3a998;
+  --color-accent: #d9a441;
+  --color-accent-link: #e6bd6a;
+}
+
+/* Foundry stretches and sizes every button; Chronicle's page doesn't, and its
+   widgets say only what differs from that. */
+:is(.chronicle-shop-outside, .chronicle-shop-room) button { width: auto; height: auto; min-height: 0; }
+
+.chronicle-shop-outside .ss-stage { border: 0 !important; border-radius: 0 !important; }
+.chronicle-shop-outside .ss-towns { margin: 0 !important; padding: 0 14px; }
+.chronicle-shop-outside .ss-foot { margin: 0 !important; padding: 8px 14px 10px; }
 
 /* Set through the widget's own variables: its styles are outside any layer,
    so a plain colour here would lose to them and leave the name near black. */

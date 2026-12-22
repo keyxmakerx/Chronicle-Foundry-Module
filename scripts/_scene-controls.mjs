@@ -24,13 +24,13 @@ const tool = (name, title, icon, fn) => ({ name, title, icon, button: true, run:
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
- * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, montage?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
- * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, montage?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
+ * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, montage?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, shops?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
+ * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, montage?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, shops?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
  */
 export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
   // The on-table tools work only once the world is connected to Chronicle.
   // Order follows the signed layout: widgets drawer, calendar, dice mat, then
-  // the rule search.
+  // the shop street and the rule search.
   const table = [];
   if (notebook) {
     if (run.widgets) {
@@ -40,6 +40,7 @@ export function addChronicleControls(controls, { isGM, notebook, link = false, r
     }
     if (run.calendar) table.push(tool('calendar', titles.calendar, 'fa-solid fa-calendar-days', run.calendar));
     if (run.diceMat) table.push(tool('dice-mat', titles.diceMat, 'fa-solid fa-dice', run.diceMat));
+    if (run.shops) table.push(tool('shops', titles.shops, 'fa-solid fa-shop', run.shops));
     if (run.findRule) table.push(tool('find-rule', titles.findRule, 'fa-solid fa-magnifying-glass', run.findRule));
   }
 

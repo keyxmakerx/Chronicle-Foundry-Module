@@ -60,6 +60,7 @@ import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './ho
 import { registerCreatureForms } from './creature-forms.mjs';
 import { surfaceManifestRecoveryIfNeeded } from './update-info.mjs';
 import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-window.mjs';
+import { openShopStreet } from './shop-street-window.mjs';
 import { watchMentionLinks } from './mention-links.mjs';
 import { applyChronicleSheetSetting, registerChronicleSheet } from './chronicle-sheet.mjs';
 import { registerHeroLooks } from './hero-looks.mjs';
@@ -108,6 +109,9 @@ let itemSync = null;
 
 /** @type {SyncDashboard|null} */
 let dashboard = null;
+
+/** Opens the shop street, once the shops are ready. */
+let showShopStreet = null;
 
 /** @type {HTMLElement|null} Sidebar status indicator, re-attached on re-render. */
 let _statusIndicatorEl = null;
@@ -343,6 +347,7 @@ Hooks.once('ready', async () => {
   registerDiceMatHooks();
   // A shop's journal entry gets an "Open shop" button for anyone who can see it.
   registerShopJournalButton((id, name, opts) => shopWidget.openShop(id, name, opts));
+  showShopStreet = () => openShopStreet({ api: syncManager?.api ?? null, openAsGM: (id, name) => shopWidget.openShop(id, name) });
   registerPlayerAsksChat();
   try {
     registerStashSocket();
@@ -688,6 +693,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       satchel: () => { openSatchel(); },
       calendar: () => { openCalendarWindow(); },
       diceMat: () => { openDiceMat(); },
+      shops: () => { showShopStreet?.(); },
       widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
       montage: isDrawSteel() ? () => { openMontage(); } : undefined,
@@ -704,6 +710,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
+      shops: game.i18n.localize('CHRONICLE.SceneControl.Shops'),
       widgets: game.i18n.localize('CHRONICLE.SceneControl.Widgets'),
       link: game.i18n.localize('CHRONICLE.PlayerLink.Tool'),
       problems: game.i18n.localize('CHRONICLE.SceneControl.Problems'),

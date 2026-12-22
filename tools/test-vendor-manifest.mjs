@@ -19,7 +19,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VENDOR_MANIFEST } from '../scripts/_vendor-manifest.mjs';
-import { SHOP_ROOM_FILES } from '../scripts/_shop-room-data.mjs';
 import { MAT_FILES } from '../scripts/_dice-mat.mjs';
 import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import { SOURCES, digestOf, listFiles, manifestSource, targetOf } from './refresh-vendor.mjs';
@@ -67,7 +66,8 @@ function freshnessPairs() {
   const cutFilm = fxTest.match(/const CUT_FILM = \[([^\]]*)\]/);
   assert.ok(cutFilm, 'test-fx-engine.mjs keeps its CUT_FILM list');
   for (const [, f] of cutFilm[1].matchAll(/'([\w.]+)'/g)) pairs.set(`cut_film/${f}`, `static/js/cut_film/${f}`);
-  for (const f of SHOP_ROOM_FILES) pairs.set(f, `static/js/widgets/${f}`);
+  assert.match(read('tools/test-shop-room.mjs'), /SOURCES\.filter\(\(\[engine\]\) => engine === 'shop'\)/, 'test-shop-room.mjs compares every shop file');
+  for (const src of SOURCES.filter(([engine]) => engine === 'shop')) pairs.set(targetOf(src), src[1]);
   const sky = read('tools/test-sky-clock.mjs').match(/const SKY_FILES = \[([^\]]*)\]/);
   assert.ok(sky, 'test-sky-clock.mjs keeps its SKY_FILES list');
   for (const [, f] of sky[1].matchAll(/'([\w.]+)'/g)) pairs.set(f, `static/js/widgets/${f}`);

@@ -334,13 +334,17 @@ Needs a Chronicle with weather by place, a place page with its own climate, and 
 - [ ] Right-click JournalEntry linked to Shop page -> "Open Chronicle Shop" option appears
 - [ ] Dashboard Linked → Shops -> each shop row has an **Open** button that opens the same shop room
 - [ ] Shop room opens with the shop's name; the room matches the Chronicle shop page (same furniture, keeper picture, wares)
-- [ ] The shop's small window has no frame: no line round it or under its slim title bar, and no strip between the edge and the door's dark ground, in Foundry's light and dark themes. Its Show to players and close buttons still work
+- [ ] The shop's small window has no frame: no line round it or under its slim title bar, and no strip between the edge and the picture, in Foundry's light and dark themes. Its Show to players and close buttons still work
 - [ ] Hovering an item in the room shows its name and price; clicking the keeper shows their lines
 - [ ] Wares list shows price and stock; sold-out goods are faded; hidden or GM-only goods are missing
 - [ ] Drag a row from the wares list -> Drop on character sheet -> Foundry Item created
 - [ ] Real-time refresh: change price or stock in Chronicle -> the open room updates
 - [ ] "Show to players" -> the room opens on each player's screen; players see no "Arrange" or "Show" buttons
 - [ ] "Stop showing" -> the room closes on players' screens
+- [ ] The shop's small window shows the same painted building as its Chronicle page, on its town's street, with the hour and weather of the calendar when the street follows it. Press the building -> the painted door grows and the long painted room opens. Broken: a plain door (Chronicle is older than this module), missing pictures, or Foundry's page leaving for another address
+- [ ] Change the storefront in Chronicle, reopen the shop in Foundry -> the building matches
+- [ ] Director tools -> **Open the shop street** -> every shop, one street per town, with arrows to walk when they don't fit. Press a building -> that shop's window opens
+- [ ] Player: Chronicle tools -> **Open the shop street** shows only the shops players may see in Chronicle; pressing one whose journal they can open shows the shop. With no GM online it says the shops are closed
 - [ ] Multiple shop rooms can be open simultaneously; closing one cleans up its tooltip
 - [ ] GM: open the wares, Add an item, pick who pays, Buy -> "Bought … left." in the room; the coins drop on that character's sheet and the item appears in its inventory; a whispered chat line names the character, goods and cost
 - [ ] Player (matched to a Chronicle member, downtime open, shop shown): the basket lists only their own characters; Buy works the same; the GM gets the chat line naming the player
