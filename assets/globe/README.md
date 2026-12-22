@@ -1,7 +1,12 @@
-# The Sky Clock's stone
+# The Sky Clock's stones
 
-`stone.webp` is the rock the globe's day number is cut from
-(`scripts/sky-clock.mjs`, `scripts/_stone-figure.mjs`). It was painted for this
-module with Google's Gemini image model; it is this module's own work, under the
-module's licence. Its light and dark also give the stone its relief, so a new
-picture needs flat, even light.
+`number.webp` holds the ten digits the globe's day number is set from, as broken
+standing stones, with the bank of rock that lies at their foot;
+`number_depth.webp` is their height map, white nearest
+(`scripts/sky-clock.mjs`, `scripts/_stone-figure.mjs`). They were painted for this
+module with Google's Gemini image model and cut into one sheet; they are this
+module's own work, under the module's licence.
+
+The light comes from the code, so a new painting needs flat, even light. The two
+pictures must line up, and `HEWN` in `scripts/sky-clock.mjs` says where each
+digit stands.
