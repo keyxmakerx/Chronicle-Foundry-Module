@@ -25,6 +25,8 @@ globalThis.Hooks = globalThis.Hooks || { on: () => {}, once: () => {}, off: () =
 globalThis.CONST = globalThis.CONST || { DOCUMENT_OWNERSHIP_LEVELS: { OBSERVER: 2, NONE: 0 } };
 globalThis.Actor = globalThis.Actor || class {};
 
+globalThis.ui = globalThis.ui || { notifications: { warn: () => {}, info: () => {}, error: () => {} } };
+
 const { SyncManager } = await import('../scripts/sync-manager.mjs');
 const { ItemSync } = await import('../scripts/item-sync.mjs');
 const { SyncDashboard } = await import('../scripts/sync-dashboard.mjs');
@@ -91,11 +93,51 @@ function managerFor(api) {
   return { api, _modules: [journals] };
 }
 
-test('making private a page shared with chosen people drops their grants, which its private switch leaves', async () => {
+test('making private a page shared with chosen people clears their grants when Chronicle leaves the list in place', async () => {
   const api = recordingApi();
   api.get = async () => ({ visibility: 'custom', is_private: true, permissions: [{ subject_type: 'user', subject_id: 'm1', permission: 'view' }] });
   await managerFor(api)._modules[0].setPagePrivacy('ent-1', true);
-  assert.deepEqual(writesOf(api), [{ method: 'PUT', path: '/entities/ent-1/permissions', body: { visibility: 'default', is_private: true, permissions: [] } }]);
+  assert.deepEqual(writesOf(api), [
+    { method: 'POST', path: '/entities/ent-1/reveal', body: { is_private: true } },
+    { method: 'PUT', path: '/entities/ent-1/permissions', body: { visibility: 'default', is_private: true, permissions: [] } },
+  ]);
+});
+
+test('a Chronicle that says a hidden page is no longer shared is sent only the switch, so it keeps the list', async () => {
+  const api = recordingApi();
+  api.post = async (path, body) => { api.calls.push({ method: 'POST', path, body }); return { visibility: 'default' }; };
+  await managerFor(api)._modules[0].setPagePrivacy('ent-1', true);
+  assert.deepEqual(writesOf(api).map((c) => c.path), ['/entities/ent-1/reveal']);
+});
+
+/** Show a page whose journal is GM-only, with `page` as Chronicle's copy after; the ownership written, or the error. */
+async function shownWith(page, permissions = []) {
+  const api = recordingApi();
+  api.get = async (path) => {
+    if (path.endsWith('/permissions')) return { visibility: page.visibility, permissions };
+    if (page instanceof Error) throw page;
+    return page;
+  };
+  const written = {};
+  const journals = managerFor(api)._modules[0];
+  const journal = { id: 'j1', name: 'Letter', ownership: { default: 0 }, pages: [], getFlag: () => 'ent-1', update: async (d) => Object.assign(written, d) };
+  journals._findJournal = () => journal;
+  journals._syncManager = { getFoundryUserId: (id) => (id === 'm1' ? 'player1' : null), getChronicleUserId: () => null, getMembers: () => [] };
+  const error = await journals.setPagePrivacy('ent-1', false).then(() => null, (e) => e);
+  if (error && page !== error) throw error;
+  return { written, error };
+}
+
+test('a page shown again to the people it was shared with opens its journal to them alone', async () => {
+  const { written } = await shownWith({ id: 'ent-1', visibility: 'custom', is_private: false }, [{ subject_type: 'user', subject_id: 'm1', permission: 'view' }]);
+  assert.deepEqual(written, { 'ownership.default': 0, 'ownership.player1': 2 });
+});
+
+test('a page shown to everyone opens its journal, and one whose sharing cannot be read leaves it closed', async () => {
+  assert.deepEqual((await shownWith({ id: 'ent-1', visibility: 'default', is_private: false })).written, { 'ownership.default': 2 });
+  const { written, error } = await shownWith(new Error('down'));
+  assert.deepEqual(written, {});
+  assert.equal(error?.message, 'down');
 });
 
 test('fix4: _onToggleVisibility POSTs /entities/:id/reveal with {is_private} (never a bare PUT)', async () => {

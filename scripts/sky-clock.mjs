@@ -21,6 +21,7 @@ import {
   GLOBE, MINI, clearOf, cornerByKey, cornerOf, cornerSpots, cradleLayout, figureLight,
   framesPerSecond, freeSpot, frontOf, frontWeather, glassDrops, mixWeather, nearestCorner, plainRecipe, skyCalendar, skyEvents, skyWeather, stoneWeather,
 } from './_sky-clock.mjs';
+import { carve, dullness, light, relightWait, stoneLight } from './_stone-figure.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
@@ -61,76 +62,64 @@ function reducedMotion() {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
 
-/* ── The stone: grain and weathering, made once and laid over the figure. ── */
+/* ── The stone ── */
 
-function grainCanvas() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 160; const g = cv.getContext('2d');
-  // Mottling at two scales, smoothed up from coarse noise: real stone varies in tone across its face, not only in specks.
-  for (const [n, a, salt] of [[10, 0.26, 290], [40, 0.16, 295]]) {
-    const m = document.createElement('canvas'); m.width = m.height = n; const mg = m.getContext('2d');
-    for (let i = 0; i < n * n; i++) {
-      const v = rnd(i, salt) > 0.85 ? 255 : 0;
-      mg.fillStyle = `rgba(${v},${v},${v},${(rnd(i, salt + 1) * a).toFixed(3)})`; mg.fillRect(i % n, Math.floor(i / n), 1, 1);
-    }
-    g.imageSmoothingEnabled = true; g.drawImage(m, 0, 0, 160, 160);
+/** The globe's own pictures, each asked for once and again only after a failure. */
+const PICTURES = new Map();
+function loadPicture(path) {
+  if (!PICTURES.has(path)) {
+    PICTURES.set(path, new Promise((resolve, reject) => {
+      const im = new Image(); im.onload = () => resolve(im); im.onerror = () => { PICTURES.delete(path); reject(new Error(`${path} did not load`)); };
+      // Asked for openly, so its pixels may be read when the module's files come from another address.
+      im.crossOrigin = 'anonymous';
+      im.src = new URL(path, import.meta.url).href;
+    }));
   }
-  for (let i = 0; i < 2600; i++) {
-    const v = rnd(i, 300) > 0.5 ? 255 : 0;
-    g.fillStyle = `rgba(${v},${v},${v},${(0.06 + rnd(i, 301) * 0.16).toFixed(3)})`;
-    g.fillRect(rnd(i, 302) * 160, rnd(i, 303) * 160, 1 + rnd(i, 304), 1 + rnd(i, 305));
-  }
-  g.strokeStyle = 'rgba(40,36,30,0.18)'; g.lineWidth = 0.7;
-  for (let k = 0; k < 5; k++) {
-    g.beginPath(); let x = rnd(k, 310) * 160; let y = rnd(k, 311) * 160; g.moveTo(x, y);
-    for (let j = 0; j < 6; j++) { x += (rnd(k * 9 + j, 312) - 0.3) * 30; y += (rnd(k * 9 + j, 313) - 0.5) * 22; g.lineTo(x, y); }
-    g.stroke();
-  }
-  return cv;
+  return PICTURES.get(path);
 }
-
-/** Rain-streaked grime, pitting and a few lichen spots: old stone left out on the hill. */
-function weatherCanvas() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 160; const g = cv.getContext('2d');
-  for (let i = 0; i < 70; i++) {
-    const x = rnd(i, 320) * 160; const y = rnd(i, 321) * 160; const r = 2 + rnd(i, 322) * 6;
-    const gd = g.createRadialGradient(x, y, 0, x, y, r);
-    gd.addColorStop(0, `rgba(28,24,20,${(0.12 + rnd(i, 323) * 0.18).toFixed(3)})`); gd.addColorStop(1, 'rgba(28,24,20,0)');
-    g.fillStyle = gd; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  for (let s = 0; s < 26; s++) {
-    const sx = rnd(s, 330) * 160; const sy = rnd(s, 331) * 120; const sl = 14 + rnd(s, 332) * 40;
-    const sg = g.createLinearGradient(0, sy, 0, sy + sl);
-    sg.addColorStop(0, 'rgba(22,20,18,0)'); sg.addColorStop(0.4, `rgba(22,20,18,${(0.12 + rnd(s, 333) * 0.14).toFixed(3)})`); sg.addColorStop(1, 'rgba(22,20,18,0)');
-    g.fillStyle = sg; g.fillRect(sx, sy, 1 + rnd(s, 334) * 2.2, sl);
-  }
-  for (let q = 0; q < 900; q++) {
-    g.fillStyle = `rgba(10,8,6,${(0.2 + rnd(q, 340) * 0.3).toFixed(3)})`;
-    g.fillRect(rnd(q, 341) * 160, rnd(q, 342) * 160, 0.8 + rnd(q, 343) * 1.2, 0.8 + rnd(q, 344));
-  }
-  for (let l = 0; l < 14; l++) {
-    const lx = rnd(l, 350) * 160; const ly = rnd(l, 351) * 160;
-    for (let m = 0; m < 9; m++) {
-      // Lichen stays darker than the stone's lit face, so it never reads as snow left behind.
-      g.fillStyle = `${rnd(l, 352) > 0.5 ? 'rgba(74,86,50,' : 'rgba(90,78,44,'}${(0.3 + rnd(l * 9 + m, 353) * 0.25).toFixed(3)})`;
-      g.beginPath(); g.arc(lx + (rnd(l * 9 + m, 354) - 0.5) * 6, ly + (rnd(l * 9 + m, 355) - 0.5) * 6, 0.6 + rnd(l * 9 + m, 356) * 1.2, 0, TAU); g.fill();
-    }
-  }
-  return cv;
+/** Where each hewn digit stands in number.webp ([x, width]), their shared height and font size, and the bank of broken rock. */
+const HEWN = { D: [[0, 173], [175, 119], [296, 153], [451, 151], [604, 166], [772, 154], [928, 167], [1097, 154], [1253, 172], [1427, 168]], H: 206, fs: 248, foot: [0, 208, 560, 128] };
+/** How wide a number stands at size `fs`, its stones set a little apart. */
+const hewnWidth = (txt, fs) => ([...txt].reduce((w, d) => w + HEWN.D[d][1], 0) + 5 * (txt.length - 1)) * fs / HEWN.fs;
+/**
+ * The day's stones side by side with broken rock at their foot, centred on
+ * `x` and standing on `y`. They sink a little into the bank, which `foot`
+ * leaves out for the shadow and the crumbs.
+ */
+function drawHewn(g, im, txt, x, y, fs, foot = true) {
+  const k = fs / HEWN.fs; const wide = hewnWidth(txt, fs); let at = x - wide / 2; g.imageSmoothingQuality = 'high';
+  // The lowest part of each stone is under the rubble.
+  const cut = HEWN.H * 0.93;
+  for (const d of txt) { const [sx, sw] = HEWN.D[d]; g.drawImage(im, sx, 0, sw, cut, at, y - cut * k - fs * 0.04, sw * k, cut * k); at += (sw + 5) * k; }
+  if (foot) { const [sx, sy, sw, sh] = HEWN.foot; const w = wide * 1.1 + fs * 0.3; const h = fs * 0.25; g.drawImage(im, sx, sy, sw, sh, x - w / 2, y - h * 0.5, w, h); }
 }
+/** The painted stones with their height map; until they are here, or when their pixels can't be read, the figure is plain. */
+const loadRock = () => Promise.all([loadPicture('../assets/globe/number.webp'), loadPicture('../assets/globe/number_depth.webp')]).then(([im, d]) => {
+  const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const c = cv.getContext('2d');
+  
+  // The height map takes the painting's own outline.
+  c.drawImage(d, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(im, 0, 0);
+  // Throws here, before anything is drawn from them, when the browser won't let the pixels be read.
+  c.getImageData(0, 0, 1, 1);
+  im.depth = cv; return im;
+});
+/** Chronicle's lap of photographed fog, for the mist that drifts in front of the figure. */
+const loadMist = () => loadPicture('../vendor/chronicle/sky_tex/sky_fog.webp').then(mistCanvas);
 
 /**
- * The figure's shape as points: its edge (for chips and cracks), its tops
+ * The figure's shape as points: its edge (for cracks), its tops
  * (where weather settles) and a spread over its body (where the crumbs break
  * off and gather). Made once per number and size.
  */
 const SHAPES = new Map();
-function shapeOf(txt, font, fs) {
-  const key = `${txt}|${font}`;
+function shapeOf(txt, font, fs, im) {
+  const key = `${txt}|${font}|${!!im}`;
   if (SHAPES.has(key)) return SHAPES.get(key);
   const W = Math.ceil(fs * 2); const H = Math.ceil(fs * 1.2);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d', { willReadFrequently: true });
-  g.font = font; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#000'; g.fillText(txt, W / 2, H * 0.9);
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#000';
+  if (im) drawHewn(g, im, txt, W / 2, H * 0.9, fs, false); else g.fillText(txt, W / 2, H * 0.9);
   const a = g.getImageData(0, 0, W, H).data; const body = []; const rim = []; const tops = []; const step = Math.max(1, Math.round(fs / 40));
   const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] > 128;
   for (let y = 0; y < H; y += step) {
@@ -145,14 +134,7 @@ function shapeOf(txt, font, fs) {
   }
   const seed = Number(txt) || 0;
   const pick = (list, n, salt) => (list.length ? Array.from({ length: n }, (_, i) => list[Math.floor(rnd(i + seed * 7, salt) * list.length)]) : []);
-  // Each chip carries which way is out of the stone, so its bite is a notch in the outline, not a hole in the face.
-  const outward = (p) => {
-    const x = Math.round(p[0] + W / 2); const y = Math.round(p[1] + H * 0.9); let nx = 0; let ny = 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (!on(x + dx * step, y + dy * step)) { nx += dx; ny += dy; }
-    const n = Math.hypot(nx, ny) || 1;
-    return [p[0], p[1], nx / n, ny / n];
-  };
-  const shape = { chips: pick(rim, 30, 400).map(outward), cracks: pick(rim, 5, 401), crumbs: pick(body, 240, 402), tops: pick(tops, 16, 403) };
+  const shape = { cracks: pick(rim, 5, 401), crumbs: pick(body, 240, 402), tops: pick(tops, 16, 403) };
   SHAPES.set(key, shape);
   return shape;
 }
@@ -166,40 +148,6 @@ function crackLines(sh, bx, by, fs) {
     for (let j = 0; j < 4; j++) { ang += (rnd(i * 4 + j, 420) - 0.5) * 1.1; x += Math.cos(ang) * 2.6 * u; y += Math.sin(ang) * 2.6 * u; line.push([x, y]); }
     return line;
   });
-}
-
-/**
- * Worn stone: notches broken out of the outline and a few hairline cracks
- * running in from them. A notch is centred outside the edge so it bites into
- * the outline without opening a hole in the face, and a soft shadow round it
- * gives it depth instead of a flat dark spot.
- */
-function crumble(F, sh, bx, by, fs, seed, ext) {
-  const u = fs / 60;
-  // Cut along the figure's depth as well (ext is the step of each layer behind the face), so a notch goes clean through.
-  const notch = (p, i) => {
-    const r = (1 + rnd(i + seed * 3, 410) * 1.2) * u; const x = bx + p[0] + p[2] * r * 0.55; const y = by + p[1] + p[3] * r * 0.55; const a0 = rnd(i, 411) * 6.28;
-    for (let k = 0; k <= ext.n; k++) {
-      F.beginPath();
-      for (let j = 0; j < 5; j++) { const a = a0 + j * 1.257 + (rnd(i * 5 + j, 413) - 0.5) * 0.7; const rr = r * (0.35 + rnd(i * 5 + j, 412) * 0.85); F.lineTo(x + ext.x * k + Math.cos(a) * rr * (1 - k / (ext.n + 1)), y + ext.y * k + Math.sin(a) * rr * (1 - k / (ext.n + 1))); }
-      F.fill();
-    }
-    return [x, y, r];
-  };
-  F.save();
-  F.globalCompositeOperation = 'destination-out'; F.fillStyle = '#000';
-  // The foot stays whole: it sits in the ground, where nothing breaks off it.
-  const cut = sh.chips.filter((p, i) => i % 5 < 2 && p[3] < 0.5 && p[1] < -fs * 0.08).map((p, i) => notch(p, i));
-  F.globalCompositeOperation = 'source-atop';
-  for (const [x, y, r] of cut) {
-    const sg = F.createRadialGradient(x, y, r * 0.6, x, y, r * 1.8);
-    sg.addColorStop(0, 'rgba(10,8,7,0.32)'); sg.addColorStop(1, 'rgba(10,8,7,0)');
-    F.fillStyle = sg; F.fillRect(x - r * 1.8, y - r * 1.8, r * 3.6, r * 3.6);
-  } F.strokeStyle = 'rgba(8,6,5,0.55)'; F.lineWidth = Math.max(0.6, 0.5 * u);
-  for (const line of crackLines(sh, bx, by, fs)) {
-    F.beginPath(); line.forEach(([x, y], j) => (j ? F.lineTo(x, y) : F.moveTo(x, y))); F.stroke();
-  }
-  F.restore();
 }
 
 /** Day change: the old number breaks into crumbs that tumble, then drift up and pack into the new one. */
@@ -248,6 +196,25 @@ function stepParticles(list, dt, fall, t) {
   }
 }
 
+/** The fog picture as mist: its light becomes how thick the mist is. */
+function mistCanvas(im) {
+  const cv = document.createElement('canvas'); cv.width = 1536; cv.height = 128; const c = cv.getContext('2d', { willReadFrequently: true });
+  c.drawImage(im, 0, 0, cv.width, cv.height);
+  const px = c.getImageData(0, 0, cv.width, cv.height); const d = px.data;
+  for (let i = 0; i < d.length; i += 4) { d[i + 3] = d[i]; d[i] = 225; d[i + 1] = 230; d[i + 2] = 238; }
+  c.putImageData(px, 0, 0);
+  return cv;
+}
+
+/** One soft-edged flake, drawn at every size. */
+function flakeCanvas() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d');
+  const gd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gd.addColorStop(0, 'rgba(255,255,255,1)'); gd.addColorStop(0.35, 'rgba(255,255,255,0.8)'); gd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gd; g.fillRect(0, 0, 32, 32);
+  return cv;
+}
+
 /* ── The globe ── */
 
 
@@ -274,7 +241,7 @@ export class SkyClock {
     this.stir = 0; this.glitter = 0; this.frameN = 0; this.nextFlash = 3;
     this.raf = 0; this.lastDraw = -1; this.lastInput = performance.now();
     this.cradle = null; this.nudge = 0; this.drag = null; this.busy = false;
-    this.grain = grainCanvas(); this.weathering = weatherCanvas();
+    this.stone = null; this.rock = null; this.relight = 0; this.mist = null; this.mistAsked = false; this.frontLit = 1; this.glare = 0;
     this.FIG = document.createElement('canvas'); this.FG = this.FIG.getContext('2d');
     this.FIG2 = document.createElement('canvas'); this.F2 = this.FIG2.getContext('2d');
     this.MASK = document.createElement('canvas'); this.MK = this.MASK.getContext('2d');
@@ -290,7 +257,8 @@ export class SkyClock {
     document.addEventListener('keydown', this._esc, true);
     window.addEventListener('resize', this._resize);
     this.loadSky();
-    document.fonts?.load(`40px ${FIG_FONT}`).then(() => { SHAPES.clear(); this.paintNow(); }).catch(() => {});
+    loadRock().then((im) => { this.rock = im; this.paintNow(); }).catch((err) => console.debug('Chronicle Sync | Sky Clock: plain day number', err?.message));
+    document.fonts?.load(`40px ${FIG_FONT}`).then(() => { SHAPES.clear(); this.stone = null; this.paintNow(); }).catch(() => {});
   }
 
   /**
@@ -355,7 +323,8 @@ export class SkyClock {
       this.LOOKS = window.SkyLooks;
       // The weather read before the sky loaded was a stand-in; read it again from the sky's own recipe.
       if (this.view) { this.wxA = this.wxB = this.weatherOf(this.view); this.wxK = 1; this.roll = null; }
-      this._glChange = () => this.paintNow();
+      // The painted sky comes up through the basic one, which takes a few frames even where the globe is at rest.
+      this._glChange = () => { this.paintNow(); if (this.hold.rise) this.pace(); };
       window.SkyGL?.onChange(this._glChange);
       this.makeModel();
       this.paintNow();
@@ -711,7 +680,7 @@ export class SkyClock {
 
   drawFigure(g, st, t) {
     const D = this.D; const dpr = this.dpr;
-    let fs = Math.round(D * 0.52);
+    let fs = Math.round(D * 0.58);
     const k = clamp((t - this.figT0) / CRUMBLE_S, 0, 1);
     const changing = k < 1 && this.figPrev !== null;
     const txt = String(changing && k < 0.22 ? this.figPrev : this.day);
@@ -721,22 +690,27 @@ export class SkyClock {
     let font = `${fs}px ${FIG_FONT}, Georgia, serif`;
     // Wide days like 28 shrink a little so the figure always clears the glass.
     g.font = font;
-    const fw0 = g.measureText(txt).width;
-    if (fw0 > D * 0.64) { fs = Math.floor(fs * D * 0.64 / fw0); font = `${fs}px ${FIG_FONT}, Georgia, serif`; }
+    const im = this.stonesFor(txt); const fw0 = im ? hewnWidth(txt, fs) : g.measureText(txt).width;
+    if (fw0 > D * 0.66) { fs = Math.floor(fs * D * 0.66 / fw0); font = `${fs}px ${FIG_FONT}, Georgia, serif`; }
 
     const L0 = figureLight(st);
     const L = { x: L0.x * D, y: L0.y * D, k: L0.k, warm: L0.warm };
+    // What stands before the figure, and the shine on the glass, are only as bright as the sky they catch.
+    this.frontLit = L.warm ? 0.55 + 0.45 * L.k : 0.3 + 0.35 * L.k;
+    const glare = Math.round((L.warm ? 0.22 + 0.12 * L.k : 0.1 + 0.05 * L.k) * 100) / 100;
+    if (glare !== this.glare) { this.glare = glare; this.el.style.setProperty('--csc-glare', String(glare)); }
     let lx = L.x - bx; let ly = L.y - (by - fs * 0.35); const ln = Math.hypot(lx, ly) || 1; lx /= ln; ly /= ln;
     const amb = st ? mixC(srgb(st.P.zen), srgb(st.P.hor), 0.65) : [60, 70, 110];
     const altDeg = st ? st.altEff : 30;
     const twi = clamp(1 - Math.abs(altDeg) / 12, 0, 1) * (L.warm ? 1 : 0);
     const over = st ? clamp(st.wx.cloud || 0, 0, 1) : 0;
+    const S = this.W?.stone || stoneWeather(null);
+    const dull = dullness(L.warm, over, S.snow);
     const lit = 0.8 + 0.45 * L.k;
     // Only a hint of the sky's colour, so the dark stone never blends into the sky behind it.
     let face = mixC([STONE[0] * lit, STONE[1] * lit, STONE[2] * lit], amb, 0.08);
     face = mixC(face, [150, 96, 60], twi * 0.18);
     // The weather colours the stone itself: rain darkens it, heat bleaches it, smoke blackens it.
-    const S = this.W?.stone || stoneWeather(null);
     face = mixC(face, [face[0] * 0.6, face[1] * 0.63, face[2] * 0.7], S.wet * 0.85);
     face = mixC(face, [face[0] + 26, face[1] + 18, face[2] + 6], S.heat * 0.55);
     face = mixC(face, [26, 22, 20], S.soot * 0.6);
@@ -744,63 +718,85 @@ export class SkyClock {
     const under = face.map((c) => c * 0.6);
     const side = [face[0] * 0.34, face[1] * 0.33, face[2] * 0.32];
 
+    const FIG = this.FIG; const FG = this.FG; const F2 = this.F2;
+    for (const cv of [FIG, this.FIG2, this.MASK]) { if (cv.width !== this.back.width) { cv.width = this.back.width; cv.height = this.back.height; } }
     g.save();
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    const w = g.measureText(txt).width; const sA = fade * (0.35 + 0.65 * L.k) * (1 - over * 0.5);
+    const w = im ? hewnWidth(txt, fs) : g.measureText(txt).width; const sA = fade * (0.35 + 0.65 * L.k) * (1 - over * 0.5);
     // A soft contact shadow, then the figure's shadow laid on the ground away from the light.
     const cs = g.createRadialGradient(bx, by + 1, 0, bx, by + 1, w * 0.6);
     cs.addColorStop(0, `rgba(0,0,0,${(0.42 * fade).toFixed(3)})`); cs.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = cs; g.setTransform(dpr, 0, 0, dpr * 0.12, 0, 0);
     g.beginPath(); g.arc(bx, (by + 1) / 0.12, w * 0.6, 0, TAU); g.fill();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (im) {
+      // The stones' outline in one dark colour, for the shadow.
+      F2.setTransform(dpr, 0, 0, dpr, 0, 0); F2.globalCompositeOperation = 'source-over'; F2.clearRect(0, 0, D, D); drawHewn(F2, im, txt, bx, by, fs, false);
+      F2.globalCompositeOperation = 'source-in'; F2.fillStyle = 'rgb(8,10,24)'; F2.fillRect(0, 0, D, D);
+    }
     g.translate(bx, by + 0.5); g.transform(1, 0, clamp(lx, -1, 1) * 0.9, -0.26, 0, 0);
     g.filter = `blur(${D > 60 ? 1.2 : 0.6}px)`;
-    g.fillStyle = `rgba(8,10,24,${(0.3 * sA).toFixed(3)})`; g.fillText(txt, 0, 0);
+    if (im) { g.globalAlpha = 0.42 * sA; g.drawImage(this.FIG2, -bx, -by, D, D); } else { g.fillStyle = `rgba(8,10,24,${(0.3 * sA).toFixed(3)})`; g.fillText(txt, 0, 0); }
     g.restore();
 
+    // Behind the stones when the light is dull: a breath of dark haze, so they stand clear of a sky as grey as they are.
+    if (im && dull > 0.02) { g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.filter = `blur(${(D * 0.035).toFixed(1)}px)`; g.globalAlpha = 0.75 * dull * fade; g.drawImage(this.FIG2, 0, 0, D, D); g.drawImage(this.FIG2, 0, 0, D, D); g.restore(); }
+
     // The figure itself, drawn apart so its edge light and snow land only on it.
-    const FIG = this.FIG; const FG = this.FG; const F2 = this.F2;
-    for (const cv of [FIG, this.FIG2, this.MASK]) { if (cv.width !== this.back.width) { cv.width = this.back.width; cv.height = this.back.height; } }
     FG.setTransform(dpr, 0, 0, dpr, 0, 0); FG.clearRect(0, 0, D, D);
     FG.font = font; FG.textAlign = 'center'; FG.textBaseline = 'alphabetic';
     const depth = D > 60 ? 4 : 2;
-    const ext = { x: -lx * 0.55, y: -ly * 0.45 + 0.25, n: depth };
-    for (let i = depth; i >= 1; i--) { FG.fillStyle = rgb(side); FG.fillText(txt, bx + ext.x * i, by + ext.y * i); }
-    const gr = FG.createLinearGradient(0, by - fs * 0.75, 0, by);
-    gr.addColorStop(0, rgb(face)); gr.addColorStop(1, rgb(under));
-    FG.fillStyle = gr; FG.fillText(txt, bx, by);
-    const seed = Number(txt) || 0;
-    FG.save(); FG.globalCompositeOperation = 'source-atop'; FG.globalAlpha = 0.9; FG.drawImage(this.grain, (seed * 37) % 40 - 40, -20, 200, 200); FG.restore();
-    FG.save(); FG.globalCompositeOperation = 'source-atop'; FG.drawImage(this.weathering, (seed * 53) % 50 - 50, by - fs * 0.95, 220, 220 * fs / 160); FG.restore();
-    const shape = shapeOf(txt, font, fs);
-    crumble(FG, shape, bx, by, fs, seed, ext);
+    const ext = { x: -lx * 0.55, y: -ly * 0.45 + 0.25 };
+    if (im) {
+      for (let i = depth; i >= 1; i--) drawHewn(FG, im, txt, bx + ext.x * i, by + Math.min(0, ext.y * i), fs, false);
+      FG.globalCompositeOperation = 'source-atop'; FG.fillStyle = rgb(side, 0.8); FG.fillRect(0, 0, D, D); FG.globalCompositeOperation = 'source-over';
+    } else {
+      for (let i = depth; i >= 1; i--) { FG.fillStyle = rgb(side); FG.fillText(txt, bx + ext.x * i, by + ext.y * i); }
+    }
+    const seed = Number(txt) || 0; const shape = shapeOf(txt, font, fs, im);
+    const lit3 = im && this.stoneFaceOrNone(txt, font, fs, bx, by, seed, { x: lx, y: ly, k: L.k, warm: L.warm, twi, amb, S, soft: Math.max(over, S.snow), dull });
+    if (lit3) { FG.setTransform(1, 0, 0, 1, 0, 0); FG.drawImage(lit3.cv, lit3.x, lit3.y); FG.setTransform(dpr, 0, 0, dpr, 0, 0); } else {
+      const gr = FG.createLinearGradient(0, by - fs * 0.75, 0, by);
+      gr.addColorStop(0, rgb(face)); gr.addColorStop(1, rgb(under));
+      FG.fillStyle = gr; FG.fillText(txt, bx, by);
+    }
     // The worn outline, kept so the edge light and what settles follow the notches too.
     const MK = this.MK; MK.setTransform(1, 0, 0, 1, 0, 0); MK.clearRect(0, 0, this.MASK.width, this.MASK.height); MK.drawImage(FIG, 0, 0);
     this.stoneMarks(FG, S, shape, bx, by, fs, t);
-    const edge = (dx, dy, col) => {
+    const edge = (dx, dy, col, { stones = false, drift = false } = {}) => {
       F2.setTransform(1, 0, 0, 1, 0, 0); F2.globalCompositeOperation = 'source-over'; F2.clearRect(0, 0, this.FIG2.width, this.FIG2.height);
       F2.drawImage(this.MASK, 0, 0);
-      F2.globalCompositeOperation = 'destination-out'; F2.drawImage(this.MASK, dx * dpr, dy * dpr);
+      F2.globalCompositeOperation = 'destination-out';
+      if (drift) {
+        // Snow never lies even: it heaps in some places and is blown thin in others.
+        const H = this.MASK.height; const step = Math.max(1, Math.round(dpr * 1.2));
+        for (let x = 0; x < this.MASK.width; x += step) {
+          const u = x / dpr / D * 60; const heap = 0.75 + 0.55 * Math.sin(u * 0.83 + seed) * Math.sin(u * 0.37 + seed * 2.1) + 0.3 * Math.sin(u * 2.3 + seed);
+          F2.drawImage(this.MASK, x, 0, step, H, x, dy * dpr * Math.max(0.15, heap), step, H);
+        }
+      } else F2.drawImage(this.MASK, dx * dpr, dy * dpr);
+      // Only the stones themselves, not the rubble at their foot.
+      if (stones) { F2.fillStyle = '#000'; F2.fillRect(0, (by - fs * 0.1) * dpr, this.FIG2.width, this.FIG2.height); }
       F2.globalCompositeOperation = 'source-in'; F2.fillStyle = col; F2.fillRect(0, 0, this.FIG2.width, this.FIG2.height);
       FG.setTransform(1, 0, 0, 1, 0, 0); FG.drawImage(this.FIG2, 0, 0); FG.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    // Matte stone: a soft chiselled edge toward the light, a shaded one away from it. Wet stone shines there.
-    const hi = (0.22 + 0.2 * L.k + 0.4 * S.wet).toFixed(3);
-    edge(-lx * 0.9, -ly * 0.9, L.warm ? `rgba(255,${236 + Math.round(10 * S.wet)},${206 + Math.round(30 * S.wet)},${hi})` : `rgba(${200 + Math.round(30 * S.wet)},${212 + Math.round(25 * S.wet)},240,${hi})`);
-    edge(lx * 0.9, ly * 0.9, 'rgba(14,12,10,0.4)');
+    // The side toward the sun or moon catches a line of its light, which is what lifts the stone off a dark sky.
+    if (im) edge(-lx * 1.1, -ly * 1.1, L.warm ? `rgba(255,${Math.round(244 - 60 * twi)},${Math.round(224 - 110 * twi)},${((0.3 + 0.55 * L.k) * (1 - over * 0.7) * (1 - S.wet * 0.6)).toFixed(3)})` : `rgba(196,214,246,${((0.45 + 0.6 * L.k) * (1 - over * 0.5)).toFixed(3)})`, { stones: true });
     // Frost rimes every edge; magic glows along the shaded one.
     if (S.rime > 0.05) for (const [dx, dy] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) edge(dx, dy, `rgba(214,236,255,${(0.5 * S.rime).toFixed(3)})`);
     if (S.glow?.k > 0.05) edge(lx * 1.2, ly * 1.2, rgb(S.glow.c, (0.45 * S.glow.k * (0.7 + 0.3 * Math.sin(t * 1.7))).toFixed(3)));
     // What settles on the tops: snow (deeper the harder it falls), hail, then sand or ash.
     const cap = D > 60 ? 1.5 : 1;
-    if (S.snow > 0.05) edge(0, cap * (1 + 0.7 * S.snow), `rgba(255,255,255,${(0.95 * Math.min(1, S.snow * 1.1)).toFixed(3)})`);
-    if (S.hail > 0.05) edge(0, cap * 0.8, `rgba(226,236,248,${(0.7 * S.hail).toFixed(3)})`);
-    if (S.dust?.k > 0.05) edge(0, cap * 1.1, rgb(S.dust.c, (0.85 * S.dust.k).toFixed(3)));
+    // By night it is only as bright as the moon makes it.
+    const dim = L.warm ? 1 : 0.62;
+    if (S.snow > 0.05) edge(0, cap * (1 + 0.9 * S.snow), `rgba(${Math.round(255 * dim)},${Math.round(255 * dim)},${Math.round(255 * Math.min(1, dim * 1.08))},${(0.95 * Math.min(1, S.snow * 1.1)).toFixed(3)})`, { drift: true });
+    if (S.hail > 0.05) edge(0, cap * 0.8, `rgba(${Math.round(226 * dim)},${Math.round(236 * dim)},${Math.round(248 * dim)},${(0.7 * S.hail).toFixed(3)})`);
+    if (S.dust?.k > 0.05) edge(0, cap * 1.1, rgb(S.dust.c.map((c) => c * dim * 0.85), (0.85 * S.dust.k).toFixed(3)));
     if (fade > 0) { g.save(); g.globalAlpha = fade; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(FIG, 0, 0); g.restore(); }
     if (fade > 0.5) this.restingOnTops(g, S, shape, bx, by, fs, t);
     if (changing) {
       const prevTxt = String(this.figPrev);
-      drawCrumbs(g, k, shapeOf(prevTxt, font, fs), shapeOf(String(this.day), font, fs), bx, by, face, side, fs / 60);
+      drawCrumbs(g, k, shapeOf(prevTxt, font, fs, this.stonesFor(prevTxt)), shapeOf(String(this.day), font, fs, this.stonesFor(String(this.day))), bx, by, face, side, fs / 60);
     }
 
     // The month, pressed into the ground in front.
@@ -813,6 +809,47 @@ export class SkyClock {
       g.fillText(monthLabel(this.view).toUpperCase(), bx, D * 0.925);
       g.restore();
     }
+  }
+
+  /** The painted stones when they are here and can spell the number, else null. */
+  stonesFor(txt) { return this.rock && /^\d+$/.test(txt) ? this.rock : null; }
+
+  /** The stone face, or null when its pixels can't be read: the stones are let go and the figure stays plain. */
+  stoneFaceOrNone(...args) {
+    try { return this.stoneFace(...args); } catch (err) {
+      console.debug('Chronicle Sync | Sky Clock: plain day number', err?.message);
+      this.rock = null; this.stone = null;
+      return null;
+    }
+  }
+
+  /**
+   * The stones and the rubble at their foot, lit from the sky behind them, as
+   * a picture and where it goes (canvas pixels). They
+   * are cut once a number and lit again only when the light has changed, a few
+   * times a second at most.
+   */
+  stoneFace(txt, font, fs, bx, by, seed, L) {
+    const dpr = this.dpr; const cutKey = [txt, font, this.D, dpr].join('|');
+    if (this.stone?.cutKey !== cutKey) {
+      const wide = hewnWidth(txt, fs) * 1.1 + fs * 0.3;
+      const x = Math.max(0, Math.floor((bx - wide / 2 - 1) * dpr)); const y = Math.max(0, Math.floor((by - fs * 0.85) * dpr));
+      const w = Math.min(this.back.width - x, Math.ceil((wide + 2) * dpr)); const h = Math.min(this.back.height - y, Math.ceil(fs * 1.02 * dpr));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true });
+      const pixels = (im) => { c.setTransform(dpr, 0, 0, dpr, -x, -y); c.clearRect(0, 0, this.D, this.D); drawHewn(c, im, txt, bx, by, fs); return c.getImageData(0, 0, w, h).data; };
+      const px = pixels(this.rock); const alpha = new Float32Array(w * h);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
+      this.stone = { cutKey, litAt: null, cv, c, x, y, img: c.createImageData(w, h), cut: carve(alpha, px, pixels(this.rock.depth), w, h, fs * dpr * 0.12, 0.78, seed + 1) };
+    }
+    const T = this.stone; const S = L.S;
+    const litKey = [L.x, L.y, L.k, L.twi, L.soft, L.dull].map((v) => Math.round(v * 25)).concat(L.warm, L.amb.map((v) => Math.round(v / 6)), JSON.stringify([S.wet, S.soot, S.heat, S.grey, S.snow, S.hail, S.dust].map((v) => (typeof v === 'number' ? Math.round(v * 20) : v)))).join('|');
+    if (T.litKey !== litKey) {
+      const wait = relightWait(T.litAt, performance.now());
+      // Too soon after the last one: the stones keep their light, and are lit once more when the wait is over, moving or not.
+      if (wait) { this.relight ||= setTimeout(() => { this.relight = 0; if (!this.gone) this.paintNow(); }, wait); return T; }
+      T.litKey = litKey; T.litAt = performance.now(); T.c.putImageData(new ImageData(light(T.cut, stoneLight(L), T.img.data), T.cut.w), 0, 0);
+    }
+    return T;
   }
 
   /**
@@ -892,14 +929,14 @@ export class SkyClock {
     const F = this.W?.front || frontOf(null);
     const rain = F.rain; const storm = F.storm; const wet = rain + storm;
     if (wet > 0.01) {
-      const n = Math.min(DROPS.length, Math.round(42 * rain + 40 * storm)); const wind = (0.14 * rain + 0.32 * storm) / wet;
+      const n = Math.min(DROPS.length, Math.round(70 * rain + 60 * storm)); const wind = (0.14 * rain + 0.32 * storm) / wet;
       const tint = F.tint ? mixC([214, 226, 255], F.tint, 0.7) : [214, 226, 255];
       // Fine, faint streaks in two depths: far drops thinner and dimmer than near ones, so rain reads as rain, not dashes.
       g.lineCap = 'butt';
       for (const near of [false, true]) {
-        g.strokeStyle = rgb(tint, ((near ? 0.42 : 0.24) * Math.min(1, wet)).toFixed(3)); g.lineWidth = near ? 0.8 : 0.55; g.beginPath();
+        g.strokeStyle = rgb(tint, ((near ? 0.24 : 0.15) * Math.min(1, wet)).toFixed(3)); g.lineWidth = near ? 0.6 : 0.4; g.beginPath();
         for (let k = near ? 0 : 1; k < n; k += 2) {
-          const d = DROPS[k]; const sp = near ? 1.25 : 1; const len = d.l * (near ? 1.5 : 1);
+          const d = DROPS[k]; const sp = near ? 1.25 : 1; const len = d.l * (near ? 1.9 : 1.2);
           const y = ((d.y * (D + 20) + t * 130 * d.v * sp) % (D + 20)) - 10;
           const x = ((d.x * (D + 30) + y * wind) % (D + 30)) - 10;
           g.moveTo(x, y); g.lineTo(x - len * wind, y - len);
@@ -911,9 +948,15 @@ export class SkyClock {
     const sn = Math.min(1, F.snow);
     if (sn > 0.01) {
       if (dt) stepParticles(FLAKES, dt, 1 + 0.6 * Math.max(0, F.snow - 1), t);
-      g.fillStyle = `rgba(255,255,255,${(0.92 * sn).toFixed(3)})`;
       const n = Math.round(FLAKES.length * Math.min(1, 0.4 + 0.6 * F.snow));
-      for (let k = 0; k < n; k++) { const p = FLAKES[k]; g.beginPath(); g.arc(p.x * D, p.y * D, p.r, 0, TAU); g.fill(); }
+      this.flake ||= flakeCanvas();
+      for (let k = 0; k < n; k++) {
+        // The larger a flake, the nearer and more out of focus, so it is fainter as well as softer.
+        const p = FLAKES[k]; const r = p.r * (k % 4 ? 0.95 : 1.7);
+        g.globalAlpha = sn * (1.15 - 0.36 * p.r);
+        g.drawImage(this.flake, p.x * D - r, p.y * D - r, r * 2, r * 2);
+      }
+      g.globalAlpha = 1;
     }
     // Hail: hard white pellets, falling fast and straight.
     if (F.hail > 0.01) {
@@ -924,13 +967,20 @@ export class SkyClock {
         g.beginPath(); g.arc(x, y, 0.9 + d.v * 0.5, 0, TAU); g.fill();
       }
     }
-    const fog = F.fog;
-    if (fog > 0.01) {
-      for (let b = 0; b < 3; b++) {
-        const bx = ((t * (4 + b * 3) + b * 50) % (D * 2)) - D; const by = D * (0.42 + b * 0.16);
-        const gr = g.createLinearGradient(0, by - 14, 0, by + 14);
-        gr.addColorStop(0, 'rgba(225,230,238,0)'); gr.addColorStop(0.5, `rgba(225,230,238,${(0.34 * fog).toFixed(3)})`); gr.addColorStop(1, 'rgba(225,230,238,0)');
-        g.fillStyle = gr; g.fillRect(bx, by - 14, D * 2, 28);
+    if (F.fog > 0.01) {
+      if (!this.mist && !this.mistAsked) {
+        this.mistAsked = true;
+        loadMist().then((cv) => { this.mist = cv; this.paintNow(); }).catch((err) => console.debug('Chronicle Sync | Sky Clock: no mist', err?.message));
+      }
+      // Two banks of it, the near one lower, wider and quicker; by night only as pale as the moon makes them.
+      if (this.mist) {
+        for (const [w, h, top, sp, off, a] of [[7, 0.5, 0.3, 1.6, 0.13, 0.5], [9.5, 0.6, 0.5, 3.4, 0.62, 0.65]]) {
+          const W = D * w; const x = -((t * sp + off * W) % W);
+          g.globalAlpha = a * F.fog * this.frontLit;
+          g.drawImage(this.mist, x, D * top, W, D * h);
+          if (x + W < D) g.drawImage(this.mist, x + W, D * top, W, D * h);
+        }
+        g.globalAlpha = 1;
       }
     }
     if (this.glitter > 0.01) {
@@ -995,7 +1045,7 @@ export class SkyClock {
   /* ── Pace: one loop, a low frame rate, nothing when nobody is looking. ── */
 
   moving() {
-    return !!this.glide || !!this.roll || this.stir > 0.03 || this.glitter > 0.03 || now() - this.figT0 < CRUMBLE_S;
+    return !!this.hold.rise || !!this.glide || !!this.roll || this.stir > 0.03 || this.glitter > 0.03 || now() - this.figT0 < CRUMBLE_S;
   }
 
   /** Rain, snow or hail coming down in front of the figure. */
@@ -1066,6 +1116,7 @@ export class SkyClock {
 
   destroy() {
     this.gone = true;
+    clearTimeout(this.relight);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     for (const ev of ['pointermove', 'keydown', 'pointerdown', 'wheel']) document.removeEventListener(ev, this._wake);

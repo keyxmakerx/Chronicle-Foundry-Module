@@ -78,8 +78,8 @@ import {
 
 const CHANNEL = `module.${MODULE_ID}`;
 const ENGINE_FILE = 'cutscene_engine.js';
-// The effects engine draws the scene's fire, embers, fog, rain and dust and
-// the fade's richer scene changes, as Chronicle's stage loads it. Optional:
+// The effects engine draws the scene's dark, its layers and its scene
+// changes, from the pictures in vendor/chronicle/cut_tex/. Optional:
 // if it fails, the scene engine draws everything itself.
 const EFFECTS_FILES = ['core.js', 'cutscene_fx.js'];
 

@@ -32,6 +32,8 @@ import { pageAccessOf, playersCanOpenPage, pageHiddenInJournal } from './_page-v
 import { isCalendarNoteJournal } from './calendar-sync.mjs';
 import { _isAllowedImageHost, _describeRejection } from './_url-validation.mjs';
 import { walkEntityPages, unwrapEntityList } from './_entity-page-walk.mjs';
+import { pageFromLostCreate } from './_lost-create.mjs';
+import { seenByPlayers } from './_inventory-plan.mjs';
 import { folderChain, layoutFingerprint } from './_folder-tree.mjs';
 import { KeyedQueue } from './_keyed-queue.mjs';
 import { isMapJournal } from './_journal-ownership.mjs';
@@ -249,6 +251,8 @@ export class JournalSync {
     this._warnedPagesKept = new Set();
     /** Journals whose sharing is being sent now. */
     this._pushingOwnership = new Set();
+    /** Journal id -> the ownership it is about to have, while its text is sent ahead of it. */
+    this._openingAs = new Map();
     /** Journal id -> when another GM changed its sharing. */
     this._othersOwnershipAt = new Map();
     this._journalPushDebouncer = new JournalPushDebouncer(
@@ -316,7 +320,10 @@ export class JournalSync {
         await this._onEntityTypeChanged(msg.payload);
         break;
       case 'entity_type.deleted':
-        // Entity type deleted — folders remain but lose their Chronicle link.
+        // Folders remain but lose their Chronicle link. The category may have
+        // been merged into another, which Chronicle announces only as this
+        // delete, so its pages can now be the DM team's.
+        await this._hideMovedPages();
         break;
     }
   }
@@ -398,7 +405,12 @@ export class JournalSync {
     if (!journal) return;
     const entityId = journal.getFlag(FLAG_SCOPE, 'entityId');
     if (change.kind === 'journal.create') {
-      if (!entityId) await this._pushNewJournal(journal, game.user.id, { rethrow: true });
+      if (!entityId) {
+        await this._pushNewJournal(journal, game.user.id, {
+          rethrow: true,
+          ...(change.data.unsent ? { lost: { name: change.label, at: change.at } } : {}),
+        });
+      }
       return;
     }
     if (!entityId || entityId !== change.data.entityId) return;
@@ -436,10 +448,8 @@ export class JournalSync {
     if (feed?.mode === 'delta') {
       await this._catchUpFromFeed(feed.changes, feed.createdAfter ?? createdAfter);
       if (relayout) {
-        const walked = await walkEntityPages(
-          (page, perPage) => this._api.get(`/entities?per_page=${perPage}&page=${page}`),
-          unwrapEntityList,
-        );
+        const walked = await this._walkPages();
+        await this._hideDmOnlyPages(walked.entities);
         if (!walked.truncated) await this._placeAll(walked.entities);
       }
       await this._hideStoredSecrets();
@@ -448,6 +458,7 @@ export class JournalSync {
     const summary = await this.resyncAll({ verbose: false, onlyChanged: true, createdAfter });
     // A failed or partial walk proves nothing about deletions.
     if (summary.errors > 0 && !this._lastWalk) throw new Error('journal reconcile: entity list failed');
+    if (relayout && this._lastWalk) await this._hideDmOnlyPages(this._lastWalkEntities);
     if (relayout && this._lastWalk && !this._lastWalk.truncated) await this._placeAll(this._lastWalkEntities);
     await this._setAsideMissing();
     await this._hideStoredSecrets();
@@ -1014,7 +1025,7 @@ export class JournalSync {
     for (const name of this._inFlightCreates.values()) {
       if (name === entity.name) return true;
     }
-    return false;
+    return this._syncManager?.isKeptCreate?.('journal.create', entity.name) === true;
   }
 
   /**
@@ -1379,6 +1390,41 @@ export class JournalSync {
     return true;
   }
 
+  /** Read the categories and pages again, and hide what became the DM team's. @private */
+  async _hideMovedPages() {
+    await this._loadTree();
+    await this._hideDmOnlyPages((await this._walkPages()).entities);
+  }
+
+  /**
+   * Take the players off every journal whose page is in a DM-only category.
+   * Merging a category into one changes no page by itself, so nothing else
+   * tells this world to.
+   * @param {object[]} entities - pages, as listed
+   * @private
+   */
+  async _hideDmOnlyPages(entities) {
+    if (!this._followsVisibility()) return;
+    const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    let failed = 0;
+    for (const entity of entities) {
+      if (!inDmOnlyCategory(entity, this._tree.types)) continue;
+      this._rememberEntity(entity);
+      const journal = this._findJournal(entity.id);
+      if (!journal || !seenByPlayers(journal.ownership, (id) => game.users?.get?.(id)?.isGM === true, L.LIMITED)) continue;
+      try {
+        await this._queue.run(entity.id, async () => {
+          const wanted = await this._buildOwnership(entity);
+          if (this._holdsLink(journal, entity.id)) await journal.update(this._ownershipUpdate(journal, wanted), syncOptions());
+        });
+      } catch (err) {
+        failed++;
+        console.warn(`Chronicle: could not hide "${journal.name}", now in a DM-only category`, err);
+      }
+    }
+    if (failed) throw new Error(`${failed} journal(s) in a DM-only category could not be hidden`);
+  }
+
   /**
    * Put every linked journal in its page's folder, then record the layout.
    * @param {object[]} entities - every page, as listed
@@ -1648,12 +1694,14 @@ export class JournalSync {
    * it went.
    * @param {JournalEntry} journal
    * @param {string} userId - who made it, for the History row.
-   * @param {{rethrow?: boolean}} [opts] - rethrow a failure after reporting it.
+   * @param {{rethrow?: boolean, lost?: {name: string, at: string}}} [opts] -
+   *   rethrow a failure instead of keeping the journal to send later; `lost`
+   *   is the earlier try, whose page may exist.
    * @private
    */
-  async _pushNewJournal(journal, userId, { rethrow = false } = {}) {
+  async _pushNewJournal(journal, userId, { rethrow = false, lost } = {}) {
     try {
-      const sent = await this._sendJournalAsPage(journal);
+      const sent = await this._sendJournalAsPage(journal, { lost });
       if (!sent) {
         console.warn(`Chronicle: "${journal.name}" not sent; the campaign has no page types`);
         this._syncManager?.logActivity?.('error', `"${journal.name}" not sent: the campaign has no page types`);
@@ -1666,8 +1714,22 @@ export class JournalSync {
       // REST error itself is already in the dashboard's error log.
       console.error('Chronicle: Failed to push journal to Chronicle', err);
       this._syncManager?.recordUserOutcome?.(userId, err);
-      ui.notifications?.warn?.(`Chronicle: Failed to send journal "${noticeText(journal.name)}". Check the sync dashboard for details.`);
-      if (rethrow) throw err;
+      const entityId = journal.getFlag(FLAG_SCOPE, 'entityId');
+      if (rethrow && !entityId) throw err;
+      // Once the page exists, what is left to send is an edit of it.
+      const kept = this._syncManager?.keepUnsent?.({
+        key: `journal:${journal.id}`, part: 'journals', label: journal.name,
+        ...(entityId
+          ? { kind: 'journal.update', data: { entityId, name: false, ownership: true, editedAt: Date.now(), players: [] } }
+          : { kind: 'journal.create' }),
+      }, err);
+      if (rethrow) {
+        if (!kept) throw err;
+        return;
+      }
+      ui.notifications?.warn?.(kept
+        ? `Chronicle: Failed to send journal "${noticeText(journal.name)}" — queued for retry. See the sync dashboard.`
+        : `Chronicle: Failed to send journal "${noticeText(journal.name)}". Check the sync dashboard for details.`);
     }
   }
 
@@ -1687,10 +1749,11 @@ export class JournalSync {
    * one the Chronicle Sync window sends. Throws when Chronicle refuses, so
    * each caller tells the GM in its own way.
    * @param {JournalEntry} journal
+   * @param {{lost?: {name: string, at: string}}} [opts] - an earlier try whose page may exist.
    * @returns {Promise<{entityId: string}|null>} null when the campaign has no page types
    * @private
    */
-  async _sendJournalAsPage(journal) {
+  async _sendJournalAsPage(journal, { lost } = {}) {
     if (journal.getFlag(FLAG_SCOPE, 'entityId') || this._ownedElsewhere(journal)) {
       throw new Error(`"${journal.name}" is already linked or is not a page`);
     }
@@ -1708,7 +1771,7 @@ export class JournalSync {
 
       // Chronicle's create request has no text field, so the text follows in
       // an update (see _journal-create.mjs).
-      const entity = await this._api.post('/entities', buildEntityCreateBody({
+      const entity = (lost && await this._pageFromLostCreate(journal, lost)) || await this._api.post('/entities', buildEntityCreateBody({
         name: journal.name,
         entityTypeId,
         isPrivate,
@@ -1723,16 +1786,6 @@ export class JournalSync {
         [`flags.${FLAG_SCOPE}.chronicleUpdatedAt`]: entity.updated_at || '',
       }, syncOptions());
 
-      const pageIds = this._sendablePages(journal).map((p) => p.id);
-      const entryHtml = await this._entryForPush(journal, entity.id);
-      this._tellPagesKept(journal);
-      await this._recordSyncedPages(journal, pageIds);
-      if (entryHtml) {
-        const updated = await this._api.put(`/entities/${entity.id}`, { entry: entryHtml });
-        await this._recordPush(journal, updated);
-        await this._hidePushedSecrets(journal, updated);
-      }
-
       // Create sync mapping (idempotent — tolerates server-side
       // mapping created concurrently or pre-existing for this entity).
       await this._syncManager?.ensureMapping({
@@ -1743,12 +1796,41 @@ export class JournalSync {
         sync_direction: 'both',
       });
 
+      const pageIds = this._sendablePages(journal).map((p) => p.id);
+      const entryHtml = await this._entryForPush(journal, entity.id);
+      this._tellPagesKept(journal);
+      await this._recordSyncedPages(journal, pageIds);
+      if (entryHtml) {
+        const updated = await this._api.put(`/entities/${entity.id}`, { entry: entryHtml });
+        await this._recordPush(journal, updated);
+        await this._hidePushedSecrets(journal, updated);
+      }
+
       // Push initial permissions from Foundry ownership.
       await this._pushPermissions(entity.id, journal.ownership, isPrivate, journal.name, journal);
       return { entityId: entity.id };
     } finally {
       this._inFlightCreates.delete(journal.id);
     }
+  }
+
+  /**
+   * The page an earlier try made before its answer was lost, or null. Throws
+   * when the pages cannot all be read: a second page is worse than waiting.
+   * @private
+   */
+  async _pageFromLostCreate(journal, lost) {
+    const walked = await this._walkPages();
+    if (walked.truncated) throw new Error('could not read every page to look for one already sent');
+    // The create carries no text, so a page that has some is someone else's.
+    return pageFromLostCreate(walked.entities.filter((e) => !e?.entry_html), {
+      names: [journal.name, lost.name], since: lost.at, linked: (id) => !!this._findJournal(id) || this._isActorLinked(id),
+    });
+  }
+
+  /** Every page of the campaign. @private */
+  _walkPages() {
+    return walkEntityPages((page, perPage) => this._api.get(`/entities?per_page=${perPage}&page=${page}`), unwrapEntityList);
   }
 
   /**
@@ -2409,42 +2491,55 @@ export class JournalSync {
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
     const journal = this._findJournal(entityId);
     if (journal && !makePrivate) await this._takeOutHiddenPages(journal, entityId);
-    const sharing = await this._api.get(`/entities/${entityId}/permissions`);
-    if (sharing?.visibility === 'custom') {
-      // Chronicle reads only the grants of a page shared with chosen people,
-      // so its private switch alone would leave them all reading it.
-      await this._api.put(`/entities/${entityId}/permissions`, { visibility: 'default', is_private: makePrivate, permissions: [] });
-    } else {
-      await this._api.post(`/entities/${entityId}/reveal`, { is_private: makePrivate });
+    const answer = await this._api.post(`/entities/${entityId}/reveal`, { is_private: makePrivate });
+    // Every journal write here is Chronicle's own state, so the hook must not send it back.
+    if (makePrivate) {
+      if (journal) {
+        // The GM asked for GM-only, so players matched to nobody lose it too.
+        const readers = Object.keys(journal.ownership ?? {}).filter((id) => id !== 'default' && game.users?.get?.(id)?.isGM !== true);
+        await journal.update({ 'ownership.default': L.NONE, ...keyRemoval('ownership', ...readers) }, syncOptions());
+      }
+      // A Chronicle whose answer doesn't say how the page is shared leaves
+      // the list in place, so it is cleared here.
+      const now = answer?.visibility ?? (await this._api.get(`/entities/${entityId}/permissions`))?.visibility;
+      if (now === 'custom') {
+        await this._api.put(`/entities/${entityId}/permissions`, { visibility: 'default', is_private: true, permissions: [] });
+      }
+      return;
     }
     if (!journal) return;
-    const level = makePrivate ? L.NONE : L.OBSERVER;
-    // The GM asked for GM-only, so players matched to nobody lose it too.
-    const readers = makePrivate
-      ? Object.keys(journal.ownership ?? {}).filter((id) => id !== 'default' && game.users?.get?.(id)?.isGM !== true) : [];
-    // Chronicle has it already, so the hook must not send it back.
-    await journal.update({ 'ownership.default': level, ...keyRemoval('ownership', ...readers) }, syncOptions());
+    // Shown again, a page can go back to the people it was shared with and no
+    // one else, so its journal opens only as far as the page now says. When
+    // that can't be read it stays closed.
+    let entity;
+    try {
+      entity = await this._api.get(`/entities/${entityId}`);
+    } catch (err) {
+      ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Secrets.ShownNotRead', { name: noticeText(journal.name) }));
+      throw err;
+    }
+    const everyone = !entity?.is_private && entity?.visibility === 'default' && !inDmOnlyCategory(entity, this._tree?.types);
+    const ownership = everyone ? { default: L.OBSERVER } : await this._buildOwnership({ ...entity, visibility: entity?.visibility ?? 'custom' });
+    await journal.update(this._ownershipUpdate(journal, ownership), syncOptions());
   }
 
   /**
    * Before a GM-only page is opened to players: a journal that is GM-only
    * sends every page, the ones hidden on their own included, so Chronicle's
-   * text is sent again without those first.
+   * text is sent again without those first. The journal itself stays closed.
    * @returns {Promise<void>} throws, so the page is not opened, when that fails.
    * @private
    */
   async _takeOutHiddenPages(journal, entityId) {
-    const before = journal.ownership?.default ?? 0;
     const open = { ...journal.ownership, default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER };
     if (this._sendablePages(journal, open).length === this._textPages(journal).length) return;
-    await journal.update({ 'ownership.default': open.default }, syncOptions());
+    this._openingAs.set(journal.id, open);
     try {
       if (!(await this._pushJournalUpdate(journal, entityId, { rethrow: true }))) {
         throw new Error(`the hidden pages of "${journal.name}" could not be kept out of Chronicle`);
       }
-    } catch (err) {
-      await journal.update({ 'ownership.default': before }, syncOptions());
-      throw err;
+    } finally {
+      this._openingAs.delete(journal.id);
     }
   }
 
@@ -2708,7 +2803,7 @@ export class JournalSync {
    * @param {object} [ownership] - the journal's, or one it is about to have.
    * @private
    */
-  _sendablePages(journal, ownership = journal.ownership) {
+  _sendablePages(journal, ownership = this._openingAs?.get(journal.id) ?? journal.ownership) {
     const players = (game.users?.contents ?? []).filter((u) => !u.isGM).map((u) => u.id);
     return this._textPages(journal).filter((p) => !pageHiddenInJournal(p.ownership, ownership, players));
   }
