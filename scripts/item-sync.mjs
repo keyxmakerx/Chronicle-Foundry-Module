@@ -25,7 +25,7 @@ import { FLAG_SCOPE, APPLY_OPTION } from './constants.mjs';
 import { findLinked, linkFence } from './_link-fence.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { collapseChanges } from './_change-feed.mjs';
-import { HAS_ITEM, EQUIPPED_FLAG, planInventory, itemDataFor, hasItemBody, seenByPlayers, dmOnlyHeld } from './_inventory-plan.mjs';
+import { HAS_ITEM, EQUIPPED_FLAG, planInventory, itemDataFor, hasItemBody, relationMeta, seenByPlayers, dmOnlyHeld } from './_inventory-plan.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { treasureUpdate, treasureSignature, expandPaths } from './_treasure-item.mjs';
 import { itemsToRemove } from './_stash-reconcile.mjs';
@@ -34,6 +34,12 @@ import { ASK, askModel, playersCanView } from './_player-asks.mjs';
 import { getPlayerAsks, playerName } from './player-asks.mjs';
 import { handoutCandidates, handoutMapId, handoutSeenOnlyByHolders, ownersHoldMap } from './_map-handout.mjs';
 import { carryHandoutMaps } from './map-handouts.mjs';
+
+/**
+ * Actor flag: relation ids whose item was deleted here and kept in Chronicle.
+ * The item stays off this sheet for as long as Chronicle keeps that line.
+ */
+const KEPT_OFF_FLAG = 'keptOffItems';
 
 /**
  * An item's equipped state and where it keeps it: `system.equipped` when the
@@ -50,6 +56,15 @@ function linkedActor(entityId) {
   if (!entityId) return null;
   return findLinked(game.actors, entityId, FLAG_SCOPE);
 }
+
+/** A waiting change to an item's count or equipped state, as `SyncManager.holdChange` takes it. */
+const heldItemUpdate = (item, userId) => ({
+  key: `item:${item.parent.id}:${item.id}`, part: 'characters', kind: 'item.update',
+  label: `${item.name} (${item.parent.name})`, data: { actorId: item.parent.id, itemId: item.id, userId },
+});
+
+/** An item still waiting to be sent whole carries its later changes too. */
+const mergeHeldItem = (before, next) => (before.kind === 'item.create' ? before.data : next.data);
 
 /**
  * ItemSync handles item inventory synchronization between Chronicle
@@ -82,6 +97,9 @@ export class ItemSync {
 
     /** @type {Map<string, Promise>} Per-actor reconcile chain. */
     this._reconciling = new Map();
+
+    /** Relation ids whose item was deleted here while the GM is asked about the line. */
+    this._askingDelete = new Set();
 
     // Bound hook handlers for cleanup.
     this._onCreateItem = this._handleCreateItem.bind(this);
@@ -167,7 +185,7 @@ export class ItemSync {
   async sendHeld(change) {
     const { actorId, itemId, relationId, userId } = change.data;
     if (change.kind === 'item.delete') {
-      if (relationId) this._queueRelationDelete(relationId, change.label, userId ?? game.user.id);
+      if (relationId) this._queueRelationDelete(relationId, change.label, userId ?? game.user.id, actorId ?? change.key.split(':')[1]);
       return;
     }
     const item = game.actors.get(actorId)?.items?.get(itemId);
@@ -282,6 +300,15 @@ export class ItemSync {
     const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS;
     const playerEyes = seenByPlayers(actor.ownership, (id) => !!game.users?.get(id)?.isGM, L?.LIMITED ?? 1);
     const plan = planInventory(list, items, { playerEyes });
+    // Its item was just deleted here and the GM is being asked about the line.
+    // Or the GM said to keep the line in Chronicle: it stays off this sheet.
+    const keptOff = this._keptOff(actor);
+    plan.create = plan.create.filter((r) => !this._askingDelete.has(String(r.id)) && !keptOff.includes(String(r.id)));
+    // An item back on the sheet, or a line Chronicle dropped, ends that.
+    const back = new Set(plan.adopt.map((a) => String(a.relationId)));
+    const still = keptOff.filter((id) => !back.has(id) && list.some((r) => String(r?.id) === id));
+    if (still.length !== keptOff.length) await this._setKeptOff(actor, still);
+    if (!holds()) return;
     if (playerEyes) this._tellHiddenHeld(actor, dmOnlyHeld(list, items));
     // The only delete: an item a stash move the GM just applied took off
     // this character. Every other gone relation is only unlinked. The move's
@@ -312,6 +339,8 @@ export class ItemSync {
     }
     for (const { id, change } of plan.update) {
       if (!holds()) return;
+      // A change made here and not sent yet is newer than what was read.
+      if (this._pushGate() !== 'drop' && this._syncManager?.heldFor?.(`item:${actor.id}:${id}`)) continue;
       await actor.items.get(id)?.update(change, opts());
     }
     if (plan.create.length) {
@@ -533,7 +562,7 @@ export class ItemSync {
       this._syncManager.holdChange({ key, part: 'characters', kind: 'item.delete', label, data: { relationId, userId } });
       return;
     }
-    this._queueRelationDelete(relationId, label, userId);
+    this._queueRelationDelete(relationId, label, userId, actor.id);
   }
 
   /**
@@ -542,14 +571,23 @@ export class ItemSync {
    * @param {string} relationId
    * @param {string} name - shown in the prompt.
    * @param {string} userId - who removed the item, for the History row.
+   * @param {string} actorId - whose item it was.
    * @private
    */
-  _queueRelationDelete(relationId, name, userId) {
+  _queueRelationDelete(relationId, name, userId, actorId) {
+    const id = String(relationId);
+    this._askingDelete.add(id);
     queueRemoteDelete({
       label: name,
+      kept: async () => {
+        const actor = game.actors.get(actorId);
+        if (actor) await this._setKeptOff(actor, [...new Set([...this._keptOff(actor), id])]);
+        this._askingDelete.delete(id);
+      },
       run: async () => {
         try {
           await this._api.delete(`/relations/${relationId}`);
+          this._askingDelete.delete(id);
           console.debug(`Chronicle: Removed item relation for "${name}" from Chronicle`);
           this._syncManager?.recordUserOutcome?.(userId);
         } catch (err) {
@@ -558,6 +596,17 @@ export class ItemSync {
         }
       },
     });
+  }
+
+  /** @returns {string[]} relation ids kept in Chronicle but off this sheet. @private */
+  _keptOff(actor) {
+    const ids = actor.getFlag(FLAG_SCOPE, KEPT_OFF_FLAG);
+    return Array.isArray(ids) ? ids.map(String) : [];
+  }
+
+  /** @private */
+  _setKeptOff(actor, ids) {
+    return actor.update(ids.length ? { [`flags.${FLAG_SCOPE}.${KEPT_OFF_FLAG}`]: ids } : flagRemoval(FLAG_SCOPE, KEPT_OFF_FLAG), { [APPLY_OPTION]: true });
   }
 
   /**
@@ -580,10 +629,7 @@ export class ItemSync {
     if (gate === 'drop') return;
     if (gate === 'hold') {
       if (!item.getFlag(FLAG_SCOPE, 'relationId') || !item.parent?.getFlag(FLAG_SCOPE, 'entityId')) return;
-      this._syncManager.holdChange({
-        key: `item:${item.parent.id}:${item.id}`, part: 'characters', kind: 'item.update',
-        label: `${item.name} (${item.parent.name})`, data: { actorId: item.parent.id, itemId: item.id, userId },
-      }, (before, next) => (before.kind === 'item.create' ? before.data : next.data));
+      this._syncManager.holdChange(heldItemUpdate(item, userId), mergeHeldItem);
       return;
     }
     await this._pushItemMeta(item, userId);
@@ -606,7 +652,13 @@ export class ItemSync {
 
     try {
       if (userId !== game.user.id && !(await this._playerHolds(entityId, relationId, userId))) return;
+      // The save replaces everything Chronicle keeps on the line, its attuned
+      // mark and notes too, so those are read and sent back.
+      const relations = await this._api.get(`/entities/${entityId}/relations`);
+      const line = (Array.isArray(relations) ? relations : (relations?.data || [])).find((r) => String(r?.id) === String(relationId));
+      if (!linkFence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entityId)) return;
       const meta = {
+        ...relationMeta(line),
         quantity: item.system?.quantity ?? 1,
         equipped: equippedOf(item).equipped ?? false,
       };
@@ -622,6 +674,7 @@ export class ItemSync {
       console.warn(`Chronicle: Failed to update item metadata for "${item.name}"`, err);
       this._syncManager?.recordUserOutcome?.(userId, err);
       if (rethrow) throw err;
+      this._syncManager?.keepUnsent?.(heldItemUpdate(item, userId), err, { merge: mergeHeldItem });
     }
   }
 

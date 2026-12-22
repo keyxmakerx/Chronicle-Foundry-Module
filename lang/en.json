@@ -392,7 +392,9 @@
       "Placeholder": "GM-only text, kept in Chronicle",
       "NotSent": "Chronicle: your edit of \"{name}\" wasn't sent, because its GM-only text changed in Chronicle. Bring it in from the sync dashboard, then edit again.",
       "PlayerEditNotSent": "Chronicle: a player's edit of \"{name}\" wasn't sent, because the page has GM-only text. It stays in Foundry until Chronicle next changes the page. To keep it, make the same edit yourself.",
-      "PlayerEditNotAllowed": "Chronicle: a player's edit of \"{name}\" wasn't sent, because Chronicle doesn't let that player edit the page. Match the player to their Chronicle member and give them editing there, or make the edit yourself."
+      "PlayerEditNotAllowed": "Chronicle: a player's edit of \"{name}\" wasn't sent, because Chronicle doesn't let that player edit the page. Match the player to their Chronicle member and give them editing there, or make the edit yourself.",
+      "ShownNotRead": "Chronicle now shows \"{name}\", but who may read it could not be checked, so its journal stays closed here. In Chronicle Sync, open Linked, Pages and press Sync all again.",
+      "PageKept": "Chronicle: {pages} in \"{name}\" is hidden from players, so its text stays in Foundry only. If Chronicle already had that text, it is taken out of the Chronicle page."
     },
     "ShopRoom": {
       "OpenShop": "Open Chronicle Shop",
@@ -2713,7 +2715,7 @@
       },
       "Look": {
         "Name": "Spell look",
-        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability throws bolts as a comet and draws beams as a lance (in fire, frost, shadow and lightning), lands fire, frost and shadow cube blasts as a blast and sprays cones, and draws everything else as matter. Comet and Lance only draw aimed at a target; anything else falls back to matter. Blast and Spray only draw cube blasts and cones in fire, frost and shadow, and Painted only fire, frost and shadow bolts (Painted, long comet changes only the fire); other spells keep their best look.",
+        "Hint": "How spells are drawn unless Chronicle chooses a look for an ability, a creature or a hero. Best for each ability throws bolts as a comet and draws beams as a lance (in fire, frost, shadow and lightning), lands fire, frost and shadow cube blasts as a blast, sets the same blast off round the caster for bursts, and sprays cones, and draws everything else as matter. Comet and Lance only draw aimed at a target; anything else falls back to matter. Blast and Spray only draw cube blasts, bursts and cones in fire, frost and shadow, and Painted only fire, frost and shadow bolts (Painted, long comet changes only the fire); other spells keep their best look.",
         "auto": "Best for each ability",
         "matter": "Matter",
         "light": "Crisp light",

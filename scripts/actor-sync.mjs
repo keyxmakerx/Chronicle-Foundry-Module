@@ -31,7 +31,8 @@ import { walkEntityPages, unwrapEntityList } from './_entity-page-walk.mjs';
 import { JournalPushDebouncer } from './_journal-push-debounce.mjs';
 import { mergeChanges, changeTouchesPath, ITEMS_CHANGED, ITEMS_DELETED } from './_actor-field-diff.mjs';
 import { collapseChanges } from './_change-feed.mjs';
-import { planActorApply } from './_actor-apply-plan.mjs';
+import { planActorApply, readPath } from './_actor-apply-plan.mjs';
+import { STAND_IN_FLAG, withoutClassDerived, classDerivedFields, classDerivedToSend, standInsIn, standInsToRelease } from './_class-derived.mjs';
 import { planIdentityItems, identityFieldTypes, identityPicks } from './_identity-item-plan.mjs';
 import { applyIdentityPlan, applyEntryRefresh, journalMentions } from './_identity-item-apply.mjs';
 import { planIdentityClears, withoutClearedPicks, releaseSentClears, withheldKeys } from './_identity-clears.mjs';
@@ -53,6 +54,8 @@ import { reviewKeysOf, entityWithOnly, ReviewNotices } from './_sheet-review.mjs
 import { getPlayerAsks, playerName } from './player-asks.mjs';
 import { planLayerEffects, layeredFieldKeys, storedLayers, LAYER_FLAG } from './_layer-effects.mjs';
 import { bringsInActor } from './_actor-catch-up.mjs';
+import { pageFromLostCreate } from './_lost-create.mjs';
+import { seenByPlayers } from './_inventory-plan.mjs';
 import { planGmFieldClear, holdsGmFieldText, pageGmOnlyKeys } from './_gm-field-clear.mjs';
 import { GmNotesView } from './gm-notes-view.mjs';
 import { usersWithHero, planPlayerHeroes, memberClaims, assignsCharacter } from './_player-hero.mjs';
@@ -81,6 +84,11 @@ const ENTRY_CACHE_MS = 30_000;
 const IDENTITY_APPLIED_FLAG = 'identityApplied';
 /** Picks Chronicle cleared whose items are still on the actor, kept out of pushes (_identity-clears.mjs). */
 const IDENTITY_CLEARED_FLAG = 'identityCleared';
+/**
+ * Set while a page is private only because no player could see its actor when
+ * it was sent. That says nothing about the token, so a pull leaves it showing.
+ */
+const STARTED_HIDDEN_FLAG = 'startedHidden';
 
 /**
  * Making a hero for a player is left to the active GM's client: each GM's
@@ -89,6 +97,19 @@ const IDENTITY_CLEARED_FLAG = 'identityCleared';
 function isActiveGM() {
   return isAnsweringGM(game.user, game.users?.activeGM);
 }
+
+/** A waiting change to an actor, as `SyncManager.holdChange` takes it. */
+const heldActorUpdate = (actor, data) => ({
+  key: `actor:${actor.id}`, part: 'characters', kind: 'actor.update', label: actor.name, data,
+});
+
+/** Two waiting changes to one actor as one. */
+const mergeHeldActor = (before, next) => (before.kind !== 'actor.update' ? before.data : {
+  ...before.data,
+  ...next.data,
+  change: next.data.change ? mergeChanges(before.data.change ?? undefined, next.data.change) : (before.data.change ?? null),
+  players: [...new Set([...(before.data.players ?? []), ...next.data.players])],
+});
 
 /**
  * ActorSync handles character entity ↔ Actor synchronization.
@@ -132,6 +153,9 @@ export class ActorSync {
      * @type {Map<string, string>}
      */
     this._inFlightCreates = new Map();
+
+    /** @type {Map<string, object>} Chronicle's fields as last read or sent, by actor id (_class-derived.mjs). */
+    this._knownFields = new Map();
 
     /**
      * Chronicle work queued per character, so a create, an update and a
@@ -301,7 +325,10 @@ export class ActorSync {
 
     switch (msg.type) {
       case 'entity.created':
-        await this._inTurn(entity.id, () => this._onCharacterCreated(entity));
+        await this._inTurn(entity.id, async () => {
+          if (!this._findLinkedActor(entity.id)) await this._syncManager?.letActiveGMGoFirst?.();
+          await this._onCharacterCreated(entity);
+        });
         break;
       case 'entity.updated':
         this._gmNotes?.forget(entity.id);
@@ -408,12 +435,17 @@ export class ActorSync {
     if (!actor) return;
     const entityId = actor.getFlag(FLAG_SCOPE, 'entityId');
     if (change.kind === 'actor.create') {
-      if (!entityId) await this._pushNewActor(actor, game.user.id, { rethrow: true });
+      if (!entityId) {
+        await this._pushNewActor(actor, game.user.id, {
+          rethrow: true,
+          ...(change.data.unsent ? { lost: { name: change.label, at: change.at } } : {}),
+        });
+      }
       return;
     }
     if (!entityId || entityId !== change.data.entityId) return;
-    if (typeof change.data.hidden === 'boolean') await this._pushHidden(actor, entityId, change.data.hidden);
-    if (typeof change.data.stance === 'number') await this._pushStance(actor, entityId, change.data.stance);
+    if (typeof change.data.hidden === 'boolean') await this._pushHidden(actor, entityId, change.data.hidden, { rethrow: true });
+    if (typeof change.data.stance === 'number') await this._pushStance(actor, entityId, change.data.stance, { rethrow: true });
     if (!change.data.change) return;
     this._pendingChanges.set(actor.id, change.data.change);
     if (change.data.players?.length) this._pendingPlayers.set(actor.id, new Set(change.data.players));
@@ -424,6 +456,9 @@ export class ActorSync {
     const entity = await this._api.get(`/entities/${entityId}`);
     if (entity) await this._updateActorFromEntity(actor, entity);
   }
+
+  /** A newer edit is waiting in the debounce; its push sends what is kept after it. */
+  isSending(key) { return this._actorPushDebouncer.has(key.slice('actor:'.length)); }
 
   /** Characters use the feed only while character sync is actually running. */
   feedActive() { return !!(getSetting('syncCharacters') && this._adapter && this._characterTypeId); }
@@ -1087,6 +1122,18 @@ export class ActorSync {
   }
 
   /**
+   * A push's fields with the numbers the sheet works out from the class, less
+   * the layered ones. Foundry reports no change to those numbers themselves.
+   * @private
+   */
+  _withClassNumbers(actor, fields, change) {
+    const numbers = change.system || change[ITEMS_CHANGED]
+      ? classDerivedToSend(actor, this._adapter.fieldDefs, { classChanged: !!change[ITEMS_CHANGED]?.class, known: this._knownFields.get(actor.id) })
+      : {};
+    return this._withoutLayered(actor, Object.keys(numbers).length ? { ...fields, ...numbers } : fields);
+  }
+
+  /**
    * Fields with a layer effect on them, and owner-only fields held back from
    * this actor, are left out of a push (see layeredFieldKeys): neither is on
    * the sheet as Chronicle has it, so sending the sheet's copy would replace
@@ -1301,6 +1348,17 @@ export class ActorSync {
         return null;
       }
     }
+    if (this._syncManager?.isKeptCreate?.('actor.create', entity.name)) return null;
+
+    // Restored in Chronicle: the actor it had, unlinked when it was deleted,
+    // takes it back.
+    const links = this._syncManager?.removedLinks;
+    const before = game.actors.get?.(links?.find(entity.id));
+    if (before && !before.getFlag(FLAG_SCOPE, 'entityId') && this._isCharacterActor(before)) {
+      await before.update({ [`flags.${FLAG_SCOPE}.entityId`]: entity.id }, applyOptions());
+      links.note(entity.id, null);
+      return this._updateActorFromEntity(before, entity);
+    }
 
     try {
       const type = actorTypeForPage({
@@ -1349,6 +1407,8 @@ export class ActorSync {
         _setNestedValue(actorData, path, value);
       }
 
+      const standIns = asNpc ? {} : standInsIn(fieldUpdate, (path) => this._startsUnset(type, path), null, this._adapter.fieldDefs);
+      if (Object.keys(standIns).length) _setNestedValue(actorData, `flags.${FLAG_SCOPE}.${STAND_IN_FLAG}`, Object.entries(standIns));
       const actor = await Actor.create(actorData, applyOptions());
       if (!asNpc) {
         await this._applyIdentityItems(actor, entity);
@@ -1993,8 +2053,14 @@ export class ActorSync {
       const npc = this._isLinkedNpc(actor);
       const withheld = npc ? new Set() : this._ownerOnlyWithheld(actor);
       this._tellOwnerOnlyWithheld(actor, entity, withheld);
+      if (!npc) {
+        this._knownFields.set(actor.id, entity.fields_data ?? {});
+        await this._releaseStandIns(actor);
+        if (!this._aimsAt(actor, entity.id)) return true;
+      }
       const changes = planActorApply({
-        update: npc ? (entity.name ? { name: entity.name } : {}) : this._adapter.fromChronicleFields(entity, { skipOwnerOnly: withheld.size > 0 }),
+        update: npc ? (entity.name ? { name: entity.name } : {})
+          : withoutClassDerived(this._adapter.fromChronicleFields(entity, { skipOwnerOnly: withheld.size > 0 }), actor, this._adapter.fieldDefs),
         actor,
       });
       if (!npc) Object.assign(changes, this._setFieldChanges(entity, actor));
@@ -2006,7 +2072,8 @@ export class ActorSync {
       }
       // A field with a local edit still waiting in the push debounce, or
       // being pushed, keeps that edit: the incoming value predates it.
-      for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id)]) {
+      const kept = this._pushGate() === 'drop' ? null : this._syncManager?.heldFor?.(`actor:${actor.id}`)?.data;
+      for (const local of [this._pendingChanges.get(actor.id), this._pushingChanges.get(actor.id), kept?.change]) {
         if (!local) continue;
         for (const path of Object.keys(changes)) {
           if (changeTouchesPath(local, path)) delete changes[path];
@@ -2015,7 +2082,7 @@ export class ActorSync {
       if (!npc) Object.assign(changes, planGmFieldClear({ actor, entity, fields: this._adapter.gmClearFields }).update);
       // Likewise a picture chosen in Foundry and not yet sent, or being sent,
       // stays: Chronicle's pictures here predate it.
-      const sendingPictures = this._sendingPictures.has(actor.id)
+      const sendingPictures = this._sendingPictures.has(actor.id) || !!kept?.change?.[PICTURES_CHANGED]
         || [this._pendingChanges, this._pushingChanges].some((m) => m.get(actor.id)?.[PICTURES_CHANGED]);
       if (!sendingPictures) Object.assign(changes, await this._picturePlan(entity, actor));
       // The looks it gives the conditions it causes (Chronicle's token_effects).
@@ -2024,6 +2091,7 @@ export class ActorSync {
       // during any await (_link-fence.mjs).
       const holds = () => this._fence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entity.id);
       if (!holds()) return true;
+      if (!npc) Object.assign(changes, this._noteStandIns(actor, changes));
       if (Object.keys(changes).length > 0) {
         const wore = actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.tokenPath;
         await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
@@ -2053,7 +2121,10 @@ export class ActorSync {
       // Sync visibility: Chronicle is_private → Foundry actor hidden.
       // A private entity means the NPC is hidden from players.
       const shouldBeHidden = entity.is_private === true;
-      if (actor.hidden !== shouldBeHidden) {
+      const startedHidden = actor.getFlag(FLAG_SCOPE, STARTED_HIDDEN_FLAG) === true;
+      if (startedHidden && !shouldBeHidden) await this._setActorFlag(actor, STARTED_HIDDEN_FLAG, null);
+      if (!holds()) return true;
+      if (actor.hidden !== shouldBeHidden && kept?.hidden === undefined && !(startedHidden && shouldBeHidden)) {
         // Update the actor's default token hidden state and active tokens.
         await actor.update({ 'prototypeToken.hidden': shouldBeHidden }, applyOptions());
         console.debug(
@@ -2150,6 +2221,7 @@ export class ActorSync {
 
     try {
       await actor.update(flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync'), applyOptions());
+      this._syncManager?.removedLinks?.note(entityId, actor.id);
       console.debug(`Chronicle: Unlinked actor "${actor.name}" (entity deleted)`);
     } catch (err) {
       console.error('Chronicle: Failed to unlink actor after entity deletion', err);
@@ -2201,10 +2273,12 @@ export class ActorSync {
    * Make a Chronicle character for an actor created in Foundry, and link them.
    * @param {Actor} actor
    * @param {string} userId - who made it, for the History row.
-   * @param {{rethrow?: boolean}} [opts] - rethrow a failure after reporting it.
+   * @param {{rethrow?: boolean, lost?: {name: string, at: string}}} [opts] -
+   *   rethrow a failure instead of keeping the actor to send later; `lost` is
+   *   the earlier try, whose page may exist.
    * @private
    */
-  async _pushNewActor(actor, userId, { rethrow = false } = {}) {
+  async _pushNewActor(actor, userId, { rethrow = false, lost } = {}) {
     // Mark this Foundry-originated create as in-flight so the WS-driven
     // _onCharacterCreated can skip the matching `entity.created` broadcast
     // that arrives before our POST returns. The flag is set after the POST
@@ -2229,16 +2303,20 @@ export class ActorSync {
         this._characterTypeId, this._pcSubtypeId, ownerUserId
       );
 
+      const tokenHidden = actor.prototypeToken?.hidden === true;
+      const unseen = !this._seenByPlayers(actor);
       const payload = {
         name: actor.name,
         entity_type_id: entityTypeId,
-        is_private: false,
+        is_private: unseen || tokenHidden,
         fields_data: fields,
       };
 
       if (ownerUserId) payload.owner_user_id = ownerUserId;
 
-      const entity = await this._api.post('/entities', payload);
+      const entity = (lost && pageFromLostCreate(await this._readCharacterList(), {
+        names: [actor.name, lost.name], since: lost.at, linked: (id) => !!this._findLinkedActor(id),
+      })) || await this._api.post('/entities', payload);
 
       if (entity) {
         // Cache owner for the claim-status indicator; prefer the server's
@@ -2248,7 +2326,10 @@ export class ActorSync {
           [`flags.${FLAG_SCOPE}.entityId`]: entity.id,
           [`flags.${FLAG_SCOPE}.lastSync`]: new Date().toISOString(),
           [`flags.${FLAG_SCOPE}.chronicleOwnerUserId`]: cachedOwner,
+          ...(unseen && !tokenHidden ? { [`flags.${FLAG_SCOPE}.${STARTED_HIDDEN_FLAG}`]: true } : {}),
         }, applyOptions());
+        // Shared with a player while the page was being made.
+        if (unseen && !tokenHidden && this._seenByPlayers(actor)) await this._pushHidden(actor, entity.id, false);
         // The page was made from these perks and traits: a pull before any
         // other push must not add back one the GM removes meanwhile.
         await this._noteListsSent(actor, fields);
@@ -2272,9 +2353,47 @@ export class ActorSync {
       console.error('Chronicle: Failed to push new actor to Chronicle', err);
       this._syncManager?.recordUserOutcome?.(userId, err);
       if (rethrow) throw err;
+      if (!actor.getFlag(FLAG_SCOPE, 'entityId')) {
+        this._syncManager?.keepUnsent?.({ key: `actor:${actor.id}`, part: 'characters', kind: 'actor.create', label: actor.name }, err);
+      }
     } finally {
       this._inFlightCreates.delete(actor.id);
     }
+  }
+
+  /** Whether this actor type stores nothing at a path until someone types a value. @private */
+  _startsUnset(type, path) {
+    const field = globalThis.CONFIG?.Actor?.dataModels?.[type]?.schema?.getField?.(path.replace(/^system\./, ''));
+    return field?.nullable === true && field.initial === null;
+  }
+
+  /** The flag write that notes which of `changes` stand in for a class's numbers. @private */
+  _noteStandIns(actor, changes) {
+    const noted = Object.fromEntries(actor.getFlag(FLAG_SCOPE, STAND_IN_FLAG) || []);
+    const isUnset = (path) => path in noted || (!!actor._source && readPath(actor._source, path) === null);
+    const now = standInsIn(changes, isUnset, actor, this._adapter.fieldDefs);
+    return Object.keys(now).length ? { [`flags.${FLAG_SCOPE}.${STAND_IN_FLAG}`]: Object.entries({ ...noted, ...now }) } : {};
+  }
+
+  /** Let the sheet work out what sync stored while the hero had no class. @private */
+  async _releaseStandIns(actor) {
+    const noted = actor.getFlag(FLAG_SCOPE, STAND_IN_FLAG);
+    if (!Array.isArray(noted)) return;
+    const release = standInsToRelease(actor, Object.fromEntries(noted));
+    if (!Object.keys(release).length) return;
+    await actor.update({ ...release, ...flagRemoval(FLAG_SCOPE, STAND_IN_FLAG) }, applyOptions());
+  }
+
+  /** Whether any player can open the actor. A user no longer here counts as a GM. @private */
+  _seenByPlayers(actor) {
+    return seenByPlayers(actor.ownership, (id) => game.users?.get?.(id)?.isGM !== false, CONST.DOCUMENT_OWNERSHIP_LEVELS?.LIMITED ?? 1);
+  }
+
+  /** Every character page, or a throw when they cannot all be read. @private */
+  async _readCharacterList() {
+    const list = await this._listCharacterEntities();
+    if (this._characterListFailed) throw new Error('could not read the characters to look for one already sent');
+    return list;
   }
 
   /**
@@ -2285,7 +2404,7 @@ export class ActorSync {
    */
   async _unlinkCopy(actor) {
     await actor.update(
-      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, IDENTITY_CLEARED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG),
+      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, IDENTITY_CLEARED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, STARTED_HIDDEN_FLAG),
       applyOptions(),
     );
     const items = (actor.items?.contents ?? [])
@@ -2342,10 +2461,13 @@ export class ActorSync {
     // write, so only this GM's own visibility change is sent (another GM's
     // change is sent by that GM's client).
     const byGM = userId === game.user.id;
-    const hiddenChanged = byGM && (
-      change.prototypeToken?.hidden !== undefined ||
-      change.token?.hidden !== undefined);
-    const isHidden = hiddenChanged ? (change.prototypeToken?.hidden ?? change.token?.hidden ?? false) : undefined;
+    const tokenHidden = change.prototypeToken?.hidden ?? change.token?.hidden;
+    // A page private only because no player could see its actor opens when
+    // the GM first gives one access.
+    const nowSeen = byGM && !!change.ownership && actor.getFlag(FLAG_SCOPE, STARTED_HIDDEN_FLAG) === true
+      && this._seenByPlayers(actor);
+    const hiddenChanged = byGM && (tokenHidden !== undefined || nowSeen);
+    const isHidden = hiddenChanged ? (tokenHidden ?? false) : undefined;
     const stance = npc && byGM ? change.prototypeToken?.disposition : undefined;
     const stanceChanged = typeof stance === 'number';
 
@@ -2437,7 +2559,12 @@ export class ActorSync {
     if (options?.[APPLY_OPTION]) return;
     const actor = item?.parent;
     if (!actor || actor.documentName !== 'Actor') return;
-    if (!this._adapter?.itemFieldTypes?.has(item.type)) return;
+    if (item.type === 'class' && sendsChangeHere(userId) && this._isCharacterActor(actor)) {
+      this._releaseStandIns(actor).catch((err) => console.warn(`Chronicle: could not hand "${actor.name}"'s class numbers back to its sheet`, err));
+    }
+    const setsNumbers = item.type === 'class' && (how === 'deleted' || classDerivedFields(actor, this._adapter?.fieldDefs).length > 0
+      || Array.isArray(actor.getFlag(FLAG_SCOPE, STAND_IN_FLAG)));
+    if (!setsNumbers && !this._adapter?.itemFieldTypes?.has(item.type)) return;
     // Not awaited: the push holds an unapplied list whether or not the seed
     // has landed, so the two need no order.
     if (how === 'deleted') {
@@ -2505,9 +2632,10 @@ export class ActorSync {
    * @param {Actor} actor
    * @param {string} entityId
    * @param {number} disposition
+   * @param {{rethrow?: boolean}} [opts] - rethrow a failure instead of keeping the change.
    * @private
    */
-  async _pushStance(actor, entityId, disposition) {
+  async _pushStance(actor, entityId, disposition, { rethrow = false } = {}) {
     if (!this._stance) return;
     const value = stanceFor(disposition, this._stance.options);
     if (value === null) return;
@@ -2516,8 +2644,11 @@ export class ActorSync {
       const key = this._stance.key;
       const changed = (current) => (current?.[key] === value ? {} : { [key]: value });
       await this._putFieldsMerged(entityId, changed, null, actor);
+      if (!rethrow) this._syncManager?.forgetHeld?.(`actor:${actor.id}`, 'stance');
     } catch (err) {
       console.error('Chronicle: Failed to sync friend or foe to Chronicle', err);
+      if (rethrow) throw err;
+      this._keepUnsent(actor, { entityId, change: null, players: [], stance: disposition }, err);
     }
   }
 
@@ -2529,14 +2660,18 @@ export class ActorSync {
    * @private
    */
   _holdActorUpdate(actor, data) {
-    this._syncManager.holdChange({
-      key: `actor:${actor.id}`, part: 'characters', kind: 'actor.update', label: actor.name, data,
-    }, (before, next) => (before.kind !== 'actor.update' ? before.data : {
-      ...before.data,
-      ...next.data,
-      change: next.data.change ? mergeChanges(before.data.change ?? undefined, next.data.change) : (before.data.change ?? null),
-      players: [...new Set([...(before.data.players ?? []), ...next.data.players])],
-    }));
+    this._syncManager.holdChange(heldActorUpdate(actor, data), mergeHeldActor);
+  }
+
+  /**
+   * Keep an actor change that could not be sent, for the next connect.
+   * @param {Actor} actor
+   * @param {object} data - as for `_holdActorUpdate`
+   * @param {Error} err
+   * @private
+   */
+  _keepUnsent(actor, data, err) {
+    this._syncManager?.keepUnsent?.(heldActorUpdate(actor, data), err, { merge: mergeHeldActor });
   }
 
   /**
@@ -2545,15 +2680,21 @@ export class ActorSync {
    * @param {Actor} actor
    * @param {string} entityId
    * @param {boolean} isHidden
+   * @param {{rethrow?: boolean}} [opts] - rethrow a failure instead of keeping the change.
    * @private
    */
-  async _pushHidden(actor, entityId, isHidden) {
+  async _pushHidden(actor, entityId, isHidden, { rethrow = false } = {}) {
     try {
       if (!this._aimsAt(actor, entityId)) return;
       await this._api.post(`/entities/${entityId}/reveal`, { is_private: isHidden });
+      if (actor.getFlag(FLAG_SCOPE, STARTED_HIDDEN_FLAG)) await this._setActorFlag(actor, STARTED_HIDDEN_FLAG, null);
+      // An older one still kept must not undo this later.
+      if (!rethrow) this._syncManager?.forgetHeld?.(`actor:${actor.id}`, 'hidden');
       console.debug(`Chronicle: ${isHidden ? 'Hid' : 'Revealed'} page for actor "${actor.name}" (Foundry → Chronicle)`);
     } catch (err) {
       console.error('Chronicle: Failed to sync visibility to Chronicle', err);
+      if (rethrow) throw err;
+      this._keepUnsent(actor, { entityId, change: null, players: [], hidden: isHidden }, err);
     }
   }
 
@@ -2592,9 +2733,9 @@ export class ActorSync {
 
       // Only the mapped fields this burst touched. Without an adapter helper
       // fall back to the full set, but only when system data changed.
-      const fields = await this._withPendingSubclasses(actor, entityId, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
+      const fields = await this._withPendingSubclasses(actor, entityId, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withClassNumbers(actor, typeof this._adapter.toChronicleFieldsChanged === 'function'
         ? this._adapter.toChronicleFieldsChanged(actor, change)
-        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null)))), change);
+        : (change.system || change[ITEMS_CHANGED] ? this._adapter.toChronicleFields(actor) : null), change))), change);
 
       // A player's change is judged by Chronicle as that player: the keys
       // it will not take come back as `held` and stay as the player made
@@ -2604,6 +2745,7 @@ export class ActorSync {
       if (fields && Object.keys(fields).length > 0) {
         await this._noteGrantedSending(actor, fields);
         const answer = await this._putFieldsMerged(entityId, fields, acting, actor);
+        this._knownFields.set(actor.id, { ...this._knownFields.get(actor.id), ...fields });
         const held = heldKeysOf(answer);
         this._tellHeld(actor, held.filter((h) => !h.forReview), players);
         await this._sendForReview(actor, entityId, reviewKeysOf(held), fields, players);
@@ -2620,10 +2762,12 @@ export class ActorSync {
 
       console.debug(`Chronicle: Pushed actor "${actor.name}" changes to Chronicle`);
       this._syncManager?.recordUserOutcome?.(author);
+      if (!rethrow) this._syncManager?.sendKept?.();
     } catch (err) {
       console.error('Chronicle: Failed to push actor update to Chronicle', err);
       this._syncManager?.recordUserOutcome?.(author, err);
       if (rethrow) throw err;
+      this._keepUnsent(actor, { entityId, change, players: [...(players ?? [])] }, err);
     } finally {
       this._pushingChanges.delete(actor.id);
     }
@@ -2745,11 +2889,12 @@ export class ActorSync {
   }
 
   /**
-   * Write some fields without losing the rest. Older Chronicle servers
-   * replace the whole field set on this PUT, so the current set is read and
-   * the changes laid over it; newer ones merge, and sending the merged set
-   * is the same result there. A failed read throws rather than risk a
-   * partial set wiping the rest on an older server.
+   * Write some fields without losing the rest. Chronicle merges this PUT, so
+   * only the changes go: sending the others too would undo an edit made
+   * there meanwhile. An older Chronicle replaced the whole set, so unless
+   * this one has shown it is newer (it lists its vendored files, which came
+   * after merging) the current set is read and the changes laid over it. A
+   * failed read throws rather than risk a partial set wiping the rest.
    * @param {string} entityId
    * @param {object|((current: object|undefined) => object)} fields - or a
    *   function of the page's current fields, for a change that depends on them.
@@ -2760,10 +2905,11 @@ export class ActorSync {
    * @private
    */
   async _putFieldsMerged(entityId, fields, actingUserId = null, actor = null) {
-    const current = (await this._api.get(`/entities/${entityId}`))?.fields_data;
+    const merges = this._syncManager?.getVendorCheck?.()?.reported === true;
+    const current = merges && typeof fields !== 'function' ? null : (await this._api.get(`/entities/${entityId}`))?.fields_data;
     if (actor && !this._aimsAt(actor, entityId)) return null;
     const changes = typeof fields === 'function' ? fields(current) : fields;
-    const merged = current && typeof current === 'object' && !Array.isArray(current)
+    const merged = !merges && current && typeof current === 'object' && !Array.isArray(current)
       ? { ...current, ...changes }
       : changes;
     return this._api.put(`/entities/${entityId}/fields`, {
@@ -2812,7 +2958,7 @@ export class ActorSync {
       const entity = await this._api.get(`/entities/${entityId}`);
       if (!entity || !this._aimsAt(actor, entityId)) return;
       const changes = planActorApply({
-        update: this._adapter.fromChronicleFields(entityWithOnly(entity, keys)),
+        update: withoutClassDerived(this._adapter.fromChronicleFields(entityWithOnly(entity, keys)), actor, this._adapter.fieldDefs),
         actor,
       });
       if (Object.keys(changes).length > 0) {

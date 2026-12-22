@@ -37,3 +37,37 @@ export function changedJournalFields(current, changed) {
   if (changed?.ownership) body.is_private = current.isPrivate;
   return body;
 }
+
+/**
+ * Two waiting changes to one journal as one: whatever either touched, and
+ * everyone who made them. For `holdChange`.
+ * @param {{data: object}} before
+ * @param {{data: object}} next
+ * @returns {object}
+ */
+export function mergeHeldJournal(before, next) {
+  return {
+    ...next.data,
+    name: !!before.data.name || !!next.data.name,
+    ownership: !!before.data.ownership || !!next.data.ownership,
+    players: [...new Set([...(before.data.players ?? []), ...(next.data.players ?? [])])],
+    // The first failure saw the pages as Chronicle still has them.
+    ...(before.data.pagesBefore && { pagesBefore: before.data.pagesBefore }),
+  };
+}
+
+/**
+ * Whether Chronicle already has the sharing a push would save.
+ * @param {{visibility?: string, is_private?: boolean, permissions?: object[]}|null} current
+ *   the `GET /entities/:id/permissions` answer
+ * @param {{visibility: string, is_private: boolean, permissions: object[]}} body
+ * @returns {boolean}
+ */
+export function sameSharing(current, body) {
+  if (!current || current.is_private !== body.is_private) return false;
+  if ((current.visibility || 'default') !== body.visibility) return false;
+  // Grants count only under custom visibility.
+  if (body.visibility !== 'custom') return true;
+  const grants = (list) => (list ?? []).map((g) => `${g.subject_type}:${g.subject_id}:${g.permission}`).sort().join('|');
+  return grants(current.permissions) === grants(body.permissions);
+}

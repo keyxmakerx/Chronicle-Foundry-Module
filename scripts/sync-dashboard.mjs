@@ -2885,27 +2885,20 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   async _onToggleVisibility(entityId, currentlyPrivate) {
     try {
-      // Use the purpose-built reveal endpoint: a bare PUT /entities/:id
-      // with only {is_private} fails Chronicle's UpdateEntity name-required
-      // validation. POST /entities/:id/reveal accepts exactly {is_private}.
-      await this.api.post(`/entities/${entityId}/reveal`, {
-        is_private: !currentlyPrivate,
-      });
-
-      // Update the local journal's ownership.
-      const journal = game.journal.find(j => j.getFlag(FLAG_SCOPE, 'entityId') === entityId);
-      if (journal) {
-        const newOwnership = currentlyPrivate
-          ? { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER }
-          : { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE };
-        await journal.update({ ownership: newOwnership });
-      }
+      await this._setPagePrivacy(entityId, !currentlyPrivate);
 
       this._cache.entities = null;
       this.render({ force: true });
     } catch (err) {
       console.error('Chronicle Dashboard: Visibility toggle failed', err);
     }
+  }
+
+  /** Both sides at once, through the journals part, which knows who reads a page. @private */
+  async _setPagePrivacy(entityId, makePrivate) {
+    const journals = this._syncManager?._modules?.find((m) => typeof m.setPagePrivacy === 'function');
+    if (!journals) throw new Error('sync is not running');
+    await journals.setPagePrivacy(entityId, makePrivate);
   }
 
   /**
@@ -3373,18 +3366,7 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
 
     for (const entityId of ids) {
       try {
-        // Reveal endpoint (see _onToggleVisibility): a bare PUT /entities/:id
-        // with only {is_private} 400s on UpdateEntity's name-required check;
-        // POST /entities/:id/reveal accepts {is_private}.
-        await this.api.post(`/entities/${entityId}/reveal`, { is_private: makePrivate });
-
-        const journal = game.journal.find(j => j.getFlag(FLAG_SCOPE, 'entityId') === entityId);
-        if (journal) {
-          const newOwnership = makePrivate
-            ? { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE }
-            : { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER };
-          await journal.update({ ownership: newOwnership });
-        }
+        await this._setPagePrivacy(entityId, makePrivate);
         succeeded++;
       } catch (err) {
         console.warn(`Chronicle: Failed to set visibility for entity ${entityId}`, err);
