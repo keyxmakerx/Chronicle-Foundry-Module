@@ -21,7 +21,7 @@ again.
 
 ## Connection & Status
 
-- [ ] Watch the status dot -> green when connected, yellow while reconnecting, red when not
+- [ ] Watch the status dot -> green when connected, yellow while reconnecting, red when not. Before anything is set up it says **Not set up**, and a click opens the settings
 - [ ] Hover the dot while connected -> the tooltip says when the last change came from Chronicle, or that none has since connecting; the time moves on between hovers
 - [ ] Stop Chronicle for 30 seconds and edit a journal, then start it -> "Connection lost…", then "Reconnected.", and the edit reaches Chronicle by itself
 - [ ] Settings → Connection: change the API key to a wrong one and Save -> no reload is asked; Test connection runs by itself and shows the key refused. Put the right key back and Save -> the steps and the dot turn green without a reload

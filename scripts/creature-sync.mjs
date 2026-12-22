@@ -46,6 +46,9 @@ import { companionTurnPlan } from './_companion-turns.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { log } from './logger.mjs';
 import { inPracticeFight } from './_fight-practice.mjs';
+import { creatureFence } from './_link-fence.mjs';
+import { undoesLinkChangeHere } from './_change-author.mjs';
+import { touchesLinkFlags } from './_set-aside.mjs';
 import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
 import { GENERIC_TOKEN, figurePath, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
@@ -98,6 +101,16 @@ export function playersMayRead(page) {
   return page?.is_private !== true && page?.visibility !== 'custom';
 }
 
+/**
+ * Stops an actor following a creature page. Its stat block and its page for
+ * the token tools stay.
+ * @param {Actor} actor
+ * @returns {Promise<unknown>}
+ */
+export function unlinkCreature(actor) {
+  return actor.update(flagRemoval(FLAG_SCOPE, CREATURE_FLAG, VERSION_FLAG), syncOptions({ [APPLY_OPTION]: true }));
+}
+
 export class CreatureSync {
   constructor() {
     this._api = null;
@@ -110,6 +123,9 @@ export class CreatureSync {
     this._known = new Map();
     this._inFlight = new Map();
     this._folderPromise = null;
+    this._onGuardCreate = this._guardCreate.bind(this);
+    this._onGuardUpdate = this._guardUpdate.bind(this);
+    this._guarding = false;
     this._onUpdateActor = this._handleUpdateActor.bind(this);
     this._onEffect = this._handleEffect.bind(this);
     this._onCreateActor = this._handleCreateActor.bind(this);
@@ -167,6 +183,12 @@ export class CreatureSync {
   async init(api) {
     this._api = api;
     this._defs = null;
+    // On with creatures off too, so switching them on finds only sync's links.
+    if (!this._guarding) {
+      this._guarding = true;
+      Hooks.on('createActor', this._onGuardCreate);
+      Hooks.on('updateActor', this._onGuardUpdate);
+    }
     if (!getSetting('syncCreatures')) return;
 
     const defs = await this._loadDefs(api);
@@ -228,6 +250,11 @@ export class CreatureSync {
   }
 
   destroy() {
+    if (this._guarding) {
+      Hooks.off('createActor', this._onGuardCreate);
+      Hooks.off('updateActor', this._onGuardUpdate);
+      this._guarding = false;
+    }
     if (this._hooked) {
       Hooks.off('updateActor', this._onUpdateActor);
       Hooks.off('createActor', this._onCreateActor);
@@ -487,7 +514,38 @@ export class CreatureSync {
   }
 
   _findActor(entityId) {
-    return game.actors.find((a) => a.getFlag(FLAG_SCOPE, CREATURE_FLAG) === entityId) ?? null;
+    return game.actors.find((a) => this._follows(a, entityId)) ?? null;
+  }
+
+  /**
+   * Whether the actor follows this page now. Asked right before each write in
+   * either direction, since a player's link change can land during any await
+   * before it (_link-fence.mjs).
+   */
+  _follows(actor, entityId) {
+    return creatureFence.holds(actor.id, actor.getFlag(FLAG_SCOPE, CREATURE_FLAG), entityId);
+  }
+
+  /** An actor a player makes never arrives following a creature page. */
+  _guardCreate(actor, _options, userId) {
+    if (undoesLinkChangeHere(userId) && actor.getFlag(FLAG_SCOPE, CREATURE_FLAG)) this._undoLink(actor);
+  }
+
+  /**
+   * Only sync says which creature page an actor follows, so a player's change
+   * to it unlinks the actor. Sync's write options are not looked at: a
+   * player's client can send those too.
+   */
+  _guardUpdate(actor, change, _options, userId) {
+    if (undoesLinkChangeHere(userId) && touchesLinkFlags(change, FLAG_SCOPE, [CREATURE_FLAG])) this._undoLink(actor);
+  }
+
+  /** Fenced before this returns, so no later hook or pull uses the link. */
+  _undoLink(actor) {
+    return creatureFence.undo(actor.id, () => unlinkCreature(actor)).then(() => {
+      const notice = game.i18n.format('CHRONICLE.Notifications.PlayerLinkUndone', { name: noticeText(actor.name) });
+      ui.notifications?.warn?.(notice, { permanent: true });
+    }).catch((err) => log.warn(`Creature sync: could not undo a link on "${actor.name}"`, err));
   }
 
   /** One folder even when two creatures arrive at once. */
@@ -541,6 +599,8 @@ export class CreatureSync {
       // An actor in another form shows the page as that form.
       const form = actor ? await this._formFor(entity.id, actor) : null;
       const page = entity;
+      const lost = () => !!actor && !this._follows(actor, page.id);
+      if (lost()) return true;
       // Before the version check: a hand-over may not move the page's version.
       if (actor) await this._applyOwner(actor, page);
       entity = formEntity(page, form);
@@ -601,7 +661,9 @@ export class CreatureSync {
       Object.assign(changes, pageLooksChange(page.fields_data, actor.getFlag(FLAG_SCOPE, EFFECT_LOOKS_FLAG), FLAG_SCOPE));
       if (entity.updated_at) changes[`flags.${FLAG_SCOPE}.${VERSION_FLAG}`] = version;
       const wore = actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.tokenPath;
+      if (lost()) return true;
       if (Object.keys(changes).length) await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+      if (lost()) return true;
       await repaintPlacedTokens(actor, wore, changes);
       if (abilities && actor.getFlag(FLAG_SCOPE, ABILITIES_FLAG) !== abilities) await this._applyAbilities(actor, entity, abilities);
       return true;
@@ -673,7 +735,7 @@ export class CreatureSync {
     for (const actor of game.actors.filter((a) => a.getFlag(FLAG_SCOPE, CREATURE_FLAG))) {
       const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
       const owner = this._owners.get(entityId);
-      if (owner) await this._applyOwner(actor, { id: entityId, owner_user_id: owner }, { previous: owner });
+      if (owner && this._follows(actor, entityId)) await this._applyOwner(actor, { id: entityId, owner_user_id: owner }, { previous: owner });
     }
   }
 
@@ -708,8 +770,11 @@ export class CreatureSync {
       }));
       const { create, remove } = planAbilityItems(desired, items);
       const options = syncOptions({ [APPLY_OPTION]: true });
+      if (!this._follows(actor, entity.id)) return;
       if (remove.length) await actor.deleteEmbeddedDocuments('Item', remove, options);
+      if (!this._follows(actor, entity.id)) return;
       if (create.length) await actor.createEmbeddedDocuments('Item', create, options);
+      if (!this._follows(actor, entity.id)) return;
       const resist = this._resistChanges(actor, entity, known, hidden);
       await actor.update({ ...resist, [`flags.${FLAG_SCOPE}.${ABILITIES_FLAG}`]: fingerprint }, options);
     } catch (err) {
@@ -794,7 +859,7 @@ export class CreatureSync {
   creatureFor(tokenDoc) {
     const actor = tokenDoc?.baseActor ?? game.actors?.get(tokenDoc?.actorId) ?? null;
     const entityId = actor?.getFlag(FLAG_SCOPE, CREATURE_FLAG);
-    return this._active && entityId ? { actor, entityId } : null;
+    return this._active && entityId && this._follows(actor, entityId) ? { actor, entityId } : null;
   }
 
   /**
@@ -859,6 +924,7 @@ export class CreatureSync {
     if (!tokens.some((t) => t.id === tokenDoc.id) && tokenDoc.parent === canvas?.scene) tokens.push(tokenDoc);
     const was = tokens.map((t) => ({ t, max: paths ? get(t.actor, paths.max) : null, value: paths ? get(t.actor, paths.value) : null }));
 
+    if (!this._follows(actor, entityId)) throw new Error('This token is not a Chronicle creature.');
     const flag = formId ? { [`flags.${FLAG_SCOPE}.${FORM_FLAG}`]: formId } : flagRemoval(FLAG_SCOPE, FORM_FLAG);
     await actor.update(flag, syncOptions({ [APPLY_OPTION]: true }));
     if (!(await this._upsert(page))) throw new Error('The new form could not be applied.');
@@ -950,8 +1016,8 @@ export class CreatureSync {
     if (!this._active || options?.[APPLY_OPTION]) return;
     const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
     if (!entityId) return;
-    if (!game.actors.find((a) => a.id !== actor.id && a.getFlag(FLAG_SCOPE, CREATURE_FLAG) === entityId)) return;
-    await actor.update(flagRemoval(FLAG_SCOPE, CREATURE_FLAG, VERSION_FLAG), syncOptions({ [APPLY_OPTION]: true }));
+    if (!game.actors.find((a) => a.id !== actor.id && this._follows(a, entityId))) return;
+    await unlinkCreature(actor);
   }
 
   /**
@@ -1036,7 +1102,7 @@ export class CreatureSync {
   _handleUpdateActor(actor, change, options) {
     if (!this._active || options?.[APPLY_OPTION] || !this._pullKeys.length) return;
     const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
-    if (!entityId) return;
+    if (!this._follows(actor, entityId)) return;
     // A practice fight's damage is put back when it ends; Chronicle never hears it.
     if (inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE)) return;
     const pullPaths = this._defs.fields.filter((f) => this._pullKeys.includes(f.key)).map((f) => f.foundry_path);
@@ -1152,9 +1218,9 @@ export class CreatureSync {
   async _pull(actorId) {
     const actor = game.actors.get(actorId);
     const entityId = actor?.getFlag(FLAG_SCOPE, CREATURE_FLAG);
-    if (!entityId || !this._active) return;
+    if (!this._active || !actor || !this._follows(actor, entityId)) return;
     try {
-      if (!(await this._sendBackAllowed(entityId))) return;
+      if (!(await this._sendBackAllowed(entityId)) || !this._follows(actor, entityId)) return;
       const fields = changedPull(creaturePull(actor, this._defs.fields, this._pullKeys), this._known.get(entityId));
       if (!Object.keys(fields).length) return;
       // Only a Chronicle with creature-fields gets here, and it merges this

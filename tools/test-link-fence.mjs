@@ -95,7 +95,7 @@ test('lookups by link that sync writes through, or that decide what a player may
   // One fence: the guards and the lookups share it.
   assert.match(read('journal-sync.mjs'), /this\._fence = linkFence;/);
   assert.match(read('actor-sync.mjs'), /this\._fence = linkFence;/);
-  assert.match(read('link-record.mjs'), /if \(after\) linkFence\.linkedByGM\(d\.id\);/);
+  assert.match(read('link-record.mjs'), /if \(after\) \(kind === 'creatures' \? creatureFence : linkFence\)\.linkedByGM\(d\.id\);/);
 });
 
 test('actor pushes and the inventory reconcile ask the fence right before each send or write', async () => {

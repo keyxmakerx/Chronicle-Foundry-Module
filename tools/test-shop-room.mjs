@@ -411,3 +411,10 @@ test('a buying answer opens only with the asking request\'s key', async () => {
   assert.equal(reply.body.buyers[0].money, 50);
   await assert.rejects(decryptReply(other.privateKey, envelope));
 });
+
+test('a room message counts only when Foundry names a GM as its sender', () => {
+  const win = readFileSync(join(REPO_ROOT, 'scripts', 'shop-room-window.mjs'), 'utf8');
+  const body = win.slice(win.indexOf('export function registerShopRoomSocket'));
+  assert.match(body, /if \(!game\.users\.get\(senderId\)\?\.isGM\) return;/);
+  assert.doesNotMatch(body.slice(0, 1200), /message\??\.(?:senderId|userId|sender)/);
+});

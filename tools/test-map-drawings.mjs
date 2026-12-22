@@ -48,7 +48,7 @@ const opts = { isGM: true, pictureSrc: (d) => d.picture_src, shadowLabel: 'Playe
 
 test('the list here is Chronicle\'s list', (t) => {
   const file = `${process.env.CHRONICLE_DIR || '../Chronicle'}/internal/plugins/maps/`;
-  if (!existsSync(`${file}drawing_service.go`)) return t.skip('no Chronicle checkout');
+  if (!existsSync(`${file}drawing_service.go`)) return t.skip('needs CHRONICLE_DIR');
   const service = readFileSync(`${file}drawing_service.go`, 'utf8');
   const block = service.slice(service.indexOf('var validDrawingTypes'), service.indexOf('var validLayerTypes'));
   const consts = ['drawing_annotation.go', 'drawing_road.go'].map((f) => readFileSync(file + f, 'utf8')).join('\n');

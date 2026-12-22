@@ -29,7 +29,7 @@ import { blankPicture } from './_blank-picture.mjs';
 export const MAX_PICTURE_BYTES = 25 * 1024 * 1024;
 
 /** Signed links last 15 minutes on Chronicle; reuse one for 10. */
-const SIGNED_LINK_TTL_MS = 10 * 60 * 1000;
+export const SIGNED_LINK_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Foundry's FilePicker across v12 (global) and v13+ (namespaced).

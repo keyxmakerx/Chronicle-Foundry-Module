@@ -13,7 +13,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -164,4 +164,13 @@ test('with CHRONICLE_DIR set, a source Chronicle moved fails its freshness test 
   } finally {
     rmSync(fake, { recursive: true, force: true });
   }
+});
+
+test('every test that reads a Chronicle checkout says so in the words CI looks for', () => {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const quiet = readdirSync(dir).filter((f) => /^test-.*\.mjs$/.test(f) && f !== 'test-vendor-manifest.mjs').filter((f) => {
+    const src = readFileSync(join(dir, f), 'utf8');
+    return src.includes('process.env.CHRONICLE_DIR') && !src.includes('needs CHRONICLE_DIR');
+  });
+  assert.deepEqual(quiet, []);
 });
