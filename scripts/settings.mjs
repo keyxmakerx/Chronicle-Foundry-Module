@@ -701,6 +701,15 @@ export function registerSettings() {
     default: '[]',
   });
 
+  // Which journal or actor held a page Chronicle deleted, for when it is
+  // restored there (scripts/_removed-links.mjs).
+  game.settings.register(MODULE_ID, 'removedLinks', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '{}',
+  });
+
   // Permission mapping: sync Chronicle visibility to Foundry ownership levels.
   game.settings.register(MODULE_ID, 'syncPermissions', {
     scope: 'world',

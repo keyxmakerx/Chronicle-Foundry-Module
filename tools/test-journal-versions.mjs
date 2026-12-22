@@ -3,7 +3,7 @@
  * A journal's recorded Chronicle version only moves forward: a stale copy
  * (an echo built before a later save) is ignored, a push result older than
  * what is recorded does not roll it back, and a permissions push reads back
- * the version it stamped. Identical permissions are not pushed again.
+ * the version it stamped. Sharing Chronicle already has is not pushed again.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,7 +58,10 @@ test('a push result never rolls the recorded version back', async () => {
 
 test('a permissions push reads back the version it stamped, and is not repeated', async () => {
   const j = makeJournal({ id: 'j1', flags: { entityId: 'e1', chronicleUpdatedAt: T1 } });
-  const { js, puts } = make({ get: async () => ({ id: 'e1', updated_at: T2 }) });
+  // Chronicle's sharing, as the last save left it.
+  let sharing = { visibility: 'default', is_private: true, permissions: [] };
+  const { js, puts } = make({ get: async (p) => (p.endsWith('/permissions') ? sharing : { id: 'e1', updated_at: T2 }) });
+  js._api.put = async (p, b) => { puts.push([p, b]); sharing = b; return {}; };
   await js._pushPermissions('e1', { default: 2 }, false, 'Page', j);
   assert.equal(puts.length, 1);
   assert.equal(j.flags.chronicleUpdatedAt, T2);
@@ -66,4 +69,7 @@ test('a permissions push reads back the version it stamped, and is not repeated'
   assert.equal(puts.length, 1, 'identical permissions not pushed again');
   await js._pushPermissions('e1', { default: 2, u1: 3 }, false, 'Page', j);
   assert.equal(puts.length, 2, 'changed permissions pushed');
+  sharing = { visibility: 'default', is_private: false, permissions: [] };
+  await js._pushPermissions('e1', { default: 2, u1: 3 }, false, 'Page', j);
+  assert.equal(puts.length, 3, 'the same share goes again once Chronicle has taken it back');
 });

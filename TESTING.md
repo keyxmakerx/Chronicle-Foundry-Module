@@ -963,7 +963,7 @@ Stages (needs the encounter to have stages in Chronicle, a creature with a secon
 Needs a Draw Steel world with a scene, a hero with a fire or cold ranged ability, and a monster token in view. Everything is checked on a real board; `node tools/render-spell-fx.mjs` only proves the picture compiles and draws all 72 spells.
 
 - [ ] With "Spell look" (GM setting) on **Matter**, use a ranged ability that deals fire damage on the monster: a charge gathers at the hero, a flame bolt flies to the monster and bursts there. A cold ability draws ice, a lightning one forked arcs, a psychic or poison one shadow
-- [ ] Use a "line" ability -> a beam; a "burst" ability -> a ring spreading from the hero; a "cube" ability -> a blast on the target. A melee weapon blow draws no spell (it plays a weapon blow, below)
+- [ ] Use a "line" ability -> a beam; a "burst" ability -> a blast round the hero (a spreading ring in lightning); a "cube" ability -> a blast on the target. A melee weapon blow draws no spell (it plays a weapon blow, below)
 - [ ] The spell is the same size as the tokens: zoom the board in and out between two casts and a bolt is always about as wide as a token
 - [ ] Pan the board while a spell plays -> it stays on the hero and monster
 - [ ] No rectangle shows where the effect's canvas ends, even with lightning
@@ -984,7 +984,7 @@ Comet and lance (same world; Motion on Full; "Spell look" left on **Best for eac
 - [ ] A fire "line" ability -> a lance: a held beam pours into the monster for about a second and leaves a glowing groove. Cold -> ferns of frost beside the beam; corruption -> a truly black hole opens where the beam lands (black, not purple-grey) and snaps shut
 - [ ] The map under the spell keeps its own colours: no darkening of the whole map, no coloured rectangle round the spell, and when it ends nothing is left on the map
 - [ ] A "burst" ability still plays the ring spreading from the hero
-- [ ] "Spell look" set to Matter -> every spell is the old look again; set to Comet -> bolts, beams and blasts on a target are comets, rings and auras stay as they were. A `spell` pick of `lance` under an ability name in Chronicle wins over the world setting, the same as `frost-sigil`
+- [ ] "Spell look" set to Matter -> every spell is the old look again; set to Comet -> bolts, beams and blasts on a target are comets, bursts round the hero and auras are the old look. A `spell` pick of `lance` under an ability name in Chronicle wins over the world setting, the same as `frost-sigil`
 - [ ] Motion on Calm (or a computer set to reduce motion) -> the same ability plays the old matter bolt or beam instead, small, with no rock. Motion Off -> nothing
 - [ ] "Spell effects on my screen" on Low -> the comet still plays, a little softer (drawn at a lower resolution)
 
@@ -995,7 +995,8 @@ Blast, spray and lightning (same world; Motion on Full; "Spell look" on **Best f
 - [ ] The monster's token rocks back as the blast lands; the scorch, ice and stain never cover either token, and when it ends the map is as it was
 - [ ] Put a `spell` pick of `cone-fire` under an ability name on a creature page's `token_effects` in Chronicle -> a spray: a gout of flame from the creature's hand opens to about a quarter circle, parts round the target and leaves the floor burnt in streaks. `cone-frost` -> thin mist with frost ferns and blades of ice racing over the floor; `cone-shadow` -> black tendrils that reach, writhe and wither from the root. Aim it up, down or diagonally: it always opens toward the target
 - [ ] A lightning ranged ability -> a lightning comet: a knot of white-violet plasma drags forked arcs, lands as one short heavy strike with a second weaker stroke, a web of thin arcs crawls over the monster and dies, and a branching burn is left. A lightning "line" ability -> an arc held from the hero to the monster, struck again along a new path, with a burn creeping out round the monster. Nothing turns the whole screen white, and the big flashes come no more than about three in a second
-- [ ] A lightning "cube" ability still plays the old forked blast; a "burst" (ring) ability still plays the ring, in every element
+- [ ] A lightning "cube" ability still plays the old forked blast, and a lightning "burst" the old ring
+- [ ] A fire, cold or corruption "burst" ability, with nobody targeted -> the same blast goes off round the hero who used it, and the hero is clear again before it ends. Broken: the old thin ring, or nothing
 - [ ] Settings -> "Spell look" on **Matter** (or **Crisp light**, **Sigil first**) -> cube blasts and cones are the old look again. On **Blast** -> cube blasts are blasts and bolts are still comets
 - [ ] Delete or rename `assets/fx/area-b.png` in the installed module and reload -> the fire blast still plays, with its billows and the spray's flames drawn in code; no error toast
 - [ ] Motion on Calm -> a cube blast plays the old matter blast, small, with no rock

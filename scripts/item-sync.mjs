@@ -25,7 +25,7 @@ import { FLAG_SCOPE, APPLY_OPTION } from './constants.mjs';
 import { findLinked, linkFence } from './_link-fence.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { collapseChanges } from './_change-feed.mjs';
-import { HAS_ITEM, EQUIPPED_FLAG, planInventory, itemDataFor, hasItemBody, seenByPlayers, dmOnlyHeld } from './_inventory-plan.mjs';
+import { HAS_ITEM, EQUIPPED_FLAG, planInventory, itemDataFor, hasItemBody, relationMeta, seenByPlayers, dmOnlyHeld } from './_inventory-plan.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { treasureUpdate, treasureSignature, expandPaths } from './_treasure-item.mjs';
 import { itemsToRemove } from './_stash-reconcile.mjs';
@@ -50,6 +50,15 @@ function linkedActor(entityId) {
   if (!entityId) return null;
   return findLinked(game.actors, entityId, FLAG_SCOPE);
 }
+
+/** A waiting change to an item's count or equipped state, as `SyncManager.holdChange` takes it. */
+const heldItemUpdate = (item, userId) => ({
+  key: `item:${item.parent.id}:${item.id}`, part: 'characters', kind: 'item.update',
+  label: `${item.name} (${item.parent.name})`, data: { actorId: item.parent.id, itemId: item.id, userId },
+});
+
+/** An item still waiting to be sent whole carries its later changes too. */
+const mergeHeldItem = (before, next) => (before.kind === 'item.create' ? before.data : next.data);
 
 /**
  * ItemSync handles item inventory synchronization between Chronicle
@@ -82,6 +91,9 @@ export class ItemSync {
 
     /** @type {Map<string, Promise>} Per-actor reconcile chain. */
     this._reconciling = new Map();
+
+    /** Relation ids whose item was deleted here while the GM is asked about the line. */
+    this._askingDelete = new Set();
 
     // Bound hook handlers for cleanup.
     this._onCreateItem = this._handleCreateItem.bind(this);
@@ -282,6 +294,8 @@ export class ItemSync {
     const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS;
     const playerEyes = seenByPlayers(actor.ownership, (id) => !!game.users?.get(id)?.isGM, L?.LIMITED ?? 1);
     const plan = planInventory(list, items, { playerEyes });
+    // Its item was just deleted here and the GM is being asked about the line.
+    plan.create = plan.create.filter((r) => !this._askingDelete.has(String(r.id)));
     if (playerEyes) this._tellHiddenHeld(actor, dmOnlyHeld(list, items));
     // The only delete: an item a stash move the GM just applied took off
     // this character. Every other gone relation is only unlinked. The move's
@@ -312,6 +326,8 @@ export class ItemSync {
     }
     for (const { id, change } of plan.update) {
       if (!holds()) return;
+      // A change made here and not sent yet is newer than what was read.
+      if (this._pushGate() !== 'drop' && this._syncManager?.heldFor?.(`item:${actor.id}:${id}`)) continue;
       await actor.items.get(id)?.update(change, opts());
     }
     if (plan.create.length) {
@@ -545,11 +561,15 @@ export class ItemSync {
    * @private
    */
   _queueRelationDelete(relationId, name, userId) {
+    const id = String(relationId);
+    this._askingDelete.add(id);
     queueRemoteDelete({
       label: name,
+      kept: () => { this._askingDelete.delete(id); },
       run: async () => {
         try {
           await this._api.delete(`/relations/${relationId}`);
+          this._askingDelete.delete(id);
           console.debug(`Chronicle: Removed item relation for "${name}" from Chronicle`);
           this._syncManager?.recordUserOutcome?.(userId);
         } catch (err) {
@@ -580,10 +600,7 @@ export class ItemSync {
     if (gate === 'drop') return;
     if (gate === 'hold') {
       if (!item.getFlag(FLAG_SCOPE, 'relationId') || !item.parent?.getFlag(FLAG_SCOPE, 'entityId')) return;
-      this._syncManager.holdChange({
-        key: `item:${item.parent.id}:${item.id}`, part: 'characters', kind: 'item.update',
-        label: `${item.name} (${item.parent.name})`, data: { actorId: item.parent.id, itemId: item.id, userId },
-      }, (before, next) => (before.kind === 'item.create' ? before.data : next.data));
+      this._syncManager.holdChange(heldItemUpdate(item, userId), mergeHeldItem);
       return;
     }
     await this._pushItemMeta(item, userId);
@@ -606,7 +623,13 @@ export class ItemSync {
 
     try {
       if (userId !== game.user.id && !(await this._playerHolds(entityId, relationId, userId))) return;
+      // The save replaces everything Chronicle keeps on the line, its attuned
+      // mark and notes too, so those are read and sent back.
+      const relations = await this._api.get(`/entities/${entityId}/relations`);
+      const line = (Array.isArray(relations) ? relations : (relations?.data || [])).find((r) => String(r?.id) === String(relationId));
+      if (!linkFence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entityId)) return;
       const meta = {
+        ...relationMeta(line),
         quantity: item.system?.quantity ?? 1,
         equipped: equippedOf(item).equipped ?? false,
       };
@@ -622,6 +645,7 @@ export class ItemSync {
       console.warn(`Chronicle: Failed to update item metadata for "${item.name}"`, err);
       this._syncManager?.recordUserOutcome?.(userId, err);
       if (rethrow) throw err;
+      this._syncManager?.keepUnsent?.(heldItemUpdate(item, userId), err, { merge: mergeHeldItem });
     }
   }
 

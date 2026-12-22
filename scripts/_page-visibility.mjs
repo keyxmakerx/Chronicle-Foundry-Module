@@ -34,3 +34,20 @@ export function playersCanOpenPage(access, journalDefaultLevel, observerLevel) {
   // open, so it decides. No journal means hidden.
   return typeof journalDefaultLevel === 'number' && journalDefaultLevel >= observerLevel;
 }
+
+/**
+ * Whether a journal page is hidden from a player who can open its journal.
+ * A page with no level of its own (Foundry's -1, or none) follows the journal.
+ * @param {object|undefined} page the page's ownership
+ * @param {object|undefined} journal its journal's ownership
+ * @param {string[]} players ids of the world's users who are not GMs
+ * @returns {boolean}
+ */
+export function pageHiddenInJournal(page, journal, players = []) {
+  const OBSERVER = 2;
+  const own = (o, id) => (typeof o?.[id] === 'number' && o[id] >= 0 ? o[id] : null);
+  const inJournal = (id) => own(journal, id) ?? own(journal, 'default') ?? 0;
+  const onPage = (id) => own(page, id) ?? own(page, 'default') ?? inJournal(id);
+  // `default` stands for a player added later.
+  return ['default', ...players].some((id) => inJournal(id) >= OBSERVER && onPage(id) < OBSERVER);
+}
