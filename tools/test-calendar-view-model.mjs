@@ -352,6 +352,8 @@ test('an empty list means no date; no list keeps the event\'s own date', () => {
   assert.deepEqual(VM.expandOccurrences(year, [{ ...base, occurrences: [] }]), []);
   assert.deepEqual(VM.expandOccurrences(year, [{ ...base, occurrences: [], occurrences_truncated: true }]), []);
   assert.deepEqual(VM.expandOccurrences(year, [{ ...base, occurrences_truncated: true }]).map((e) => e.day), [3]);
+  const [shifted] = VM.expandOccurrences(year, [{ ...base, occurrences: [{ year: 5, month: 1, day: 11, moved_from: { year: 5, month: 1, day: 10 } }] }]);
+  assert.deepEqual([shifted.day, shifted.occurrence_from.day], [11, 10]);
   assert.deepEqual(VM.expandOccurrences(year, [base]), [base]);
 });
 

@@ -232,3 +232,31 @@ test('a picture gets a world file only from Chronicle\'s players list, on a map 
   assert.equal('picture_src' in hidden, false);
   assert.deepEqual(copied, ['pic']);
 });
+
+test('a placed picture taken from players has its world file blanked, unless something else shows it', async () => {
+  const ms = new MapSync();
+  const pic = (n) => `worlds/w/chronicle-media/0000000${n}-0000-4000-8000-000000000000.png`;
+  const retired = [];
+  ms._pictures = { retire: async (p) => { retired.push(p); return 'id'; } };
+  const asked = [];
+  ms._syncManager = { pictureInUse: (id) => { asked.push(id); return id.startsWith('00000002'); } };
+  const list = (...ns) => ns.map((n) => ({ drawing_type: 'image', picture_src: pic(n) }));
+  await ms._retirePlacedPictures([...list(1, 1, 2, 3), { drawing_type: 'image', picture_src: 'https://x.example/a.png' }], list(3));
+  assert.deepEqual(retired, [pic(1)]);
+  assert.deepEqual(asked.map((id) => id.slice(0, 8)), ['00000001', '00000002']);
+  ms._syncManager = {};
+  await ms._retirePlacedPictures(list(1), []);
+  assert.equal(retired.length, 1, 'a world that cannot be read keeps the file');
+});
+
+test('sharing a map asks for its pictures only when players lack one', () => {
+  const ms = new MapSync();
+  let seen = true;
+  ms._playersCanSee = () => seen;
+  const page = (d) => ({ getFlag: () => d });
+  assert.equal(ms._lacksPictures(page([{ drawing_type: 'image' }])), true);
+  assert.equal(ms._lacksPictures(page([{ drawing_type: 'image', picture_src: 'a.png' }, { drawing_type: 'circle' }])), false);
+  assert.equal(ms._lacksPictures(page(null)), false);
+  seen = false;
+  assert.equal(ms._lacksPictures(page([{ drawing_type: 'image' }])), false);
+});

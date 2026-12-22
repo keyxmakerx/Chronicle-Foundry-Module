@@ -763,6 +763,7 @@ function monthLineHtml(v, { day, e, ghost, off }) {
   let note = '';
   if (ghost) note = t('MovedTo', { date: formatDate(v.calendar, e) });
   else if (off) note = t('CalledOff');
+  else if (e.occurrence_from) note = t('MovedFrom', { date: formatDate(v.calendar, e.occurrence_from) });
   else if (from) note = `${t('Moved')}, ${t('PlannedFor', { date: formatDate(v.calendar, from) })}`;
   const cls = [gmOnly ? 'ccal-gmline' : '', off ? 'ccal-off' : '', ghost ? 'ccal-moved' : ''].filter(Boolean).join(' ');
   return `<div${cls ? ` class="${cls}"` : ''}><b>${Number(day) || ''}</b> <span class="ccal-name">${esc(e.name)}</span>${note ? ` <small>${esc(note)}</small>` : ''}${gmOnly ? ` (${esc(t('GmOnly'))})` : ''}</div>`;

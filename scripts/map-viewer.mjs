@@ -481,6 +481,9 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
       e.preventDefault();
       e.stopPropagation();
       this._closePinCard();
+      markerEl.focus();
+      // Focus opens a pin's card; coming back from it shouldn't.
+      this._closePinCard();
     });
     this._container.appendChild(card);
     this._cardMarkerId = id;
@@ -648,8 +651,16 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
       this._markerLayer.addEventListener('click', open);
       this._markerLayer.addEventListener('focusin', open);
       this._markerLayer.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') this._closePinCard();
-        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); }
+        if (e.key === 'Escape' && this._cardMarkerId) {
+          // Foundry's own Escape would close the whole window.
+          e.preventDefault();
+          e.stopPropagation();
+          this._closePinCard();
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open(e);
+          this._container?.querySelector('.cs-pincard button')?.focus();
+        }
       });
 
       this._markerLayer.addEventListener('contextmenu', (e) => {

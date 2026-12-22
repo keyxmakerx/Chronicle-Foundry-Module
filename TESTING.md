@@ -222,6 +222,7 @@ test player Observer on the map journal.
 ### Drawings and pin cards
 - [ ] In Chronicle draw a circle, a road with a name, a numbered step, a speech bubble, a room and a placed picture; open the map in Foundry as the GM and as a player -> each looks as on Chronicle and keeps its line and text size when you zoom, and the circle is round. Broken: something missing, an oval, or the player's picture is an empty spot
 - [ ] Add a shadow and a DM-only drawing -> the GM sees the dashed shadow box; the player sees neither, and neither is in the page flags
+- [ ] On a map players can open, place a picture and then cover it with a shadow or make it DM only -> the player no longer sees it, and the address of the picture they had shows a blank
 - [ ] Click a pin, or Tab to it and press Enter -> a card with its name, kind and description; a pin that opens a map has **Open <map>** only when that map's journal is shared with you. Escape or a click elsewhere closes it
 - [ ] Open a map with no picture, with a background colour set and a kind renamed in Chronicle -> a blank sheet on that colour (not a flat strip), and the new kind name in the add-marker window
 

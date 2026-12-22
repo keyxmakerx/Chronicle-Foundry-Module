@@ -48,7 +48,7 @@ test('the GM is told why players cannot see a pin, and which page to show', () =
   assert.deepEqual([p.revealId, p.revealText], ['e1', 'Show the page to players']);
   assert.equal(h.unseen, undefined, 'a board-hidden pin already says so');
   assert.equal(stillUnseen({ boards: [{ items: unseenItems }] }, 'p'), true);
-  assert.equal(stillUnseen({ boards: [{ items: unseenItems }] }, 'n2'), false);
+  assert.equal(stillUnseen({ boards: [{ items: unseenItems }] }, 'n2'), true);
   assert.equal(stillUnseen({ boards: [] }, 'p'), false);
 });
 

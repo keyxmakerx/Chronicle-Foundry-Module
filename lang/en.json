@@ -470,6 +470,7 @@
       "CalledOff": "Called off",
       "Moved": "Moved",
       "MovedTo": "Moved to {date}",
+      "MovedFrom": "Moved from {date}",
       "PlannedFor": "planned for {date}",
       "TitleCalledOff": "called off",
       "TitleMovedTo": "moved to {date}"

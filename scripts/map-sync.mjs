@@ -382,6 +382,10 @@ export class MapSync {
         this._refreshMapImage(mapId).catch((err) =>
           console.warn(`Chronicle: Image refresh failed for map ${mapId}`, err)
         );
+        if (!this._lacksPictures(page)) continue;
+        this._refreshSubResources(mapId).catch((err) =>
+          console.warn(`Chronicle: Placed pictures of map ${mapId} not refreshed`, err)
+        );
       }
     };
     Hooks.off('updateJournalEntry', this._onOwnershipChange);
@@ -1551,7 +1555,13 @@ export class MapSync {
     if (write.drawings) {
       updates[`flags.${FLAG_SCOPE}.chronicleDrawings`] = await this._withPictureCopies(page, out.drawings, players?.drawings);
     }
+    const before = write.drawings ? page.getFlag(FLAG_SCOPE, 'chronicleDrawings') || [] : [];
     if (Object.keys(updates).length) await page.update(updates);
+    // Only Chronicle's own answer says a picture was taken from players; a
+    // failed one just leaves it out until the next refresh.
+    if (write.drawings && Array.isArray(players?.drawings)) {
+      await this._retirePlacedPictures(before, updates[`flags.${FLAG_SCOPE}.chronicleDrawings`]);
+    }
     const all = players && ['markers', 'drawings', 'tokens'].every((k) => Array.isArray(players[k]));
     if (all) this._playersFiltered.add(mapId); else this._playersFiltered.delete(mapId);
   }
@@ -1578,6 +1588,35 @@ export class MapSync {
       out.push(path ? { ...rest, image_id: imageId, picture_src: path } : rest);
     }
     return out;
+  }
+
+  /** Whether players can open this map but a placed picture on it has no file for them yet. @private */
+  _lacksPictures(page) {
+    return this._playersCanSee(page)
+      && (page.getFlag(FLAG_SCOPE, 'chronicleDrawings') || []).some((d) => d?.drawing_type === 'image' && !d.picture_src);
+  }
+
+  /**
+   * Blank the world copies of placed pictures players no longer get (hidden,
+   * covered, removed), since anyone who had the address could still open the
+   * file. A copy anything else in the world names stays.
+   * @param {object[]} before the player copy as it was
+   * @param {object[]} after the player copy as written now
+   * @private
+   */
+  async _retirePlacedPictures(before, after) {
+    const paths = (list) => (list || []).map((d) => d?.picture_src).filter((p) => typeof p === 'string' && STORED_COPY_RE.test(p));
+    const kept = new Set(paths(after));
+    for (const path of new Set(paths(before).filter((p) => !kept.has(p)))) {
+      const id = /([0-9a-f-]{36})\.[a-z0-9]+(?:[?#].*)?$/i.exec(path)?.[1];
+      if (!id || this._syncManager?.pictureInUse?.(id) !== false) continue;
+      this._pictures ??= new PictureStore({ api: this._api });
+      if (await this._pictures.retire(path)) continue;
+      this._logError({
+        kind: 'player_image',
+        message: `Could not blank the stored picture ${path}; anyone with its address can still open it.`,
+      });
+    }
   }
 
   /**

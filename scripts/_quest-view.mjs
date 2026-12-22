@@ -112,9 +112,9 @@ function unseenMark(it) {
   };
 }
 
-/** Whether a pin's page is still kept from players, after showing it. */
+/** Whether players still can't see a pin after showing its page: the page is still private, or the notice is hidden on it. */
 export function stillUnseen(view, itemId) {
-  return unwrapList(view?.boards).some((b) => unwrapList(b?.items).some((it) => it?.id === itemId && it.unseen === 'page'));
+  return unwrapList(view?.boards).some((b) => unwrapList(b?.items).some((it) => it?.id === itemId && !!it.unseen));
 }
 
 /**

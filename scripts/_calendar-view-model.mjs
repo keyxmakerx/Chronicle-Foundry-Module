@@ -409,6 +409,8 @@ export function spanDays(cal, e) {
 /** One date of a repeating event, a several-day one keeping its length. */
 function onDate(cal, e, date, length) {
   const out = { ...e, year: date.year, month: date.month, day: date.day, occurrence: true };
+  // Only someone who may edit the event is told one date was moved.
+  if (date.moved_from) out.occurrence_from = date.moved_from;
   if (hasEnd(e)) {
     const end = addDays(cal, { y: date.year, m: date.month, d: date.day }, length);
     out.end_year = end.y; out.end_month = end.m; out.end_day = end.d;
