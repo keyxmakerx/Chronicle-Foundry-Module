@@ -31,12 +31,18 @@ const gregorian = {
   months: Array.from({ length: 12 }, (_, i) => ({ name: `M${i + 1}`, days: 31 })),
   weekdays: Array.from({ length: 7 }, (_, i) => ({ name: `W${i}` })),
 };
-const CALS = { harptos, restart, gregorian };
+// A real-world calendar that does not follow the clock, with Chronicle's leap pair.
+const manualReal = { ...gregorian, tracks_real_time: false, leap_year_every: 4, leap_year_offset: 2000,
+  months: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].map((days, i) => ({ name: `M${i + 1}`, days, leap_year_days: i === 1 ? 1 : 0 })) };
+const CALS = { harptos, restart, gregorian, manualReal };
 
 test('fixed answers', () => {
   assert.equal(CD.monthDays(harptos, 3, 1492), 31); // leap year adds Ches's day
   assert.equal(CD.monthDays(harptos, 3, 1493), 30);
   assert.equal(CD.monthDays(gregorian, 1, 2024), 29); // real-time follows the real calendar
+  assert.equal(CD.monthDays(manualReal, 1, 2028), 29);
+  assert.equal(CD.monthDays(manualReal, 1, 2100), 28);
+  assert.equal(CD.dayIndex(manualReal, 2000, 1, 1), 2451545);
   assert.equal(CD.weekdayCol(restart, 1492, 2, 1), -1); // festival day outside the week
   assert.equal(CD.weekdayCol(restart, 1492, 3, 1), 0);
   assert.deepEqual(CD.addDays(harptos, { y: 1492, m: 1, d: 30 }, 1), { y: 1492, m: 2, d: 1 });
@@ -68,7 +74,7 @@ test('matches Chronicle\'s CalDate (needs CHRONICLE_DIR)', { skip: !(viewFile &&
   const names = Object.keys(CD).filter((k) => typeof CD[k] === 'function');
   for (const n of names) assert.equal(typeof ch[n], 'function', `Chronicle's CalDate has no ${n}`);
   for (const [cname, cal] of Object.entries(CALS)) {
-    for (const year of [-9, -8, -4, -3, -1, 0, 1, 3, 4, 1491, 1492, 2023, 2024]) {
+    for (const year of [-9, -8, -4, -3, -1, 0, 1, 3, 4, 1491, 1492, 2023, 2024, 2100]) {
       assert.equal(CD.isLeapYear(cal, year), ch.isLeapYear(cal, year), `${cname} isLeapYear ${year}`);
       assert.equal(CD.leapYearsBefore(cal, year), ch.leapYearsBefore(cal, year), `${cname} leapYearsBefore ${year}`);
       assert.equal(CD.leapYearsFrom(cal, year), ch.leapYearsFrom(cal, year), `${cname} leapYearsFrom ${year}`);
