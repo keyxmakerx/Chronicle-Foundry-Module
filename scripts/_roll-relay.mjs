@@ -19,13 +19,15 @@ import { escapeHtml } from './_escape-html.mjs';
 import { critTagsFor } from './_crit-rule.mjs';
 
 export const ROLL_MESSAGE_TYPE = 'roll.made';
-/** Flag key under the module scope: `{id, origin}`. */
+/** Flag key under the module scope: `{id, origin}`, with `bent` once a fate card changed the roll. */
 export const ROLL_FLAG = 'roll';
 
 const MIN_SIDES = 2;
 const MAX_SIDES = 1000;
 const MAX_DICE = 100;
 const MAX_LABEL = 200;
+/** Chronicle clips a card's note to this. */
+const MAX_BENT = 160;
 const MAX_NAME = 100;
 const MAX_CHARACTER_ID = 64;
 const SEEN_LIMIT = 500;
@@ -137,14 +139,41 @@ export function powerTierOf(payload) {
 /**
  * The chat line's flavour: label, then the outcome in brackets. Foundry
  * renders a message's flavour as HTML on every client, and a label is text
- * any Chronicle player typed, so both parts are escaped to stay literal.
+ * any Chronicle player typed, so every part is escaped to stay literal. A
+ * roll a fate card bent has the card's note on a line under it.
  */
 export function flavorFor(payload, { powerRolls = false } = {}) {
   const label = escapeHtml(String(payload.label ?? '').trim().slice(0, MAX_LABEL));
   const tier = powerRolls ? powerTierOf(payload) : null;
   const outcome = escapeHtml(String(payload.outcome ?? '').trim().slice(0, MAX_LABEL) || (tier ? `Tier ${tier}` : ''));
-  if (label && outcome) return `${label} (${outcome})`;
-  return label || outcome;
+  const line = label && outcome ? `${label} (${outcome})` : label || outcome;
+  const note = escapeHtml(bentNote(payload));
+  return line && note ? `${line}<br>${note}` : line || note;
+}
+
+/** The line a fate card left on a roll, or '' for a roll none bent. */
+export function bentNote(payload) {
+  return typeof payload?.bent === 'string' ? payload.bent.trim().slice(0, MAX_BENT) : '';
+}
+
+/**
+ * The change that brings a roll's chat message up to date once a fate card
+ * bent it: Chronicle sends the roll again under the same id, with its new
+ * dice, total and label. Who may read the message stays as it was.
+ * @param {object} payload - a Chronicle roll that passed judgeIncoming
+ * @param {object|null} message - the chat message that carries this roll
+ * @returns {object|null} null when there is nothing to change
+ */
+export function bentChange(payload, message, { powerRolls = false } = {}) {
+  const note = bentNote(payload);
+  const flag = rollFlag(message);
+  if (!note || flag?.origin !== 'chronicle' || flag.id !== payload.id || flag.bent === note) return null;
+  return {
+    content: String(payload.total),
+    flavor: flavorFor(payload, { powerRolls }),
+    rolls: [buildRollData(payload)],
+    [`flags.${FLAG_SCOPE}.${ROLL_FLAG}`]: { throw: chronicleThrowFlag(payload), bent: note },
+  };
 }
 
 /**
@@ -188,13 +217,14 @@ export function heroSpeaker(speaker, actor) {
  */
 export function buildChatData(payload, { gmIds = [], rollerFoundryId = null, fallbackAlias = '', authorId = null, speaker = null, powerRolls = false } = {}) {
   const rolls = [buildRollData(payload)];
+  const bent = bentNote(payload);
   const data = {
     content: String(payload.total),
     speaker: speaker ?? { alias: String(payload.rollerName || fallbackAlias).slice(0, MAX_NAME) },
     flavor: flavorFor(payload, { powerRolls }),
     rolls,
     // Every client throws the dice Chronicle threw: the roller's look and the server's crits.
-    flags: { [FLAG_SCOPE]: { [ROLL_FLAG]: { id: payload.id, origin: 'chronicle', throw: chronicleThrowFlag(payload) } } },
+    flags: { [FLAG_SCOPE]: { [ROLL_FLAG]: { id: payload.id, origin: 'chronicle', throw: chronicleThrowFlag(payload), ...(bent && { bent }) } } },
   };
   if (authorId) data.author = authorId;
   if (payload.mode === 'gm') {
@@ -234,10 +264,15 @@ export function rollFlag(message) {
   return flag && typeof flag === 'object' ? flag : null;
 }
 
+/** The chat message that carries this Chronicle roll id, or null. */
+export function rollMessage(messages, id) {
+  for (const m of messages ?? []) if (rollFlag(m)?.id === id) return m;
+  return null;
+}
+
 /** Whether any chat message already carries this Chronicle roll id. */
 export function hasRollMessage(messages, id) {
-  for (const m of messages ?? []) if (rollFlag(m)?.id === id) return true;
-  return false;
+  return !!rollMessage(messages, id);
 }
 
 /**

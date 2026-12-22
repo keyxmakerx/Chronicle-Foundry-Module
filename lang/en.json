@@ -534,7 +534,7 @@
       },
       "ConnectLine": {
         "Name": "Connect line",
-        "Hint": "Paste the connect line from Chronicle (your campaign → Manage → Foundry → Connection) and save. It fills in the URL, campaign ID and API key for you, then clears itself. GM only.",
+        "Hint": "Paste the connect line from Chronicle (your campaign → Campaign settings → Connections → Open Foundry, under Connection) and save. It fills in the URL, campaign ID and API key for you, then clears itself. GM only.",
         "Success": "Connected to Chronicle. Reload Foundry to start syncing.",
         "Invalid": "That is not a valid Chronicle connect line ({reason}). Nothing was changed.",
         "GmOnly": "Only a GM can apply a Chronicle connect line. Nothing was changed.",
@@ -794,7 +794,7 @@
         "Connect": "Connect and continue",
         "Connecting": "Connecting…",
         "NothingSent": "Nothing is sent to Chronicle yet.",
-        "BadLine": "That is not a connect line. Copy it again from Chronicle: your campaign, then Manage, Foundry, Connection.",
+        "BadLine": "That is not a connect line. Copy it again from Chronicle: your campaign, then Campaign settings, Connections, Open Foundry, under Connection.",
         "Connected": "Chronicle is connected. Reload Foundry to carry on with the setup."
       },
       "Common": {
@@ -833,7 +833,7 @@
       "Health": {
         "NoneValue": "None",
         "MatchedLine": "{system} — Matched",
-        "NoMatchLine": "No match — check Packages & Campaign Settings",
+        "NoMatchLine": "No match. Check the game on Chronicle's Campaign settings.",
         "Uptime": "Uptime",
         "ApiOk": "API OK",
         "ApiErrors": "API Errors",
@@ -1137,8 +1137,8 @@
         "Resync": "Sync again",
         "ResyncHint": "Send this actor's current data to Chronicle again",
         "NoMatchingSystem": "No Chronicle system matches your Foundry game system",
-        "PackageHint": "Is the game system package installed in Chronicle? (Admin → Packages)",
-        "EnabledHint": "Is it enabled for this campaign? (Campaign Settings → Game System)",
+        "PackageHint": "Is the game system package installed in Chronicle? (Site admin → Game systems & modules)",
+        "EnabledHint": "Is it enabled for this campaign? (Campaign settings → Game)",
         "ConsoleHint": "Check the browser console for detailed diagnostics.",
         "Synced": "In sync",
         "NotLinked": "Not linked",
@@ -1354,14 +1354,14 @@
           "Tried": "No fetch — Foundry has no install-time manifest URL recorded for this module.",
           "Happened": "There is nothing to check; the module was not installed via a manifest URL.",
           "Cause": "Either Foundry installed this module from a local zip (drag-and-drop) or the install URL was stripped from the module record.",
-          "Action": "Reinstall the module using your campaign's install URL from Chronicle's VTT Setup Guides so Foundry can record it for future update checks."
+          "Action": "Reinstall the module with your campaign's Module install URL (in Chronicle: Campaign settings → Connections → Open Foundry, under Install in Foundry) so Foundry can record it for future update checks."
         }
       }
     },
     "Recovery": {
       "AuthFailure": {
         "Prefix": "Chronicle Sync:",
-        "Message": "Your install URL is no longer valid. Copy the current Module Install URL from Chronicle's Campaign Settings → Integrations and reinstall this module to recover."
+        "Message": "Your install URL is no longer valid. Copy the current Module install URL in Chronicle (Campaign settings → Connections → Open Foundry, under Install in Foundry) and reinstall this module to recover."
       }
     },
     "States": {
@@ -1476,7 +1476,7 @@
       },
       "BackToBoard": "Back to the board",
       "StashGMTitle": "Your stash lives on a character",
-      "StashGM": "The party's shared stashes are in the GM Screen's Party tab.",
+      "StashGM": "The party's shared stashes are in Table tools, on the Party tab.",
       "StashOffTitle": "Stashes are off",
       "StashOff": "This campaign doesn't use stashes in Chronicle.",
       "StashNoCharacterTitle": "No character yet",
@@ -1531,6 +1531,8 @@
       "HintTab": "Cut scenes",
       "MomentAdding": "{name} is adding to the story…",
       "MomentAddingMany": "{names} and {last} are adding to the story…",
+      "MomentRolling": "{name} is rolling…",
+      "MomentRollingMany": "{names} and {last} are rolling…",
       "MomentAnsweringOne": "{name} is answering this one.",
       "ListLabel": "Cut scenes you can watch again",
       "Untitled": "Untitled scene",
@@ -1761,10 +1763,10 @@
       },
       "Error": {
         "NotSetUp": "Connect this world to Chronicle first (Chronicle Sync settings).",
-        "NeedsUpdate": "This Chronicle doesn't have the GM Screen yet. Update Chronicle to use it here.",
+        "NeedsUpdate": "This Chronicle can't fill Table tools yet. Update Chronicle to use them here.",
         "BadKey": "Chronicle didn't accept this world's sync key. Check it in the Chronicle Sync settings.",
-        "NotAllowed": "Chronicle refused the GM Screen for this sync key. Check that the Sync API is on for the campaign and the key can read.",
-        "Failed": "The GM Screen couldn't load from Chronicle. Try again in a moment.",
+        "NotAllowed": "Chronicle refused Table tools for this sync key. Check that the Sync API is on for the campaign and the key can read.",
+        "Failed": "Table tools couldn't load from Chronicle. Try again in a moment.",
         "Action": "Chronicle didn't accept that change. Try again in a moment."
       }
     },
@@ -1786,7 +1788,7 @@
       "ShownToPlayers": "shown to players",
       "ShownToYou": "shown to you only",
       "RollFailed": "Chronicle didn't give a result. Try again in a moment.",
-      "Missing": "This Chronicle doesn't have rolling tables for the GM Screen yet. Update Chronicle to use them here.",
+      "Missing": "This Chronicle can't share its rolling tables yet. Update Chronicle to use them here.",
       "Failed": "The tables couldn't load from Chronicle.",
       "TryAgain": "Try again"
     },
@@ -1958,8 +1960,8 @@
       "RollFirst": "Roll for first",
       "HeroesFirst": "Heroes first",
       "DirectorFirst": "Director first",
-      "RolledHeroes": "Who goes first: the heroes",
-      "RolledDirector": "Who goes first: the Director",
+      "RolledHeroes": "Who goes first: the players choose the side",
+      "RolledDirector": "Who goes first: the Director chooses the side",
       "PracticeSwitch": "Practice fight: only Directors see it, and Stamina, Recoveries, resources, hero tokens and Malice go back when it ends",
       "Begin": "Begin round 1",
       "Round": "Round {n}",
@@ -2142,7 +2144,7 @@
         "Heading": "Stages",
         "Title": "Stage {n}",
         "Due": "Due",
-        "DueNotice": "Stage {n} of {name} is due. Start it from the GM Screen's Encounters tab.",
+        "DueNotice": "Stage {n} of {name} is due. Start it in Table tools, on the Encounters tab.",
         "WhenManual": "When you start it",
         "WhenStamina": "When {name} is at or below {p}% Stamina",
         "WhenRound": "At the start of round {n}",
@@ -2607,7 +2609,7 @@
       "Connected": "Connected",
       "NotSetUp": "Not set up yet",
       "ConnectLine": "Connect line",
-      "ConnectLineHint": "In Chronicle: your campaign, then Manage, Foundry, Connection. Kept in this browser only.",
+      "ConnectLineHint": "In Chronicle: your campaign, then Campaign settings, Connections, Open Foundry, under Connection. Kept in this browser only.",
       "ByHand": "Enter details by hand",
       "Address": "Chronicle address",
       "ApiKey": "API key",

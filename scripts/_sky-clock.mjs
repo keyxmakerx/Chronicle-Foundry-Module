@@ -149,9 +149,7 @@ export function skyWeather(view) {
 export function skyEvents(view, onToday) {
   const d = view?.date;
   if (!d) return [];
-  // One date of a repeat carries its own end date, so the sky's rule reads it
-  // like a one-off and counts each day it runs.
-  const all = (view.events || []).map((e) => (e.occurrence ? { ...e, is_recurring: false } : e));
+  const all = view.events || [];
   return (onToday ? onToday(all) : all.filter((e) => e.year === d.year && e.month === d.month && e.day === d.day))
     .map((e) => (e.sky ? { ...e, payload: JSON.stringify(e.sky) } : e))
     .filter((e) => typeof e.payload === 'string');

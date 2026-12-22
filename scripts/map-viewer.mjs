@@ -828,8 +828,9 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     if (!img || !this._viewport) return;
 
     const vpRect = this._viewport.getBoundingClientRect();
-    const imgW = img.naturalWidth || img.width || img.offsetWidth;
-    const imgH = img.naturalHeight || img.height || img.offsetHeight;
+    // The map fills the viewport's width at zoom 1, whatever the picture's own size.
+    const imgW = img.offsetWidth;
+    const imgH = img.offsetHeight;
     if (!imgW || !imgH) return;
 
     const scaleX = vpRect.width / imgW;

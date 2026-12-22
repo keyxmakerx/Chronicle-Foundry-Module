@@ -3,7 +3,7 @@
   {{#if chronicle.facts.length}}
   <dl class="cs-facts">
     {{#each chronicle.facts}}
-    <div class="cs-fact"><dt>{{label}}</dt><dd>{{value}}</dd></div>
+    <div class="cs-fact"><dt>{{label}}</dt><dd>{{#if uuid}}<a class="content-link" data-link data-uuid="{{uuid}}">{{value}}</a>{{else}}{{value}}{{/if}}</dd></div>
     {{/each}}
   </dl>
   {{/if}}

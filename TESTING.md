@@ -56,6 +56,7 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] The same from the Table tab's power roll line (a characteristic showing the hero's number) -> the hero speaks; a plain d20 from the Table -> the player's name, as before
 - [ ] As the GM, roll from a player's hero sheet -> the hero speaks
 - [ ] A hero with no linked actor in Foundry -> the roll shows under the player's name, no console errors
+- [ ] In Chronicle, play a fate card on a power roll that is already in Foundry's chat -> the same chat message changes to the new dice and total with the card's line under its label; no second message, and no dice thrown again
 
 ## Fight records
 
@@ -81,6 +82,8 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] Create page in Chronicle -> JournalEntry appears in Foundry
 - [ ] Update page name -> JournalEntry name updates
 - [ ] Update page entry (rich text) -> JournalEntry pages update
+- [ ] In a page's text add a checklist with one item ticked, a link to a note and a mention of a Foundry scene -> the journal shows boxes with one tick; for the GM the note opens Chronicle in a new tab and the scene's name opens that scene; for a player both are plain words. Broken: bullets with no boxes, or a click that leaves the game
+- [ ] A page with a calendar date, a link to another page and a list among its fields -> the panel beside the page shows the date with its month's name, the other page's name as a link, and the list's names. Broken: a long id, `1043-3-22`, or text starting with `[{`
 - [ ] Toggle page privacy -> JournalEntry ownership changes
 - [ ] Delete page -> JournalEntry set aside (unlinked, in the "Chronicle: removed" folder), never deleted
 

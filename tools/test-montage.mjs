@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  bookLimits, chronicleRoll, cleanText, endingOf, isMontageMessage, justWorks, landRoll, newMontage, outcomeOf,
+  bookLimits, chronicleRoll, cleanText, endingOf, isMontage, isMontageMessage, justWorks, landRoll, newMontage, outcomeOf,
   propose, resultFor, roadPoints, sendBack, setTest, skipTurn, turnIds, victoriesFor,
 } from '../scripts/_montage.mjs';
 
@@ -17,6 +17,12 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const HEROES = ['orrin', 'peistos', 'jade', 'tyne'].map((id) => ({ actorId: id, name: id, img: '' }));
 const TEST = { id: 't1', name: 'Cross the dunes', needed: 0, limit: 0, version: 1, results: [] };
 const start = (over = {}) => newMontage({ level: 'moderate', start: 'say', look: 'bar', rounds: 2, heroes: HEROES, ...over }, TEST);
+
+test('a test the Director typed as a "Montage" is one', () => {
+  for (const kind of ['montage', 'Montage', ' MONTAGE ']) assert.ok(isMontage({ kind }), kind);
+  for (const kind of ['Chase', 'montage test', '', null]) assert.ok(!isMontage({ kind }), String(kind));
+  assert.ok(!isMontage(null));
+});
 
 test('the outcome table follows the book', () => {
   const rows = [
@@ -161,7 +167,6 @@ test('wiring: rolls go through the system so the montage tag reaches the message
   // The actor's own rollCharacteristic passes only two arguments on, dropping the tag.
   assert.match(src, /actor\.system\.rollCharacteristic\(p\.chr,/);
   assert.doesNotMatch(src, /\bactor\.rollCharacteristic\(/);
-  assert.match(src, /x\?\.kind === 'montage'/);
   assert.match(src, /out\?\.truncated/);
   // Chronicle and chat hear about a turn only after the scene saved it.
   assert.doesNotMatch(src, /if \(next\) afterTurn\(/);

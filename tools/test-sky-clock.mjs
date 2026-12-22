@@ -311,9 +311,3 @@ test('a dropped globe stays where it was let go, pulled back on screen', () => {
   assert.equal(SC.freeSpot(null, free, 116), null, 'no saved spot: the corner');
   assert.equal(SC.freeSpot({ x: null, y: null }, free, 116), null, 'cleared by the arrow keys: the corner');
 });
-
-test('one date of a repeating sky event is read like a one-off, so its days count', () => {
-  let seen;
-  SC.skyEvents({ date: { year: 1, month: 1, day: 2 }, events: [{ occurrence: true, is_recurring: true }] }, (all) => { seen = all; return []; });
-  assert.equal(seen[0].is_recurring, false);
-});

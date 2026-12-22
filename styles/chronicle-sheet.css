@@ -99,7 +99,7 @@
   text-decoration-color: color-mix(in srgb, var(--cs-page-accent) 40%, transparent);
   text-underline-offset: 2px;
 }
-.chronicle-sheet .journal-page-content a.content-link {
+.chronicle-sheet :is(.journal-page-content, .cs-facts) a.content-link {
   background: none; border: 0; padding: 0 1px; border-radius: 3px;
   color: var(--cs-page-accent);
   text-decoration: underline;
@@ -107,8 +107,28 @@
   text-underline-offset: 2px;
 }
 .chronicle-sheet .journal-page-content a.content-link > i { display: none; }
-.chronicle-sheet .journal-page-content a.content-link:hover { background: var(--cs-page-accent-soft); text-decoration-color: var(--cs-page-accent); }
+.chronicle-sheet :is(.journal-page-content, .cs-facts) a.content-link:hover { background: var(--cs-page-accent-soft); text-decoration-color: var(--cs-page-accent); }
 .chronicle-sheet .journal-page-content figure { margin: 0 0 12px; }
+
+/* Checklists. A saved one has no checkbox in it, so the box and its tick are
+   drawn from data-checked, as Chronicle draws them. */
+.chronicle-sheet .journal-page-content ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+.chronicle-sheet .journal-page-content ul[data-type="taskList"] > li {
+  position: relative; display: flex; align-items: flex-start; gap: 8px; margin: 4px 0; padding-left: 0;
+}
+.chronicle-sheet .journal-page-content ul[data-type="taskList"] > li > :is(div, p) { flex: 1 1 auto; min-width: 0; margin: 0; }
+.chronicle-sheet .journal-page-content ul[data-type="taskList"] > li > div > p { margin: 0; }
+.chronicle-sheet .journal-page-content ul[data-type="taskList"] > li:not(:has(> label))::before {
+  content: ""; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: 0.2em;
+  border: 1px solid var(--cs-page-muted); border-radius: 4px;
+}
+.chronicle-sheet .journal-page-content ul[data-type="taskList"] > li[data-checked="true"]:not(:has(> label))::before {
+  background: var(--cs-page-accent); border-color: var(--cs-page-accent);
+}
+.chronicle-sheet .journal-page-content ul[data-type="taskList"] > li[data-checked="true"]:not(:has(> label))::after {
+  content: ""; position: absolute; left: 5px; top: calc(0.2em + 2px); width: 5px; height: 9px;
+  border: solid var(--cs-page-panel); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
 .chronicle-sheet .journal-page-content img { border-radius: 12px; border: 1px solid var(--cs-page-line); }
 
 /* Secrets: the Director's amber edge; once revealed, the accent. Foundry's

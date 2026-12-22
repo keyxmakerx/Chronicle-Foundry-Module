@@ -22,7 +22,8 @@
 
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { getSetting } from './settings.mjs';
-import { CHRONICLE_SHEET_CLASS, pageTitleHidden, sheetClassPlan, sheetModel } from './_chronicle-sheet-model.mjs';
+import { formatDate, isUsableSnapshot } from './_calendar-view-model.mjs';
+import { CHRONICLE_SHEET_CLASS, factShown, pageTitleHidden, sheetClassPlan, sheetModel } from './_chronicle-sheet-model.mjs';
 
 /** Flag recording that the sheet was offered to a journal once. */
 export const SHEET_OFFERED_FLAG = 'chronicleSheetOffered';
@@ -45,6 +46,23 @@ function syncedAgo(iso) {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return game.i18n.format('CHRONICLE.Sheet.SyncedHours', { n: hours });
   return game.i18n.format('CHRONICLE.Sheet.SyncedDays', { n: Math.floor(hours / 24) });
+}
+
+/** What this user can open here for a linked page: its journal, else its actor. */
+function pageFor(entityId) {
+  const linked = (d) => d.getFlag?.(FLAG_SCOPE, 'entityId') === entityId && d.testUserPermission(game.user, 'OBSERVER');
+  const doc = game.journal?.find?.(linked) ?? game.actors?.find?.(linked);
+  return doc ? { name: doc.name, uuid: doc.uuid } : null;
+}
+
+/** A date in the campaign's calendar, or its numbers when no calendar is shared here. */
+function dateText(date) {
+  const snap = getSetting('calendarSnapshot');
+  if (isUsableSnapshot(snap)) {
+    const text = formatDate(snap.calendar, date);
+    if (text) return text;
+  }
+  return `${date.day}/${date.month}/${date.year}`;
 }
 
 export const ChronicleJournalSheet = Base ? class ChronicleJournalSheet extends Base {
@@ -114,10 +132,11 @@ export const ChronicleJournalSheet = Base ? class ChronicleJournalSheet extends 
       .filter((p) => p.testUserPermission(game.user, 'OBSERVER'))
       .map((p) => ({ id: p.id, name: p.name, type: p.type, sort: p.sort, isPlayerNotes: p.getFlag(FLAG_SCOPE, 'isPlayerNotes') === true }));
     const tags = (flags.tags || []).map((t) => (typeof t === 'string' ? t : t?.name));
+    const facts = (Array.isArray(flags.facts) ? flags.facts : []).map((f) => factShown(f, { pageFor, dateText })).filter(Boolean);
     return {
       id: j.id,
       title: j.name,
-      ...sheetModel({ category, folder, tags, facts: flags.facts, pages }, {
+      ...sheetModel({ category, folder, tags, facts, pages }, {
         overview: game.i18n.localize('CHRONICLE.Sheet.Overview'),
         playerNotes: game.i18n.localize('CHRONICLE.Sheet.PlayerNotes'),
       }),

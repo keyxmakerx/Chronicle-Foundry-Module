@@ -3006,7 +3006,9 @@ export class JournalSync {
     if (!entity?.fields_data || typeof entity.fields_data !== 'object') return null;
     const defs = this._tree.types.get(entity.entity_type_id)?.fields;
     if (!Array.isArray(defs)) return null;
-    return playerSafeFacts(entity.fields_data, defs);
+    return playerSafeFacts(entity.fields_data, defs, {
+      overrides: entity.field_overrides, canOpen: (id) => this.playersCanOpenPage(id),
+    });
   }
 
   /**

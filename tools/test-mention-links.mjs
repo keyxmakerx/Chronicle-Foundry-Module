@@ -2,7 +2,7 @@
 /** Pins how Chronicle mentions are drawn in Foundry (scripts/_mention-links.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chronicleMentionUrl, mentionLabel, mentionTarget } from '../scripts/_mention-links.mjs';
+import { chronicleMentionUrl, mentionLabel, mentionTarget, siteLinkTarget } from '../scripts/_mention-links.mjs';
 
 const SITE = 'https://chronicle.example.com';
 const journals = new Map([
@@ -68,4 +68,17 @@ test('the GM with no usable Chronicle address gets plain text', () => {
     mentionTarget({ id: '', text: '@Memoria', href: href('m') }, { journalFor, isGM: true, siteBase: '' }),
     { kind: 'text', label: 'Memoria' },
   );
+});
+
+test('a link to another Chronicle page never leaves the game, and a player gets no Chronicle link', () => {
+  const gm = { journalFor, isGM: true, siteBase: SITE };
+  const player = { journalFor, isGM: false, siteBase: SITE };
+  for (const ctx of [gm, player]) {
+    assert.deepEqual(siteLinkTarget(`${href('cyril')}?tab=map#top`, ctx), { kind: 'journal', journalId: 'J1' });
+  }
+  const note = '/campaigns/c1/journal/n1';
+  assert.deepEqual(siteLinkTarget(note, gm), { kind: 'chronicle', url: SITE + note });
+  assert.deepEqual(siteLinkTarget(note, player), { kind: 'text' });
+  assert.deepEqual(siteLinkTarget(href('hidden'), player), { kind: 'text' });
+  assert.deepEqual(siteLinkTarget(note, { ...gm, siteBase: '' }), { kind: 'text' });
 });

@@ -422,7 +422,7 @@ function applyStatus(showingId, moment, member, name) {
   const who = current.who[moment] || (current.who[moment] = {});
   who[member] = name || t('MomentSomeone');
   const one = current.scene?.moments?.[moment]?.to === 'one';
-  const k = whoKey(Object.values(who), one);
+  const k = whoKey(Object.values(who), one, !!rollSpecOf(current.scene, moment));
   current.run.status(moment, k ? t(k.key, k.data) : '', one);
 }
 

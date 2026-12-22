@@ -26,6 +26,9 @@ export const STARTS = Object.freeze(['ask', 'say', 'all']);
 /** How progress shows: road and sandstorm on the map, a bar, or a side panel. */
 export const LOOKS = Object.freeze(['road', 'bar', 'panel']);
 
+/** Whether a Chronicle test is a montage. Its kind is words the Director typed, so capitals and spaces don't matter. */
+export const isMontage = (test) => String(test?.kind ?? '').trim().toLowerCase() === 'montage';
+
 export const MAX_IDEA = 160;
 export const MAX_HEROES = 12;
 export const MAX_ROUNDS = 6;
