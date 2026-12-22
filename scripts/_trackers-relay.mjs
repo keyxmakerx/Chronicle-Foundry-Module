@@ -56,7 +56,7 @@ export function memberBoardPath(member) {
 
 /**
  * Whether the GM's client answers a player's request, and for which member.
- * A GM asks Chronicle directly (the DM Screen), so a GM sender is refused.
+ * A GM asks Chronicle directly (Table tools), so a GM sender is refused.
  * @param {{requestId?: any, publicKey?: any}} data
  * @param {{senderId: string, senderIsGM: boolean, mappings: Object<string,string>}} who
  * @returns {{ok: true, member: string, path: string}|{ok: false, code: string}}

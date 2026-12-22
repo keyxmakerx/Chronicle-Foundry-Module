@@ -1,6 +1,6 @@
 /**
- * Chronicle's page trackers as the DM Screen's Trackers tab and the
- * Satchel's Trackers tab draw them, as pure view models.
+ * Chronicle's page trackers as the Trackers tabs of Table tools and the
+ * Satchel draw them, as pure view models.
  *
  * `GET /trackers/board` answers `{data: [{page: {id, name}, trackers: [...]}]}`.
  * Every field is read defensively and the model keeps only what is drawn: no

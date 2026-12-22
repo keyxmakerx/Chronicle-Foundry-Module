@@ -3,7 +3,7 @@
  *
  * While a pull writes a Foundry note, Foundry fires the note hook for that
  * very write; pushing it back would duplicate or loop. A global "syncing"
- * flag also swallowed every unrelated GM edit made during the pull, so the
+ * flag would also swallow every unrelated GM edit made during the pull, so the
  * guard names what is being applied instead: local ids (update/delete) and
  * a name+date key (create, where the id does not exist until the hook has
  * already fired). Reference-counted so overlapping applies don't unmask each

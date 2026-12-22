@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Cards (the DM Screen's Cards tab)
+ * Chronicle Sync - Cards (the Cards tab of Table tools)
  *
  * The Director's card decks: each deck's pile, Draw to look at a card first,
  * then deal it to a hero, lay it on the table, or put it back, as Chronicle's

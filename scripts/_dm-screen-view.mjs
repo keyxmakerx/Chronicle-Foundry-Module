@@ -1,7 +1,7 @@
 /**
- * Pure helpers for the DM Screen window (scripts/dm-screen.mjs).
+ * Pure helpers for the Table tools window (scripts/dm-screen.mjs).
  *
- * Chronicle sends the screen as JSON (GET /dm-screen, the same view its own
+ * Chronicle sends its DM Screen as JSON (GET /dm-screen, the same view its own
  * panel draws); these turn it into what the template shows, so the window
  * folds heroes and words things exactly as the site does. Every field is
  * read defensively: an older or newer Chronicle may leave sections out.

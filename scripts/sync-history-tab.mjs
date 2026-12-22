@@ -1,6 +1,6 @@
 /**
- * The dashboard's History pane, under Diagnostics: the same sync history as Chronicle's
- * Manage › Sync history page, read from `GET /sync/history`.
+ * The dashboard's History pane, under Problems: the same sync history as
+ * Chronicle's Sync history page, read from `GET /sync/history`.
  *
  * The dashboard re-renders often, so the tab keeps its rows and filters
  * here and redraws them into the fresh panel after each render.

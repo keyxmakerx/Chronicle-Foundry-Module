@@ -2,10 +2,10 @@
  * Per-journal debounce for Foundry -> Chronicle journal pushes.
  *
  * A GM typing in a journal fires `updateJournalEntry` on every keystroke's
- * autosave, and a PUT per edit would run into the API key's 60
- * requests/minute limit (API-CONTRACT.md) and draw 429s. This collapses a
- * burst into one push, scheduled `delayMs` after the last edit, keyed per
- * journal so edits to different journals never debounce each other.
+ * autosave, and a PUT per edit would run into the API key's rate limit
+ * (API-CONTRACT.md) and draw 429s. This collapses a burst into one push,
+ * scheduled `delayMs` after the last edit, keyed per journal so edits to
+ * different journals never debounce each other. Actor pushes use it too.
  * Mirrors map-sync.mjs's per-mapId `_notifyTimers` debounce.
  *
  * Pure — no Foundry globals — so timing is testable with node:test's mock

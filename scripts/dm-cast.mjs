@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Cast (the DM Screen's Cast tab)
+ * Chronicle Sync - Cast (the Cast tab of Table tools)
  *
  * The scene's Chronicle NPCs as a list, each with the token HUD's three
  * buttons: Spotlight, Talk as and Page. The list is read from the scene on

@@ -7,7 +7,7 @@
  * and a bar saying how many to pick. A click on a lit token targets it; once
  * enough are picked the ability goes on with the system's own steps (its
  * dialog, roll and chat card read the targets), and the targets clear after.
- * Esc or Cancel stops; Without a target uses it as before.
+ * Esc or Cancel stops; Without a target uses it with nobody targeted.
  *
  * An area this person places for an ability (the system's grid-aligned
  * template) also targets every creature with any square inside it, not only

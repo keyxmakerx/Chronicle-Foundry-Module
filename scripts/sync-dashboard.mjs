@@ -186,7 +186,7 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
     this._searchFilter = '';
 
     /**
-     * @type {string|null} Actor id the GM chose to inspect in Diagnostics' Health pane
+     * @type {string|null} Actor id the GM chose to inspect in Problems' Health pane
      * Capability Inspector. Null = auto-pick (first linked, else first of type).
      * Per-session instance state (like _searchFilter): survives re-renders,
      * resets when the dashboard window is closed.
@@ -479,16 +479,16 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       // Calendar tab.
       calendar: calendarData,
 
-      // Diagnostics, Health pane.
+      // Problems, Health pane.
       ...statusData,
 
-      // Sync Capability (status tab panel).
+      // Sync Capability (Problems, Health pane).
       capability: capabilityData,
 
-      // Diagnostics, Health pane: the plain checklist and its drawer.
+      // Problems, Health pane: the plain checklist and its drawer.
       health: this._buildHealthData(statusData, capabilityData),
 
-      // Diagnostics, Player reports pane.
+      // Problems, Player reports pane.
       debug: debugData,
     };
   }
@@ -1226,7 +1226,7 @@ export class SyncDashboard extends HandlebarsApplicationMixin(ApplicationV2) {
       dmOnlyHidden: getSetting('dmOnlyHidden'),
       activityLog: activityLog.slice(0, 50),
 
-      // Diagnostics.
+      // Problems, Health pane: connection counts.
       healthMetrics: {
         restSuccessCount: health.restSuccessCount ?? 0,
         restErrorCount: health.restErrorCount ?? 0,

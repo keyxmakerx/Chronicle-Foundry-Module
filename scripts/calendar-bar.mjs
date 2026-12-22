@@ -5,10 +5,12 @@
  * thin strip with the date, time and weather over a tiny live sky, which
  * anyone can drag anywhere, the Sky Clock (`sky-clock.mjs`), a glass globe
  * in a corner, or the hourglass (`hourglass.mjs`), a small 3D glass with the
- * sky above the day's sand. Each shrinks to a small globe (the spot, look and size are
- * kept per person). Clicking the date opens the
- * month, where each day up to today shows its sky and weather. The GM's strip
- * has small arrows that step an hour, and the month has Set date and Add
+ * sky above the day's sand. Each shrinks to a small globe (the spot, look and
+ * size are kept per person). Clicking the strip's date opens Chronicle's
+ * calendar window, or the month for a person who isn't connected; the
+ * hourglass opens a day panel that leads to both. In the month each day up to
+ * today shows its sky and weather. The GM's strip has small arrows that step
+ * an hour, and the month has Set date and Add
  * event; all of it writes to Chronicle through CalendarSync. Players draw
  * from the `calendarSnapshot` world setting the GM's client publishes
  * (players hold no key). Events stay Chronicle's own: nothing here creates a
@@ -367,8 +369,9 @@ function hourglassLabel(v) {
 
 /**
  * The hourglass look. The glass's canvas is made once and kept across
- * renders (it holds the WebGL context); only the row of tools under it is
- * redrawn. If the glass can't draw here, the globe takes its place.
+ * renders (it holds the WebGL context); only the reading and the buttons
+ * round it are redrawn. If the glass can't draw here, the globe takes its
+ * place.
  */
 function renderHourglass(v) {
   if (!wid) {
@@ -476,9 +479,8 @@ function onLookOutside(ev) {
 
 /**
  * The look menu, from the fan's look button: strip, Sky Clock or hourglass.
- * It is the same per-person setting as Configure Settings, so either place
- * shows the other's choice. Picking from the small globe also grows it, so
- * the new look shows at once.
+ * The choice is kept per person, and this menu is the only place to make it.
+ * Picking from the small globe also grows it, so the new look shows at once.
  */
 function openLookMenu(anchor) {
   if (lookMenu) { closeLookMenu(); return; }

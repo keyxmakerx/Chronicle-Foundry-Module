@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Waiting (the DM Screen's Waiting tab)
+ * Chronicle Sync - Waiting (the Waiting tab of Table tools)
  *
  * The Homebrew asks waiting for the Director, oldest first, each with Yes,
  * No and Other (with an optional written reply). The list is homebrew-asks.mjs's:

@@ -234,7 +234,7 @@ export class JournalSync {
 
     // Debounce Foundry -> Chronicle pushes per journal: a GM typing fires
     // updateJournalEntry repeatedly, and a PUT per edit would run into the
-    // API key's 60 requests/minute limit (API-CONTRACT.md). A pending push
+    // API key's requests-per-minute limit (API-CONTRACT.md). A pending push
     // is flushed on journal close and world unload, so the last edit is
     // never left behind a timer that doesn't get to fire.
     /** Name/ownership changes seen since a journal's last push, by journal id. */
@@ -578,9 +578,9 @@ export class JournalSync {
   }
 
   /**
-   * Run after all modules complete `onInitialSync`. Cleans up character
-   * JournalEntries left behind by earlier sync runs (before ActorSync was
-   * the canonical handler).
+   * Run after all modules complete `onInitialSync`. Sets aside journals of
+   * characters that sync as actors, and blanks stored pictures from pages
+   * hidden from players.
    */
   async onPostInitialSync() {
     await this.cleanupActorJournalDuplicates();
@@ -1892,7 +1892,7 @@ export class JournalSync {
 
   /**
    * Page type for a journal made in Foundry: the dashboard's setting, else
-   * the campaign's first page type from GET /entity-types.
+   * the campaign's first enabled type that isn't characters (GET /entity-types).
    * @returns {Promise<number|null>}
    * @private
    */
@@ -1962,15 +1962,6 @@ export class JournalSync {
   }
 
   /**
-   * A page was created, edited or deleted in Foundry: push its journal like
-   * any other journal edit (same guards, same debounce). Page writes made by
-   * sync itself carry syncOptions() and are skipped.
-   * @param {JournalEntryPage} page
-   * @param {object} options
-   * @param {string} userId
-   * @private
-   */
-  /**
    * Foundry's Reveal only flips a class on the block, which on a synced page
    * holds a placeholder. Before that save, put the GM-only content in a
    * revealed block (players then see it) and the label back in one hidden
@@ -1985,6 +1976,15 @@ export class JournalSync {
     if (next !== null) change.text.content = next;
   }
 
+  /**
+   * A page was created, edited or deleted in Foundry: push its journal like
+   * any other journal edit (same guards, same debounce). Page writes made by
+   * sync itself carry syncOptions() and are skipped.
+   * @param {JournalEntryPage} page
+   * @param {object} options
+   * @param {string} userId
+   * @private
+   */
   _handlePageChange(page, options, userId) {
     const journal = page?.parent;
     if (!journal) return;

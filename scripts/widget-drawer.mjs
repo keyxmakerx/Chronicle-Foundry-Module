@@ -2,9 +2,10 @@
  * Chronicle Sync - the widgets drawer
  *
  * One place for Chronicle's on-table widgets (the calendar, the tracker
- * ribbon, the jot tab, the hand of cards). A Widgets button in the Chronicle tools opens a
- * drawer beside the scene controls; each person drags a widget onto the
- * table, anywhere, and puts it away with the × on the widget's own rail
+ * ribbon, the jot tab, the hand of cards and, with Chronicle's Combat tab on,
+ * the turn ribbon). A Widgets button in the Chronicle tools opens a drawer
+ * beside the scene controls; each person drags a widget onto the table,
+ * anywhere, and puts it away with the × on the widget's own rail
  * (widget-rail.mjs) or the drawer's Put away. Each person keeps their own
  * table.
  *

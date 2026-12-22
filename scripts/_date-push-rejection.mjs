@@ -4,9 +4,9 @@
  * A 400/422 means Chronicle's calendar cannot hold the date Foundry sent
  * (different months or leap days); a 403 means the API key is not the
  * campaign owner's, or, with `addon_disabled` in the body, that the campaign
- * has its calendar switched off. Retrying on every world-time tick can never succeed and
- * flooded the console, so the first refusal pauses date push for the session
- * and tells the GM once. Pulls and event sync are unaffected.
+ * has its calendar switched off. Retrying on every world-time tick can never
+ * succeed and would flood the console, so the first refusal pauses date push for
+ * the session and tells the GM once. Pulls and event sync are unaffected.
  */
 
 const FALLBACK = {

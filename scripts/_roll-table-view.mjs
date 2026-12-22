@@ -1,5 +1,5 @@
 /**
- * Chronicle's rolling tables as the DM Screen's Tables tab shows them: the
+ * Chronicle's rolling tables as the Tables tab of Table tools shows them: the
  * list rows, who a roll is shown to, and the chat message a roll posts.
  * Every word from Chronicle is escaped here, because a chat message is HTML.
  * tools/test-roll-table-view.mjs pins it.

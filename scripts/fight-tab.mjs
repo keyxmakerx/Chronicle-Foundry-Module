@@ -877,7 +877,7 @@ function draw(app, root) {
       + `<p class="cs-fmuted">${escapeHtml(t('SuddenHint'))}</p>`
       + `<button type="button" class="cs-fbtn wide" data-fight="practice">${escapeHtml(t('PracticeFight'))}</button>`
       + `<p class="cs-fmuted">${escapeHtml(t('PracticeHint'))}</p><div class="cs-ftab">${escapeHtml(t('Planned'))}</div>`
-      // The Encounters pane brings its own look from the DM Screen's styles.
+      // The Encounters pane brings its own look from Table tools' styles.
       + `<div class="cs-fplanned chronicle-dm-screen"><div class="dms" data-fight-planned></div></div></div>`;
     const pane = new EncountersPane(app._csGetApi ?? (() => null));
     pane.mount(root.querySelector('[data-fight-planned]'));

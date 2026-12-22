@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pins scripts/_dm-screen-view.mjs: the DM Screen window must fold heroes
+ * Pins scripts/_dm-screen-view.mjs: the Table tools window must fold heroes
  * and word things as Chronicle's own panel does, from the JSON Chronicle's
  * GET /dm-screen sends (field names from dmscreen.View's JSON tags).
  */
