@@ -334,6 +334,7 @@ Needs a Chronicle with weather by place, a place page with its own climate, and 
 - [ ] Right-click JournalEntry linked to Shop page -> "Open Chronicle Shop" option appears
 - [ ] Dashboard Linked → Shops -> each shop row has an **Open** button that opens the same shop room
 - [ ] Shop room opens with the shop's name; the room matches the Chronicle shop page (same furniture, keeper picture, wares)
+- [ ] The shop's small window has no frame: no line round it or under its slim title bar, and no strip between the edge and the door's dark ground, in Foundry's light and dark themes. Its Show to players and close buttons still work
 - [ ] Hovering an item in the room shows its name and price; clicking the keeper shows their lines
 - [ ] Wares list shows price and stock; sold-out goods are faded; hidden or GM-only goods are missing
 - [ ] Drag a row from the wares list -> Drop on character sheet -> Foundry Item created

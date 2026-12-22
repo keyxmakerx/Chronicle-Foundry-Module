@@ -385,6 +385,16 @@ test('every starter room the packs add keeps its own parts', () => {
   for (const s of added) assert.equal(JSON.stringify(C.normalise(s).skeleton), JSON.stringify(s.skeleton), `${s.name} fell back to the counter's parts`);
 });
 
+test('the shop window has no frame, like the calendar window', () => {
+  const src = readFileSync(join(REPO_ROOT, 'scripts', 'shop-room-window.mjs'), 'utf8');
+  const css = readFileSync(join(REPO_ROOT, 'styles', 'chronicle-sync.css'), 'utf8');
+  assert.match(src, /'chronicle-shop-room-window', 'cs-borderless'/);
+  assert.match(css, /\.chronicle-shop-room-window\.cs-borderless \{ border: 0;/);
+  assert.match(css, /\.chronicle-shop-room-window \.window-content \{\s*padding: 0;\s*border: 0;/);
+  // The door's text colours go through the widget's variables, or its unlayered styles win.
+  assert.match(css, /\.shr \.shr-front \{[^}]*--color-text-primary: #efe7da;/);
+});
+
 const chronicleDir = process.env.CHRONICLE_DIR;
 const chronicleWidgets = chronicleDir && join(resolve(chronicleDir), 'static', 'js', 'widgets');
 // Only an unset CHRONICLE_DIR skips: a source Chronicle moved or renamed

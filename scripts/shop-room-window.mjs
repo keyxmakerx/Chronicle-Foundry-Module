@@ -150,7 +150,7 @@ const { ApplicationV2 } = foundry.applications.api;
  */
 export class ShopRoomWindow extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
-    classes: ['chronicle-shop-room-window'],
+    classes: ['chronicle-shop-room-window', 'cs-borderless'],
     window: { title: 'Shop', icon: 'fa-solid fa-store', resizable: true },
     // Closed, the window holds just the shop's door; the room inside fills the screen.
     position: { width: 380, height: 'auto' },

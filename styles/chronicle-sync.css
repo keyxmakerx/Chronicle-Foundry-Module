@@ -192,24 +192,28 @@ html[data-cs-motion="off"] :is(.cs-grow, .cs-settle, .cs-peek) {
 /* Shop room window. The room itself is Chronicle's widget with its own
    injected styles. Closed, the window holds the shop's door on a dark
    ground in every Foundry theme, so the light door drawing always shows;
-   inside, the room fills the screen from its own dialog. */
+   inside, the room fills the screen from its own dialog. Like the calendar
+   window it has no frame, and its slim title bar shares the dark ground. */
 .chronicle-shop-room-window {
   min-width: 320px;
 }
 
+.chronicle-shop-room-window.cs-borderless { border: 0; background: #0d0d10; }
+.chronicle-shop-room-window.cs-borderless .window-header { min-height: 0; padding-block: 4px; border-bottom: 0; background: transparent; color: #efe7da; font-size: 12px; }
+
 .chronicle-shop-room-window .window-content {
-  padding: 16px 8px;
+  padding: 0;
+  border: 0;
   overflow: auto;
   background: #0d0d10;
 }
 
+/* Set through the widget's own variables: its styles are outside any layer,
+   so a plain colour here would lose to them and leave the name near black. */
 .chronicle-shop-room .shr .shr-front {
   --color-bg-primary: #2b2219;
-  color: #efe7da;
-}
-
-.chronicle-shop-room .shr-front .hint {
-  color: #a49c8e;
+  --color-text-primary: #efe7da;
+  --color-text-secondary: #a49c8e;
 }
 
 /* The shop's door on its journal page: centred, name and "Step inside" under
