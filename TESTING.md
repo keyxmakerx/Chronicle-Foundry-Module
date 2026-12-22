@@ -273,6 +273,9 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Player client: the same strip and month, without arrows, Set date or Add event; GM-only events, hidden moons, secret eras and future days' weather never appear
 - [ ] Move the date in Chronicle -> the strip updates for the GM and every player
 - [ ] A calendar hidden from players in Chronicle -> players see no strip
+- [ ] A weekly event and a five-day event in Chronicle -> open the month: the weekly one has a dot on every week (none on a skipped date, a moved date on its new day) and the five-day one on all five days, for GM and player. Broken: only the first date has a dot
+- [ ] Call off one event and move another in Chronicle -> the called-off day's dot is faded and struck and its row struck through; the old day of the moved one has a dashed ring and "Moved to …". Neither a player nor GM sees the called-off one under Coming up
+- [ ] Open the hourglass's day panel -> the era's name is in the date line, every visible moon is listed, and each moon's disc is lit like Chronicle's (waxing on the right)
 - [ ] Turn Calendar off in Chronicle Sync → Settings → What syncs -> the strip disappears for everyone without a reload
 - [ ] Configure Settings -> Calendar temperature unit °F -> only your strip switches to °F
 

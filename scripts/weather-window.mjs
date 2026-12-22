@@ -10,9 +10,10 @@
  * Under Calm or Off motion it draws one still picture and a dot waits on it
  * instead, until the pointer or focus comes to it.
  *
- * It shows only on a scene linked to a place, reads only what edge-weather.mjs
- * already holds, and asks Chronicle for nothing. While nobody moves the mouse
- * or the tab is hidden, it rests (startMotionRest).
+ * It shows while the viewed scene has a reading (the party's weather, or its
+ * linked place's; never on a scene with weather off), reads only what
+ * edge-weather.mjs already holds, and asks Chronicle for nothing. While nobody
+ * moves the mouse or the tab is hidden, it rests (startMotionRest).
  */
 
 import { escapeHtml } from './_escape-html.mjs';

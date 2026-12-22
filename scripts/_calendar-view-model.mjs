@@ -9,7 +9,7 @@
  */
 
 import {
-  addDays, monthDays, monthCount, weekdayCol, weekLen, shiftMonth,
+  addDays, dayIndex, monthDays, monthCount, weekdayCol, weekLen, shiftMonth,
 } from './_chronicle-caldate.mjs';
 
 /** Snapshot format; a player client ignores any other version. */
@@ -153,11 +153,28 @@ export function weatherIconClass(icon) {
   return WEATHER_ICONS[icon] || 'fa-cloud-sun';
 }
 
-/** Font Awesome classes for a moon phase icon from Chronicle. */
-export function moonIconClass(phaseIcon) {
-  if (phaseIcon === 'circle-dot') return 'fa-regular fa-circle';
-  if (phaseIcon === 'moon') return 'fa-solid fa-circle';
-  return 'fa-solid fa-moon';
+/** Where in its cycle each of Chronicle's eight phase icons sits (0 new, 0.5 full). */
+const MOON_PHASES = Object.freeze({
+  'circle-dot': 0, 'moon-waxing-crescent': 0.125, 'moon-first-quarter': 0.25, 'moon-waxing-gibbous': 0.375,
+  moon: 0.5, 'moon-waning-gibbous': 0.625, 'moon-last-quarter': 0.75, 'moon-waning-crescent': 0.875,
+});
+
+/**
+ * A moon phase as Chronicle draws it: a disc with the lit part over it,
+ * waxing lit on the right, in either hemisphere. The path is Chronicle's
+ * `litPath`. An unknown name leaves the disc unlit.
+ */
+export function moonSvg(phaseIcon) {
+  const phase = Object.hasOwn(MOON_PHASES, phaseIcon) ? MOON_PHASES[phaseIcon] : 0;
+  const r = 6;
+  const num = (f) => (f === Math.trunc(f) ? String(f) : f.toFixed(2));
+  let lit = '';
+  if (phase > 0) {
+    const waxing = phase < 0.5;
+    const k = Math.cos(2 * Math.PI * phase);
+    lit = `<path class="ccal-moon-lit" d="M0,${num(-r)} A${r},${r} 0 0 ${waxing ? 1 : 0} 0,${r} A${num(Math.abs(k) * r)},${r} 0 0 ${waxing === (k > 0) ? 0 : 1} 0,${num(-r)} Z"/>`;
+  }
+  return `<svg class="ccal-moon" viewBox="-7 -7 14 14" aria-hidden="true"><circle class="ccal-moon-disc" r="${r}"/>${lit}</svg>`;
 }
 
 function str(v, max = 200) {
@@ -266,7 +283,7 @@ export function buildPlayerSnapshot({
       }))
       : [],
     skyMoons: seenMoons,
-    events: keep.slice(0, SNAPSHOT_EVENT_LIMIT).map(snapshotEvent).map((e) => onlySeenMoons(e, seenMoons)),
+    events: groupRepeats(keep.map(snapshotEvent)).slice(0, SNAPSHOT_EVENT_LIMIT).map((e) => onlySeenMoons(e, seenMoons)),
     dayWeather: dayWeatherConfirmed ? pastDayWeather(dayWeather, dateInfo) : [],
   };
 }
@@ -331,9 +348,164 @@ export function snapshotEvent(e) {
     // A comet or shower runs over several days; the sky counts it on each.
     end_year: num(e.end_year), end_month: num(e.end_month), end_day: num(e.end_day),
     is_recurring: !!e.is_recurring,
-    color: safeColor(e.color),
+    color: safeColor(e.color) || safeColor(e.kind_color),
     sky: skyNight(e.payload),
+    ...outcomeFields(e),
+    ...(e.occurrence ? { occurrence: true } : {}),
   };
+}
+
+/** A called-off or moved event says so; every other one carries neither key. */
+function outcomeFields(e) {
+  if (e.status === 'called_off') return { status: 'called_off' };
+  if (e.status !== 'moved') return {};
+  const from = movedFrom(e);
+  return {
+    status: 'moved',
+    ...(from ? { moved_from_year: from.year, moved_from_month: from.month, moved_from_day: from.day } : {}),
+  };
+}
+
+/**
+ * A repeating event goes into the snapshot once, with the dates it falls on,
+ * so the world setting does not repeat its fields for every date.
+ */
+function groupRepeats(entries) {
+  const byId = new Map();
+  const out = [];
+  for (const { occurrence, ...e } of entries) {
+    if (!occurrence) { out.push(e); continue; }
+    let rec = byId.get(e.id);
+    if (!rec) { rec = { ...e, dates: [] }; byId.set(e.id, rec); out.push(rec); }
+    rec.dates.push([e.year, e.month, e.day]);
+  }
+  return out;
+}
+
+/** The snapshot's events back as one entry per date. */
+export function snapshotEntries(cal, events) {
+  return (events || []).flatMap((e) => {
+    if (!Array.isArray(e.dates)) return [e];
+    const { dates, ...rec } = e;
+    const length = spanDays(cal, rec);
+    return dates.map(([year, month, day]) => onDate(cal, rec, { year, month, day }, length));
+  });
+}
+
+/** Longest run an event is walked through, so a wild end date can't stall a draw. */
+const MAX_SPAN_DAYS = 3660;
+
+function hasEnd(e) {
+  return [e.end_year, e.end_month, e.end_day].every((v) => v !== null && v !== undefined);
+}
+
+/** Days an event runs past its first one. */
+export function spanDays(cal, e) {
+  if (!hasEnd(e)) return 0;
+  const n = dayIndex(cal, e.end_year, e.end_month, e.end_day) - dayIndex(cal, e.year, e.month, e.day);
+  return Math.min(Math.max(n || 0, 0), MAX_SPAN_DAYS);
+}
+
+/** One date of a repeating event, a several-day one keeping its length. */
+function onDate(cal, e, date, length) {
+  const out = { ...e, year: date.year, month: date.month, day: date.day, occurrence: true };
+  if (hasEnd(e)) {
+    const end = addDays(cal, { y: date.year, m: date.month, d: date.day }, length);
+    out.end_year = end.y; out.end_month = end.m; out.end_day = end.d;
+  }
+  return out;
+}
+
+/**
+ * A month read sends a repeating event once, with the dates it lands on in
+ * `occurrences` (rules, skips and moves already applied). This gives one entry
+ * per date, skipped dates left out. An empty list means no date that month; an
+ * event that came without a list keeps its own date.
+ */
+export function expandOccurrences(cal, events) {
+  return (events || []).flatMap((e) => {
+    if (!Array.isArray(e?.occurrences)) return [e];
+    const { occurrences, ...rest } = e;
+    const length = spanDays(cal, rest);
+    return occurrences.filter((o) => o && !o.skipped).map((o) => onDate(cal, rest, o, length));
+  });
+}
+
+/** The day a moved event was planned for, or null. */
+export function movedFrom(e) {
+  if (e?.status !== 'moved') return null;
+  const year = e.moved_from_year;
+  const month = e.moved_from_month;
+  const day = e.moved_from_day;
+  if ([year, month, day].some((v) => v === null || v === undefined)) return null;
+  return { year, month, day };
+}
+
+/**
+ * Does an entry mark this day? A several-day event marks each of its days; a
+ * repeating one marks only the day each repeat starts, as Chronicle's month does.
+ */
+function covers(cal, e, year, month, day) {
+  if (e.year === year && e.month === month && e.day === day) return true;
+  if (e.occurrence || e.is_recurring || !hasEnd(e)) return false;
+  const at = dayIndex(cal, year, month, day);
+  const from = dayIndex(cal, e.year, e.month, e.day);
+  return at >= from && at <= dayIndex(cal, e.end_year, e.end_month, e.end_day);
+}
+
+/** By start time, all-day first. */
+function byStart(a, b) {
+  return ((a.all_day ? -1 : a.start_hour ?? -1) - (b.all_day ? -1 : b.start_hour ?? -1))
+    || ((a.start_minute ?? 0) - (b.start_minute ?? 0));
+}
+
+/**
+ * What a day of the month shows: the events on it, then the ones moved away
+ * from it (`ghost`), which keep a mark there. A called-off one stays (`off`).
+ */
+export function marksOn(cal, events, year, month, day) {
+  const list = events || [];
+  const here = list.filter((e) => covers(cal, e, year, month, day)).sort(byStart)
+    .map((e) => ({ e, ghost: false, off: e.status === 'called_off' }));
+  const gone = list.filter((e) => {
+    const f = movedFrom(e);
+    return !!f && f.year === year && f.month === month && f.day === day;
+  }).map((e) => ({ e, ghost: true, off: false }));
+  return [...here, ...gone];
+}
+
+/**
+ * The month's list under the grid: each entry once, on its first day in this
+ * month, plus the days events were moved away from.
+ */
+export function monthLines(cal, events, year, month) {
+  const lines = [];
+  const seen = new Set();
+  const len = monthDays(cal, month - 1, year);
+  for (let day = 1; day <= len; day++) {
+    for (const mark of marksOn(cal, events, year, month, day)) {
+      const key = `${mark.ghost}|${mark.e.id}|${mark.e.year}-${mark.e.month}-${mark.e.day}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      lines.push({ day, ...mark });
+    }
+  }
+  return lines;
+}
+
+/**
+ * Events starting after today, soonest first, at most `n`: called-off ones
+ * left out and a repeating event only once, as Chronicle's "coming up" does.
+ */
+export function comingUpEvents(cal, events, today, n) {
+  const now = dayIndex(cal, today.year, today.month, today.day);
+  const at = (e) => dayIndex(cal, e.year, e.month, e.day);
+  const seen = new Set();
+  return (events || [])
+    .filter((e) => Number.isFinite(e.year) && e.status !== 'called_off' && at(e) > now)
+    .sort((a, b) => at(a) - at(b) || byStart(a, b))
+    .filter((e) => !seen.has(e.id) && seen.add(e.id))
+    .slice(0, n);
 }
 
 /**
@@ -473,12 +645,11 @@ function skyPrecipitation(p) {
   return type ? { type, intensity: num(p.intensity) ?? 0 } : null;
 }
 
-/** Events on one day of a list, ordered by start time (all-day first). */
+/** Events starting on one day of a list, ordered by start time (all-day first). */
 export function eventsOn(events, year, month, day) {
   return (events || [])
     .filter((e) => e.year === year && e.month === month && e.day === day)
-    .sort((a, b) => ((a.all_day ? -1 : a.start_hour ?? -1) - (b.all_day ? -1 : b.start_hour ?? -1))
-      || ((a.start_minute ?? 0) - (b.start_minute ?? 0)));
+    .sort(byStart);
 }
 
 /** Is a snapshot something a player client should draw? */

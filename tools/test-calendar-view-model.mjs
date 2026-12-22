@@ -325,3 +325,105 @@ test('the players\' weather carries what the sky reads, and no more', () => {
   assert.deepEqual(s.weather.precipitation, { type: 'snow', intensity: 0.9 });
   assert.equal('wind' in s.weather, false);
 });
+
+// --- Repeats, several-day events and outcomes ------------------------------
+
+const year = {
+  hours_per_day: 24, minutes_per_hour: 60, weekdays: Array.from({ length: 7 }, () => ({ name: 'd' })),
+  months: [{ name: 'Jan', days: 31 }, { name: 'Feb', days: 28, leap_year_days: 1 }, { name: 'Feast', days: 1, is_intercalary: true }, { name: 'Dec', days: 31 }],
+  leap_year_every: 4, leap_year_offset: 0,
+};
+const on = (list, y, m, d) => VM.marksOn(year, list, y, m, d).map((x) => x.e.name);
+const occ = (y, m, d, extra) => ({ year: y, month: m, day: d, ...extra });
+
+test('a weekly event gets one entry per date across a month edge; skipped left out, moved on its new date', () => {
+  const list = VM.expandOccurrences(year, [{
+    id: 'w', name: 'Market', year: 5, month: 1, day: 17, is_recurring: true,
+    occurrences: [occ(5, 1, 24), occ(5, 1, 31, { skipped: true }), occ(5, 2, 8, { moved_from: occ(5, 2, 7) }), occ(5, 2, 14)],
+  }]);
+  assert.deepEqual(list.map((e) => `${e.month}-${e.day}`), ['1-24', '2-8', '2-14']);
+  assert.deepEqual([on(list, 5, 1, 24), on(list, 5, 1, 31), on(list, 5, 1, 17), on(list, 5, 2, 7), on(list, 5, 2, 8)],
+    [['Market'], [], [], [], ['Market']]);
+  assert.ok(list.every((e) => e.occurrences === undefined));
+});
+
+test('an empty list means no date; no list keeps the event\'s own date', () => {
+  const base = { id: 'r', year: 5, month: 1, day: 3, is_recurring: true };
+  assert.deepEqual(VM.expandOccurrences(year, [{ ...base, occurrences: [] }]), []);
+  assert.deepEqual(VM.expandOccurrences(year, [{ ...base, occurrences: [], occurrences_truncated: true }]), []);
+  assert.deepEqual(VM.expandOccurrences(year, [{ ...base, occurrences_truncated: true }]).map((e) => e.day), [3]);
+  assert.deepEqual(VM.expandOccurrences(year, [base]), [base]);
+});
+
+test('a repeating several-day event keeps its length but marks only the day each repeat starts', () => {
+  const [e] = VM.expandOccurrences(year, [{
+    id: 'm', name: 'Fair', year: 5, month: 1, day: 30, end_year: 5, end_month: 2, end_day: 2,
+    occurrences: [occ(6, 4, 30)],
+  }]);
+  assert.deepEqual([e.year, e.month, e.day, e.end_year, e.end_month, e.end_day], [6, 4, 30, 7, 1, 2]);
+  assert.deepEqual([on([e], 6, 4, 30), on([e], 6, 4, 31)], [['Fair'], []]);
+});
+
+test('a five-day event marks each day across a year end, an intercalary month and a leap day', () => {
+  const feast = { id: 'f', name: 'Revel', year: 5, month: 4, day: 30, end_year: 6, end_month: 1, end_day: 3 };
+  assert.deepEqual([[5, 4, 29], [5, 4, 30], [5, 4, 31], [6, 1, 1], [6, 1, 3], [6, 1, 4]].map((d) => on([feast], ...d).length),
+    [0, 1, 1, 1, 1, 0]);
+  assert.equal(VM.spanDays(year, feast), 4);
+  assert.deepEqual(VM.monthLines(year, [feast], 6, 1).map((l) => l.day), [1], 'one row, on its first day in this month');
+  const leap = { id: 'l', name: 'Thaw', year: 8, month: 2, day: 28, end_year: 8, end_month: 4, end_day: 1 };
+  assert.deepEqual([[8, 2, 29], [8, 3, 1], [8, 4, 1]].map((d) => on([leap], ...d).length), [1, 1, 1]);
+  assert.equal(VM.spanDays(year, leap), 3);
+});
+
+test('a called-off event stays on its day, struck, and leaves coming up; a moved one keeps a mark where it was', () => {
+  const list = [
+    { id: 'c', name: 'Joust', year: 5, month: 1, day: 10, status: 'called_off' },
+    { id: 'v', name: 'Feast', year: 5, month: 1, day: 12, status: 'moved', moved_from_year: 5, moved_from_month: 1, moved_from_day: 9 },
+  ];
+  assert.deepEqual(VM.marksOn(year, list, 5, 1, 10).map((x) => [x.off, x.ghost]), [[true, false]]);
+  assert.deepEqual(VM.marksOn(year, list, 5, 1, 9).map((x) => [x.e.name, x.ghost]), [['Feast', true]]);
+  assert.deepEqual(VM.monthLines(year, list, 5, 1).map((l) => [l.day, l.ghost, l.off]), [[9, true, false], [10, false, true], [12, false, false]]);
+  assert.deepEqual(VM.comingUpEvents(year, list, { year: 5, month: 1, day: 1 }, 4).map((e) => e.id), ['v']);
+});
+
+test('coming up lists a repeating event once, at its next date', () => {
+  const list = VM.expandOccurrences(year, [{ id: 'w', name: 'Market', year: 5, month: 1, day: 3, occurrences: [occ(5, 1, 3), occ(5, 1, 10), occ(5, 1, 17)] }]);
+  assert.deepEqual(VM.comingUpEvents(year, list, { year: 5, month: 1, day: 3 }, 4).map((e) => e.day), [10]);
+});
+
+test('players\' snapshot holds a repeat once with its public dates, and only public events', () => {
+  const events = VM.expandOccurrences(year, [
+    { id: 'w', name: 'Market', year: 5, month: 1, day: 3, end_year: 5, end_month: 1, end_day: 4, visibility: 'everyone', occurrences: [occ(5, 1, 3), occ(5, 1, 10)] },
+    { id: 'g', name: 'Plot', year: 5, month: 1, day: 3, visibility: 'gm-only', occurrences: [occ(5, 1, 5)] },
+    { id: 'c', name: 'Joust', year: 5, month: 1, day: 6, visibility: 'everyone', status: 'called_off', outcome: 'secret line' },
+    { id: 'h', name: 'Held', year: 5, month: 1, day: 6, visibility: 'everyone', status: 'happened', kind_color: '#aabbcc' },
+  ]);
+  const snap = VM.buildPlayerSnapshot({
+    calendar: year, dateInfo: { year: 5, month: 1, day: 1, audience: 'players' }, events, eventsConfirmed: true, isPublic,
+  });
+  assert.deepEqual(snap.events.map((e) => e.id), ['w', 'c', 'h']);
+  assert.deepEqual(snap.events[0].dates, [[5, 1, 3], [5, 1, 10]]);
+  assert.equal(snap.events[1].status, 'called_off');
+  assert.equal('status' in snap.events[2], false);
+  assert.equal(snap.events[2].color, '#aabbcc');
+  assert.doesNotMatch(JSON.stringify(snap), /Plot|secret line|outcome|visibility/);
+  const back = VM.snapshotEntries(snap.calendar, snap.events);
+  assert.deepEqual(back.filter((e) => e.id === 'w').map((e) => [e.day, e.end_day, e.occurrence]), [[3, 4, true], [10, 11, true]]);
+  assert.equal(back.length, 4);
+});
+
+test('an event\'s own colour wins over its kind\'s, and junk is dropped', () => {
+  assert.equal(VM.snapshotEvent({ id: 1, color: '#111111', kind_color: '#222222' }).color, '#111111');
+  assert.equal(VM.snapshotEvent({ id: 1, kind_color: 'url(x)' }).color, null);
+});
+
+test('the eight moon phase names draw eight different moons, waxing lit on the right', () => {
+  const names = ['circle-dot', 'moon-waxing-crescent', 'moon-first-quarter', 'moon-waxing-gibbous', 'moon', 'moon-waning-gibbous', 'moon-last-quarter', 'moon-waning-crescent'];
+  const drawn = names.map((n) => VM.moonSvg(n));
+  assert.equal(new Set(drawn).size, 8);
+  assert.doesNotMatch(drawn[0], /ccal-moon-lit/);
+  // The limb's sweep flag is 1 on the right half while waxing, 0 while waning.
+  for (const i of [1, 2, 3]) assert.match(drawn[i], /d="M0,-6 A6,6 0 0 1 0,6/);
+  for (const i of [4, 5, 6, 7]) assert.match(drawn[i], /d="M0,-6 A6,6 0 0 0 0,6/);
+  assert.doesNotMatch(VM.moonSvg('"><img>'), /img|ccal-moon-lit/);
+});

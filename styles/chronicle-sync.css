@@ -2402,6 +2402,15 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
   content: ""; position: absolute; left: 3px; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: #e06c75;
 }
 #chronicle-calendar-month .ccal-grid .ccal-gmev::after { background: #9a9a9a; }
+/* A called-off day's dot is faded and struck; a day an event moved away from gets a dashed ring. */
+#chronicle-calendar-month .ccal-grid .ccal-off::after { opacity: 0.45; width: 7px; height: 7px; background-image: linear-gradient(to top right, transparent calc(50% - 1px), var(--cs-text) calc(50% - 1px), var(--cs-text) calc(50% + 1px), transparent calc(50% + 1px)); }
+#chronicle-calendar-month .ccal-grid .ccal-moved::after { width: 4px; height: 4px; opacity: 0.6; background: none; border: 1.5px dashed var(--cs-attention); }
+#chronicle-calendar-month footer .ccal-off .ccal-name, #chronicle-calendar-info .ccal-off .ccal-name { text-decoration: line-through; }
+#chronicle-calendar-month footer .ccal-off, #chronicle-calendar-info .ccal-off { opacity: 0.62; }
+#chronicle-calendar-month footer .ccal-moved { opacity: 0.75; }
+.ccal-moon { width: 1em; height: 1em; vertical-align: -0.125em; flex: none; }
+.ccal-moon-disc { fill: currentColor; fill-opacity: 0.2; stroke: currentColor; stroke-width: 0.9; }
+.ccal-moon-lit { fill: currentColor; }
 #chronicle-calendar-month footer { padding: 6px 8px; border-top: 1px solid #444; line-height: 1.5; }
 #chronicle-calendar-month .ccal-gmline { opacity: 0.75; }
 #chronicle-calendar-month .ccal-tools { display: flex; gap: 6px; margin-top: 4px; }

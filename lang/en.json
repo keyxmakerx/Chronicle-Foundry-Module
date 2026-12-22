@@ -466,7 +466,13 @@
       "GmOnly": "GM only",
       "NameNeeded": "Give the event a name.",
       "EventAdded": "Added \"{name}\" to Chronicle's calendar.",
-      "AddRefused": "Chronicle didn't take the event. Check the date and your key's role."
+      "AddRefused": "Chronicle didn't take the event. Check the date and your key's role.",
+      "CalledOff": "Called off",
+      "Moved": "Moved",
+      "MovedTo": "Moved to {date}",
+      "PlannedFor": "planned for {date}",
+      "TitleCalledOff": "called off",
+      "TitleMovedTo": "moved to {date}"
     },
     "WeatherIcon": {
       "Title": "Weather settings",

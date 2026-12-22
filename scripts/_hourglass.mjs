@@ -167,7 +167,8 @@ export function momentsOf(view) {
       hour: midnight + Math.min(H, Math.max(0, Number(e.start_hour))) + Math.max(0, Number(e.start_minute) || 0) / mph,
       time: { hour: Number(e.start_hour), minute: Number(e.start_minute) || 0 },
       name: String(e.name || ''),
-      color: safeColor(e.color) || fallbackColor(e.name, i),
+      color: safeColor(e.color) || safeColor(e.kind_color) || fallbackColor(e.name, i),
+      ...(e.status === 'called_off' ? { off: true } : {}),
     }));
 }
 
