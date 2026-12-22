@@ -11,6 +11,7 @@ export const DICE_SET_FILES = Object.freeze([
   'agate', 'amber', 'arcana', 'bone', 'botanical', 'cage', 'clockwork', 'cloisonne', 'damascus',
   'dichroic', 'gem', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
   'nebula', 'neon', 'oak', 'obsidian', 'opal', 'relic', 'runestone', 'rutile', 'scale',
+  'spellglass', 'stones',
 ]);
 
 /** Chronicle's crit effects (static/js/dice/crits/); kit holds what they share. */
@@ -18,6 +19,12 @@ export const DICE_CRIT_FILES = Object.freeze(['dragoneye', 'godlight', 'kit', 'p
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
 export const DICE_CRIT_PICTURES = Object.freeze(['cracks', 'eye', 'pit', 'rays', 'rot', 'seal', 'smoke']);
+
+/** The painted slabs the stones, and the blood in Spellglass, are drawn from (static/js/dice/tex/stone/). */
+export const DICE_STONE_PICTURES = Object.freeze([
+  'abalone', 'blood', 'bloodstone', 'copper', 'eye', 'feather', 'ice', 'lapis', 'lava', 'malachite',
+  'marble', 'meteor', 'moth', 'nero', 'opal', 'ossuary', 'ship', 'skull', 'tree',
+]);
 
 /** Where the engine's folder sits inside vendor/chronicle/, as in Chronicle's static/js/. */
 export const ENGINE_DIR = 'dice';
@@ -37,6 +44,7 @@ export const DICE_ENGINE_SOURCES = Object.freeze([
   ...DICE_SET_FILES.map((f) => [`${ENGINE_DIR}/sets/${f}.js`, `static/js/dice/sets/${f}.js`]),
   ...DICE_CRIT_FILES.map((f) => [`${ENGINE_DIR}/crits/${f}.js`, `static/js/dice/crits/${f}.js`]),
   ...DICE_CRIT_PICTURES.map((f) => [`${ENGINE_DIR}/tex/grim/${f}.webp`, `static/js/dice/tex/grim/${f}.webp`]),
+  ...DICE_STONE_PICTURES.map((f) => [`${ENGINE_DIR}/tex/stone/${f}.webp`, `static/js/dice/tex/stone/${f}.webp`]),
 ]);
 
 /** The id of the element dice.js reads its library and engine paths from. */

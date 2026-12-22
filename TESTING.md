@@ -73,6 +73,7 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] A whispered roll to the GM: the GM sees dice, another player sees none
 - [ ] Pick "No 3D dice": rolls show only the chat card, and an installed Dice So Nice throws nothing either
 - [ ] Open the Dice mat on Detailed: rolls land as 3D dice, not flat ones
+- [ ] In Chronicle, pick Polished stones, then Spellglass, and roll here: the dice show the painted stone or the flame inside, not a plain colour
 - [ ] Break it on purpose (Chrome with hardware acceleration off, or rename `vendor/chronicle/dice/`): one warning toast says Chronicle's 3D dice couldn't start, once per session; no errors beyond it
 
 ## Journal Sync (Pages)

@@ -62,6 +62,48 @@ const SKY_TEX = [
   'sky_strato.webp',
 ];
 
+/** The cut scenes' pictures (Chronicle's static/js/fx/cut_tex/). */
+const CUT_TEX = [
+  'eye_round.webp',
+  'eye_round_m.png',
+  'eye_round_open.webp',
+  'eye_round_s.webp',
+  'eye_slit.webp',
+  'eye_slit_m.png',
+  'eye_slit_open.webp',
+  'eye_slit_s.webp',
+  'fire.webp',
+  'fire_bed.webp',
+  'fire_m.png',
+  'fire_s.webp',
+  'iris.webp',
+  'milky.webp',
+  'smoke.webp',
+  'storm.webp',
+];
+
+/** The filmed cut scenes and their stills (Chronicle's static/js/cut_film/). */
+const CUT_FILM = [
+  'deep.webm',
+  'deep.webp',
+  'flesh.webm',
+  'flesh.webp',
+  'glass.webm',
+  'glass.webp',
+  'horror.webm',
+  'horror.webp',
+  'slime.webm',
+  'slime.webp',
+  'step.webm',
+  'step.webp',
+  'sun.webm',
+  'sun.webp',
+  'tear.webm',
+  'tear.webp',
+  'time.webm',
+  'time.webp',
+];
+
 /**
  * Every vendored file: its engine, its path in Chronicle and, where it is not
  * the file's bare name, its path in vendor/chronicle/ (the dice engine keeps
@@ -71,6 +113,10 @@ const SKY_TEX = [
 export const SOURCES = [
   ['cutscenes', 'static/js/cutscene_engine.js'],
   ...['core', 'score', 'bodies', 'sound', 'stage', 'ladder', 'cutscene_fx'].map((f) => ['effects', `static/js/fx/${f}.js`]),
+  // The cut scenes' pictures, kept in cut_tex/ beside cutscene_fx.js, which looks for them there.
+  ...CUT_TEX.map((f) => ['effects', `static/js/fx/cut_tex/${f}`, `cut_tex/${f}`]),
+  // The filmed scenes, kept in cut_film/ beside cutscene_engine.js, which looks for them there.
+  ...CUT_FILM.map((f) => ['effects', `static/js/cut_film/${f}`, `cut_film/${f}`]),
   ['sky', `${WIDGETS}gl_shared.js`],
   ...['shop_room.js', 'shop_room_counter.js', 'shop_room_icons.js', 'shop_room_keeper.js',
     'shop_room_paper.js', 'shop_room_parts_buildings.js', 'shop_room_parts_places.js',
