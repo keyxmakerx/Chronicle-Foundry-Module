@@ -9,7 +9,7 @@
  * sky recipes (`SkyLooks.resolve`, vendored), not Foundry's weather effects.
  *
  * Cost: the quality each person picks (Auto follows Foundry's performance
- * mode) sets resolution, frame rate and counts; Low draws a fifth of the
+ * mode) sets resolution, frame rate and counts; Low draws a quarter of the
  * pixels at 20 frames a second. Nothing runs while the tab is hidden, the
  * weather is clear, a roof covers the followed point, or the setting is Off.
  * Off motion paints the tint alone, once.

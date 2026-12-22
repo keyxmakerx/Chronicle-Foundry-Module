@@ -1399,8 +1399,8 @@ export class MapSync {
 
     // Fetch in parallel. Each `.catch` records to `_recentErrors` so a
     // failing endpoint surfaces in the dashboard instead of silently
-    // degrading to `[]`. 404 is logged but not surfaced as a toast (the
-    // endpoint legitimately may not yet exist on the Chronicle side).
+    // degrading to `[]`. A 404 is an older Chronicle without the endpoint, so
+    // it is not counted as a failure.
     const sub = (kind) => this._api
       .get(`/maps/${mapId}/${kind}`)
       .catch((err) => {

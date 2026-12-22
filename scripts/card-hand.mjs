@@ -550,7 +550,7 @@ function directorPile(pile) {
       : w.verb === 'ask' ? t('AskToDraw', { hero: w.hero, player: w.player || w.hero }) : t('TakeBackAsk', { player: w.player }),
     run: () => (w.verb === 'draw' ? drawFrom(pile, '') : directorAsk(pile, w)),
   }));
-  // With no one to ask, a pile draws at once, as before.
+  // With no one to ask, a pile draws at once.
   if (words.length === 1) { drawFrom(pile, ''); return; }
   showOpen({ label: pile.name, words });
 }

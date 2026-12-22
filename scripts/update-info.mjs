@@ -12,8 +12,8 @@
  * from the `Errors.*` i18n trees.
  *
  * Wired into the module settings panel via `game.settings.registerMenu`
- * in `settings.mjs`. See `.ai.md` → "Chronicle Integration — Install &
- * Updates" and `API-CONTRACT.md`.
+ * in `settings.mjs`. See `.ai.md` → "Install & Updates" and
+ * `API-CONTRACT.md`.
  */
 
 import { noticeText } from './_escape-html.mjs';

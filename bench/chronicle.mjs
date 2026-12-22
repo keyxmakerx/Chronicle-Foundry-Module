@@ -106,8 +106,8 @@ export async function seedCampaign(label = 'bench') {
   const campaignId = loc.match(/\/campaigns\/([0-9a-f-]{36})/)?.[1];
   if (!campaignId) throw new Error(`campaign create failed: HTTP ${res.status} ${loc}`);
 
-  // Retried because Chronicle's key prefix has only 256 values and a clash
-  // fails the create (keyxmakerx/Chronicle#951).
+  // Retried because an older Chronicle's key prefix has only 256 values and a
+  // clash fails the create.
   const makeKey = async (name) => {
     let status = 0;
     for (let attempt = 0; attempt < 8; attempt++) {

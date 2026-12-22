@@ -192,8 +192,8 @@ test('announceSettingFor returns null for types that must never reach chat', () 
 // ── routed-type inventory ────────────────────────────────────────────────────
 
 test('every Chronicle calendar.* type is claimed as routed (no silent drops)', () => {
-  // The eleven types Chronicle's publisher adapter can emit
-  // (internal/app/routes.go PublishCalendarEvent switch) plus worldstate.
+  // Chronicle's calendarWireTypes (internal/app/calendar_event_publisher.go),
+  // except calendar.weather.zones.changed, which the module does not route.
   const chronicleEmits = [
     'calendar.event.created', 'calendar.event.updated', 'calendar.event.deleted',
     'calendar.date.advanced', 'calendar.season.changed', 'calendar.moon.phase_changed',

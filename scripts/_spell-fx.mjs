@@ -457,7 +457,7 @@ export function spellGeometry({ gridSize, caster, target = caster, stage, view, 
 
 /**
  * The backing pixels per CSS pixel for a canvas of this size: sharp on a
- * dense screen, held down so one spell never costs more than `maxPixels`.
+ * dense screen, held down so one spell never costs more than its level's cap.
  * @param {number} width
  * @param {number} height
  * @param {number} dpr

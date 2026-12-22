@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Encounter stages on the DM Screen: what a stage may say, when it is due,
+ * Encounter stages in Table tools: what a stage may say, when it is due,
  * and that Not yet and Start are remembered for the fight.
  */
 

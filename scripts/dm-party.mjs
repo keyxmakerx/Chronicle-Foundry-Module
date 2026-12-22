@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Party (the DM Screen's Party tab)
+ * Chronicle Sync - Party (the Party tab of Table tools)
  *
  * The party's shared stashes with their money and contents, read from
  * Chronicle through one hero's stash view, and the world's shops with a

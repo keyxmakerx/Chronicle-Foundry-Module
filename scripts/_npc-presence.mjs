@@ -191,7 +191,7 @@ function easeOut(x) {
 }
 
 /**
- * The DM Screen's Cast list: one row per token on the scene that belongs to a
+ * The Cast list in Table tools: one row per token on the scene that belongs to a
  * Chronicle page and to no player, by name. Player characters are the party.
  * @param {Array<{id: string, name: string, entityId: string|null, typeName?: string,
  *   playerOwned: boolean, hidden: boolean, talking: boolean}>} tokens

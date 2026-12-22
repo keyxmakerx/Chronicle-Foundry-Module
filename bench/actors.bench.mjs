@@ -67,8 +67,7 @@ test('characters changed while Foundry was closed update on open from the feed, 
   assert.equal(actorFor(world, a.id).system.hp, 3);
   assert.equal(actorFor(world, b.id).name, 'Tess the Bold');
   // Its data must not be written. A flag-only refresh of the recorded
-  // version can happen: Chronicle's live message for a fields save carries
-  // the version from before the save (keyxmakerx/Chronicle#985).
+  // version is allowed.
   const cId = actorFor(world, c.id).id;
   const dataWrites = world.log.writes.slice(before)
     .filter((w) => w.id === cId && Object.keys(w.change || {}).some((k) => k !== 'flags' && k !== '_id'));

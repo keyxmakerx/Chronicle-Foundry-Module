@@ -40,7 +40,7 @@ export function showCutscenesTab({ available, remembered }) {
 
 /**
  * Whether the Trackers tab is offered: to players, whose view of the board
- * comes through the GM's client. A GM reads them in the DM Screen.
+ * comes through the GM's client. A GM reads them in Table tools.
  * @param {{isGM: boolean}} user
  * @returns {boolean}
  */

@@ -3,7 +3,7 @@
    homebrew-asks.mjs). Everything is drawn on the shared tokens
    (styles/tokens.css) so it follows Foundry's light and dark themes. */
 
-/* One tracker, read-only: shared by the DM Screen's Trackers tab and the
+/* One tracker, read-only: shared by Table tools' Trackers tab and the
    Satchel's. The amber edge means only the Director sees it. */
 .cs-trk-list { display: grid; gap: 14px; align-content: start; color: var(--cs-text); }
 .cs-trk-group { display: grid; gap: 8px; }
@@ -98,10 +98,11 @@
 .chronicle-hb-answer.chronicle-hb-gone, .chronicle-hb-answer.chronicle-hb-taken_back { color: var(--cs-text-muted); }
 .chronicle-roll-entry { font-size: 13.5px; }
 
-/* Card decks: the Satchel's Cards tab and the DM Screen's Cards tab
+/* Card decks: the Satchel's Cards tab and Table tools' Cards tab
    (cards-tab.mjs, dm-cards.mjs). A plain card in the module's own look; the
-   deck's Chronicle look cannot load inside Foundry. A rare card has an accent
-   edge; a played card waiting for the Director is dimmed with a note. */
+   Cards widget (card-hand.mjs) draws the deck's Chronicle look. A rare card
+   has an accent edge; a played card waiting for the Director is dimmed with a
+   note. */
 .cs-deck-list { display: grid; gap: 14px; align-content: start; color: var(--cs-text); }
 .cs-satchel-cards .cs-deck-list { padding-top: 8px; }
 .cs-deck-sec { display: grid; gap: 8px; }

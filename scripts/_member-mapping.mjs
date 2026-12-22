@@ -4,9 +4,9 @@
  * resolver, produces one row per member showing the current mapping and
  * whether it is matched or UNMATCHED.
  *
- * Security: an UNMATCHED member's per-player permission grants are silently
- * dropped on both push and pull, so the `matched=false` badge is the
- * operator's only signal that access is being widened or narrowed unseen.
+ * Security: an UNMATCHED member's per-player permission grants are left out on
+ * both push and pull, so the `matched=false` badge shows the GM whose access
+ * is not carried across.
  */
 
 /**

@@ -1,5 +1,5 @@
 /**
- * The Chronicle sheet: synced journals drawn as Chronicle pages (#258).
+ * The Chronicle sheet: synced journals drawn as Chronicle pages.
  *
  * It is Foundry's own JournalEntrySheet with a Chronicle header (category,
  * folder, title, tags), a facts and contents panel beside the pages, and
@@ -10,9 +10,9 @@
  * Chronicle page. If the extra parts fail to draw, the sheet is just
  * Foundry's.
  *
- * Chronicle's CSS is never copied: the look follows `.ai/ui-standard.md` on
- * this module's tokens, and the campaign's own choices arrive as values
- * (TODO(#258): accent and heading face once Chronicle#1781 sends them).
+ * Chronicle's CSS is never copied: the look follows Chronicle's
+ * `.ai/ui-standard.md` on this module's tokens. The campaign's own accent and
+ * heading face are not used, because Chronicle's API doesn't send them.
  *
  * The sheet is offered once to each linked journal through
  * `flags.core.sheetClass` (`sheetClassPlan`), so a GM who picks another

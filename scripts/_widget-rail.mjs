@@ -3,10 +3,9 @@
  *
  * Every widget on the table (calendar strip, Sky Clock, tracker ribbon, jot
  * tab) carries its lock, shrink and × as round buttons that fan out on a
- * short arc when the widget is pointed at, tabbed to or tapped (signed on
- * Sign-offs, card foundry-widget-controls, option C). The arc points into the
- * open table so no button runs off screen: off the end of a long widget, round
- * the side of a round one.
+ * short arc when the widget is pointed at, tabbed to or tapped. The arc points
+ * into the open table so no button runs off screen: off the end of a long
+ * widget, round the side of a round one.
  */
 
 /** A widget this many times wider than tall is "long": its fan comes off one end. */

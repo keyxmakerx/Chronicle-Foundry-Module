@@ -91,7 +91,7 @@ test('an unknown module flag is not a calendar note', () => {
 
 // ---------------------------------------------------------------------
 // Positive: notes a third-party calendar module left in the world are
-// never pushed as entities, though the module no longer syncs them.
+// never pushed as entities. The module does not sync them.
 // ---------------------------------------------------------------------
 
 test('leftover third-party calendar notes are skipped', () => {

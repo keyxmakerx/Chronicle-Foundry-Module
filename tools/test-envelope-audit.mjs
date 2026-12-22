@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 /**
- * Regression pins for the list-response envelope contract (see this repo's
- * CLAUDE.md → "List responses come in two shapes"): Chronicle wraps some
- * list endpoints in `{"data":[…],"total":N}` and returns others as a bare
- * array, and every list-consuming caller must unwrap defensively.
+ * Pins the list-response rule in CLAUDE.md: Chronicle wraps some list
+ * endpoints in `{"data":[…],"total":N}` and returns others as a bare array,
+ * and every list-consuming caller must unwrap defensively.
  *
  * These tests stub the real Chronicle response shape (envelope for
  * `/entity-types`, `/systems`, `/addons`; bare array + `.data` envelope for
  * map sub-resources) and assert each caller still extracts the list
  * correctly. A future refactor that drops the `.data` unwrap at any of these
- * sites fails the corresponding test. See #77.
+ * sites fails the corresponding test.
  */
 
 import test from 'node:test';

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Rolling tables in the DM Screen: the list rows and find box, who a roll is
+ * Rolling tables in Table tools: the list rows and find box, who a roll is
  * shown to, Chronicle's roll answer, and the chat message with every
  * Chronicle word escaped.
  */

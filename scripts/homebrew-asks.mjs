@@ -2,11 +2,11 @@
  * Chronicle Sync - Homebrew "Ask the Director"
  *
  * A Homebrew rule that stops to ask the Director waits in Chronicle. This is
- * the GM client's side of it: it keeps the waiting list for the DM Screen's
+ * the GM client's side of it: it keeps the waiting list for Table tools'
  * Waiting tab, posts one whispered GM chat card per ask (from the active GM
  * only, once per run, found again from the chat log after a reload) and
  * marks the card answered whichever way the ask was answered. The ask's
- * words go to the GMs' cards and the DM Screen only; players never see them
+ * words go to the GMs' cards and Table tools only; players never see them
  * and nothing is written to a document players can read. The rules are in
  * _homebrew-ask.mjs.
  */

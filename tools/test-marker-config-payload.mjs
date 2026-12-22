@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * `PUT /api/v1/campaigns/:id/maps/:mapID/markers/:markerID` is a FULL
- * REPLACE: a key absent from the JSON body binds to nil and lands on disk
- * as NULL. `ChronicleMarkerConfigDialog.#onSave` must therefore spread the
+ * Older Chronicle servers treat
+ * `PUT /api/v1/campaigns/:id/maps/:mapID/markers/:markerID` as a full
+ * replace: a key absent from the JSON body is stored as NULL (current ones
+ * keep it). `ChronicleMarkerConfigDialog.#onSave` must therefore spread the
  * stored marker under the edited fields (matching the sibling
  * `PinConfigDialog.#onSave`), never rebuild the payload from only the
  * form's own fields — otherwise every GM edit silently clears `entity_id`
@@ -137,8 +138,7 @@ test('marker save payload carries foundry_id through (the module pairing key)', 
 });
 
 test('every optional column Chronicle UPDATEs unconditionally is present in the payload', () => {
-  // repository.go UpdateMarker writes entity_id / visibility_rules /
-  // foundry_id with no COALESCE — an absent key is a NULL write.
+  // On an older Chronicle an absent key is a NULL write.
   const payload = runSave(storedMarker(), EDIT_FIELDS);
   for (const key of ['entity_id', 'visibility_rules', 'foundry_id']) {
     assert.ok(key in payload, `payload must declare ${key}`);

@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Encounters (the DM Screen's Encounters tab)
+ * Chronicle Sync - Encounters (a tab of Table tools, and of the Combat tab when no fight runs)
  *
  * The GM loads a fight planned in Chronicle and runs it as a roster: one row
  * per creature, its planned start, and its live state read from the current
@@ -129,7 +129,7 @@ export function initEncounterHooks() {
 
 // ---- The tab -------------------------------------------------------------
 
-/** The Encounters tab's controller; the DM Screen window owns one for its life. */
+/** The Encounters tab's controller; the Table tools window owns one for its life. */
 export class EncountersPane {
   /** @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi */
   constructor(getApi) {
@@ -516,7 +516,7 @@ export class EncountersPane {
 
   /**
    * Which creature pages are Foundry's own monsters, read with the fight. An
-   * older Chronicle, or a failed read, places every row as before.
+   * older Chronicle, or a failed read, places every row as it was planned.
    */
   async _readMatches(api) {
     try {

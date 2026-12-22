@@ -2,11 +2,10 @@
  * Which creature pages become actors on their own. Every creature page is
  * brought in, as characters are, except a page the GM stopped (deleted its
  * actor and said not to bring it back) and a page that plays a monster
- * Foundry already has. A GM can choose "only when used" instead, which keeps
- * the older behaviour: an actor only when a fight places the page or the DM
- * presses "Add to Foundry". A big first batch is asked about once, so a
- * monster book never fills a world unannounced. Pure; see
- * tools/test-creature-bring-in.mjs.
+ * Foundry already has. A GM can choose "only when used" instead: an actor only
+ * when a fight places the page or the DM presses "Add to Foundry". A big first
+ * batch is asked about once, so a monster book never fills a world
+ * unannounced. Pure; see tools/test-creature-bring-in.mjs.
  */
 
 /** World setting value: every creature page becomes an actor. */

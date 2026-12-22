@@ -149,7 +149,7 @@ test('with CHRONICLE_DIR set, a source Chronicle moved fails its freshness test 
       assert.ok(moved.out.includes(source), `${testFile} names ${source}:\n${moved.out}`);
       assert.ok(!comparisonSkipped(moved.out), `${testFile} does not skip:\n${moved.out}`);
     }
-    // A whole folder gone (Chronicle moved the widgets) used to skip.
+    // A whole folder gone (Chronicle moved the widgets) must fail, never skip.
     const empty = mkdtempSync(join(tmpdir(), 'empty-chronicle-'));
     try {
       for (const testFile of Object.values(FRESHNESS_TESTS)) {

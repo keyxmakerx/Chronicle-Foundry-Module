@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The DM Screen's Cast and Party tabs. Cast lists only tokens that belong to
+ * Table tools' Cast and Party tabs. Cast lists only tokens that belong to
  * a Chronicle page and to no player, so a hero never shows as an NPC. Party
  * reads the shared stashes through one stable hero and draws what Chronicle
  * sent, and both tabs are mounted, torn down and labelled.

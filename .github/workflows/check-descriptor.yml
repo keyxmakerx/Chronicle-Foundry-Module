@@ -1,13 +1,11 @@
 name: Check Package Descriptor
 
 # Validates chronicle-package.json against module.json on every push to
-# main and every PR. Guards against the two files drifting (e.g., a
-# version bump in module.json without a corresponding update in the
-# descriptor, an id rename, an endpoint placeholder typo).
+# main and every PR. Guards against the two files drifting (an id rename,
+# an endpoint placeholder typo).
 #
-# Intentionally a separate workflow from release.yml — descriptor
-# validation should run on PRs (where the release workflow's tag-push
-# trigger doesn't fire) so misconfigurations are caught before merge.
+# Separate from release.yml, which only runs by hand, so a mistake is
+# caught before merge.
 
 on:
   push:
