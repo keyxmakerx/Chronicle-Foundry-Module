@@ -16,6 +16,19 @@ export function usesRealTime(cal) {
   return cal.mode === 'reallife' && !!cal.tracks_real_time;
 }
 
+const REAL_MONTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/**
+ * The real day count: a calendar that follows the clock, or a real-world one
+ * that carries Chronicle's Gregorian leap pair (4, 2000) and the real months.
+ */
+export function countsGregorian(cal) {
+  if (usesRealTime(cal)) return true;
+  const ms = cal.months || [];
+  return cal.mode === 'reallife' && cal.leap_year_every === 4 && cal.leap_year_offset === 2000 && ms.length === 12
+    && REAL_MONTHS.every((n, i) => ms[i].days === n && (ms[i].leap_year_days || 0) === (i === 1 ? 1 : 0));
+}
+
 export function monthDaysNative(year, month1) {
   return new Date(Date.UTC(year, month1, 0)).getUTCDate();
 }
@@ -34,7 +47,7 @@ export function isLeapYear(cal, year) {
 export function monthDays(cal, month0, year) {
   const months = cal.months || [];
   if (month0 < 0 || month0 >= months.length) return 0;
-  if (usesRealTime(cal)) return monthDaysNative(year, month0 + 1);
+  if (countsGregorian(cal)) return monthDaysNative(year, month0 + 1);
   let days = months[month0].days;
   if (isLeapYear(cal, year)) days += (months[month0].leap_year_days || 0);
   return days;
@@ -91,7 +104,7 @@ export function gregorianJDN(y, m, d) {
 
 /** The one day counter weekdays, moons and comparisons go through. */
 export function dayIndex(cal, year, month1, day) {
-  if (usesRealTime(cal)) return gregorianJDN(year, month1, day);
+  if (countsGregorian(cal)) return gregorianJDN(year, month1, day);
   return absoluteDay(cal, year, month1, day);
 }
 
