@@ -10,10 +10,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import vm from 'node:vm';
 import {
   FAN, MOST_PILES, arrivals, deckLayout, directorView, fanDepth, freshAsk, pileWords, fanSpots, fanWidth, handSpot, openWords, playerFan, playerPiles,
 } from '../scripts/_card-hand.mjs';
-import { cleanHand, cleanScreen } from '../scripts/_deck-view.mjs';
+import { cleanCopy, cleanHand, cleanScreen } from '../scripts/_deck-view.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const VENDOR = new URL('../vendor/chronicle/', import.meta.url).pathname;
@@ -51,6 +52,20 @@ test('a player\'s fan is their heroes\' hands and the party\'s, not the cards in
   assert.equal(fan[2].party, true);
   assert.equal(fan[2].deckId, 'd2', 'a party card takes its deck from the party hand');
   assert.deepEqual(playerFan(null), []);
+});
+
+test('a card with its own rune is drawn with it, face up only', () => {
+  const page = {};
+  vm.runInNewContext(readFileSync(join(VENDOR, 'deck_card_markup.js'), 'utf8'), { window: page });
+  const { card } = page.Chronicle.deckCardMarkup;
+  const draw = (raw) => {
+    const copy = cleanCopy(raw, 'd1');
+    return card({ shape: 'tall' }, { up: copy.faceUp, face: copy.face }, { size: 'hand' });
+  };
+  const face = { name: 'The Drowned Bell', sign: 'deep' };
+  assert.match(draw({ id: 'c1', faceUp: true, face }), /dk-rune/);
+  assert.doesNotMatch(draw({ id: 'c1', faceUp: true, face: { name: 'Plain' } }), /dk-rune/);
+  assert.doesNotMatch(draw({ id: 'c1', faceUp: false, face }), /dk-rune/);
 });
 
 test('only the decks a player may draw from now are piles, with the deck\'s look', () => {
