@@ -66,7 +66,7 @@ jobs:
       - name: Vendored Chronicle files match Chronicle ${{ steps.ref.outputs.ref }}
         env:
           CHRONICLE_DIR: chronicle
-        run: node --test tools/test-cutscene-relay.mjs tools/test-shop-room.mjs tools/test-sky-clock.mjs tools/test-craft-relay.mjs
+        run: node --test $(grep -l 'needs CHRONICLE_DIR' tools/test-*.mjs)
 
       - name: Generate Chronicle templates
         working-directory: chronicle

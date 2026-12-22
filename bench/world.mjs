@@ -259,7 +259,7 @@ export function newWorld(seed, { settings = {}, systemId } = {}) {
 }
 
 /** The GM opens the world: start sync and wait for the first pull to finish. */
-export async function openWorld(world, { modules = ['journals'], itemFields = null } = {}) {
+export async function openWorld(world, { modules = ['journals'], itemFields = null, characterFields = null } = {}) {
   const m = await loadModule();
   // Re-install this world's globals (another scenario may have run since).
   Object.assign(globalThis, world.globals ??= {
@@ -280,7 +280,10 @@ export async function openWorld(world, { modules = ['journals'], itemFields = nu
     // Real adapters come from an installed system package, which a fresh
     // bench Chronicle has none of; everything else is the real ActorSync.
     const actors = new m.ActorSync();
-    actors._loadAdapter = async () => benchAdapter;
+    // `characterFields` goes through the module's own adapter for a package.
+    actors._loadAdapter = async () => (characterFields
+      ? (await import('../scripts/adapters/generic-adapter.mjs')).createGenericAdapter({ get: async () => characterFields }, world.game.system.id)
+      : benchAdapter);
     sm.registerModule(actors);
   }
   if (modules.includes('creatures')) {

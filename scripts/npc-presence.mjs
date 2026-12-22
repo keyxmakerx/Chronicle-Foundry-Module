@@ -58,6 +58,7 @@ export function onNpcLinked(fn) {
 
 const state = {
   getApi: () => null,
+  showPage: null,
   layer: null,
   effects: new Map(),
   lastInput: Date.now(),
@@ -71,9 +72,11 @@ const state = {
  * Register hooks for every client. GM-only actions check `isGM` themselves;
  * players need the socket and the drawing to see spotlights and talking.
  * @param {() => {post: Function}|null} getApi - Chronicle API client (GM only).
+ * @param {((entityId: string) => Promise<boolean>)|null} [showPage] - shows a page on both sides; false when page sync isn't running.
  */
-export function registerNpcPresence(getApi) {
+export function registerNpcPresence(getApi, showPage = null) {
   state.getApi = getApi;
+  state.showPage = showPage;
   game.socket.on(CHANNEL, _onSocket);
   Hooks.on('renderTokenHUD', _onRenderHud);
   Hooks.on('canvasReady', _onCanvasReady);
@@ -474,7 +477,8 @@ async function _askReveal(doc) {
     if (!ok) return;
     const api = state.getApi();
     if (!api) throw new Error('not connected');
-    await api.post(`/entities/${page.entityId}/reveal`, { is_private: false });
+    // The journals part keeps pages the GM hid out of what players get.
+    if (!(await state.showPage?.(page.entityId))) await api.post(`/entities/${page.entityId}/reveal`, { is_private: false });
     ui.notifications.info(game.i18n.format('CHRONICLE.Npc.Revealed', { name: noticeText(page.journal.name) }));
   } catch (err) {
     console.error('Chronicle: revealing NPC page failed', err);

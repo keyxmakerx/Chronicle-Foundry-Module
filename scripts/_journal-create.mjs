@@ -21,6 +21,10 @@ export function unwrapTypeList(raw) {
   return [];
 }
 
+/** Chronicle's own character categories; without a game system they carry no preset. */
+const CHARACTER_KINDS = new Set(['character', 'player_character', 'player-character']);
+const isCharacterType = (t) => CHARACTER_KINDS.has(t.preset_category) || CHARACTER_KINDS.has(t.slug);
+
 /**
  * Choose the page type for a new journal. The configured id wins when it
  * still exists. Otherwise the first enabled type that is not a character
@@ -34,7 +38,7 @@ export function pickJournalCreateType(rawTypes, configuredId) {
   if (types.length === 0) return null;
   const wanted = Number(configuredId);
   if (wanted > 0 && types.some((t) => Number(t.id) === wanted)) return wanted;
-  const firstPage = types.find((t) => t.preset_category !== 'character');
+  const firstPage = types.find((t) => !isCharacterType(t));
   return Number((firstPage || types[0]).id);
 }
 

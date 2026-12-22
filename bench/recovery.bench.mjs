@@ -179,3 +179,78 @@ test('a character hidden again after a failed reveal stays hidden', () => scenar
   assert.equal((await seed.chronicle.get(`/entities/${h.id}`)).is_private, true);
 }, { settings: ON }));
 
+
+test('a journal and a hero made while Chronicle is down are sent on reconnect, once each', () => scenario('down-create', async ({ seed, world }) => {
+  await openWorld(world, M);
+  const back = await drop(world);
+  const j = await globalThis.JournalEntry.create({ name: 'New Lore', ownership: { default: 2 }, pages: [{ name: 'Text', type: 'text', text: { content: '<p>new lore</p>' } }] });
+  const a = await globalThis.Actor.create({ name: 'New Hero', type: 'character' });
+  await waitFor(() => world.syncManager.heldChanges().length === 2, 15000, 'both to be kept');
+  await back();
+  assert.ok(j.getFlag(FLAG, 'entityId')); assert.ok(a.getFlag(FLAG, 'entityId'));
+  assert.match((await seed.chronicle.get(`/entities/${j.getFlag(FLAG, 'entityId')}`)).entry_html, /new lore/);
+  const all = await seed.chronicle.allEntities();
+  assert.equal(all.filter((e) => e.name === 'New Lore').length, 1);
+  assert.equal(all.filter((e) => e.name === 'New Hero').length, 1);
+}, { settings: ON }));
+
+test('a create whose answer was lost finds its page again instead of making a second', () => scenario('create-answer-lost', async ({ seed, world }) => {
+  await openWorld(world, M);
+  const api = world.syncManager.api;
+  const post = api.post.bind(api);
+  let lose = 2;
+  api.post = async (path, body) => {
+    const made = await post(path, body);
+    if (path === '/entities' && lose-- > 0) throw new TypeError('answer lost');
+    return made;
+  };
+  const j = await globalThis.JournalEntry.create({ name: 'Lost Lore', ownership: { default: 2 }, pages: [{ name: 'Text', type: 'text', text: { content: '<p>lost lore</p>' } }] });
+  const a = await globalThis.Actor.create({ name: 'Lost Hero', type: 'character' });
+  await waitFor(() => world.syncManager.heldChanges().length === 2, 15000, 'both to be kept');
+  await world.syncManager._sendKept();
+  await settle();
+  const all = await seed.chronicle.allEntities();
+  for (const [name, doc] of [['Lost Lore', j], ['Lost Hero', a]]) {
+    const pages = all.filter((e) => e.name === name);
+    assert.equal(pages.length, 1, `${name}: one page`);
+    assert.equal(doc.getFlag(FLAG, 'entityId'), pages[0].id);
+  }
+  assert.match((await seed.chronicle.get(`/entities/${j.getFlag(FLAG, 'entityId')}`)).entry_html, /lost lore/);
+  assert.equal(world.game.actors.filter((x) => x.name === 'Lost Hero').length, 1);
+}, { settings: ON }));
+
+test('a new actor no player can see starts hidden in Chronicle with its token still showing, and opens when shared', () => scenario('new-actor-hidden', async ({ seed, world }) => {
+  await openWorld(world, M);
+  const isPrivate = async (a) => (await seed.chronicle.get(`/entities/${a.getFlag(FLAG, 'entityId')}`)).is_private;
+  const secret = await globalThis.Actor.create({ name: 'Secret Villain', type: 'character', ownership: { default: 0 } });
+  const open = await globalThis.Actor.create({ name: 'Open Friend', type: 'character', ownership: { default: 2 } });
+  await settle();
+  assert.equal(await isPrivate(secret), true);
+  assert.equal(await isPrivate(open), false);
+  await seed.chronicle.put(`/entities/${secret.getFlag(FLAG, 'entityId')}`, { name: 'Secret Foe' });
+  await waitFor(() => secret.name === 'Secret Foe', 10000, 'the rename');
+  await settle();
+  assert.notEqual(secret.prototypeToken?.hidden, true, 'a pull leaves the token showing');
+  await secret.update({ ownership: { default: 2 } });
+  await settle();
+  assert.equal(await isPrivate(secret), false, 'opens once players can see it');
+}, { settings: ON }));
+
+test('a hero edit sends only what changed, so a Chronicle edit made at the same moment stays', () => scenario('hero-only-changed', async ({ seed, world }) => {
+  await openWorld(world, M);
+  const t = (await seed.chronicle.entityTypes()).find((x) => /character/i.test(x.slug));
+  await seed.declareFields(t.id, [{ key: 'hp', type: 'number' }, { key: 'motto', type: 'text' }]);
+  const h = await seed.chronicle.post('/entities', { name: 'Hero', entity_type_id: t.id, is_private: false, fields_data: { hp: 20, motto: 'old' } });
+  await waitFor(() => actorFor(world, h.id));
+  await waitFor(() => world.syncManager.getVendorCheck()?.reported, 10000, 'Chronicle to show it merges');
+  await settle();
+  const sent = [];
+  traffic.onSend = (r) => { if (r.method === 'PUT' && /\/fields$/.test(r.url)) sent.push(JSON.parse(r.body).fields_data); };
+  try {
+    await actorFor(world, h.id).update({ 'system.hp': 7 });
+    await settle();
+  } finally { traffic.onSend = null; }
+  assert.deepEqual(sent, [{ hp: 7 }]);
+  const now = (await seed.chronicle.get(`/entities/${h.id}`)).fields_data;
+  assert.equal(now.hp, 7); assert.equal(now.motto, 'old');
+}, { settings: ON }));
