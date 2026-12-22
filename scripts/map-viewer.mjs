@@ -31,7 +31,10 @@ import { socketPinNote, splitPins } from './_local-pins.mjs';
 import { pagePins, savePagePins, moveUnsharedPinsOut } from './local-pins.mjs';
 import {
   sanitizeLook, markerIconClass, pinMetrics, pinShapeSvg, frameInitial, frameRest, groupIconCatalog,
+  mapThumbSrc,
 } from './_map-look.mjs';
+import { drawingSheets, isDrawingForViewer } from './_map-drawings.mjs';
+import { linkedMapPage, pinCardHtml } from './_map-pin-card.mjs';
 import { startMotionRest } from './_map-motion-rest.mjs';
 import { loadPinLooks, finishedPin } from './_pin-finish.mjs';
 
@@ -96,6 +99,14 @@ function _safeColor(value, fallback = '#888888') {
   if (typeof value !== 'string') return fallback;
   const m = value.match(/^#([0-9a-fA-F]{3,8})$/);
   return m ? `#${m[1]}` : fallback;
+}
+
+/** A pin kind's name and colour as this map shows it (renamed or recoloured in Chronicle). */
+function _kindLook(look, kind) {
+  return {
+    label: look?.kinds?.[kind]?.label || game.i18n.localize(`CHRONICLE.MapViewer.PinTypes.${kind}`),
+    color: look?.kinds?.[kind]?.color || PIN_ICONS[kind].color,
+  };
 }
 
 /* ============================================================
@@ -249,8 +260,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     const chronicleMarkers = filteredMarkers.map((m) => {
       const category = CHRONICLE_MARKER_CATEGORIES.includes(m.pin_category)
         ? m.pin_category : 'note';
-      const style = PIN_ICONS[category];
-      const color = _safeColor(m.color, style.color);
+      const color = _safeColor(m.color, _kindLook(look, category).color);
       const audience = m.visibility === 'dm_only'
         ? game.i18n.localize('CHRONICLE.MapViewer.MarkerAudienceDm')
         : game.i18n.localize('CHRONICLE.MapViewer.MarkerAudienceEveryone');
@@ -262,6 +272,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
         y: Number(m.y) || 0,
         label: m.name || '',
         description: m.description || '',
+        linkedMapId: m.linked_map_id || null,
         category,
         faIcon,
         color,
@@ -276,10 +287,12 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     });
 
     const drawings = (mapData?.drawings || [])
-      .filter((d) => d?.is_visible !== false && (isGM || d?.is_hidden !== true))
-      .map((d) => this._prepareDrawing(d, layersById))
-      .filter(Boolean);
-    drawings.sort((a, b) => (a._layerOrder ?? 0) - (b._layerOrder ?? 0));
+      .filter((d) => isDrawingForViewer(d, isGM))
+      .map((d) => ({ d, order: layersById.get(d.layer_id)?.sort_order ?? 0 }))
+      .sort((a, b) => a.order - b.order)
+      .map((x) => x.d);
+    // Drawn after render, when the map's size on screen is known.
+    this._drawData = { drawings, meta, grid: look.grid || null, isGM };
 
     const tokens = (mapData?.tokens || []).map((t) => this._prepareToken(t, layersById));
     tokens.sort((a, b) => (a._layerOrder ?? 0) - (b._layerOrder ?? 0));
@@ -297,11 +310,18 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     const src = mapId
       ? this._mapImageSrc(meta) || this.document.src
       : this.document.src;
+    // A map with no picture is a blank sheet of the map's own shape.
+    const sheet = mapId && !src
+      ? { w: Number(meta?.image_width) || 1000, h: Number(meta?.image_height) || 1000 } : null;
+    const background = mapId && /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(meta?.background_color)
+      ? meta.background_color : '';
 
     return {
       ...context,
       pageId: this.document.id,
       src,
+      sheet,
+      background,
       mapId,
       hasChronicleMap: !!mapId,
       chronicleEditUrl: mapId ? mapSync?.getChronicleMapUrl?.(mapId) || null : null,
@@ -309,7 +329,6 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
       pinTypes,
       localPins,
       chronicleMarkers,
-      drawings,
       tokens,
       fog,
       hasFog: !!fog,
@@ -373,52 +392,110 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     };
   }
 
-  _prepareDrawing(d, layersById) {
-    const layer = d.layer_id ? layersById.get(d.layer_id) : null;
-    const points = Array.isArray(d.points) ? d.points : [];
-    const stroke = _safeColor(d.stroke_color, '#ffffff');
-    const fill = _safeColor(d.fill_color, '#ffffff');
-    const fillAlpha = typeof d.fill_alpha === 'number' ? Math.max(0, Math.min(1, d.fill_alpha)) : 0.3;
-    const strokeWidth = typeof d.stroke_width === 'number' ? Math.max(0.1, d.stroke_width) : 1;
-
-    const out = {
-      id: d.id,
-      type: d.drawing_type || 'rectangle',
-      stroke, fill, fillAlpha, strokeWidth,
-      isHidden: d.is_hidden === true,
-      _layerOrder: layer?.sort_order ?? 0,
-    };
-
-    switch (out.type) {
-      case 'rectangle':
-      case 'ellipse': {
-        if (points.length < 2) return null;
-        const [a, b] = points;
-        const x = Math.min(a.x, b.x);
-        const y = Math.min(a.y, b.y);
-        const w = Math.abs(a.x - b.x);
-        const h = Math.abs(a.y - b.y);
-        out.x = x; out.y = y; out.w = w; out.h = h;
-        out.cx = x + w / 2; out.cy = y + h / 2;
-        out.rx = w / 2; out.ry = h / 2;
-        return out;
-      }
-      case 'line': {
-        if (points.length < 2) return null;
-        out.x1 = points[0].x; out.y1 = points[0].y;
-        out.x2 = points[1].x; out.y2 = points[1].y;
-        return out;
-      }
-      case 'polygon':
-      case 'freehand': {
-        if (points.length < 2) return null;
-        out.pointsAttr = points.map((p) => `${p.x},${p.y}`).join(' ');
-        out.closed = out.type === 'polygon';
-        return out;
-      }
-      default:
-        return null;
+  /**
+   * Fill the drawing sheets for the map's size on screen at this zoom, since
+   * line widths and type stay the same size on screen at any zoom.
+   * @private
+   */
+  _paintDrawings() {
+    const data = this._drawData;
+    const surface = this._viewer?.querySelector('.map-surface');
+    const sheets = this._viewer?.querySelectorAll('[data-drawings]');
+    if (!data || !surface?.offsetWidth || !sheets?.length) return;
+    const width = Number(data.meta?.image_width) || surface.naturalWidth || 1000;
+    const height = Number(data.meta?.image_height) || surface.naturalHeight || 1000;
+    const apiUrl = game.settings.get(MODULE_ID, 'apiUrl') || '';
+    const ctx = (this._measureCtx ??= document.createElement('canvas').getContext('2d'));
+    const markup = drawingSheets(data.drawings, {
+      width,
+      height,
+      unit: width / (surface.offsetWidth * this._zoom),
+      isGM: data.isGM,
+      grid: data.grid,
+      shadowLabel: game.i18n.localize('CHRONICLE.MapViewer.ShadowLabel'),
+      // A stored copy, or on the GM's screen a Chronicle link; nothing else.
+      pictureSrc: (d) => mapThumbSrc(d.picture_src || d.picture_url, (u) => _isAllowedImageHost(u, apiUrl)),
+      measure: ctx ? (text, px) => { ctx.font = `600 ${px}px system-ui, sans-serif`; return ctx.measureText(text).width; } : undefined,
+    });
+    for (const el of sheets) {
+      el.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      el.innerHTML = markup[el.dataset.drawings];
     }
+    this._paintedZoom = this._zoom;
+  }
+
+  /* ----------------------------------------------------------
+     Pin card
+     ---------------------------------------------------------- */
+
+  _closePinCard() {
+    this._viewer?.querySelector('.cs-pincard')?.remove();
+    this._cardMarkerId = null;
+  }
+
+  /** Open the card of a pin this viewer can see, above the pin. */
+  _openPinCard(markerEl) {
+    const id = markerEl.dataset.markerId;
+    if (this._cardMarkerId === id) return;
+    this._closePinCard();
+    const marker = this._shownMarkers?.get(id);
+    if (!marker || !this._container) return;
+
+    const kind = _kindLook(this._currentLook(), marker.category);
+    const page = marker.entityId
+      ? game.journal.find((j) => j.getFlag(FLAG_SCOPE, 'entityId') === marker.entityId
+        && j.testUserPermission(game.user, 'LIMITED'))
+      : null;
+    const map = linkedMapPage(game.journal, marker.linkedMapId, game.user, (p) => p.getFlag(FLAG_SCOPE, 'mapId'));
+
+    const card = document.createElement('div');
+    card.className = 'cs-pincard';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', marker.label);
+    card.style.left = markerEl.style.left;
+    card.style.top = markerEl.style.top;
+    card.style.setProperty('--cs-card-up', `${parseFloat(markerEl.style.marginTop || '0') * -1 + 6}px`);
+    card.innerHTML = pinCardHtml(
+      { name: marker.label, description: marker.description, visibility: marker.visibility },
+      {
+        kind: kind.label,
+        color: kind.color,
+        pageName: page?.name || '',
+        mapLabel: map ? game.i18n.format('CHRONICLE.MapViewer.PinOpenMap', { name: map.parent?.name || map.name }) : '',
+        editLabel: game.user.isGM ? game.i18n.localize('CHRONICLE.MapViewer.PinEdit') : '',
+        hiddenLabel: game.i18n.localize('CHRONICLE.MapViewer.PinHidden'),
+        closeLabel: game.i18n.localize('CHRONICLE.MapViewer.PinClose'),
+      },
+    );
+    card.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-card]')?.dataset.card;
+      if (!act) return;
+      e.preventDefault();
+      if (act === 'page') page?.sheet?.render({ force: true });
+      else if (act === 'map') map?.parent?.sheet?.render({ force: true, pageId: map.id });
+      else if (act === 'edit') this._openChronicleMarkerConfig(id);
+      this._closePinCard();
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      this._closePinCard();
+    });
+    this._container.appendChild(card);
+    this._cardMarkerId = id;
+    this._keepCardInView(card);
+  }
+
+  /** Flip the card under its pin, or slide it sideways, when the viewport would cut it. */
+  _keepCardInView(card) {
+    const view = this._viewport?.getBoundingClientRect();
+    if (!view) return;
+    let box = card.getBoundingClientRect();
+    if (box.top < view.top) card.classList.add('below');
+    box = card.getBoundingClientRect();
+    const shift = Math.max(view.left - box.left, 0) || Math.min(view.right - box.right, 0);
+    if (shift) card.style.setProperty('--cs-card-shift', `${shift}px`);
   }
 
   _prepareToken(t, layersById) {
@@ -479,7 +556,17 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     this._container = viewer.querySelector('.map-container');
     this._pinLayer = viewer.querySelector('.pin-layer');
     this._markerLayer = viewer.querySelector('.chronicle-marker-layer');
+    this._shownMarkers = new Map((context?.chronicleMarkers || []).map((m) => [String(m.id), m]));
+    this._cardMarkerId = null;
     this._applyTransform();
+    this._paintDrawings();
+    // The picture's size arrives after the render, and the window can resize.
+    this._sizeWatch?.disconnect();
+    const surface = viewer.querySelector('.map-surface');
+    if (surface && globalThis.ResizeObserver) {
+      this._sizeWatch = new ResizeObserver(() => this._paintDrawings());
+      this._sizeWatch.observe(surface);
+    }
 
     // Notify MapSync so it can fetch/refresh sub-resources.
     const mapId = this.document.getFlag(FLAG_SCOPE, 'mapId');
@@ -499,6 +586,8 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
 
     // ---- Viewport: zoom (mouse wheel) ----
     this._viewport?.addEventListener('wheel', (e) => {
+      // A long description scrolls instead of zooming the map.
+      if (e.target.closest('.cs-pincard-desc')) return;
       e.preventDefault();
       const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
       this._zoomAt(delta, e.clientX, e.clientY);
@@ -507,7 +596,9 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     // ---- Viewport: pan + placement ----
     this._viewport?.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
+      if (e.target.closest('.cs-pincard')) return;
       if (e.target.closest('.map-pin') || e.target.closest('.chronicle-marker')) return;
+      this._closePinCard();
 
       if (this._activeTool === 'chronicle-marker') {
         e.preventDefault();
@@ -550,11 +641,23 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
 
     // ---- Chronicle marker interactions ----
     if (this._markerLayer) {
+      const open = (e) => {
+        const markerEl = e.target.closest('.chronicle-marker');
+        if (markerEl) this._openPinCard(markerEl);
+      };
+      this._markerLayer.addEventListener('click', open);
+      this._markerLayer.addEventListener('focusin', open);
+      this._markerLayer.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') this._closePinCard();
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); }
+      });
+
       this._markerLayer.addEventListener('contextmenu', (e) => {
         const markerEl = e.target.closest('.chronicle-marker');
         if (!markerEl) return;
         e.preventDefault();
         if (!game.user.isGM) return;
+        this._closePinCard();
         this._openChronicleMarkerConfig(markerEl.dataset.markerId);
       });
 
@@ -580,6 +683,8 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
   async _preClose(options) {
     await super._preClose?.(options);
     this._teardownGlobalListeners();
+    this._sizeWatch?.disconnect();
+    this._sizeWatch = null;
     this._stopMotionRest?.();
     this._stopMotionRest = null;
 
@@ -681,6 +786,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
 
     // Chronicle's pins keep their screen size at any zoom.
     this._container.style.setProperty('--cs-inv-zoom', String(1 / this._zoom));
+    if (this._paintedZoom !== this._zoom) this._paintDrawings();
 
     const pct = `${Math.round(this._zoom * 100)}%`;
     const indicator = this._viewer?.querySelector('.zoom-indicator');
@@ -718,12 +824,12 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
   }
 
   _fitToView() {
-    const img = this._viewer?.querySelector('.map-image');
+    const img = this._viewer?.querySelector('.map-surface');
     if (!img || !this._viewport) return;
 
     const vpRect = this._viewport.getBoundingClientRect();
-    const imgW = img.naturalWidth || img.width;
-    const imgH = img.naturalHeight || img.height;
+    const imgW = img.naturalWidth || img.width || img.offsetWidth;
+    const imgH = img.naturalHeight || img.height || img.offsetHeight;
     if (!imgW || !imgH) return;
 
     const scaleX = vpRect.width / imgW;
@@ -950,7 +1056,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
         x: coords.x,
         y: coords.y,
         pin_category: 'note',
-        color: PIN_ICONS.note.color,
+        color: _kindLook(this._currentLook(), 'note').color,
         visibility: 'everyone',
       },
       mode: 'create',
@@ -1016,7 +1122,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
   }
 
   _clientToPercent(clientX, clientY) {
-    const img = this._viewer?.querySelector('.map-image');
+    const img = this._viewer?.querySelector('.map-surface');
     if (!img) return null;
 
     const imgRect = img.getBoundingClientRect();
@@ -1198,9 +1304,9 @@ export class ChronicleMarkerConfigDialog extends HandlebarsApplicationMixin(Appl
       ? this._marker.pin_category : 'note';
     const categories = CHRONICLE_MARKER_CATEGORIES.map((key) => ({
       key,
-      label: game.i18n.localize(`CHRONICLE.MapViewer.PinTypes.${key}`),
+      label: _kindLook(this._look, key).label,
       faIcon: PIN_ICONS[key].faIcon,
-      color: PIN_ICONS[key].color,
+      color: _kindLook(this._look, key).color,
     }));
     const visibilityOptions = VISIBILITY_VALUES.map((v) => ({
       value: v,
@@ -1218,7 +1324,7 @@ export class ChronicleMarkerConfigDialog extends HandlebarsApplicationMixin(Appl
       currentGroup,
       pickerId: this._marker?.id || 'new',
       pin,
-      previewSvg: new Handlebars.SafeString(pinShapeSvg(this._look.pinStyle, PIN_ICONS[kind].color, false)),
+      previewSvg: new Handlebars.SafeString(pinShapeSvg(this._look.pinStyle, _kindLook(this._look, kind).color, false)),
     };
   }
 
@@ -1290,7 +1396,7 @@ export class ChronicleMarkerConfigDialog extends HandlebarsApplicationMixin(Appl
       // A colour picked in Chronicle stays while the kind does; a new kind
       // brings its own colour, as Chronicle's pickers do.
       color: safeCategory === this._marker?.pin_category && this._marker?.color
-        ? this._marker.color : PIN_ICONS[safeCategory].color,
+        ? this._marker.color : _kindLook(this._look, safeCategory).color,
       icon: this._iconForSave(form, safeCategory, this._marker?.pin_category),
       visibility: safeVisibility,
     };

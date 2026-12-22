@@ -216,6 +216,12 @@ test player Observer on the map journal.
 - [ ] Change it back to Everyone → it reappears for the player
 - [ ] A map whose page flags already hold a GM-only marker: **Sync all maps again** strips it
 
+### Drawings and pin cards
+- [ ] In Chronicle draw a circle, a road with a name, a numbered step, a speech bubble, a room and a placed picture; open the map in Foundry as the GM and as a player -> each looks as on Chronicle and keeps its line and text size when you zoom, and the circle is round. Broken: something missing, an oval, or the player's picture is an empty spot
+- [ ] Add a shadow and a DM-only drawing -> the GM sees the dashed shadow box; the player sees neither, and neither is in the page flags
+- [ ] Click a pin, or Tab to it and press Enter -> a card with its name, kind and description; a pin that opens a map has **Open <map>** only when that map's journal is shared with you. Escape or a click elsewhere closes it
+- [ ] Open a map with no picture, with a background colour set and a kind renamed in Chronicle -> a blank sheet on that colour (not a flat strip), and the new kind name in the add-marker window
+
 ### Marker icons and the map's look
 - [ ] A map set to a frame or pin shape in Chronicle shows that frame and pin shape in the viewer
 - [ ] The viewer's **Toggle Labels** button overrides the map's name setting for that viewer

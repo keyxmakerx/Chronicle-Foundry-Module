@@ -91,6 +91,15 @@ const ITEM_FLAGS = Object.freeze({
 /** Pin category → Foundry icon and colour; the viewer draws local pins from it too. */
 export { PIN_ICONS };
 
+/** Keep a placed picture's stored copy on the GM's fresher drawing of it. */
+function withStoredPictures(merged, stored) {
+  const copies = new Map(stored.filter((d) => d?.picture_src).map((d) => [d.id, d]));
+  return merged.map((d) => {
+    const copy = copies.get(d?.id);
+    return copy && copy.image_id === d.image_id ? { ...d, picture_src: copy.picture_src } : d;
+  });
+}
+
 /**
  * Convert a Chronicle map's image fields to a usable image src for Foundry.
  * Tries full-URL fields first, then relative paths, and finally returns
@@ -678,7 +687,7 @@ export class MapSync {
     return {
       meta: gmMeta(cached.meta || meta),
       markers: this._mergeById(markers, cached.markers || []),
-      drawings: this._mergeById(drawings, cached.drawings || []),
+      drawings: withStoredPictures(this._mergeById(drawings, cached.drawings || []), drawings),
       tokens: cached.tokens || tokens,
       layers: cached.layers || layers,
       fog: cached.fog || null,
@@ -1430,6 +1439,12 @@ export class MapSync {
     const layers = list(layersR, 'layers');
     const fog = (fogR !== FETCH_FAILED && fogR && !Array.isArray(fogR)) ? fogR : (fogR === FETCH_FAILED ? (cached.fog ?? null) : null);
 
+    // The GM's screen shows every placed picture from a fresh link, kept in
+    // memory only.
+    for (const d of drawings) {
+      if (d?.drawing_type === 'image' && d.image_id) d.picture_url = await this._resolveMediaUrl(d.image_id);
+    }
+
     this._cache.set(mapId, {
       meta: cached.meta || null,
       markers,
@@ -1533,10 +1548,36 @@ export class MapSync {
     if (write.tokens) updates[`flags.${FLAG_SCOPE}.chronicleTokens`] = out.tokens;
     if (write.layers) updates[`flags.${FLAG_SCOPE}.chronicleLayers`] = out.layers;
     if (write.markers) updates[`flags.${FLAG_SCOPE}.chronicleMarkers`] = out.markers;
-    if (write.drawings) updates[`flags.${FLAG_SCOPE}.chronicleDrawings`] = out.drawings;
+    if (write.drawings) {
+      updates[`flags.${FLAG_SCOPE}.chronicleDrawings`] = await this._withPictureCopies(page, out.drawings, players?.drawings);
+    }
     if (Object.keys(updates).length) await page.update(updates);
     const all = players && ['markers', 'drawings', 'tokens'].every((k) => Array.isArray(players[k]));
     if (all) this._playersFiltered.add(mapId); else this._playersFiltered.delete(mapId);
+  }
+
+  /**
+   * Give the player copy's placed pictures a file in the world. Only a picture
+   * Chronicle itself listed for players is copied: it has already taken the
+   * file away from one a shadow or unexplored land covers, which the module's
+   * own filters can't do for a picture only partly covered. World files are
+   * served to anyone with the address, so a map no player can open gets none.
+   * @param {JournalEntryPage} page
+   * @param {object[]} drawings the player copy
+   * @param {object[]|null|undefined} playersList Chronicle's players answer
+   * @returns {Promise<object[]>}
+   * @private
+   */
+  async _withPictureCopies(page, drawings, playersList) {
+    const listed = Array.isArray(playersList) && this._playersCanSee(page);
+    const out = [];
+    for (const d of drawings) {
+      if (d?.drawing_type !== 'image') { out.push(d); continue; }
+      const { image_id: imageId, picture_src: _src, picture_url: _url, image_url: _link, ...rest } = d;
+      const path = listed && imageId ? await this._storeMapImage(imageId, page) : '';
+      out.push(path ? { ...rest, image_id: imageId, picture_src: path } : rest);
+    }
+    return out;
   }
 
   /**
