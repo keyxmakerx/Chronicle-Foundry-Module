@@ -393,6 +393,7 @@
       "NotSent": "Chronicle: your edit of \"{name}\" wasn't sent, because its GM-only text changed in Chronicle. Bring it in from the sync dashboard, then edit again.",
       "PlayerEditNotSent": "Chronicle: a player's edit of \"{name}\" wasn't sent, because the page has GM-only text. It stays in Foundry until Chronicle next changes the page. To keep it, make the same edit yourself.",
       "PlayerEditNotAllowed": "Chronicle: a player's edit of \"{name}\" wasn't sent, because Chronicle doesn't let that player edit the page. Match the player to their Chronicle member and give them editing there, or make the edit yourself.",
+      "ShownNotRead": "Chronicle now shows \"{name}\", but who may read it could not be checked, so its journal stays closed here. In Chronicle Sync, open Linked, Pages and press Sync all again.",
       "PageKept": "Chronicle: {pages} in \"{name}\" is hidden from players, so its text stays in Foundry only. If Chronicle already had that text, it is taken out of the Chronicle page."
     },
     "ShopRoom": {

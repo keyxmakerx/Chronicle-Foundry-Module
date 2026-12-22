@@ -490,7 +490,11 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Encounter tracker follow unavailable', err);
   }
   try {
-    registerNpcPresence(() => syncManager?.api ?? null);
+    registerNpcPresence(() => syncManager?.api ?? null, async (entityId) => {
+      const journals = syncManager?._modules?.find((m) => typeof m.setPagePrivacy === 'function' && m._api);
+      await journals?.setPagePrivacy(entityId, false);
+      return !!journals;
+    });
   } catch (err) {
     console.warn('Chronicle Sync | NPC token tools unavailable', err);
   }

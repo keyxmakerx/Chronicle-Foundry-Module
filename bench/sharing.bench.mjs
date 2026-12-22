@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openWorld, settle } from './world.mjs';
+import { openWorld, closeWorld, settle } from './world.mjs';
 import { FLAG, byEntity, chroniclePage, scenario, pageText } from './scenario.mjs';
 
 const P = 'benchPlayer00001';
@@ -76,6 +76,32 @@ test('making a page GM-only from the dashboard also takes it from the players it
   assert.ok(!(j.ownership[P] > 0)); assert.equal(j.ownership.default, 0);
 }));
 
+test('a page shared with one player, hidden and shown again from Foundry, goes back to that player and no one else', () => scenario('hide-and-show', async ({ seed, world }) => {
+  const { pl, e, j } = await shared(seed, world);
+  const other = await seed.addPlayer('Other Player');
+  const O = 'benchPlayer00002';
+  await world.game.settings.set('chronicle-sync', 'userMappings', JSON.stringify({ [pl.userId]: P, [other.userId]: O }));
+  // An older Chronicle does not keep the list while a page is hidden, so
+  // showing it there shows everyone; Foundry then only has to agree.
+  const probe = await chroniclePage(seed, 'Probe');
+  const keepsList = 'visibility' in await seed.chronicle.post(`/entities/${probe.id}/reveal`, { is_private: true });
+  const reads = async (player) => (await player.web.get(`/campaigns/${seed.campaignId}/entities/${e.id}`)).status === 200;
+  const opens = (id) => Math.max(j.ownership[id] ?? 0, j.ownership.default ?? 0) >= 2;
+
+  await JS(world).setPagePrivacy(e.id, true);
+  await settle();
+  assert.deepEqual([await reads(pl), await reads(other), opens(P), opens(O)], [false, false, false, false], 'hidden from both');
+
+  await JS(world).setPagePrivacy(e.id, false);
+  assert.equal(opens(O), !keepsList, 'not even until Chronicle\'s live copy arrives');
+  await settle();
+  assert.deepEqual([await reads(pl), opens(P)], [true, true], 'the player it was shared with has it again');
+  assert.deepEqual([await reads(other), opens(O)], keepsList ? [false, false] : [true, true], 'the other player');
+  await JS(world).resyncAll({ verbose: false });
+  await settle();
+  assert.equal(opens(O), !keepsList, 'and a full sync agrees');
+}));
+
 test('hiding a journal\'s only page takes its text out of Chronicle and keeps what the GM then writes', () => scenario('only-page-hidden', async ({ seed, world }) => {
   const e = await chroniclePage(seed, 'Lone', '<p>first words</p>');
   await openWorld(world);
@@ -117,4 +143,32 @@ test('taking a page back in Foundry from the last player it was shared with reac
   assert.equal(p.visibility, 'default');
   assert.equal(p.is_private, true);
   assert.ok(!(j.ownership[P] > 0), 'and the player does not get it back');
+}));
+
+test('merging a category into the GM-only one takes its journals away from players, live and on the next open', () => scenario('merge-into-gm-only', async ({ seed, world }) => {
+  const mergeInto = async (name, title) => {
+    await seed.customizeCategories({ [`new-${name.toLowerCase()}`]: { new: true, name, name_plural: `${name}s` } });
+    const kind = (await seed.chronicle.entityTypes()).find((t) => t.name === name);
+    const e = await seed.chronicle.post('/entities', { name: title, entity_type_id: kind.id, is_private: false });
+    return { e, merge: async () => {
+      const to = (await seed.chronicle.entityTypes()).find((t) => t.preset_category === 'adventures');
+      await seed.customizeCategories({ [kind.id]: { delete: true, move_to: String(to.id) } });
+    } };
+  };
+  await openWorld(world);
+  const live = await mergeInto('Plot', 'The Heist');
+  const later = await mergeInto('Twist', 'The Double');
+  await settle();
+  await JS(world).resyncAll({ verbose: false });
+  await settle();
+  const [a, b] = [live, later].map((x) => byEntity(world, x.e.id));
+  assert.equal(a.ownership.default, 2); assert.equal(b.ownership.default, 2);
+  await live.merge();
+  await settle();
+  assert.equal(a.ownership.default, 0, 'hidden while Foundry is open');
+  assert.equal(b.ownership.default, 2, 'another category is left alone');
+  await closeWorld(world);
+  await later.merge();
+  await openWorld(world);
+  assert.equal(b.ownership.default, 0, 'hidden on the next open');
 }));

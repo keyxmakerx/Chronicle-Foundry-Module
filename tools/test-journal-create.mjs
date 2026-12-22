@@ -122,7 +122,7 @@ test('the Chronicle Sync window sends a journal by the same path, and hears why 
   const { js, calls } = harness();
   const journal = makeJournal({ pages: [textPage('<p>hello</p>')] });
   assert.deepEqual(await js._sendJournalAsPage(journal), { entityId: 'ent-1' });
-  assert.deepEqual(calls.filter((c) => c[0] !== 'GET').map((c) => c[0]), ['POST', 'PUT', 'MAP']);
+  assert.deepEqual(calls.filter((c) => c[0] !== 'GET').map((c) => c[0]), ['POST', 'MAP', 'PUT']);
   assert.equal(journal.getFlag('chronicle-sync', 'entityId'), 'ent-1');
   assert.equal(js._inFlightCreates.size, 0);
 
@@ -197,4 +197,11 @@ test('a journal deleted here and kept in Chronicle gets sync turned off, so the 
   await js._syncOffAfterDelete('ent-1', 'Old Mill');
   assert.equal(JSON.parse(settings.syncExclusions).excludedEntities.length, 2, 'not added twice');
   settings.syncExclusions = '{"excludedTypes":[],"excludedEntities":[]}';
+});
+
+test('a new journal never lands in a character category, with or without a game system', () => {
+  const types = [{ id: 1, slug: 'character' }, { id: 2, slug: 'player-character', preset_category: 'player_character' }, { id: 3, slug: 'location' }];
+  assert.equal(pickJournalCreateType(types, 0), 3);
+  assert.equal(pickJournalCreateType(types, 1), 1, 'unless the GM chose it');
+  assert.equal(pickJournalCreateType(types.slice(0, 1), 0), 1, 'or there is no other');
 });
