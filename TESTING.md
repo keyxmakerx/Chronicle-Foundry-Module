@@ -867,14 +867,14 @@ Every user. Needs a Chronicle that serves its framable screen page (`/embed/camp
 - [ ] As GM, the scene controls show two Chronicle groups under Foundry's own: **Chronicle Sync** (rotate arrows: Open Chronicle Sync, Sync everything now, Problems, Settings) and **Director** (d20: DM Screen, Encounters, Table tools, Widgets drawer, Calendar, Dice mat, Find a rule). As a player there is one **Chronicle** group (open book: Players' screen, Satchel, Widgets drawer, Calendar, Dice mat, Find a rule) and neither GM group
 - [ ] **Sync everything now**: a notice says "Chronicle: synced. Nothing is waiting." (or that some changes are still waiting)
 - [ ] The Director group's **Open the DM Screen**, with the sidebar folded away: the sidebar opens on the Chronicle tab showing the DM Screen. A player's **Open the players' screen** does the same with their screen. Broken: a floating window opens instead
-- [ ] **Encounters** opens the tab with the Fight card open. **Find a rule**, or "/" with the cursor on the map, opens the tab on the Rules card with the cursor in "Find a rule"; typing filters it. "/" typed into chat is just a slash. On the GM's client with the tracker ribbon showing, "/" stays quick roll
+- [ ] **Encounters** opens Table tools on its Encounters tab, also when Table tools is already open on another tab; **Open the Fight card on the DM Screen** under the list opens the sidebar tab with the Fight card open. On a GM's computer without a Chronicle key, the button opens the Fight card straight away. **Find a rule**, or "/" with the cursor on the map, opens the tab on the Rules card with the cursor in "Find a rule"; typing filters it. "/" typed into chat is just a slash. On the GM's client with the tracker ribbon showing, "/" stays quick roll
 - [ ] Switch Foundry to the light interface (Configure Settings → Core → interface colour scheme): the screen in the tab turns light; back to dark, it turns dark, without reloading
 - [ ] Narrow the sidebar as far as it goes: the screen keeps its icon bar down the side, not the phone layout
 - [ ] The tab's pop-out icon opens the screen in its own window, the page edge to edge under Foundry's slim title bar only; the page fills the window's whole height
 - [ ] Move and resize that window, close it, reload Foundry, open it again: same place and size. Another player's browser keeps its own
 - [ ] Right-click the sidebar's Chronicle tab (Foundry's pop out): the same edge-to-edge window opens, not a second framed box
 - [ ] Disconnect the app in Chronicle, then use the screen: it says Chronicle no longer accepts the connection and offers Connect again
-- [ ] Foundry v12: no sidebar tab, the buttons (and Encounters, Find a rule) open the window instead, and nothing errors in the console
+- [ ] Foundry v12: no sidebar tab, the buttons (and Find a rule) open the window instead, as does the Fight card link in Table tools, and nothing errors in the console
 
 ## Table tools
 
@@ -946,11 +946,11 @@ Needs the same Chronicle setup as the Trackers tab above (a clock, a count, a st
 - [ ] GM: the die opens the quick-roll box with a small grow-in. Typing narrows the tables by name (matching letters in bold); Up and Down move, wrapping; **Enter** rolls for everyone (public chat card, "rolled in Chronicle"); **Shift+Enter** whispers it to the GMs only; a Director-only table is always whispered; **Esc** or a click outside closes it. With Chronicle unreachable a notice says no result came and the box stays open
 - [ ] **/** opens quick roll when the ribbon is shown and you are not typing; it does nothing while the cursor is in the chat box, a sheet field, a journal page being edited or a search box (a typed "/" still types), and nothing while the ribbon is off or shrunk. A player pressing it gets nothing
 
-## Encounters (GM Screen tab)
+## Encounters (Table tools tab)
 
 GM only. Needs a Chronicle that serves encounters, a key for the campaign owner or a co-DM, creature sync on (so creature pages have actors), and a scene with a grid open. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one planned "arrives later".
 
-- [ ] GM Screen, **Encounters** tab: the panel widens; fights marked Ready are listed first with their page name and creature count; typing in **Search planned encounters** finds others after a short pause
+- [ ] The Director group's **Encounters** button, or Table tools and its **Encounters** tab: the panel widens; fights marked Ready are listed first with their page name and creature count; typing in **Search planned encounters** finds others after a short pause
 - [ ] A player-role key or a Chronicle without encounters shows a plain message and **Try again**, not an empty list
 - [ ] Open the fight: one row per creature copy ("Hobgoblin Soldier 1", "2", "3"), each with its group and planned start; every row reads **Not placed**; a creature with no actor, no page and no compendium namesake (or one with a page while creature sync is off) says "Not in Foundry yet" and its Place is greyed out
 - [ ] A fight row naming a Chronicle creature page that no Foundry monster shares a name with, and that has no actor yet (never used, no "Add to Foundry"): its Place is available; placing it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down. Broken: Place greyed out with "Not in Foundry yet"
