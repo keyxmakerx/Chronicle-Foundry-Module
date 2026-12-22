@@ -1172,6 +1172,8 @@ Needs Chronicle's crafting addon on, a character linked to an actor, and a playe
 - [ ] **Study it** on an unidentified find -> the test shows; on a pass the find is named for everyone; a second study before the next respite is greyed out with "tries again after the next respite"
 - [ ] Start a recipe, then roll it after a respite was logged on Chronicle -> the points go up; a roll that finishes it puts the item on the sheet and the GM gets "finished …"
 - [ ] **Work at the bench** says the bench is on Chronicle and links to the hero's page there
+- [ ] **Try something new**: pick items, **Try it** -> the result panel shows at once and the sheet loses what was used; broken is an empty box, a "bench is on Chronicle" note in place of the result, or a long wait
+- [ ] **Break one down**, then **Help** on a party member's project -> each shows its result panel; the GM is whispered "broke down …", and "helped … finish …" only when the help finished it (broken: no whisper, or an error on the player's tab)
 - [ ] Make the window narrow -> the rows stack (name, then chips, then buttons) without overlapping, in light and dark
 - [ ] With no GM connected, a player's tab says crafting waits for the GM, and fills in by itself once the GM joins
 - [ ] A player cannot reach another player's hero: the tab only ever shows the character they own

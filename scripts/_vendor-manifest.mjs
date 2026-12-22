@@ -102,6 +102,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "sky_tex/sky_strato.webp": { engine: "sky", source: "static/js/widgets/sky_tex/sky_strato.webp", digest: "e81a4e68e01b" },
   "crafting_lib.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_lib.js", digest: "a676d711de88" },
   "crafting_tray.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_tray.js", digest: "46ebdacdcb22" },
+  "crafting_turns.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_turns.js", digest: "e1f6bb340522" },
   "crafting_block.js": { engine: "crafting", source: "internal/plugins/crafting/static/js/crafting_block.js", digest: "0967c99d2638" },
   "crafting.css": { engine: "crafting", source: "internal/plugins/crafting/static/css/crafting.css", digest: "9026584998ec" },
   "spoils.css": { engine: "crafting", source: "internal/plugins/crafting/static/css/spoils.css", digest: "eed01b5e6662" },

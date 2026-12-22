@@ -125,7 +125,7 @@ export const SOURCES = [
     'sky_real.js', 'sky_shaders.js', 'sky_world.js'].map((f) => ['sky', WIDGETS + f]),
   // The realistic sky's pictures, kept in sky_tex/ beside sky_real.js, which looks for them there.
   ...SKY_TEX.map((f) => ['sky', `${WIDGETS}sky_tex/${f}`, `sky_tex/${f}`]),
-  ...['crafting_lib.js', 'crafting_tray.js', 'crafting_block.js'].map((f) => ['crafting', `${CRAFTING}js/${f}`]),
+  ...['crafting_lib.js', 'crafting_tray.js', 'crafting_turns.js', 'crafting_block.js'].map((f) => ['crafting', `${CRAFTING}js/${f}`]),
   ...['crafting.css', 'spoils.css'].map((f) => ['crafting', `${CRAFTING}css/${f}`]),
   ...['dice_tray_art.js', 'dice_tray_core.js'].map((f) => ['dice', ROLLS + f]),
   // three.js, for the hourglass calendar; it is the dice's copy, so it reports under dice.

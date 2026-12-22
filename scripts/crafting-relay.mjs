@@ -10,8 +10,8 @@
  *
  * The GM side is also a sync module: it asks Chronicle once whether this
  * campaign has crafting, shares the answer with players, whispers each take,
- * harvest, study and finished project to the GMs, and has the actor re-read
- * when a hero's pack changed.
+ * harvest, study, discovery, break down and finished project to the GMs, and
+ * has the actor re-read when a hero's pack changed.
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
@@ -23,7 +23,8 @@ import { decryptReply, encryptReply, generateRequestKeys } from './_stash-crypto
 import { shouldStoreVerdict } from './_stash-probe.mjs';
 import { makeAskLimiter } from './_quest-relay.mjs';
 import {
-  CRAFT_MESSAGE, changesPack, craftingProbeVerdict, describeCraft, planCraftCall, sanitizeCraftReply, sanitizeCraftRequest,
+  CRAFT_MESSAGE, changesPack, craftingProbeVerdict, describeCraft, packOwner, planCraftCall, sanitizeCraftReply,
+  sanitizeCraftRequest,
 } from './_craft-relay.mjs';
 
 /** Each request spends the GM's key and rate budget; a looping client is cut off. */
@@ -200,7 +201,8 @@ export class CraftingSync {
 
   /** What follows a call that worked: the GMs' whisper and the actor's pack. */
   _after(req, data, user) {
-    const line = describeCraft({ action: req.action, who: user?.name, result: data });
+    const actor = findLinked(game.actors, req.characterId, FLAG_SCOPE)?.name;
+    const line = describeCraft({ action: req.action, who: user?.name, result: data, actor });
     if (line) {
       try {
         const div = document.createElement('div');
@@ -214,7 +216,7 @@ export class CraftingSync {
         console.debug('Chronicle: crafting chat line failed', err?.message);
       }
     }
-    if (changesPack(req.action, data)) getStashSync()?.refreshCharacters([req.characterId]);
+    if (changesPack(req.action, data)) getStashSync()?.refreshCharacters([packOwner(req, data)]);
   }
 
   /** Does this Foundry user own the actor linked to a Chronicle character? */
