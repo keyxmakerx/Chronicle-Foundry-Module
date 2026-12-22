@@ -1,366 +1,379 @@
 # Chronicle API Contract
 
 Every Chronicle REST endpoint and WebSocket message the Foundry module depends on.
+A `Re-verify by` line names the Chronicle code a claim was checked against; past
+its date, treat the claim as unknown.
 
 ## Authentication
 
-All REST requests include a Bearer token:
+Every REST request carries the campaign's API key:
 ```
 Authorization: Bearer <api-key>
 ```
 
-REST requests also carry the module's manifest version so Chronicle can tell
-an owner when the module is out of date:
-```
-X-Chronicle-Module-Version: <module.json version>
-```
-Omitted when unreadable. An older Chronicle's CORS refuses the header; the
-module retries that request once without it and stops sending it for the
-session (`scripts/_module-version.mjs`). WebSocket connections do not send it.
+**What a key may do**
 
-A key belongs to one Foundry world. The module makes a random identity for the
-world once (hidden world setting `worldIdentity`) and sends it on every request:
+- A key belongs to one campaign; another campaign's path is refused.
+- It works only while the member who made it is a campaign Owner. After that
+  every request and the socket answer 403 `key_owner_lost_access`. So a working
+  key always reads and writes as an Owner. The role rules in this file matter
+  for a signed-in browser on the same routes and for `actingUserId`.
+- Permissions are separate and none implies another: `read` (GET), `write`
+  (POST, PUT, PATCH, DELETE) and `sync` (everything under `/sync`). The connect
+  line's key has all three.
+- Rate limit: 300 requests a minute by default, set per key, at most 1000.
+  Answers carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`; over the limit
+  is a 429 with `Retry-After` in seconds. The module pauses every REST call until
+  then and resends the refused one at most twice (`scripts/_rate-limit-gate.mjs`).
+- Wrong keys are limited too: 20 failures for one key and address, or 200 from
+  one address, in 10 minutes answer 429 with `Retry-After`.
+- A key may carry an IP allowlist, and Chronicle has an IP blocklist; both answer 403.
+
+**Module version.** REST requests carry
+`X-Chronicle-Module-Version: <module.json version>`, so Chronicle can tell an
+owner when the module is out of date. Chronicle keeps a value of 1 to 32 letters,
+digits, `.`, `+` and `-`. The module omits it when it can't read its version. An
+older Chronicle's CORS refuses the header; the module retries that request once
+without it and drops it for the session (`scripts/_module-version.mjs`). The
+socket does not send it.
+
+**One Foundry world per key.** The module makes a random identity for the world
+once (hidden world setting `worldIdentity`) and sends it on every request:
 ```
 X-Device-Fingerprint: <32 hex characters>
 ```
-The WebSocket upgrade cannot set headers, so it carries the same value as
-`?device=<identity>`. Chronicle locks a key to the first identity it sees.
-Afterwards a request with no identity or a different one is refused:
-```
-HTTP 403
-{"error":"key_locked_to_other_world","message":"this key is locked to the Foundry world it was set up in; ..."}
-```
-A refused different identity is kept on the key for the campaign owner, who
-presses Allow in Chronicle's Foundry settings to move the lock. A key that is
-not locked yet still accepts requests with no identity (modules from before the
-lock). The module shows one notification per session on this error
-(`scripts/_world-identity.mjs`, `scripts/api-client.mjs`). Re-verify by:
-2027-02-04 (Chronicle `internal/plugins/syncapi/service.go` `CheckDeviceLock`,
-`internal/websocket/auth.go`)
+The socket carries the same value as `?device=<identity>`. More than 128
+characters is a 400.
 
-`GET /api/version` is public and outside the campaign path: `{"version": "<build>"}`
-(a release tag, a commit, or `unknown`). The module reads it on connect without
-the key (`scripts/_chronicle-version.mjs`).
+- Chronicle locks a key to the first identity it sees, and drops the key's open
+  sockets when it does. A key not locked yet accepts requests with no identity.
+- Afterwards a request with a different identity, or none, answers 403
+  `key_locked_to_other_world`. The module shows one notification a session.
+- The refused identity is kept on the key; the campaign owner moves the lock with
+  **Allow** on Chronicle's Foundry page (Campaign settings, Connections, Open Foundry).
 
-WebSocket connections authenticate via query parameter at connection time:
-```
-wss://chronicle.example.com/ws?token=<api-key>
-```
+`GET /api/version` is public and outside the campaign path:
+`{"version": "<release tag, commit or unknown>"}`. The module reads it on connect,
+without the key (`scripts/_chronicle-version.mjs`).
 
-API keys are scoped to a single campaign. The key determines:
-- Which campaign's data is accessible
-- Permission level: `read` (GET), `write` (POST/PUT/DELETE), `sync` (sync endpoints)
-- A `sync`-level key covers read + write + sync
-- Rate limit: 300 requests/minute by default, set per key. Over it: `429` with `Retry-After` in seconds; the module pauses all REST calls until then and resends the refused one at most twice
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/middleware.go`, `service.go` `CheckDeviceLock`, `internal/websocket/auth.go`)
 
 ## Connect Line
 
-Chronicle shows campaign owners a one-paste line that carries everything the
+Chronicle shows campaign owners one line to paste that carries everything the
 module needs:
 ```
 chronicle://chronicle.example.net/c/<campaignId>?key=<apiKey>
 chronicle+http://192.168.1.5:8080/sub/c/<campaignId>?key=<apiKey>
 ```
-- Scheme `chronicle:` means `https://<host[:port]><path>`; `chronicle+http:`
-  means `http://<host[:port]><path>` (plain-http instances).
-- `<path>` is everything before the final `/c/<campaignId>` segment; it is
-  empty unless Chronicle is served under a sub-path. The result is the `apiUrl`
-  setting.
-- `key` is the URL-decoded query parameter and becomes the API key.
-- Any other scheme, a missing key or campaign id, or userinfo in the line is
-  invalid and changes nothing.
+- `chronicle:` means `https://<host[:port]><path>`; `chronicle+http:` means `http://`.
+- `<path>` is everything before the final `/c/<campaignId>`; it is empty unless
+  Chronicle is served under a sub-path. The result is the `apiUrl` setting.
+- `key` is the URL-encoded API key.
+- Any other scheme, a missing key or campaign id, or a user name or password in
+  the line is invalid and changes nothing.
 
-The module parses it in `scripts/_connect-line.mjs` (`parseConnectLine`); a GM
-pastes it into the Connect line field of Chronicle Sync's Settings (Connection),
-which fills the URL, campaign ID and client-scoped API key and then clears itself.
+`scripts/_connect-line.mjs` (`parseConnectLine`) reads it; Chronicle builds it in
+`internal/plugins/campaigns/foundry_connect.go` (`BuildFoundryConnectLine`). The
+GM pastes it into the Connect line field of the module's Settings; it fills the
+URL, the campaign id and the client-scoped API key, then clears itself.
 
 ## Base URL Pattern
 
-All REST endpoints are prefixed with:
+Every REST path below is under:
 ```
-{chronicleUrl}/api/v1/campaigns/{campaignId}
+{apiUrl}/api/v1/campaigns/{campaignId}
 ```
-
-The module's `api-client.mjs` constructs this from settings:
-```javascript
-const baseUrl = getSetting('apiUrl');     // e.g., "https://chronicle.example.com"
-const campaignId = getSetting('campaignId'); // UUID
-// Requests go to: baseUrl + "/api/v1/campaigns/" + campaignId + path
-```
+A request with a body is JSON and needs `Content-Type: application/json`; anything
+else is a 415. `POST /media` takes a form instead. The module gives up on a
+request after 30 seconds, and on an upload or download after 120.
 
 ## Error Response Format
 
-All error responses follow:
+Every error is:
 ```json
-{
-  "error": "Human-readable error message"
-}
+{ "error": "not_found", "message": "entity not found" }
 ```
+`error` is a machine code and `message` a sentence for people. Key on the code
+and the status, never on the sentence.
 
-HTTP status codes:
-- `400` — Bad request (invalid input)
-- `401` — Unauthorized (missing/invalid API key)
-- `403` — Forbidden (insufficient permissions)
-- `404` — Not found
-- `409` — Conflict (optimistic concurrency via `expected_updated_at`)
-- `429` — Rate limited
-- `500` — Server error
+| Status | `error` | Meaning |
+|---|---|---|
+| 400 | `bad_request` | Invalid input |
+| 401 | `unauthorized` | No key, or a wrong one |
+| 403 | `forbidden` | Not allowed; also every write to an archived campaign |
+| 403 | `sync_api_disabled` | The campaign's Sync API extension is off (REST and socket) |
+| 403 | `addon_disabled` | The feature's extension is off for the campaign |
+| 403 | `key_owner_lost_access`, `key_locked_to_other_world` | See Authentication |
+| 404 | `not_found` | No such thing, or not one this caller may see; also a campaign in the trash |
+| 409 | `conflict` | Stale `expected_updated_at` or version, or a duplicate |
+| 410 | `calendar_route_retired` | A calendar route that is gone for good |
+| 415 | `unsupported_media_type` | A body that is not JSON |
+| 422 | `validation_error` | Read, but a value breaks a rule |
+| 429 | `rate_limit_exceeded`, `too_many_requests` | Wait for `Retry-After` |
+| 500 | `internal_error` | Fault |
+| 503 | `service_unavailable` | A subsystem or a check is unavailable; never read it as an empty resource |
 
----
+- A path Chronicle has no route for answers 404 with the HTTP status text as `error`.
+- These need their extension on, else 403 `addon_disabled`: calendar, maps, shops,
+  stashes, crafting, cut scenes, transformations, and quest pay and give.
+- `scripts/api-client.mjs` puts `err.status`, `err.code` (from `error`) and
+  `err.serverMessage` (from `message`) on the thrown error. Its text is
+  `Chronicle API error <status>: <body>`.
+- **Older Chronicles.** A Chronicle without a route answers 404. Unless a section
+  says otherwise, the module then leaves that feature off and drops the entry
+  from its error log.
 
-### Structured errors on the syncapi group
-
-Some syncapi endpoints invert the field roles above: `error` is a
-machine-readable code, `message` is the human sentence.
-
-```
-HTTP 503
-{"error":"calendar_rebuilding","message":"Chronicle's calendar is being rebuilt and is temporarily unavailable. Calendar sync is paused; maps, actors, items and notes are unaffected."}
-```
-
-- `503` — a subsystem is deliberately unavailable, distinct from `500`
-  (fault) and `404` (route absent on this build). Never read it as an empty
-  resource.
-- `scripts/api-client.mjs` attaches `err.status`, `err.code`,
-  `err.serverMessage` to the thrown error; callers key on the code. Message
-  format stays stable (`Chronicle API error <status>: <body>`) as a regex
-  fallback for transports that lose the status.
-
-**Re-verify by: when calendar V5 ships.**
+Re-verify by: 2027-03-22 (Chronicle `internal/app/app.go`, `internal/apperror`)
 
 ## REST Endpoints
 
 ### Systems
 
 #### GET /systems
-Lists all available game systems for this campaign.
+The game systems this campaign can use. Reading it also turns on the add-on of
+the campaign's chosen system when that is off.
 
-**Used by:** `sync-manager.mjs` → `_detectSystem()`
+**Used by:** `sync-manager.mjs` `_detectSystem()`
 
-**Response:**
 ```json
-{
-  "data": [
-    { "id": "dnd5e", "name": "D&D 5th Edition", "status": "available",
-      "enabled": true, "has_character_fields": true, "has_item_fields": true,
-      "foundry_system_id": "dnd5e" }
-  ]
-}
+{ "data": [ { "id": "dnd5e", "name": "D&D 5th Edition", "status": "available",
+    "enabled": true, "has_character_fields": true, "has_item_fields": true,
+    "foundry_system_id": "dnd5e" } ], "total": 1 }
 ```
 
 #### GET /systems/:systemId/character-fields
-Returns character preset field definitions with Foundry annotations.
+The character preset's fields and where each one lives in Foundry. 404 for an
+unknown system or one with no character preset.
 
-**Used by:** `adapters/generic-adapter.mjs` → `createGenericAdapter()`
+**Used by:** `adapters/generic-adapter.mjs` `createGenericAdapter()`
 
-**Response:**
 ```json
-{
-  "system_id": "drawsteel", "preset_slug": "drawsteel-character",
+{ "system_id": "drawsteel", "preset_slug": "drawsteel-character",
   "preset_name": "Draw Steel Hero", "foundry_system_id": "draw-steel",
   "foundry_actor_type": "hero",
   "fields": [
     { "key": "might", "label": "Might", "type": "number",
       "foundry_path": "system.characteristics.might.value", "foundry_writable": true },
     { "key": "stamina_max", "label": "Stamina (Max)", "type": "number",
-      "foundry_path": "system.stamina.max", "foundry_writable": false }
-  ]
-}
+      "foundry_path": "system.stamina.max", "foundry_writable": false } ] }
 ```
 
-**Key fields:**
-- `foundry_actor_type` — Actor type to create/filter (e.g., "character", "hero")
-- `foundry_path` — Dot-notation path on `actor.system` (e.g., "system.abilities.str.value")
-- `foundry_writable` — Whether this field can be written back to Foundry (false = read-only from Foundry)
-- `foundry_entry_fields` — on a single-item field (a kit), where a campaign's own entry's properties go on the item sync makes for it: `{"stamina_bonus": {"path": "system.bonuses.stamina", "format": "number"}, "melee_damage_bonus": {"path": "system.bonuses.melee.damage", "format": "tiers"}}`. Formats are `number`, `text` and `tiers` (`"+0/+2/+4"` to `path.tier1`–`tier3`); a value that doesn't read is left out. A mapping may carry `"once": true`: written when the item is made, never on a refresh (a career's renown and wealth, which Draw Steel counts into the hero on create and subtracts on delete). Chronicle drops a mapping whose path is not under `system` (at most eight parts, each starting with a letter, never `constructor` or `prototype`), and the module checks the same again (`_campaign-entry-item.mjs` `usableEntryPath`). Re-verify by: 2026-12-27 (Chronicle `internal/systems/entry_fields.go`)
-- `foundry_entry_effects` — on the same kind of field (an ancestry), which of a campaign's own entry's properties change the hero who has its item: `{"speed": {"path": "system.movement.value", "type": "upgrade", "format": "number"}, "size": {"path": "system.combat.size", "type": "override", "format": "size"}}`. Types are `override`, `add` and `upgrade` (Active Effect change types); formats are `number` and `size` (`"1S"` to `path.value` 1 and `path.letter` "S", only as an `override`). The path is under the hero's `system` data, with the same rules as `foundry_entry_fields`, checked by Chronicle and again by the module. Re-verify by: 2026-12-27 (Chronicle `internal/systems/entry_effects.go`)
-- `foundry_entry_items` — on the same kind of field (an ancestry), which list properties of a campaign's own entry become items of their own beside its item: `{"signature_traits": {"type": "ancestryTrait"}}`. Each named object (`{name, description}`) in the list becomes one item of that type. Chronicle requires a plain identifier type; both refuse a type a single-item field syncs (a second ancestry or kit would be read as the hero's), and the module also requires a type the system defines (`game.documentTypes.Item`). Re-verify by: 2026-12-27 (Chronicle `internal/systems/entry_items.go`)
-- `system_entry.changed` (WebSocket, GM sockets only): `{ "fieldKey": "kit" }` when one of the campaign's own entries for that field is made, saved or deleted. The field only, never the entry. The module re-reads `GET /system-entries?fieldKey=` and refreshes the items it made (`ActorSync._refreshMadeItems`); not in the change feed, so connect re-checks every field. Re-verify by: 2026-12-27 (Chronicle `internal/systems/entry_announce.go`, `internal/app/system_state_adapters.go`)
-- `gm_only` — the value is the GM's alone. Such a field comes with no `foundry_path` or `foundry_collection`, so it is never written to or read from Foundry; the adapter also skips a `gm_only` field that does carry a path. `foundry_clear_path` is where the manifest put it: the connect pass and each hero apply empty that path while it still holds Chronicle's text, and tell the GM once about other text left there (`_gm-field-clear.mjs`, `tools/test-gm-field-clear.mjs`). The same holds on the creature and item field endpoints, and for a field the campaign's own category marks GM-only. A field one page marks GM-only (`field_overrides.added` on the page) is skipped for that page's actor (`pageGmOnlyKeys`)
-- `owner_only` — only the GM and the page's player see it; the mapping is kept
+| Key | Meaning |
+|---|---|
+| `foundry_actor_type` | Actor type to make and filter by |
+| `foundry_path` | Dotted path on the actor (`system.abilities.str.value`) |
+| `foundry_writable` | May sync write this field to Foundry. A collection field is `false` unless the system asks for writes |
+| `foundry_collection` | The actor collection to read instead of a path (`items`, `effects`) |
+| `foundry_item_type` | List of item types that collection is filtered to |
+| `foundry_item_fields` | What to read off each item: output key to path. Absent: id, name and type |
+| `foundry_item_single` | Read the first matching item's name as plain text (a class, a kit) |
+| `foundry_item_join` | With `foundry_item_single`: every matching name, joined |
+| `foundry_choices`, `foundry_format` | See creature-fields |
+| `gm_only` | The value is the GM's alone. See below |
+| `owner_only` | Only the GM and the page's own player see it; the mapping is kept |
 
-Re-verify by: 2027-01-27 (Chronicle `internal/systems/manifest.go` `presetFieldsForAPI`, test `TestSystemManifest_FieldsForAPI_GMOnlyNeverMapped`)
+**GM-only fields.**
+
+- They come with no `foundry_path` and no `foundry_collection`, so sync never
+  writes them to Foundry or reads them from it. The adapter also skips a
+  `gm_only` field that does carry a path.
+- `foundry_clear_path` is where the manifest put the field. On connect and on each
+  hero apply the module empties that path while it still holds Chronicle's text,
+  and tells the GM once about other text left there (`_gm-field-clear.mjs`).
+- The same holds for creature and item fields, and for a field the campaign's own
+  category marks GM-only or owner-only. A campaign can add a restriction, never
+  lift the manifest's.
+- A field one page marks GM-only (`field_overrides.added`) is skipped for that
+  page's actor (`pageGmOnlyKeys`).
+
+**Entry mappings.** On a single-item field (an ancestry, a kit) these say what a
+campaign's own entry (`GET /system-entries`) puts on the item sync makes for it.
+Each holds at most 32 properties.
+
+| Key | Example | Rule |
+|---|---|---|
+| `foundry_entry_fields` | `{"stamina_bonus": {"path": "system.bonuses.stamina", "format": "number"}}` | Written on the item. Formats: `number`, `text`, `tiers` (`"+0/+2/+4"` to `path.tier1` to `tier3`). A value that doesn't read is left out |
+| `foundry_entry_effects` | `{"speed": {"path": "system.movement.value", "type": "upgrade", "format": "number"}}` | Changes the hero who has the item, as an Active Effect. Types: `override`, `add`, `upgrade`. Formats: `number`, and `size` (`"1S"` to `path.value` 1 and `path.letter` "S", only as `override`) |
+| `foundry_entry_items` | `{"signature_traits": {"type": "ancestryTrait"}}` | Each named object (`{name, description}`) in the list becomes its own item of that type |
+
+- `"once": true` on an entry field writes it when the item is made and never on a
+  refresh. Draw Steel counts a career's renown and wealth into the hero on create
+  and takes them back on delete, so a later rewrite would take back a different amount.
+- A path must be under `system`, with at most eight parts after it, each starting
+  with a letter, and never `constructor` or `prototype`. Chronicle drops a bad
+  mapping and the module checks again (`_campaign-entry-item.mjs` `usableEntryPath`).
+- `foundry_entry_items` never names a type that a single-item field syncs: a
+  second ancestry or kit would be read as the hero's. The module also requires a
+  type the game system defines (`game.documentTypes.Item`).
+
+Re-verify by: 2027-03-22 (Chronicle `internal/systems/manifest.go` `presetFieldsForAPI`, `entry_fields.go`, `entry_effects.go`, `entry_items.go`, `internal/plugins/syncapi/field_restrictions.go`)
 
 #### GET /systems/:systemId/creature-fields
-Returns the system's creature preset (the first preset with category
-`creature`) in the character-fields shape, plus `foundry_pull_fields`. A
-system with no creature preset answers `{ "system_id", "fields": [] }`; an
-older Chronicle has no route (404). Both leave creature sync off.
+The creature preset in the character-fields shape, plus `foundry_pull_fields`. A
+system without one answers `{ "system_id", "fields": [] }`, which leaves creature
+sync off; an unknown system is a 404.
 
-**Used by:** `creature-sync.mjs` (with `_creature-fields.mjs`)
+**Used by:** `creature-sync.mjs`, `npc-stat-block.mjs`, `_creature-fields.mjs`
 
-**Response (Draw Steel, trimmed):**
 ```json
-{
-  "system_id": "drawsteel", "preset_slug": "drawsteel-creature",
-  "preset_name": "Draw Steel Creature", "foundry_system_id": "draw-steel",
-  "foundry_actor_type": "npc",
+{ "system_id": "drawsteel", "preset_slug": "drawsteel-creature",
+  "foundry_system_id": "draw-steel", "foundry_actor_type": "npc",
   "foundry_pull_fields": ["stamina_current", "conditions_json"],
   "fields": [
-    { "key": "organization", "label": "Organization", "type": "string",
-      "foundry_path": "system.monster.organization",
-      "foundry_choices": "DRAW_STEEL.monsters.organizations" },
     { "key": "keywords", "label": "Keywords", "type": "string",
       "foundry_path": "system.monster.keywords", "foundry_format": "set",
-      "foundry_choices": "DRAW_STEEL.monsters.keywords" },
-    { "key": "size", "label": "Size", "type": "string",
-      "foundry_path": "system.combat.size", "foundry_format": "size" },
-    { "key": "free_strike", "label": "Free Strike", "type": "string",
-      "foundry_path": "system.monster.freeStrike", "foundry_format": "integer" },
+      "foundry_choices": "DRAW_STEEL.monsters.keywords", "foundry_writable": true },
     { "key": "stamina_current", "label": "Current Stamina", "type": "number",
-      "foundry_path": "system.stamina.value" },
-    { "key": "conditions_json", "label": "Conditions Data", "type": "string",
-      "foundry_path": "statuses" }
-  ]
-}
+      "foundry_path": "system.stamina.value", "foundry_writable": true } ] }
 ```
 
-**Creature-only keys:**
-- `foundry_choices` — a path in Foundry's `CONFIG`; the page's value (a key
-  or a label) is stored as that list's key. No match leaves the field unset.
-- `foundry_format` — `set` (comma list to a Set, each entry through
-  `foundry_choices`), `integer` (first whole number: "5 damage" is 5),
-  `size` ("1S" is `{value: 1, letter: "S"}`). An unknown format is skipped.
-- `foundry_pull_fields` — the only fields Foundry owns. They are written
-  to Foundry only when the actor is made and when someone edits them in
-  Chronicle, and they are the only ones sent back (just the ones that
-  changed), through
-  `PUT /entities/:id/fields`, and only while the page's `foundry` system
-  state has `gm.sendBack === true` (see "What the module does with
-  `system_state.updated`").
+- `foundry_choices` is a path in Foundry's `CONFIG`. The page's value, a key or a
+  label, is stored as that list's key. No match leaves the field unset.
+- `foundry_format` says how a value is converted. An unknown format is skipped.
+  - `set`: a comma list to a Set, each entry through `foundry_choices`.
+  - `integer`: the first whole number ("5 damage" is 5).
+  - `size`: "1S" is `{value: 1, letter: "S"}`.
+  - `fraction`: a challenge rating, so "1/4" is 0.25.
+  - `ac_flat`: `{calc: "flat", flat: <number>}`.
+  - `type_subtype`: "Humanoid (goblinoid)" is `{value, subtype}`, the type through
+    `foundry_choices`.
+- `foundry_pull_fields` are the only fields Foundry owns. They are written to
+  Foundry when the actor is made and when someone edits them in Chronicle. They
+  are the only ones sent back, just those that changed, through `PUT
+  /entities/:id/fields`, and only while the page's `foundry` system state has
+  `gm.sendBack === true` (see "System state").
 
-Re-verify by: 2026-11-11 (Chronicle `internal/systems/manifest.go` `CreatureFieldsForAPI`, `internal/plugins/syncapi/api_handler.go` `GetCreatureFields`; keyxmakerx/Chronicle#1311)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCreatureFields`)
 
 #### GET /systems/:systemId/rules-glossary
+The installed system's `data/rules-glossary.json` as shipped: an array of
+`{slug, name, summary, description, properties: {category}}`. `summary` is the
+rule's one line and `description` the whole rule. Empty when the system ships
+none or the file is over 4 MB; 404 for an unknown system, a campaign's own
+uploaded one included.
 
-The system's `data/rules-glossary.json` as the package ships it: an array of
-`{slug, name, summary, description, properties: {category}}`. `summary` is
-the rule's one line, `description` the whole rule. An empty array when the
-system ships none; 404 for an unknown system or a Chronicle older than the
-route. The module keeps only rule categories, clamps every text and stores
-it in world setting `rulesGlossary` for Rules at hand (`_rule-cards.mjs`
-`trimGlossary`).
+The module trims it into the world setting `rulesGlossary` (`_rule-cards.mjs`).
 
-Re-verify by: 2027-01-06 (Chronicle `internal/plugins/syncapi/rules_glossary_api.go` `GetRulesGlossary`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rules_glossary_api.go` `GetRulesGlossary`)
 
 #### GET /systems/:systemId/data/:file
+An installed system's raw `data/<file>.json` as shipped, without campaign entries.
+`file` is one plain name ending `.json`; the cap is 16 MB. A file the manifest
+keeps for the Director (a Director-only category or `director_data`) goes only to a
+key whose own user is the Owner or a Co-DM. Everyone else, and a missing file, get
+the same 404.
 
-An installed system's raw `data/<file>.json`, the same file Chronicle's
-widgets read (`file` is one plain name ending `.json`). A file the manifest
-keeps for the Director (a `director` category or `director_data`) is served
-only when the key's own user is the campaign owner or a Co-DM (installed
-systems only, the file as shipped, with no campaign entries added); anyone else,
-a missing file and a Chronicle older than the route all get 404. The Combat
-tab reads Draw Steel's `malice-features.json` with the GM's key, holds it in
-memory only (never in a saved document) and shows it to GMs only
-(`fight-tab.mjs` `loadMaliceFeatures`).
+Read in Foundry by the Combat tab: Draw Steel's `malice-features.json`, held in
+memory only, never in a saved document, and shown to GMs only (`fight-tab.mjs`
+`loadMaliceFeatures`).
 
-Re-verify by: 2027-01-18 (Chronicle `internal/plugins/syncapi/system_data_api.go` `GetSystemData`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/system_data_api.go` `GetSystemData`)
 
 #### GET /systems/:systemId/item-fields
-Returns item preset field definitions. Same shape as character-fields, plus
-`foundry_item_type` (Draw Steel: `"treasure"`), the Foundry item type a
-carried item becomes. A preset that reaches a campaign only through the
-owner's one-time switch (Draw Steel's treasure fields for Items) answers
-`{"system_id": "...", "fields": []}` until the campaign's Items have switched,
-and `has_item_fields` on `GET /systems` is false until then, so the module
-keeps making plain items.
+The item preset in the character-fields shape, plus `foundry_item_type`, the
+Foundry item type a carried item becomes (Draw Steel: `treasure`). 404 for an
+unknown system.
 
-Item fields use the creature formats `set` and `integer`, and two more:
-`treasure_keywords` (a comma list resolved against
-`CONFIG.DRAW_STEEL.equipment`: the shared keywords, "Light Weapon" or
-"Medium Armor" in their kind's list, then the item's kind and category lists)
-and `html_section` (the field's text as a headed section of
-`system.description.value`; several fields share that path). An `integer`
-project goal is set only when the text is one number. A value with no
-Foundry equivalent is left out and logged. A field without `foundry_path`
-(the Director's "Copied from") never reaches Foundry.
+- It answers `{"system_id", "fields": []}` when there is no item preset, and also
+  when the preset needs the owner's one-time switch and the campaign's items have
+  not switched. `has_item_fields` is false then too, and the module makes plain items.
+- Item fields use the formats `set` and `integer`, and two more.
+  `treasure_keywords` is a comma list looked up in `CONFIG.DRAW_STEEL.equipment`:
+  the shared keywords, "Light Weapon" or "Medium Armor" in their kind's list, then
+  the item's own kind and category lists. `html_section` is the text as a headed
+  section of `system.description.value`; several fields share that path.
+- An `integer` project goal is set only when the text is one number. A value
+  Foundry has no equivalent for is left out and logged. A field without
+  `foundry_path` never reaches Foundry.
 
-**Used by:** `item-sync.mjs`, `_treasure-item.mjs` (loaded at init and on each
-connect)
+**Used by:** `item-sync.mjs`, `_treasure-item.mjs` (at init and on each connect)
 
-Re-verify by: 2026-12-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetItemFields` and `itemPresetFor`, `internal/systems/manifest.go` `presetFieldsForAPI`; the Draw Steel package's `drawsteel-item` preset)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetItemFields`, `itemPresetFor`)
 
 #### GET /system-entries?fieldKey=ancestry
-The campaign's own pick-list entries (a homebrew ancestry, kit, culture...),
-as `{"data":[{fieldKey, slug, name, summary, description, properties, updatedAt}],"total":N}`.
-Always the player view, whoever holds the key: Directors-only entries are left
-out and secret spans are stripped, because the module writes this into items
-players can open. `properties` holds scalars, lists of `{name, cost?, description?}`,
-and abilities: objects of text parts (`name`, `flavor`, `type`, `action_type`, `cost`,
-`keywords`, `distance`, `target`, `trigger`, `power_roll`, `tier1`–`tier3`, `effect`,
-`special`), at most four an entry, which `_entry-abilities.mjs` makes into ability items.
-404 on a Chronicle without the route; the module then stops asking for the
-session and leaves made items name-only.
+The campaign's own pick-list entries (a homebrew ancestry, kit, culture):
+`{"data":[{fieldKey, slug, name, summary, description, properties, updatedAt}],"total":N}`.
 
-**Used by:** `actor-sync.mjs` `_campaignEntries`, `_campaign-entry-item.mjs`, `_entry-abilities.mjs`
+- Always the player view, whoever holds the key: Directors-only entries are left
+  out and secret spans are stripped, because the module writes this into items
+  players can open.
+- `properties` holds text, numbers, yes or no, lists of words, lists of
+  `{name, cost?, description?}`, and at most four abilities.
+- An ability is an object of text parts: `name`, `flavor`, `type`, `action_type`,
+  `cost` (text or a whole number), `keywords` (a list), `distance`, `target`,
+  `trigger`, `power_roll`, `tier1` to `tier3`, `effect` and `special`.
+  `_entry-abilities.mjs` makes these into ability items.
 
-Re-verify by: 2026-12-27 (Chronicle `internal/plugins/syncapi/system_entries_api.go`, `internal/systems/entry_ability.go`)
+**Used by:** `actor-sync.mjs` `_campaignEntries`, `_campaign-entry-item.mjs`,
+`_entry-abilities.mjs`
 
----
+`system_entry.changed` on the socket says one of these entries for a field was
+made, saved or deleted: `{ "fieldKey": "kit" }`, the field only, never the entry.
+The module re-reads that field and refreshes the items it made
+(`ActorSync._refreshMadeItems`). It is not in the change feed, so a connect
+re-checks every field.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/system_entries_api.go`, `internal/systems/entry_ability.go`, `entry_announce.go`)
 
 ### Entities
 
 #### GET /entities
-Lists entities in the campaign. Supports pagination and filtering.
+**Used by:** `journal-sync.mjs`, `actor-sync.mjs`, `creature-sync.mjs`, `sync-dashboard.mjs`
 
-**Used by:** `journal-sync.mjs` → initial sync
+Query: `page`, `per_page` (1 to 100, anything else is 20), `type_id`, `q` (search;
+one letter is refused). There is no "changed since" filter; catch-up uses
+`/sync/changes` and `/sync/pull`.
 
-**Query params:** `?page=1&per_page=50&type_id=X&q=text`. `per_page` is 1 to 100
-and defaults to 20; `q` searches. There is no `updated_since` filter; catch-up
-uses `/sync/pull` and `/sync/changes`.
-
-**Response:**
 ```json
-{
-  "data": [
-    {
-      "id": "uuid", "name": "Entity Name",
+{ "data": [ {
+      "id": "uuid", "name": "Entity Name", "slug": "entity-name",
       "entry": "{ProseMirror JSON}", "entry_html": "<p>HTML content</p>",
       "player_notes": "{ProseMirror JSON}", "player_notes_html": "<p>Player-facing</p>",
-      "entity_type_id": 1, "parent_id": null, "is_private": false,
-      "visibility": "default",
-      "fields_data": { "hp_current": 45, "str": 18 },
-      "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-15T12:00:00Z"
-    }
-  ],
-  "total": 120, "page": 1, "per_page": 50
-}
+      "image_path": "<media id>", "entity_type_id": 1, "type_name": "Character",
+      "parent_id": "uuid", "parent_node_id": "uuid", "sort_order": 0,
+      "is_private": false, "visibility": "default", "is_template": false,
+      "owner_user_id": "uuid", "tags": [],
+      "fields_data": { "hp_current": 45, "str": 18 }, "field_overrides": {},
+      "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-15T12:00:00Z" } ],
+  "total": 120, "page": 1, "per_page": 50 }
 ```
 
-`type_dm_only: true` (absent otherwise) marks a page in a category only the DM
-team may see (Adventures). Chronicle hides such a page from players whatever
-its own `is_private` and `visibility` say, so the module treats it as private:
-the journal is hidden, it sits in its category folder only, and an item linked
-to it is not added to a character players can see (`scripts/_dm-only-category.mjs`;
-the category's `preset_category: "adventures"` is read too, for a copy sent
-without the mark).
-Re-verify by: 2027-02-27 (Chronicle `internal/plugins/entities/model.go` `TypeDMOnly`)
+- `parent_id` (a page) and `parent_node_id` (a sidebar folder) are never both set.
+  Optional keys are absent when empty.
+- `type_dm_only: true` marks a page in a category only the DM team may see
+  (Adventures). Chronicle hides it from players whatever `is_private` and
+  `visibility` say, so the module treats it as private: the journal is hidden and
+  sits in its category folder only, and an item linked to it is not added to a
+  character players can see (`_dm-only-category.mjs`, which also reads the
+  category's `preset_category: "adventures"`).
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/entities/model.go` `Entity`)
 
 #### POST /entities
-Creates a new entity.
+Creates a page. 201 with the entity, or only `{id, name}` when the acting member
+may not read it back.
 
-**Used by:** `journal-sync.mjs` → push new journal to Chronicle
-
-**Request:**
 ```json
 { "name": "Entity Name", "entity_type_id": 1, "is_private": false }
 ```
 
-`entity_type_id` is required (400 without it). Optional: `type_label`,
-`fields_data`, `owner_user_id` (must be a campaign member). An absent
-`is_private` takes the campaign's default visibility. The create request has no
-text field; the text goes in a following `PUT` as `entry`.
-
-**Response:** The created entity object (same shape as GET).
+- `entity_type_id` is required (400).
+- Optional: `type_label`, `fields_data`, `owner_user_id` (a campaign member, else
+  400) and `actingUserId` (the member the create is for; below Scribe is a 403).
+- An absent `is_private` takes the campaign's default for new pages.
+- There is no text field; the text goes in a following `PUT` as `entry`.
 
 #### GET /entities/:entityId
-Returns a single entity with full content. The Chronicle NPC sheet reads it
-on the Director's screen for the page's text, faction and tags, in memory
-only (see "What the module does with `system_state.updated`").
+One entity in the same shape. Also read for the Chronicle NPC sheet on the
+Director's screen, where it stays in memory: nothing from it is saved to a Foundry
+document, and players' screens never call it.
 
 #### PUT /entities/:entityId
-Updates an entity. **PARTIAL update** — see the contract below.
+Any subset of `name`, `type_label`, `parent_id`, `is_private`, `entry` (HTML),
+`player_notes`, `fields_data` (merged, as on `/fields`), `expected_updated_at` and
+`actingUserId` (judged as on `/fields`, and the answer may carry `held`). A stale
+`expected_updated_at` is a 409.
 
 ##### The partial-update contract
 
@@ -372,348 +385,276 @@ Every JSON update endpoint in Chronicle reads a request body three ways:
 | present with a **value** | replaced |
 | present and **explicitly `null`** | cleared (nullable columns only) |
 
-Request structs bind `patch.Field[T]`, which records presence, so absent and
-`null` differ. Non-nullable columns have no cleared state: an explicit `null`
-there preserves. A server without this contract writes zero values for absent
-fields (a `{name}`-only rename would set `is_private = false` and publish a
-hidden character), so send only the fields you mean to change.
-
-**Request:** any subset of `name`, `type_label`, `parent_id`, `is_private`,
-`entry` (HTML), `player_notes`, `fields_data` and `expected_updated_at`:
-
-```json
-{ "name": "Renamed Character" }
-```
-
-```json
-{ "parent_id": null }
-```
-&nbsp;&nbsp;↑ explicitly unparents. Omitting `parent_id` leaves the parent alone.
-
-> **Version skew.** A pre-partial-update Chronicle replaces the whole row.
-> `ChronicleMarkerConfigDialog.#onSave` spreads the stored marker under the
-> edited fields: harmless on a merging server, load-bearing on an older one.
+- Where a column has no empty state (`is_private`, `player_notes`), an explicit
+  `null` preserves the stored value.
+- `{ "parent_id": null }` unparents a page; leaving `parent_id` out keeps the parent.
+- Send only the fields you mean to change. A server without this contract writes
+  zero values for absent fields: a rename that sent only `name` would set
+  `is_private` to false and publish a hidden character.
+  `ChronicleMarkerConfigDialog` still spreads the stored marker under its edits
+  for such a server.
 
 #### DELETE /entities/:entityId
-Deletes an entity.
+Deletes a page. Owner only; 204.
 
 #### PUT /entities/:entityId/fields
-Updates only `fields_data`. Chronicle with keyxmakerx/Chronicle#927 merges the sent keys into the stored set (`null` removes a key); an older one replaces the whole set, so the module always sends the stored set with its changes laid over it.
+Updates only `fields_data`. The sent keys are merged into the stored set and
+`null` removes a key. An older Chronicle replaces the whole set, so the module
+always sends the stored set with its changes laid over it.
 
-**Used by:** `actor-sync.mjs` → push character stats to Chronicle
+**Used by:** `actor-sync.mjs`, `creature-sync.mjs`, `npc-stat-block.mjs`
 
-**Request:**
-```json
-{ "fields_data": { "hp_current": 45, "str": 18, "level": 5 } }
-```
-
-**A player's change.** The module sends a player's edit under the GM's key. It adds `actingUserId`, the Chronicle member id the player is matched to (`userMappings`), only after checking the character is that member's:
 ```json
 { "fields_data": { "stamina": 30, "class": "Wizard" }, "actingUserId": "<member id>" }
 ```
-Chronicle then judges the write as that member with the web door's hero-choice check (pick lists, hero-choice rules, typed text on a limited step, required steps; an ask-first pick is held, not stored). It stores the keys that pass and answers the rest:
-```json
-{ "status": "ok", "held": [ { "key": "class", "reason": "\"Wizard\" is not on the class list" } ] }
-```
-A number the game system keeps for the Director during play (its play block says `edit: "gm"`) is held too, unless sent back unchanged: Chronicle does not store it, files it in the Director's "Waiting for review" list (one waiting change per hero and field, a newer one replacing the older) and answers `{ "key": "gp", "reason": "sent to your GM for review", "forReview": true }`. `forReview` is absent on every other held key. A Director's yes stores the number through the ordinary entity update, so it comes back to Foundry through the change feed and WebSocket like any edit; a no leaves it. Numbers with no play block, or ones the owner may change in play, are stored as before. A held key with `forReview` is the one case where the module does write back: it puts the sheet at Chronicle's stored number and tells the player once. `held` is absent when nothing was held. Any other held key is not an error: the module leaves the player's change in Foundry, tells the GM the `reason` once, and never writes anything back for it. A member who does not own the page, or is not in the campaign, is a 403; a Scribe, Director or Co-DM author, or no `actingUserId`, is judged as the key's own user and holds nothing. A Chronicle from before this field ignores it and stores everything, so a player's picks there are not checked.
 
-Re-verify by: 2027-01-15 (Chronicle `internal/plugins/syncapi/acting_player.go` `judgeActingPlayer`, `internal/plugins/entities/owner_picks_check.go` `PlayerPicksHeld`)
+**A player's change.** The module sends a player's edit with the GM's key and adds
+`actingUserId`, the Chronicle member the player is matched to (`userMappings`),
+only after checking the character is that member's.
+
+- Chronicle judges the write as that member, with the checks its own sheet applies
+  to hero choices: pick lists, choice rules, typed text on a limited step, required
+  steps. It stores what passes and answers the rest:
+  ```json
+  { "status": "ok", "held": [ { "key": "class", "reason": "\"Wizard\" is not on the class list" } ] }
+  ```
+- `held` is absent when nothing was held.
+- A member who is not in the campaign, or does not own the page, is a 403. A page
+  the member can't see is a 404. A Scribe, Co-DM or Owner, or no `actingUserId`,
+  has nothing held.
+- A number the game system keeps for the Director during play is held too, unless
+  sent back unchanged. Chronicle files it under the Director's "Waiting for review"
+  (one per hero and field, the newest wins) and answers it with
+  `"forReview": true`. Approved, it arrives as an ordinary entity update.
+- A key held with `forReview` is the only one the module writes back: it puts the
+  sheet at Chronicle's number and tells the player once. For any other held key it
+  leaves the player's change in Foundry and tells the GM the `reason` once.
+- While Chronicle holds a hero's level-up (`/entities/:id/levelup-hold`), class and
+  level are held.
+- An older Chronicle ignores `actingUserId` and stores everything unchecked.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/acting_player.go` `judgeActingPlayer`, `internal/plugins/entities/owner_picks_check.go` `PlayerPicksHeld`)
 
 #### PUT /entities/:entityId/image
-Sets the page picture (`image_path`) to a media id of this campaign, the `id` that `POST /media` answers. A media id from another campaign, one that does not exist, or a path is a 400 ("invalid image path") and nothing changes.
+Sets the page picture to a media id of this campaign, the `id` that `POST /media`
+answers; `""` clears it. Any other id or a path is a 400 ("invalid image path").
 
-**Used by:** `actor-sync.mjs` → a hero's portrait chosen in Foundry (`_pushPictures`)
+**Used by:** `actor-sync.mjs` `_pushPictures`
 
-**Request:**
 ```json
 { "image_path": "<media id>", "actingUserId": "<member id>" }
 ```
-`actingUserId` is sent for a player's change, as on `PUT /entities/:entityId/fields`: a member who does not own the page, or is not in the campaign, is a 403. Answers `{"status":"ok"}` and broadcasts `entity.updated`; the new `updated_at` is not returned, so the module reads the page back. A Chronicle without this route answers 404 or 405, which the module logs; the portrait stays in Foundry.
+`actingUserId` works as on `/fields`. Answers `{"status":"ok"}` and sends
+`entity.updated`. The new `updated_at` is not returned, so the module reads the page back.
 
-Re-verify by: 2027-01-15 (Chronicle `internal/plugins/syncapi/api_handler.go` `UpdateEntityImage`, `internal/plugins/entities/service.go` `CheckImagePath`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `UpdateEntityImage`)
 
 #### GET /entities/:entityId/permissions
-Returns entity permission/visibility settings: `{visibility, is_private,
-permissions, tag_grants}`. Owner or Co-DM only (403 below). A `role` grant
-covers that role and above: `subject_id` `"1"` reaches Players, Scribes and
-the owner, `"2"` Scribes (Co-DMs included) and the owner, never Players.
+`{visibility, is_private, permissions, tag_grants}`. Owner or Co-DM only.
+`permissions` is `[]` unless `visibility` is `custom`.
+
+A `role` grant covers that role and above: `subject_id` `"1"` reaches Players,
+Scribes and the Owner; `"2"` reaches Scribes, Co-DMs and the Owner, never Players.
+`subject_type` is `role`, `user`, `group` or `public`.
 
 #### PUT /entities/:entityId/permissions
-Updates entity permissions. Owner only.
+Owner only.
 
-**Request:**
 ```json
-{ "visibility": "default", "is_private": false, "permissions": [ { "subject_type": "role", "subject_id": "1", "permission": "view" } ] }
+{ "visibility": "custom", "is_private": false,
+  "permissions": [ { "subject_type": "role", "subject_id": "1", "permission": "view" } ] }
 ```
 
-Answers `{"status":"ok"}`. The save stamps a new `updated_at` it does not
-return, and its `entity.updated` broadcast can carry the previous one. So the
-module pushes only when the body differs from the last one sent for that
-journal, reads the page back afterwards, and never lets a journal's recorded
-version move backwards.
+- Answers `{"status":"ok","updated_at":"<RFC 3339>"}`. The `entity.updated` it sends
+  can still carry the previous `updated_at`, so the module pushes only when the body
+  differs from the last one it sent for that journal, reads the page back, and never
+  moves a journal's recorded version backwards.
+- A `custom` save replaces every grant on the page and a `default` save clears them
+  all. Before sending Foundry's sharing, the module reads the page's grants and sends
+  back unchanged the ones Foundry can't hold (role grants above Player, group
+  grants), keeping the page `custom` while any remain. If that read fails, it sends nothing.
 
-A `custom` save replaces every grant on the page and a `default` save clears
-them all. So before sending Foundry's sharing the module reads the page's
-grants and sends back the ones Foundry cannot hold (role grants above Player,
-group grants) unchanged, keeping the page `custom` while any remain; if that
-read fails, nothing is sent.
-
-Re-verify by: 2027-01-15 (Chronicle `entities/service.go` `SetEntityPermissions`, `entities/repository.go` `GetEffectivePermission`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `SetEntityPermissions`, `internal/plugins/entities/repository.go` `GetEffectivePermission`)
 
 #### POST /entities/:entityId/reveal
-Flips an entity's visibility (NPC reveal). Body is exactly
-`{ "is_private": <bool> }`; a matching value is a no-op. Use this route, not a
-bare `PUT /entities/:id`, which works on every Chronicle version the module supports.
+Shows or hides a page. Body `{ "is_private": <bool> }`, required (400). Owner or
+Co-DM only. Answers `{entity_id, is_private, visibility}`; a value it already has
+changes nothing. Use this route rather than `PUT /entities/:id`: it works on every
+Chronicle the module supports.
 
-**Request:**
-```json
-{ "is_private": true }
-```
-
-**Used by:** `actor-sync.mjs`; `sync-dashboard.mjs` (single + bulk visibility toggles)
-
----
+**Used by:** `actor-sync.mjs`, `sync-dashboard.mjs`
 
 ### Entity Types
 
 #### GET /entity-types
-Lists all entity types in the campaign.
-
-**Response:**
-```json
-{
-  "data": [
-    { "id": 1, "name": "Character", "slug": "dnd5e-character", "icon": "fa-user", "color": "#7C3AED" }
-  ]
-}
-```
-
-#### GET /folders
-The campaign's sidebar folders, for nesting journals the way pages sit in
-Chronicle. Folders in a category the key cannot see are left out.
-
-**Used by:** `journal-sync.mjs` (`_loadTree`, on every connect)
-
-**Response:** `{"data":[{"id":"…","entity_type_id":1,"name":"Waterdeep","parent_id":"…","sort_order":0}],"total":N}`.
-`parent_id` is another folder or a page, absent at the top of the category.
-An older Chronicle answers 404; the module then files pages by category only.
-
-Re-verify by: 2026-11-19 (Chronicle `internal/plugins/syncapi/folders_api.go`)
+`{"data":[…],"total":N}`, each `{id, name, name_plural, slug, icon, color,
+preset_category, parent_type_id, fields, sort_order, enabled, …}`. Categories only
+the DM team may see are left out for anyone else.
 
 #### GET /entity-types/:typeId
-Returns a single entity type with field definitions.
+One of the same.
 
 #### POST /entity-types
-Create a new entity type in the campaign.
+**Used by:** `import-wizard.mjs`
 
-**Used by:** `import-wizard.mjs` → "Create new type" in Step 3
-
-**Request** (all 4 fields required):
 ```json
 { "name": "Quest", "name_plural": "Quests", "icon": "fa-solid fa-scroll", "color": "#fbbf24" }
 ```
+Owner only. `name` is required, at most 100 characters. The rest have defaults: a
+plural made from the name, `fa-circle`, `#6b7280`. `color` is a hex value. 201 with
+the new type.
 
-**Response:** The created entity type object (same shape as GET /entity-types items).
+#### GET /folders
+The campaign's sidebar folders, so journals nest the way pages do. Folders in a
+category the caller can't see are left out.
 
----
+**Used by:** `journal-sync.mjs` `_loadTree`, on every connect
+
+`{"data":[{"id":"…","entity_type_id":1,"name":"Waterdeep","parent_id":"…","sort_order":0}],"total":N}`.
+`parent_id` is another folder or a page, and absent at the top of the category. On
+an older Chronicle the module files pages by category only.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/folders_api.go`)
 
 ### Addons
 
 #### GET /addons
-Lists addons with their enabled/disabled state for the campaign.
+`{"data":[{"slug":"calendar","name":"Calendar","category":"worldbuilding","enabled":true}],"total":N}`,
+every extension with its state in this campaign.
 
-**Used by:** `import-wizard.mjs` → Step 1 addon discovery
-
-**Response:**
-```json
-{
-  "data": [
-    { "slug": "calendar", "name": "Calendar", "category": "worldbuilding", "enabled": true },
-    { "slug": "maps", "name": "Maps", "category": "worldbuilding", "enabled": true },
-    { "slug": "bestiary", "name": "Bestiary", "category": "worldbuilding", "enabled": false }
-  ]
-}
-```
-
----
+**Used by:** `import-wizard.mjs`, `_cutscene-relay.mjs`
 
 ### Vendored assets
 
 #### GET /vendored-assets
 The digest of each Chronicle file the module keeps an unchanged copy of in
-`vendor/chronicle/`, keyed by the copy's file name: the first 12 hex
-characters of the sha256 of the bytes Chronicle serves.
+`vendor/chronicle/`, by file name: the first 12 hex characters of the sha256 of
+the bytes Chronicle serves. A file Chronicle can't read is left out.
 
-**Used by:** `sync-manager.mjs` once per connect, through `_vendor-check.mjs`
-
-**Response:**
 ```json
 { "assets": { "shop_room.js": "d0bcb3b739f2", "sky_gl.js": "1f2e3d4c5b6a" } }
 ```
 
-The module keeps at most 100 entries, each a file name of at most 64
-characters with a 12-hex value, and compares them with
-`scripts/_vendor-manifest.mjs`; a copy Chronicle doesn't list is ignored.
-A differing engine (cut scene player, shop room, Sky Clock, crafting) is a
-warn row in the Health pane, never a reason to load code from Chronicle. A
-Chronicle without the route answers 404: no list, no notice, and the entry
-is dropped from the error log.
+**Used by:** `sync-manager.mjs` once per connect, through `_vendor-check.mjs`. It keeps
+at most 100 entries and ignores a file it holds no copy of. A difference is a warning in
+the Health pane, never a reason to load code from Chronicle.
 
-Re-verify by: 2027-01-27 (Chronicle `internal/plugins/foundry_vtt/vendored_assets.go` and its syncapi route; not on Chronicle main when this was written)
-
----
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/vendored_assets.go`)
 
 ### Tags
 
+All three are used by `import-wizard.mjs`.
+
 #### GET /tags
-Lists all tags in the campaign.
-
-**Used by:** `import-wizard.mjs` → Step 4 tag detection
-
-**Response:**
-```json
-{
-  "data": [
-    { "id": 1, "name": "Important", "color": "#ef4444", "dm_only": false }
-  ]
-}
-```
+`{"data":[{"id":1,"name":"Important","color":"#ef4444","dm_only":false}],"total":N}`.
+`dm_only` tags are left out for anyone but the Owner and Co-DMs.
 
 #### POST /tags
-Create a new tag.
-
-**Used by:** `import-wizard.mjs` → Step 6 (Review) tag creation during import
-
-**Request:**
-```json
-{ "name": "NPCs", "color": "#60a5fa", "dm_only": false }
-```
-
-**Response:** The created tag object.
+`{ "name": "NPCs", "color": "#60a5fa", "dm_only": false }`. Only the Owner or a
+Co-DM may set `dm_only` (403). 201 with the tag.
 
 #### POST /entities/bulk-tags
-Bulk assign or remove tags on multiple entities. Maximum 200 entities per
-request — the Foundry module auto-batches larger sets.
+At most 200 entities in one request (400); the module splits larger sets.
 
-**Used by:** `import-wizard.mjs` → bulk tag assignment after import
-
-**Request:**
 ```json
 { "entity_ids": ["uuid1", "uuid2"], "tag_ids": [1, 2], "action": "add" }
 ```
-
-`action` must be `"add"`, `"remove"`, or `"set"` (replace all tags).
-
-**Response:**
+`action` is `add`, `remove` or `set` (replace all). Answers per page:
 ```json
-{
-  "status": "ok", "processed": 2,
-  "results": [ { "entity_id": "uuid1", "status": "ok" }, { "entity_id": "uuid2", "status": "ok" } ]
-}
+{ "status": "ok", "processed": 2,
+  "results": [ { "entity_id": "uuid1", "status": "ok" }, { "entity_id": "uuid2", "status": "error", "error": "…" } ] }
 ```
-
----
 
 ### Bulk Operations
 
 #### POST /entities/bulk-update
-Bulk update entity type for multiple entities.
+Moves pages to another category: `{ "entity_ids": ["uuid1"], "entity_type_id": 5 }`,
+at most 200 pages. Answers `{ "status": "ok", "updated": 1 }`.
 
-**Used by:** `sync-dashboard.mjs` → bulk Change Type action
-
-**Response:** `{ "status": "ok", "updated": 5 }`
-
-**Request:**
-```json
-{ "entity_ids": ["uuid1", "uuid2"], "entity_type_id": 5 }
-```
-
----
+**Used by:** `sync-dashboard.mjs`
 
 ### Relations
 
-#### GET /relations/types
-Lists predefined relation types for the campaign. Types are immutable
-forward/reverse string pairs (17 built-in pairs like "parent of" / "child of").
+A character's inventory, a shop's stock and the ties between pages are all
+relations. Requests are snake_case; answers and socket payloads are camelCase.
 
-**Used by:** nothing (`ChronicleAPI.getRelationTypes` has no caller)
-
-**Response:** `{"data": [...], "total": 17}`
+#### GET /entities/:entityId/relations
+A bare array, without rows that name a page the caller can't view and, below the DM team,
+without `dmOnly` rows:
 ```json
-{ "data": [ { "forward": "parent of", "reverse": "child of" }, { "forward": "owns", "reverse": "owned by" } ], "total": 17 }
+[ { "id": 42, "sourceEntityId": "uuid", "targetEntityId": "uuid",
+    "relationType": "Has Item", "reverseRelationType": "In Inventory Of",
+    "metadata": { "quantity": 2, "equipped": true }, "dmOnly": false,
+    "targetEntityName": "Longsword", "targetEntityIcon": "fa-khanda",
+    "targetEntityColor": "#888888", "targetEntityType": "Item" } ]
 ```
 
-#### POST /entities/:entityId/relations
-Create a relation. Identifies the type by forward label string, not a
-numeric ID. Write body is **snake_case** (`target_entity_id` /
-`relation_type` / `reverse_relation_type`), `target_entity_id` **required**
-(empty → 400). Read/WS payload is camelCase — deliberately asymmetric.
-`metadata` is a raw object (`json.RawMessage`), not a JSON-encoded string.
+**Used by:** `item-sync.mjs` (a character's items), `npc-looks.mjs` (the Chronicle
+NPC sheet's People tab, Director only)
 
-**Request:**
+An Owner's key sees every row. So on an actor any player can see, the module adds
+no item for a `dmOnly` link or one whose page players can't view. An item already
+linked to a `dmOnly` row is unlinked, kept, and named to the GM.
+
+#### POST /entities/:entityId/relations
 ```json
 { "target_entity_id": "uuid", "relation_type": "parent of", "reverse_relation_type": "child of", "metadata": {} }
 ```
-
-`item-sync.mjs` skips the create when the item has no linked Chronicle target
-entity (a custom Foundry item has nothing to relate to).
-
-#### GET /entities/:entityId/relations
-List all relations on an entity.
-
-**Used by:** `item-sync.mjs` → pull inventory relations for actors;
-`npc-looks.mjs` → the Chronicle NPC sheet's People tab (Director only)
-
-#### DELETE /relations/:relationId
-Delete a relation (and its reverse). `relationId` is the numeric relation id.
-The route is flat, never nested under `/entities`.
-
-**Used by:** `item-sync.mjs` → remove item from actor inventory
+- `target_entity_id` and `relation_type` are required (400), each type at most 100
+  characters. An absent `reverse_relation_type` repeats `relation_type`. `dm_only`
+  is optional.
+- `metadata` is a JSON object, not a string holding JSON.
+- Both pages must be in the campaign and visible to the caller (404). A page can't
+  relate to itself (400). 201 with the relation; Chronicle makes the reverse row too.
+- `item-sync.mjs` skips the create for a Foundry item with no linked page.
 
 #### PUT /relations/:relationId
-Update relation metadata (e.g., item quantity, equipped state). Body is
-`{ "metadata": { ... } }` only (`json.RawMessage`); relation type and target
-are immutable via this route. Flat route, no `/metadata` suffix.
+`{ "metadata": { … } }` only, required (400). Type and target can't change here.
 
-**Used by:** `item-sync.mjs` → update inventory item metadata
+#### DELETE /relations/:relationId
+Deletes the relation and its reverse; 204. `relationId` is the numeric id. Both of
+these paths are flat, never under `/entities`.
 
----
+#### GET /relations/types
+`{"data":[{"forward":"parent of","reverse":"child of"}],"total":17}`: the built-in
+pairs. Nothing in the module calls it.
 
 ### Members
 
 #### GET /members
-Lists campaign members with their display names and roles.
+A bare array, one entry per campaign member. No email address is sent.
 
-**Used by:** `sync-manager.mjs` → auto-match Chronicle users to Foundry users (`_member-match.mjs`: display name, and `character_entity_id` with the Foundry owner of that character's actor)
+**Used by:** `sync-manager.mjs`, to match members to Foundry users by display name
+and by the Foundry owner of the member's character (`_member-match.mjs`)
 
-**Response:** a bare array. The sync API sends no email address. `character_entity_id` and `character_name` appear only for a member with a character.
 ```json
-[
-  {
-    "campaign_id": "uuid", "user_id": "uuid", "role": 1, "display_name": "Alice",
+[ { "campaign_id": "uuid", "user_id": "uuid", "role": 1, "display_name": "Alice",
     "character_entity_id": "uuid", "character_name": "Vex",
     "joined_at": "2026-01-01T00:00:00Z",
-    "avatar_url": "/media/<uuid>/thumb/300?expires=...&sig=...&campaign=<campaign id>"
-  }
-]
+    "avatar_url": "/media/<uuid>/thumb/300?expires=...&sig=...&campaign=<campaign id>" } ]
 ```
-`avatar_url` is a signed 300px thumbnail path, valid 15 minutes and only while
-the member belongs to the key's campaign; absent without a picture. The path
-holds the picture's media id, which changes with the picture. Fetch it
-cookieless, without redirects, on the `apiUrl` host.
+- `display_name`, `character_entity_id`, `character_name` and `avatar_url` are
+  absent when there is nothing to say.
+- `avatar_url` is a signed 300px picture path, valid 15 minutes and only while the
+  member is in the key's campaign. Its media id changes with the picture. Fetch it
+  on the `apiUrl` host without cookies and without following redirects.
+  `avatar-sync.mjs` copies it into the world's files as the matched user's avatar.
 
-**Used by (avatar):** `avatar-sync.mjs` → copies the picture into the world's
-files and sets it as the matched Foundry user's avatar.
-
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/syncapi/api_handler.go` `ListMembers`, `plugins/media/handler.go` `avatarLinkAllowed`)
-
----
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `ListMembers`, `internal/plugins/media/handler.go` `avatarLinkAllowed`)
 
 ### Shared rolls
 
+#### GET /rolls/settings
+The campaign's dice pick: `{"diceSet":"<slug>","diceColour":"<colour id>"}`.
+
+**Used by:** `dice-look-sync.mjs`, active GM only, for the "Sync with Chronicle"
+dice in Dice So Nice
+
 #### POST /rolls
-Records a roll made in Foundry chat so Chronicle shows it. Bearer key with
-write permission. One request per roll.
+Records a roll made in Foundry chat so Chronicle shows it. One request per roll,
+at most 16 KB, and only a key may send one (a signed-in browser gets 403).
+
+**Used by:** `roll-relay.mjs`, rules in `_roll-relay.mjs`
 
 ```json
 { "originId": "<chat message id>", "foundryUserId": "<Foundry user id of the roller>",
@@ -722,637 +663,563 @@ write permission. One request per roll.
   "total": 17, "mode": "public", "critTags": ["main-action"] }
 ```
 
-`critTags` is optional and sent only for a Draw Steel ability roll whose ability
-is a main action (never for a test, maneuver or any other roll); Chronicle's
-crit rule gates on the tag and judges the natural 19 or 20 itself. A lowered
-crit number (a strained talent's 17) is not sent. Leave the field out and the
-roll is judged untagged.
+- `originId` is required, at most 80 characters. A message with several rolls sends
+  `<messageId>` for the first and `<messageId>:<index>` for the rest.
+- `dice` is every die still counting toward the total, not discarded or rerolled
+  away: at most 100, `sides` 2 to 1000, `value` 1 to `sides`. `total` is a whole
+  number within 1,000,000 either way.
+- `mode` is `public`, `gm` or `blind`. Anything else, `self` included, is a 400, so
+  the module never sends a self roll. It also leaves out a roll it can't describe
+  in these terms.
+- Chronicle cuts `rollerName` at 100 characters, `label` at 160 and `formula` at 120.
+- `critTags` is at most 4 tags of lowercase letters, digits and dashes. The module
+  sends it only for a Draw Steel ability roll whose ability is a main action.
+  Chronicle's crit rule judges the natural 19 or 20 itself. A lowered crit number
+  (a strained talent's 17) is not sent. Without tags the roll is judged untagged.
+- Chronicle maps `foundryUserId` to a member through `POST /sync/players`.
 
-`dice` is every die result still counting toward the total (not discarded or
-rerolled away): `sides` 2 to 1000, `value` 1 to `sides`, at most 100.
-`mode` is `public`, `gm` or `blind`; the module never sends `self` (Chronicle
-answers 400 to it) and leaves out rolls it cannot describe in these terms
-(no dice, a die outside those limits, more than 100 dice, a non-whole total).
-A message with several rolls sends `originId` `<messageId>` for the first and
-`<messageId>:<index>` for later ones. Chronicle maps `foundryUserId` to a
-member through the players the module reports with `POST /sync/players`.
-
-Answers `201 {"id", "duplicate": false}`, or `200 {"id", "duplicate": true}`
-when that `originId` was already recorded, so a replay is harmless. `400` is a
-refusal (logged, never retried); `404` means this Chronicle has no route, and
-the module stops sending rolls for the session.
-
-**Used by:** `roll-relay.mjs`, rules in `_roll-relay.mjs`
+Answers 201 `{"id", "duplicate": false}`, or 200 `{"id", "duplicate": true}` when
+that `originId` is already recorded, so a replay is harmless. A 400 is logged and
+never retried. A 404 stops rolls for the session.
 
 #### WebSocket `roll.made`
-Envelope `{type, campaignId, resourceId: <roll id>, payload}`, payload:
 
 ```json
 { "id": "<uuid>", "origin": "chronicle|foundry", "originId": "<only when origin is foundry>",
-  "source": "table|crafting|foundry", "rollerId": "<Chronicle user id or empty>",
+  "source": "table|crafting|shop|foundry", "rollerId": "<Chronicle user id>",
   "rollerName": "Mara", "label": "Brutal Slam", "formula": "2d10+2",
-  "dice": [{"sides": 10, "value": 7}, {"sides": 10, "value": 9}], "modifier": 2,
-  "total": 18, "outcome": "Tier 3", "why": "", "from": "",
-  "mode": "public|gm|blind|self", "hidden": true, "characterId": "<hero page id, optional>",
+  "dice": [{"sides": 10, "value": 9, "crit": "succ|fail"}], "modifier": 2,
+  "total": 18, "outcome": "Tier 3", "why": "", "from": "", "bent": "",
+  "mode": "public|gm|blind|self", "hidden": true, "characterId": "<hero page id>",
   "rollerDice": {"set": "<dice set slug>", "colour": "<colour id>", "critSucc": "<crit id>", "critFail": "<crit id>", "own": true},
-  "createdAt": "<RFC3339>" }
+  "createdAt": "<RFC 3339>" }
 ```
 
-Each die may carry `"crit": "succ"|"fail"`, Chronicle's verdict under the
-campaign's game system (Draw Steel: both d10 on a natural 19 or 20); the module
-throws the roll with those crits and the `rollerDice` look. Re-verify by:
-2027-01-15 (Chronicle `internal/plugins/rolls/model.go` `Die`, `DiceLook`).
+- Empty keys are left out. `resourceId` on the envelope is the roll id.
+- `crit` is Chronicle's verdict under the campaign's game system (Draw Steel: both
+  d10 on a natural 19 or 20). `bent` is the public line a fate card left on the
+  roll; the dice and total already show it.
+- **Who gets it.** Public goes to everyone, gm to the DM team and the roller, blind
+  to the DM team, self to the roller only. So the module's socket gets public, gm
+  and blind rolls in full, and self rolls only when the key's maker rolled them.
+- `hidden` marks the stub a blind roller gets: no dice, modifier, total or outcome.
+- `characterId` comes only on a roll of a hero's own numbers, after Chronicle checked
+  that the roller claimed that hero or is a Director and, for a public roll, that
+  every player may see the page. It is not in the roll log.
+- Rolls are not in the change feed, so a reconnect never replays them.
 
-Chronicle filters the audience: the module's socket gets public, gm and blind
-rolls in full, and self rolls only when the key's owner made them. `hidden`
-marks a blind roller's own stub (no dice, modifier, total or outcome). Rolls
-are not in `/sync/changes`, so a reconnect never replays them. The allowlist
-includes the `roll.` prefix. On the **active GM's client only**, a roll with
-`origin` `chronicle`, not `hidden` and not `self` is posted to chat as a real
-Roll built from the given dice (never re-rolled, so the dice
-land as Chronicle threw them), speaker `rollerName` or, when `characterId` is set and an actor's
-`entityId` flag matches it, that actor (Foundry's `ChatMessage.getSpeaker`),
-flavor `label` (and `outcome`), flag
-`flags["chronicle-sync"].roll = {id, origin: "chronicle"}`. `public` is an
-ordinary public message; `gm` is whispered to the GM users and the Foundry
-user linked to `rollerId`; `blind` is a blind whisper to the GM users. Each
-roll id posts once (a bounded in-memory set, and an existing message with the
-flag). `characterId` comes only on a Table roll of a hero's own numbers
-(Chronicle's hero sheet, the Table's power roll line), after Chronicle
-checked the roller has claimed that hero or is a Director, and, for a public
-roll, that every player may see the page; it is not in the roll log. `tools/test-roll-relay.mjs`.
+**In Foundry.** The active GM's client posts a roll with `origin` `chronicle`, not `hidden`
+and not `self`, as a real Roll built from the given dice, once per id and never rolled
+again. A fate card that changes a roll sends it again under the same id with `bent`, and
+that chat message is updated. `gm` is whispered to the GMs and the roller, `blind` to the
+GMs only. Only a `public` roll also goes to players' Dice mats, which take it only from a GM.
 
-The **Dice mat** panel (`dice-mat.mjs`, rules in `_dice-mat.mjs`) also reads
-this payload on any GM client holding the socket. Fields used: `id`, `mode`,
-`hidden`, `rollerId`, `rollerName`, `formula`, `dice[{sides, value}]`,
-`modifier`, `total`, `rollerDice.set` and `rollerDice.colour`; everything else
-is dropped. Only `mode` `public`, not `hidden`, with at least one die of 4, 6,
-8, 10, 12 or 20 sides is drawn (gm, blind, self and stub rolls never are), at
-most 10 dice per roll. The active GM's client relays the rebuilt roll to
-players over the module socket (`dice-mat` message); a player's client takes it
-only from a GM and judges it again. `mine` is always false on the broadcast;
-each client sets it from the matched Foundry user. Chronicle's tray script
-(`dice_tray_art.js`, `dice_tray_core.js`) is vendored from
-`internal/plugins/rolls/static/js/`. `tools/test-dice-mat.mjs`.
-
-Re-verify by: 2027-02-28 (Chronicle's rolls route and `roll.made` broadcast, `rollerDice`; keyxmakerx/Chronicle-Foundry-Module#240)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`)
 
 ### Fight records
 
+#### PUT /fights/:fightKey
 The active GM's client keeps a compact record of each real fight while it is
-played and sends the whole of it, so the campaign AI can tell what happened
-after the Combat is gone. **Used by:** `scripts/fight-record.mjs` (active GM
-only; rules in `scripts/_fight-record.mjs`).
+played and sends the whole of it, so the campaign's AI can tell what happened once
+the Combat is gone. Owner or Co-DM only.
 
-| Method | Path | Notes |
-|---|---|---|
-| PUT | `/fights/:fightKey` | Replaces the record for that fight. `fightKey` is the Foundry Combat id (`^[A-Za-z0-9]{1,40}$`). The module sends once the fight starts (round 1), when each round ends and when the Combat is deleted (`status` `ended`); sends never overlap for one fight, a failed one is logged and the next send carries everything, and a finished record is tried twice before it is let go. A 404 stops sending for the session (an older Chronicle). The roster and each combatant's `hidden` are refreshed right before every send. A finished record that fails twice is kept in the GM's client setting (the newest 5) and sent again when the recorder next starts. |
+**Used by:** `fight-record.mjs`, rules in `_fight-record.mjs`
 
-Body (camelCase JSON):
+`fightKey` is the Foundry Combat id, 1 to 40 letters and digits. A report replaces
+the one under that key, and a fight already ended never goes back to running.
+Answers `{"id", "status"}`.
 
 ```json
-{
-  "name": "the planned encounter's name when one planned the fight, else the scene's, else 'A fight' (at most 120)",
-  "encounterId": "optional: the one Chronicle encounter whose tokens fought (left out for none or several)",
-  "scene": "optional, at most 120",
-  "status": "running | ended",
-  "startedAt": "RFC 3339", "endedAt": "RFC 3339, ended only",
-  "round": 3,
-  "outcome": "ended only: 'The heroes won' when there are enemies and every one is down, else empty (at most 200)",
-  "combatants": [{"key": "combatant id", "name": "at most 100", "side": "heroes|enemies|others", "hidden": false, "pageId": "Chronicle page id when the actor is linked, else empty", "down": false}],
-  "events": [{"round": 1, "turn": "combatant key whose turn it was, or empty", "kind": "turn|ability|damage|heal|condition|condition_end|down|up|malice|note", "who": "key or empty", "target": "key or empty", "label": "plain text, at most 120", "amount": null, "left": null, "tier": null, "total": null}]
-}
+{ "name": "Ramparts fight", "encounterId": "uuid", "scene": "The ramparts",
+  "status": "running|ended", "startedAt": "RFC 3339", "endedAt": "RFC 3339, ended only",
+  "round": 3, "outcome": "The heroes won",
+  "combatants": [ { "key": "combatant id", "name": "Hobgoblin", "side": "heroes|enemies|others",
+    "hidden": false, "pageId": "uuid", "down": false } ],
+  "events": [ { "round": 1, "turn": "<key>", "kind": "damage", "who": "<key>", "target": "<key>",
+    "label": "Brutal Slam", "amount": 7, "left": 12, "tier": 2, "total": 15 } ] }
 ```
 
-Caps and what is in it:
+**What Chronicle accepts.** Anything over a limit is a 400, never cut.
 
-- At most 200 combatants. At most 3000 events: the module keeps the first 2999
-  and ends a cut record with one `note` saying the rest was cut, so a body
-  never has more than 3000.
-- Plain text only (tags removed). `amount`, `left`, `tier` (1 to 3) and `total`
-  are whole numbers or `null`.
-- Kinds: `turn` (a round begins, with `who` empty, or `who`'s turn begins),
-  `ability` (one per target when the card names several; `total` is the first
-  roll's, `tier` a power roll's tier), `damage` and `heal` (`amount` the size of
-  the Stamina change, `left` the new Stamina), `condition` and `condition_end`
-  (`label` the condition), `down` (Stamina at 0 or below, or marked defeated)
-  and `up` (back above 0), `malice` (`amount` the new Malice), `note`.
-- The module marks nothing GM-only. It sets `hidden` truthfully at each send
-  (token or combatant hidden); Chronicle's server removes Malice, hidden
-  creatures and non-hero Stamina before a player sees any of it.
-- Every combatant always carries an explicit boolean `hidden`. A combatant
-  that left the table (a token deleted mid-fight) stays in `combatants` with
-  its last name, side, `hidden` and `down`, so its events are not orphaned
-  (current ones first, within the 200).
-- One client records a fight. If the active GM changes mid-fight, or a client
-  first sees a Combat already past round 1, that client records nothing for
-  it rather than send a partial record over the real one; the earlier client's
-  record stays as last sent (a fight that then ends is not marked ended).
-- `ability` events are made only from chat cards that carry a Draw Steel
-  ability; a plain roll is already in Chronicle's roll log. A linked actor
-  shared by several tokens gets one `damage`/`heal`/`condition` event, on its
-  first combatant.
-- Never recorded: practice fights, whispered or blind chat messages, and fights
-  while the world setting `fightRecords` is off.
+- The body is at most 1 MB, with at most 200 combatants and 3000 events. Chronicle
+  keeps the campaign's newest 100 records.
+- `name` is required, at most 120 characters. `scene` 120, `outcome` 200, `label` 120,
+  a combatant's `name` 130. Tags are removed. `round` is 0 to 9999.
+- `startedAt` is required. An ended fight without `endedAt` ended when it was told.
+- Every combatant must say `hidden` true or false, because Chronicle removes hidden
+  creatures, Malice and non-hero Stamina before a player reads any of it. Two
+  combatants never share a key.
+- `amount`, `left` and `total` are whole numbers or `null`, within 1,000,000 either
+  way; `tier` is 1 to 3 or `null`. An event naming a key no combatant has is dropped.
+- Event kinds: `turn` (`who` empty when a round begins), `ability`, `damage` and
+  `heal` (`amount` the change, `left` the Stamina left), `condition` and
+  `condition_end` (`label` names it), `down`, `up`, `malice` (`amount` the new
+  Malice) and `note`.
 
-Re-verify by: 2027-02-28 (Chronicle's `PUT /campaigns/:id/fights/:fightKey` route, which was written against this body)
+**What the module sends.**
 
----
+- It sends when the fight starts, when each round ends and when the Combat is deleted
+  (`ended`), each time the whole record. A failed send is made good by the next; a finished
+  record that fails twice is kept in the GM's client (the newest 5) and sent later. A 404
+  stops sending for the session.
+- `encounterId` is set only when one encounter's tokens fought. `outcome` is "The heroes
+  won" when there are enemies and all are down, else empty.
+- Past 2999 events the record ends with one `note` saying the rest was cut.
+- A client that first sees a Combat past round 1 records nothing, so a partial record never
+  replaces the real one.
+- Never recorded: practice fights, whispered or blind chat, plain rolls, and anything while
+  the world setting `fightRecords` is off.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/encounters/fight_record.go`, `internal/plugins/syncapi/encounter_api_handler.go`)
 
 ### Sync Mappings
 
-#### GET /sync/mappings
-Lists all sync mappings for the campaign.
+Everything under `/sync` needs a key with the `sync` permission. The change feed,
+history and reports below are also for the Owner or a member with DM access (403).
 
-**Used by:** `sync-manager.mjs` → initial sync setup
-
-**Query:** `?limit=` (max 1000) and `?offset=`.
-
-**Response:** full `SyncMapping` objects (same shape as `/sync/lookup` below)
-plus paging fields.
+A mapping ties one Chronicle object to one Foundry document:
 ```json
-{
-  "data": [
-    { "id": "mapping-uuid", "campaign_id": "campaign-uuid",
-      "chronicle_type": "entity", "chronicle_id": "entity-uuid",
-      "external_system": "foundry", "external_id": "foundry-doc-id",
-      "sync_version": 1, "last_synced_at": "2026-01-15T12:00:00Z",
-      "sync_direction": "both", "sync_metadata": {},
-      "created_at": "2026-01-15T12:00:00Z", "updated_at": "2026-01-15T12:00:00Z" }
-  ],
-  "total": 1, "limit": 50, "offset": 0
-}
+{ "id": "mapping-uuid", "campaign_id": "campaign-uuid",
+  "chronicle_type": "entity", "chronicle_id": "entity-uuid",
+  "external_system": "foundry", "external_id": "foundry-doc-id",
+  "sync_version": 1, "last_synced_at": "2026-01-15T12:00:00Z",
+  "sync_direction": "both", "sync_metadata": {},
+  "created_at": "2026-01-15T12:00:00Z", "updated_at": "2026-01-15T12:00:00Z" }
 ```
 
 #### POST /sync/mappings
-Creates a new sync mapping. Body shape is `CreateSyncMappingInput`.
+Creates one from `chronicle_type`, `chronicle_id`, `external_system`, `external_id`,
+`sync_direction` and `sync_metadata`. 201 with the mapping.
 
-**Request:**
-```json
-{
-  "chronicle_type": "entity", "chronicle_id": "entity-uuid",
-  "external_system": "foundry", "external_id": "foundry-doc-id",
-  "sync_direction": "both", "sync_metadata": {}
-}
-```
-
-- `chronicle_type` — one of `entity, map, marker, drawing, token, calendar_event, fog, layer`
-- `external_system` — `foundry`
-- `sync_direction` — `both | push | pull` (defaults to `both`)
-- `sync_metadata` — optional object
-
-Returns **409 Conflict** (`message: "sync mapping already exists for this object"`)
-if a mapping already exists for the object.
-
-#### DELETE /sync/mappings/:mappingId
-Removes a sync mapping.
+- `chronicle_type` is `entity`, `map`, `marker`, `drawing`, `token`,
+  `calendar_event`, `fog` or `layer`; `external_system` is `foundry`.
+- `sync_direction` is `both` (default), `push` or `pull`. `sync_metadata` is an
+  optional object.
+- 400 for a bad or missing value, 404 when an entity or map is not in this campaign,
+  409 `sync mapping already exists for this object`.
 
 #### GET /sync/lookup
-Looks up a mapping by **Chronicle identity** OR **external (Foundry) identity**.
+Finds a mapping by either side: `?chronicle_type=entity&chronicle_id=<uuid>`, or
+`?external_system=foundry&external_id=<foundry-doc-id>`. Neither pair is a 400.
 
-**Used by:** all sync modules (`sync-manager.mjs` → `findMapping` /
-`findMappingByExternal`) to find existing mappings before create.
+**Used by:** `sync-manager.mjs` (`findMapping`, `findMappingByExternal`) before any create
 
-**Query:** `?chronicle_type=entity&chronicle_id=<uuid>`
-&nbsp;— or —&nbsp; `?external_system=foundry&external_id=<foundry-doc-id>`
-
-**Response:** the full `SyncMapping`
-```json
-{
-  "id": "mapping-uuid", "campaign_id": "campaign-uuid",
-  "chronicle_type": "entity", "chronicle_id": "entity-uuid",
-  "external_system": "foundry", "external_id": "foundry-doc-id",
-  "sync_version": 1, "last_synced_at": "2026-01-01T00:00:00Z",
-  "sync_direction": "both", "sync_metadata": {},
-  "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"
-}
-```
-
-Returns **404** (`{"error":"Not Found","message":"sync mapping not found"}`) when no
-mapping exists. This is the normal "not yet mapped" signal callers use to decide to
-create one — **not** an error (the client scrubs it from the diagnostics error log).
+A 404 is the normal "not mapped yet" answer, and the client keeps it out of its
+error log.
 
 #### GET /sync/pull
-Pulls the sync mappings modified after a timestamp, oldest first.
+The mappings modified after a time, oldest first.
 
-**Used by:** `sync-manager.mjs` → initial sync, through `_sync-pull-walk.mjs`
+**Used by:** `sync-manager.mjs` on connect, through `_sync-pull-walk.mjs`
 
-**Query:** `?since=2026-01-01T00:00:00Z&limit=1000` (`since` RFC 3339 and strict;
-`limit` defaults to 100, max 1000)
+`?since=<RFC 3339>&limit=1000` (`limit` defaults to 100, max 1000). Answers
+`{ "server_time", "mappings": [], "has_more": false }`. There is no cursor, so the
+module resumes from just before the last row's `updated_at`.
 
-**Response:** full `SyncMapping` objects; `has_more` is true when another page
-exists. There is no cursor, so the module resumes from just before the last
-row's `updated_at`.
-```json
-{ "server_time": "2026-01-01T00:00:00Z", "mappings": [ ], "has_more": false }
-```
+#### GET /sync/mappings, DELETE /sync/mappings/:mappingId
+The list, `?limit=` (default 50, max 1000) and `?offset=`, as
+`{data, total, limit, offset}`; and removing one (204). Nothing in the module calls
+either.
 
 #### GET /sync/changes
-Change feed: ids of what changed after a cursor. Keys of the owner or of members the owner
-has given DM access only (403 otherwise); absent on older Chronicle (404).
+The change feed: ids of what changed after a cursor.
 
-**Used by:** `sync-manager.mjs` → initial sync (`_readChangeFeed`): journals, characters and inventories
+**Used by:** `sync-manager.mjs` `_readChangeFeed` on connect, for journals, characters
+and inventories
 
-**Query:** `?since=<seq>&limit=1000` (default 500, max 1000)
-
-**Response:**
+`?since=<seq>&limit=1000` (`limit` defaults to 500, max 1000)
 ```json
-{ "changes": [ { "seq": 12, "type": "entity", "resourceId": "uuid", "op": "created" } ], "next": 12, "hasMore": false, "resetRequired": false, "types": ["entity", "relation", "..."] }
+{ "changes": [ { "seq": 12, "type": "entity", "resourceId": "uuid", "op": "created" } ],
+  "next": 12, "hasMore": false, "resetRequired": false, "types": ["entity", "relation"] }
 ```
 
-- `op` is `created`, `updated` or `deleted`; content is refetched through the
-  normal reads, so visibility filtering still applies.
-- `resetRequired: true` means `since` is older than the feed keeps (30 days):
-  do a full rescan and resume from `next`.
-- Rows younger than 2 s are held back, so a cursor never passes a change
-  still committing; the module reads at least 2.5 s after its socket opened.
-- A `relation` change's `resourceId` is the relation's **source entity**: "this
-  entity's relations changed". Item sync refetches `GET /entities/:id/relations`.
-- `types` lists the resource types the server records (absent on an older
-  Chronicle). The module saves it with the cursor; inventories use the delta
-  only when the cursor was saved while `relation` was recorded, else every
-  linked character is reconciled.
+- `op` is `created`, `updated` or `deleted`. Content is read through the normal
+  routes, so visibility filtering still applies.
+- `resetRequired: true` means the feed can't answer from `since`: it is older than
+  the 30 days kept, ahead of the feed (a restored backup), or a change went
+  unrecorded. Do a full rescan and resume from `next`.
+- Rows younger than 2 seconds are held back, so a cursor never passes a change still
+  being saved. The module reads at least 2.5 seconds after its socket opened.
+- `types` lists what the server records: entities, entity types, notes, markers,
+  drawings, tokens, layers, fog, maps, relations, calendar events, stashes,
+  downtime, transformations and creature adds. The module saves it with the cursor
+  and uses the inventory delta only when `relation` was recorded then.
+- A `relation` change's `resourceId` is the relation's source entity: "this page's
+  relations changed".
 
-Re-verify by: 2026-11-17 (Chronicle `internal/plugins/syncapi/sync_changes_handler.go`, `sync_change_repository.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/sync_changes_handler.go`, `sync_change_repository.go`, `sync_change_bus.go`)
 
 #### GET /sync/history
-The campaign's sync history, both directions, newest first. Owner keys and
-keys of members with DM access only (403 otherwise); absent on older
-Chronicle (404).
+The campaign's sync history, both directions, newest first.
 
-**Used by:** `sync-history-tab.mjs` → the dashboard's History pane, under Problems
+**Used by:** `sync-history-tab.mjs`, the dashboard's History pane
 
-**Query:** `?limit=50&before=<id>&direction=to_chronicle|to_foundry|link&failed=1&q=<text>` (limit default 50, max 200; a filter matches a run when any of its steps does)
-
-**Response:**
+`?limit=50&before=<id>&after=<id>&direction=to_chronicle|to_foundry|link&failed=1&q=<text>`
+(`limit` max 200, `q` max 100 characters; a filter matches a run when any of its
+steps does)
 ```json
-{ "data": [ { "id": 42, "at": "2026-10-03T19:41:40.017Z", "direction": "to_chronicle", "reportedBy": "chronicle", "kind": "page", "resourceId": "uuid", "name": "Port Ashwick", "action": "page updated", "call": "PUT /entities/:entityID", "status": "200", "ok": true, "durationMs": 38, "who": "Ren", "children": [] } ], "nextBefore": 41 }
+{ "data": [ { "id": 42, "at": "2026-10-03T19:41:40.017Z", "direction": "to_chronicle",
+  "reportedBy": "chronicle", "kind": "page", "resourceId": "uuid", "name": "Port Ashwick",
+  "action": "page updated", "call": "PUT /entities/:entityID", "status": "200", "ok": true,
+  "durationMs": 38, "who": "Ren", "message": "", "was": "", "children": [] } ], "nextBefore": 41 }
 ```
-
-- `reportedBy: "chronicle"` rows are every write a sync key made, recorded by
-  Chronicle with its result; `"client"` rows are what the module reported.
-- `nextBefore` is present whenever the page is full, so one extra, possibly empty, read can follow.
+- `reportedBy` is `chronicle` for a write a sync key made, recorded with its result,
+  and `client` for what the module reported.
+- `nextBefore` is present whenever the page is full, so one empty read can follow.
 
 #### POST /sync/history
-The module reports what only it sees: changes it applied in Foundry
-(`to_foundry`), its connects and problems (`link`), and how each sync
-conflict was settled. Same access as the read.
+What only the module sees: changes it applied in Foundry (`to_foundry`), connects and
+problems (`link`), and how each sync conflict was settled.
 
-**Used by:** `sync-manager.mjs` → `_history` (`scripts/_history-report.mjs`), every 15 s and on connect
+**Used by:** `_history-report.mjs`, every 15 seconds and on connect
 
-**Body:** `{ "events": [ { "at", "direction", "kind", "resourceId", "name", "action", "call", "status", "ok", "durationMs", "message", "children" } ] }`, at most 50 events of 200 steps. Returns `{ "stored": n }`.
+`{ "events": [ { "at", "direction", "kind", "resourceId", "name", "action", "call",
+"status", "ok", "durationMs", "message", "children" } ] }`, at most 50 events of 200
+steps. Answers `{ "stored": n }`.
 
-- A time more than 5 min ahead or 7 days back is replaced by the server's.
-- Chronicle names a page the module sent by id only, and for a `to_foundry`
-  page row names who last changed it in Chronicle.
-- 403 or 404 stops reporting for the session; other failures retry on the
-  next flush.
-- A settled conflict (a page or a hero's rename that Chronicle answered with
-  409) is one event: `status: "conflict"`, `ok: true`, `call: "foundry
-  conflict"`, `action` `"Chronicle kept"` or `"Foundry kept"`, `direction`
-  toward the side that lost (`to_foundry` when Chronicle is kept,
-  `to_chronicle` when Foundry is), `kind` `"page"` or `"character"`,
-  `resourceId` the Chronicle page. `message` says why that side won (the
-  conflict setting, the newest edit, or the part set to From Foundry) and
-  names the fields the Foundry edit sent, never their values (`conflictEvent`).
+- `direction` must be one of the three (400). A time more than 5 minutes ahead or 7
+  days back becomes the server's. `ok` defaults to true.
+- Longer text is cut: `kind` 20, `resourceId` 64, `name` 200, `action` 80, `call` 200,
+  `status` 16, `message` 500. A `durationMs` outside an hour becomes 0.
+- Chronicle names a page sent by id only, and for a `to_foundry` page row says who
+  last changed it.
+- A settled conflict is one event with `status` `"conflict"`, `ok` true, `call`
+  `"foundry conflict"` and `action` `"Chronicle kept"` or `"Foundry kept"`.
+  `direction` points at the side that lost. `message` says why that side won and names
+  the fields the Foundry edit sent, never their values (`conflictEvent`).
+- 403 or 404 stops reporting for the session; other failures are sent again next time.
 
-Re-verify by: 2026-12-27 (Chronicle `internal/plugins/syncapi/sync_history_handler.go`, `sync_history_recorder.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/sync_history_handler.go`, `sync_history_recorder.go`)
+
+#### The world reports
+
+The GM's client tells Chronicle what is in the world, with the GM's own key. Each
+report is a full snapshot that replaces the last one, is sent only when it changed,
+and answers `{ "stored": n }`. Chronicle keeps players and monsters for 30 days.
+
+- 403 and 404 stop that report for the session. A 400 is logged once.
+- No email, account detail, picture or scene data is sent.
 
 #### POST /sync/players
-The GM's client reports the world's Foundry users. Chronicle sees only the
-GM's key, so this is how it learns which Foundry player is linked to which
-member, who is online, and who last changed or failed. The campaign owner's
-Foundry page shows it as "Players in Foundry".
+How Chronicle learns which Foundry user is which member, who is online, and who last
+changed or failed. The owner's Foundry page shows it as "Players in Foundry".
 
-**Used by:** `sync-manager.mjs` → `_players` (`scripts/_player-report.mjs`), sent from the GM client only, with the GM's own key
+**Used by:** `_player-report.mjs`: on connect, 2 seconds after a user logs in or out,
+is edited or is matched, and otherwise at most every 5 minutes
 
-**Body:** `{ "players": [ { "foundryUserId", "name", "memberId", "online", "lastChangeAt", "lastFailedAt", "lastFailure", "failedCount" } ] }`
+`{ "players": [ { "foundryUserId", "name", "memberId", "online", "lastChangeAt",
+"lastFailedAt", "lastFailure", "failedCount" } ] }`
 
-- At most 100 players, GMs first; a full snapshot, so each report replaces the server's list.
-- `name` at most 100 chars; `memberId` is the Chronicle user id from `userMappings`, `""` when unlinked.
-- `lastChangeAt` / `lastFailedAt` are RFC 3339 or `null`; `lastFailure` is a short status line (e.g. `HTTP 500 Internal Server Error`, at most 200 chars), never page text; `failedCount` counts failures over the last 7 days.
-- No emails or other account details are sent.
+- At most 100 players, GMs first. `foundryUserId` is at most 64 characters, `name`
+  100, `lastFailure` 200.
+- `memberId` is the Chronicle user id from `userMappings`, `""` when unlinked. One not
+  in the campaign is dropped.
+- The times are RFC 3339 or `null`. `lastFailure` is a short status line ("HTTP 500
+  Internal Server Error"), never page text. `failedCount` covers the last 7 days.
 
-**Response:** `{ "stored": n }`
-
-**Errors:** 403 when the key is not the owner's or a DM-access key; 404 on an older Chronicle; both stop reporting for the session. 400 is a bad body: logged once, reporting continues.
-
-**When:** on connect, shortly after a Foundry user logs in or out or is edited, or the mappings change, and otherwise at most every 5 min while connected, only when the snapshot changed.
-
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/syncapi`, the players handler)
-
-#### POST /sync/link-code
-Redeems the code a player typed in Foundry's Link to Chronicle window. The
-player got it in Chronicle on the hero they claimed (only they see it); their
-client sends it, sealed to a key the active GM's client made for the session,
-over the module socket, and the GM's client redeems it here.
-
-**Used by:** `player-link.mjs` → `answer`, GM client only, with the GM's own key
-
-**Body:** `{ "code": "K7Q2MX" }` (dashes, spaces and case are ignored)
-
-**Response:** `{ "userId", "displayName" }`: the member the code was made for. The module then links the Foundry user who sent the code (the socket's sender, never a field in the message) to that member in `userMappings`, dropping the member's earlier link and any other member's link to that user, and claims apply at once.
-
-**Errors:** 404 for a wrong, used, expired or other campaign's code, or a member who has left; 429 after 10 wrong codes for the campaign in 10 minutes (all redeems wait); 403 when the key is not the owner's or a DM-access key.
-
-**When:** once per code; a code works once and for 10 minutes.
-
-Re-verify by: 2026-12-19 (Chronicle `internal/plugins/syncapi`, `link_codes.go` and `link_code_handler.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/foundry_players_handler.go`)
 
 #### POST /sync/monsters
-The GM's client reports the monsters the world can place: its actors of the
-system's creature type and the entries of its Actor compendiums. Chronicle's
-AI connection reads the list (its `foundry_monsters` tool) so it builds fights
-from monsters Foundry has instead of writing copies, and the AI review warns
-when a fight names a creature Foundry can't place.
+The monsters the world can place: its actors of the system's creature type and the
+entries of its Actor compendiums. Chronicle's AI connection reads the list so it
+builds fights from monsters Foundry has, and creature pages are matched against it.
 
-**Used by:** `sync-manager.mjs` → `_monsters` (`scripts/monster-report.mjs`, pure parts in `scripts/_monster-report.mjs`), GM client only
+**Used by:** `monster-report.mjs`, `_monster-report.mjs`: on connect, and 10 seconds
+after actors are made, deleted or renamed
 
-**Body:** `{ "monsters": [ { "name", "pack", "level", "role", "organization", "ev", "linked", "page" } ], "truncated": false }`
+`{ "monsters": [ { "name", "pack", "level", "role", "organization", "ev", "linked", "page" } ], "truncated": false }`
 
-- World actors first, then compendium entries; `pack` is the compendium's label, left out for a world actor. `linked` and `page` (the page's id) are set on an actor creature sync made from a Chronicle page; Chronicle uses `page` to tell a page already in play.
-- `level`, `role`, `organization` and `ev` are read from the paths of the system's creature fields with those keys (`GET /systems/:id/creature-fields`), choices as their localized labels; a field the system lacks is left out. A system with no creature fields sends nothing.
-- At most 5000 entries; past that `truncated` is true. Names and packs are cut to 120 chars, the rest to 40.
-- A full snapshot: each report replaces the server's list.
+- At most 5000 (400 over); past that the module sets `truncated`. World actors come
+  first. `name` and `pack` are cut to 120 characters, the rest to 40.
+- `pack` is the compendium's label, left out for a world actor. `linked` and `page`
+  are set on an actor creature sync made from a page.
+- `level`, `role`, `organization` and `ev` come from the paths of the creature fields
+  with those keys, choices as their localized labels. A system with no creature fields
+  sends nothing.
 
-**Response:** `{ "stored": n }`
-
-**Errors:** 403 when the key is not the owner's or a DM-access key; 404 on an older Chronicle; both stop reporting for the session. 400 is a bad body: logged once.
-
-**When:** on connect (compendium indexes read again then) and 10 s after actors are created, deleted or renamed, only when the list changed.
-
-Re-verify by: 2026-11-08 (Chronicle `internal/plugins/syncapi/foundry_monsters.go`)
-
-#### GET, POST, PUT, DELETE /entities/:id/levelup-hold
-One side at a time levels a hero up. Foundry takes the hold before it opens a level-up and gives it up when the window closes.
-
-**Used by:** `level-up-hold.mjs` (`takeHold`, `LevelUpHoldSync`; pure parts in `_level-up-hold.mjs`), called from `finish-hero.mjs` `runChange`. Every call names `actingUserId` for a player's request (the GM's own call names none).
-
-**Request:** POST takes it and PUT renews it (every 30 s while the window is open): `{ "actingUserId"?, "side": "foundry", "takeover"?: true }`, `takeover` only from the GM. DELETE releases: `{ "actingUserId"? }`. GET: `?actingUserId=`.
-
-**Response:** `{ "held", "side"?, "userId"?, "expiresAt"?, "mine", "ttlSeconds" }`; DELETE answers 204.
-
-**Errors:** 409 someone else holds it (the module tells the player to wait; the GM is asked whether to take over). 403 the caller is neither the hero's claimed player nor a Director. 404 an older Chronicle: carry on with no hold. No answer or a 5xx: the level-up is not started. A hold lapses `ttlSeconds` (120) after its last renewal; a renewal answered 409 or 403 means it was taken over, and the window is closed with nothing saved.
-
-Re-verify by: 2027-01-04 (Chronicle `internal/plugins/syncapi/levelup_hold_api_handler.go`, branch of keyxmakerx/Chronicle#3018, not merged)
-
-#### GET /foundry-matches, GET /entities/:id/foundry-match
-Which monster in Foundry each creature page is. Chronicle matches each
-creature page to the monster of the same name in the latest report (never an
-actor creature sync made), and the DM chooses on the page whose numbers play.
-
-**Used by:** `creature-sync.mjs` (`_loadMatches` on connect, `_refreshMatch` before a page's actor follows an edit, `ensureActor`) and `encounters.mjs` (`_readMatches` when a fight opens); pure parts in `scripts/_creature-matches.mjs`
-
-**Response:** list `{ "data": [match], "total", "truncated", "reportedAt" }`; one page `{ "match": match, "reportedAt" }`. A match is `{ "entityId", "entityName", "state", "monster"?: { "name", "pack", … }, "use"?: "foundry"|"page", "useChosen", "confirmed", "inPlay" }`; `state` is `matched`, `suggested`, `missing`, `none` or `not_reported`.
-
-- `matched` with `use: "foundry"`: creature sync makes and updates no actor for the page (one made earlier is left as it is), and a fight row for it places a world actor of the monster's name that no page made, else brings it in from the monster's compendium (that compendium first).
-- `use: "page"` (`matched` or `missing`): a fight row for it takes only the page's own actor, asking creature sync to make it when missing; never a same-named world or compendium monster.
-- Every other state plays as before matching existed.
-
-**Errors:** 404 on an older Chronicle (or, for one page, a page that is not a creature page): everything plays as before. 403 for a key without owner or DM access. Another failure keeps the last answer (creature sync) or plays as before (a fight).
-
-Re-verify by: 2026-11-08 (Chronicle `internal/plugins/syncapi/foundry_matches.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/foundry_monsters.go`)
 
 #### POST /sync/scenes
-The GM's client reports the world's scenes, so the owner and the owner's AI
-can tell which maps already exist in Foundry. Chronicle's AI reads them with
-its `scenes` lookup (Directors only).
+The world's scenes, so the owner and the owner's AI can tell which maps already exist
+in Foundry (Directors only).
 
-**Used by:** `sync-manager.mjs` → `_scenes` (`scripts/_scene-report.mjs`), sent from the GM client only, with the GM's own key
+**Used by:** `_scene-report.mjs`: on connect, and 2 seconds after a scene or folder changes
 
-**Body:** `{ "scenes": [ { "id", "name", "folder", "active", "navigation" } ], "truncated": false }`
+`{ "scenes": [ { "id", "name", "folder", "active", "navigation" } ], "truncated": false }`
 
-- A full snapshot in the order Foundry's Scenes sidebar shows (in each folder its subfolders, then its scenes), which Chronicle keeps; each report replaces the server's list. At most 2000 scenes; `truncated` is true when the world has more.
-- `name` and `folder` at most 255 chars; `folder` is the folder path, outermost first (`Act 1 / Caves`), `""` at the top level.
-- `active` is the scene players are on; `navigation` is whether it is in the scene bar.
-- No pictures or other scene data are sent.
+- At most 2000 (400 over), in the order Foundry's Scenes sidebar shows. `name` and
+  `folder` are at most 255 characters.
+- `folder` is the folder path, outermost first (`Act 1 / Caves`), `""` at the top.
+  `active` is the scene players are on; `navigation` is whether it is in the scene bar.
 
-**Response:** `{ "stored": n }`
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/foundry_scenes.go`, `foundry_scenes_handler.go`)
 
-**Errors:** 403 when the key is not the owner's or a DM-access key; 404 on an older Chronicle; both stop reporting for the session. 400 is a bad body: logged once, reporting continues.
+#### POST /sync/link-code
+Redeems the code a player typed in Foundry's Link to Chronicle window. The player got
+it in Chronicle on the hero they claimed. Their client sends it to the active GM's
+client, sealed to a key made for the session, over the module socket.
 
-**When:** on connect, and 2 s after a scene or a folder is made, changed or removed, only when the snapshot changed.
+**Used by:** `player-link.mjs` `answer`, GM client only
 
-Re-verify by: 2026-11-25 (Chronicle `internal/plugins/syncapi/foundry_scenes.go`, `foundry_scenes_handler.go`)
+Body `{ "code": "K7Q2MX" }` (dashes, spaces and case are ignored); answers
+`{ "userId", "displayName" }`, the member the code was made for.
+
+- A code works once and for 10 minutes, and a new one cancels the old.
+- The module links the Foundry user who sent the code, taken from the socket's sender
+  and never from the message, to that member in `userMappings`. It drops the member's
+  earlier link and any other member's link to that user.
+- 404 for a wrong, used, expired or other campaign's code, or a member who has left.
+  429 after 10 wrong codes for the campaign in 10 minutes; all redeems then wait.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/link_codes.go`, `link_code_handler.go`)
+
+#### GET, POST, PUT, DELETE /entities/:id/levelup-hold
+One side at a time levels a hero up. Foundry takes the hold before it opens a level-up
+and gives it up when the window closes.
+
+**Used by:** `level-up-hold.mjs`, called from `finish-hero.mjs` `runChange`
+
+- POST takes it and PUT renews it, every 30 seconds while the window is open:
+  `{ "actingUserId"?, "side": "foundry", "takeover"?: true }`. `side` is `foundry` or
+  `chronicle`; `takeover` counts only from a Director.
+- GET reads it (`?actingUserId=`). DELETE releases it (`{ "actingUserId"? }`, 204).
+- `actingUserId` is sent for a player's request, not for the GM's own.
+- Answers `{ "held", "side"?, "userId"?, "expiresAt"?, "mine", "ttlSeconds" }`. A hold
+  lapses 120 seconds after its last renewal.
+- 409: someone else holds it. The player is told to wait; the GM is asked whether to
+  take over. 403: neither the hero's claimed player nor a Director. A renewal answered
+  409 or 403 was taken over, and the window closes with nothing saved.
+- A 404 means carry on with no hold. On no answer or a 5xx the level-up does not start.
+- While Chronicle holds the hero, class and level sent by `PUT /entities/:id/fields`
+  are held.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/levelup_hold_api_handler.go`, `internal/plugins/entities/hero_levelup_lease.go`)
+
+#### GET /foundry-matches, GET /entities/:id/foundry-match
+Which Foundry monster each creature page is. Chronicle matches a page to the monster
+of the same name in the latest report, never to an actor creature sync made, and the
+DM chooses on the page whose numbers play. Owner or DM access only.
+
+**Used by:** `creature-sync.mjs`, `encounters.mjs`, `npc-stat-block.mjs`; pure parts in
+`_creature-matches.mjs`
+
+The list is `{ "data": [match], "total", "truncated", "reportedAt" }`; one page is
+`{ "match": match, "reportedAt" }`. A match is `{ "entityId", "entityName", "state",
+"monster"?: { "name", "pack", … }, "use"?: "foundry"|"page", "useChosen", "confirmed", "inPlay" }`.
+`state` is `matched`, `suggested`, `missing`, `none` or `not_reported`.
+
+- `matched` with `use: "foundry"`: creature sync makes and updates no actor for the
+  page, and leaves one it made earlier. A fight row places a world actor of that name
+  that no page made, else brings it in from the monster's compendium.
+- `use: "page"`: a fight row takes only the page's own actor, made when missing, never a
+  same-named monster.
+- Every other state plays as if there were no matching. So does a 404 (an older
+  Chronicle, or a page that is not a creature) and a 403.
+- Another failure keeps the last answer in creature sync, and plays as unmatched in a fight.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/foundry_matches.go`, `foundry_matches_handler.go`)
 
 #### POST /sync
-Generic sync endpoint for batch operations.
+A batch of changes and pulls in one call (at most 2000 changes). Nothing in the module
+calls it.
 
 ---
 
 ### Maps
 
+All map routes need the `maps` add-on. The module draws a Chronicle map as a
+JournalEntry image page with an overlay (`MapViewerSheet`), and uses only the read
+routes and the marker writes below. The drawing, token, layer and fog write routes
+exist but have no caller here.
+
+**Who sees a map.** An Owner or Scribe key sees every map. A Player key sees only
+maps given to a character of theirs. Every map route answers **404** for a map the
+key may not see, and **403** for a map of another campaign.
+
 #### GET /maps
-Lists all maps in the campaign the key's owner may see. A Scribe or above
-sees every map. A Player sees only the maps a character they own carries:
-the map's handout item, an item page named `Map: <name>` whose `map_id` is
-the map and whose `fields_data.chronicle_map_handout` is the same id. Every
-other map route answers **404** for a map the key's owner may not see.
+A bare array of `{id, campaign_id, name, description?, image_id?, image_url?,
+player_image_url?, image_width, image_height, background_color?,
+display_settings?, sort_order, created_at, updated_at}`.
 
-> **Note:** the module renders a Chronicle map as a JournalEntry image page
-> with an SVG overlay (`MapViewerSheet`), not a Foundry Scene. Drawing, token,
-> fog and layer endpoints below are read-only for that overlay; only markers
-> are editable and pushed back.
+- A map's handout is the item page named `Map: <name>` whose `map_id` is the map and
+  whose `fields_data.chronicle_map_handout` is the same id.
+- `player_image_url` is
+  `/api/v1/campaigns/:id/maps/:mapId/player-image?v=<version>`. It is set, whatever the
+  key's role, on a map that has a picture and either a shadow area or hex fog hiding
+  part of it.
+- That route answers a JPEG with the hidden areas smudged in. The version changes with
+  the picture, a shadow or the fog. A failure is an error, never the original.
+- An Owner key still gets the original in `image_id`. The module must point the page
+  players read at the player copy only (`scripts/_map-player-image.mjs`). A missing
+  field means nothing is hidden.
 
-`player_image_url` is set on every map row (list and single) whose map has a
-picture and either a shadow area or hex fog that hides part of it, whatever
-the key's role:
-`/api/v1/campaigns/:id/maps/:mapId/player-image?v=<version>`. That route
-returns the picture as JPEG with the shadowed and fogged areas smudged in; the
-version changes whenever the picture, a shadow or the fog does. The owner's key still gets the
-original in `image_id`/`image_url`, so the module fetches the player copy,
-stores it in Foundry, and points the page every player reads at that file
-only (`scripts/_map-player-image.mjs`). A missing field means nothing is
-hidden (also what an older Chronicle sends). `drawing_type` also includes `shadow`
-(exactly two corner points).
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `PlayerImage`, `playerImageAPIURL`; `internal/plugins/maps/player_image_service.go` `PlayerImageVersion`)
 
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `PlayerImage`, `playerImageAPIURL`; `internal/plugins/maps/player_image_service.go` `PlayerImageVersion`)
+`display_settings` is the map's own look. An absent group follows the campaign or
+the default, and a value the module does not know draws as the default.
 
-Each map row carries `display_settings` (nullable object): the map's own
-look. The module reads `frame.style`/`frame.tint` and `pins.style`
-(`drop|seal|flag|dot|shield|tack|diamond|plaque`), `pins.size` (`s|m|l`),
-`pins.labels` (`always|hover|never`); absent means "follow the campaign" /
-the default. An older Chronicle sends only the first four pin shapes and the
-first six frames below. A value the module does not know draws as the
-default (`drop`, or the campaign frame) rather than failing.
-Resolved by `scripts/_map-look.mjs` `resolveMapLook` into the page meta
-(`chronicleMapMeta.look`) so players never need campaign settings.
+| Group | Read by the module |
+|---|---|
+| `frame` | `style`, `tint` |
+| `pins` | `finish` (`piece` default, `enamel`, `medal`, `stamp`, `metal`, `flat`), `style` (`drop`, `seal`, `flag`, `dot`, `shield`, `tack`, `diamond`, `plaque`; used only with `flat`), `size` (`s`, `m`, `l`), `labels` (`always`, `hover`, `never`) |
+| `kinds` | Per pin kind: a label (at most 30 characters) and a hex colour. Ids: `location`, `city`, `town`, `party`, `danger`, `treasure`, `quest`, `note` |
+| `grid` | `type` (`none`, `square`, `hex`), `size` 10–300, `strength` 5–80 |
 
-Re-verify by: 2026-12-19 (Chronicle `internal/plugins/maps/display_settings.go` `FrameStyles`, `PinStyles`; keyxmakerx/Chronicle#2430)
+`open`, `draw`, `hexes`, `measure` and `picture` are also sent and not read here.
+`scripts/_map-look.mjs` `resolveMapLook` saves the result on the page, so players
+never need campaign settings.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/maps/display_settings.go` `FrameStyles`, `PinStyles`)
+
+#### GET /maps/:mapId
+The same map, plus `markers` when it has any the key may see.
 
 #### GET /maps/look
-The campaign map look: `{campaign_frame, frames[], kinds[{id,label,color}],
-icons[{id,label,category}], default_icon}`. `campaign_frame` is one of
-`atlas|arcane|old|modern|futuristic|gilded|blueprint|stone|verdant|illuminated|corkboard|terminal`
-and is what a map without its own frame wears. Fetched once per full sync; a 404 (older Chronicle) keeps
-the Atlas default. Marker `icon` is a Font Awesome class from `icons`; the
-viewer draws any well-formed `fa-` class and falls back to `default_icon`.
-The marker dialog's icon picker offers `icons` grouped by `category` and
-sends only an `id` from that list; without the list (older Chronicle) the
-picker is hidden and a marker keeps its icon.
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/syncapi/map_api_look.go`, keyxmakerx/Chronicle#1017)
+The campaign's map look: `{campaign_frame, frames[], kinds[{id,label,color,icon}],
+icons[{id,label,category}], default_icon}`. The module fetches it once per full sync.
+
+- `campaign_frame` is what a map without its own frame wears: `atlas` (default),
+  `arcane`, `old`, `modern`, `futuristic`, `gilded`, `blueprint`, `stone`, `verdant`,
+  `illuminated`, `corkboard`, `terminal`.
+- A marker `icon` is a Font Awesome class. The viewer draws any well-formed `fa-`
+  class and falls back to `default_icon` (`fa-map-pin`). The marker dialog offers and
+  sends only ids from `icons`; with no list, the picker is hidden and a marker keeps
+  its icon.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/map_api_look.go`)
 
 #### GET /maps/:mapId/holders
-The Players a map is given to: those who own a character holding a line a
-Director's give recorded for that map, by Chronicle's own rule (the same
-people who may see the map there). The handout page's fields play no part. Owner or co-DM key only; others get **403**.
+`{"holders": ["<userId>"]}`: the Players who own a character holding a line that a
+Director's give recorded for this map, read fresh on every call. The handout page's
+fields play no part. Owner or co-DM key only (**403**).
 
-**Used by:** `item-sync.mjs` `_carryMaps` → a carried handout opens the map's
-journal only when every player who owns the actor is linked to a member on
-this list (`_map-handout.mjs` `ownersHoldMap`). A failed read shares nothing
-and takes nothing back until the next reconcile.
+The module opens the map's journal for an actor's owners only when every one of them
+is on this list (`_map-handout.mjs` `ownersHoldMap`). A failed read shares nothing and
+takes nothing back until the next reconcile.
 
-**Response:** `{"holders": ["uuid"]}` (empty array when no one holds it), read
-fresh on every call, so a give or take-back a moment ago counts.
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `MapHolders`; `internal/app/map_grants_adapter.go` `CurrentHolders`)
 
-Re-verify by: 2027-01-28 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `MapHolders`; `internal/app/map_grants_adapter.go` `CurrentHolders`)
+#### GET /maps/:mapId/markers, /drawings, /tokens, /layers, /fog
+Bare arrays. All positions are percentages of the picture, 0–100, not pixels.
 
-#### GET /maps/:mapId/drawings
-All coordinates are percentage-based (0–100), not pixels. `drawing_type` is
-one of `freehand`, `rectangle`, `ellipse`, `polygon`, `text`, `shadow`, `image`,
-the annotations `arrow`, `highlight`, `step`, `callout`, and the diagram boxes
-`room`, `area`, `water`, `wall`, `danger`. The viewer skips types it does not draw.
+| List | Fields |
+|---|---|
+| `markers` | `id, map_id, name, description, x, y, icon, color, pin_category, entity_id, linked_map_id, visibility, visibility_rules, created_by, foundry_id, created_at, updated_at`, and for display `entity_name, entity_icon, linked_map_name` |
+| `drawings` | `id, map_id, layer_id, drawing_type, points, stroke_color, stroke_width, fill_color, fill_alpha, text_content, font_size, rotation, visibility, visibility_rules, image_id, crop, sort_order, created_by, foundry_id, created_at, updated_at` |
+| `tokens` | `id, map_id, layer_id, entity_id, name, image_path, x, y, width, height, rotation, scale, is_hidden, is_locked, bar1_value, bar1_max, bar2_value, bar2_max, aura_radius, aura_color, light_radius, light_dim_radius, light_color, vision_enabled, vision_range, elevation, sort_order, status_effects, flags, foundry_id, created_by, created_at, updated_at`. `width` and `height` are grid units; `image_path` is always a local reference |
+| `layers` | `id, map_id, name, layer_type, sort_order, is_visible, opacity, is_locked, created_at, updated_at`. `layer_type` is `background`, `drawing`, `token`, `gm` or `fog` |
+| `fog` | `id, map_id, points, is_explored, created_at, updated_at`. Owner key only (403). `is_explored: true` draws semi-transparent, `false` opaque |
 
-```json
-{
-  "id": "drw_001", "map_id": "map_001", "layer_id": null, "drawing_type": "rectangle", "points": [],
-  "stroke_color": "#ff0000", "stroke_width": 2, "fill_color": "#00ff00", "fill_alpha": 0.5,
-  "text_content": null, "font_size": null, "rotation": 0, "visibility": "everyone", "visibility_rules": null,
-  "created_by": "user_001", "foundry_id": null
-}
-```
+- `visibility` is `everyone` or `dm_only`. `visibility_rules` is a JSON string of
+  `{allowed_users, denied_users}`.
+- `points` is an array of `{x, y}`. The module also accepts it as a JSON string.
+- `drawing_type` is one of `freehand`, `rectangle`, `ellipse`, `polygon`, `text`,
+  `image`; `shadow` (exactly two corner points); the lines `road`, `trail`,
+  `river_route`, `sea_lane` (2 to 100 stops, a name of at most 80 characters); the
+  annotations `arrow`, `highlight`, `step`, `callout`; and the diagram boxes `room`,
+  `area`, `water`, `wall`, `danger`. The viewer skips a type it does not draw.
 
-#### GET /maps/:mapId/tokens
-Coordinates are percentage-based (0–100); `width`/`height` are grid units.
+**Players' view.** The first four lists take `?audience=players`. Chronicle then
+answers as a plain player with no per-user grants, whatever the key's role: hex fog,
+shadow areas, Director layers, hidden tokens, per-user allow and deny lists and links
+to pages or maps a player cannot open are all applied.
 
-```json
-{
-  "id": "tok_001", "map_id": "map_001", "layer_id": null, "entity_id": "ent_goblin01",
-  "name": "Goblin Archer", "image_path": "/uploads/tokens/goblin.png",
-  "x": 45.2, "y": 67.8, "width": 5.0, "height": 5.0, "rotation": 0, "scale": 1.0,
-  "is_hidden": false, "is_locked": false,
-  "bar1_value": 15, "bar1_max": 15, "bar2_value": null, "bar2_max": null,
-  "aura_radius": null, "aura_color": null,
-  "light_radius": null, "light_dim_radius": null, "light_color": null,
-  "vision_enabled": false, "vision_range": null, "elevation": 0, "sort_order": 0,
-  "status_effects": null, "flags": null, "foundry_id": null
-}
-```
+- It only narrows. Any other `audience` value is **400**.
+- The answer carries the header `X-Chronicle-Audience: players`, exposed through CORS.
+  An older Chronicle ignores the parameter, so only the header proves the filter ran.
+  The module never takes a 200 alone for it.
+- The module writes positioned items into the flags players read only from these
+  answers. With no such answer, a hex map, or a map not known to be square, gets none,
+  and a square map is filtered by the module's own rules, which also run on a filtered
+  answer (`MapSync._refreshSubResources`, `_scheduleTokenFlags`).
 
-#### GET /maps/:mapId/fog
-Fog regions use percentage coordinates; `points` is a JSON string of
-`[{x, y}, ...]`. `is_explored: true` renders semi-transparent, `false` fully
-opaque.
-
-```json
-{ "id": "fog_001", "map_id": "map_001",
-  "points": "[{\"x\":10,\"y\":10},{\"x\":30,\"y\":10},{\"x\":30,\"y\":30}]",
-  "is_explored": false }
-```
-
-#### GET /maps/:mapId/layers
-`layer_type` is one of `background`, `drawing`, `token`, `gm`, `fog`.
-
-```json
-{ "id": "lyr_001", "map_id": "map_001", "name": "Tokens",
-  "layer_type": "token", "sort_order": 1,
-  "is_visible": true, "opacity": 1.0, "is_locked": false }
-```
-
-#### GET /maps/:mapId/markers
-Lists map markers (pins/notes on the map).
-
-**Players' view.** `GET /maps/:mapId/markers`, `/drawings`, `/tokens` and `/layers`
-take `?audience=players`: Chronicle answers as a plain player with no per-user
-grants (hex fog, shadow areas, Director layers, hidden tokens, per-user allow
-and deny lists, links to pages and maps a player cannot open), whatever the
-key's role. It only narrows, and any other `audience` value is a 400. An answer
-filtered this way carries the header `X-Chronicle-Audience: players` (exposed to
-browsers through CORS). An older Chronicle ignores the parameter and answers the
-key's own list without the header, so only the header proves the filter ran;
-the module never takes a 200 alone for it. The hex fog's explored cells are not
-otherwise on this API, so the module writes positioned items into the flags
-players read from these answers only; for a list with no such answer (the
-header missing, a 400 or 404, any failure) a hex map, or a map not known to be
-square, gets none, and a square map is filtered by the module's own rules. The
-module's own filters also run on the filtered answer. **Used by:**
-`MapSync._refreshSubResources` (`_fetchPlayersList`), token drags
-(`_scheduleTokenFlags`).
-Re-verify by: 2027-01-04 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `mapViewer`, `internal/middleware/cors.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/map_api_handler.go` `mapViewer`, `internal/middleware/cors.go`)
 
 #### POST /maps/:mapId/markers
-Creates a map marker.
+Scribe or above. Fields: `name` (required), `description`, `x`, `y` (0–100), `icon`,
+`color` (hex), `pin_category` (a kind id), `entity_id`, `linked_map_id`, `visibility`
+(default `everyone`), `visibility_rules` (Owner only), `foundry_id`. A bad value is
+**422**.
+
+Answers **201** with the marker, or **200** with the existing one when that
+`foundry_id` is already on the map, so a retry never makes a second marker.
 
 #### PUT /maps/:mapId/markers/:markerId
-Updates a map marker. **PARTIAL update** — absent preserves, an explicit
-`null` clears, a present value replaces (see "The partial-update contract"
-under `PUT /entities/:entityId`).
-
-`foundry_id` is this module's pairing key. It stays clearable HERE — send
-`{"foundry_id": null}` to unpair — while Chronicle's web marker form, which
-never sends the key, can no longer NULL it by omission.
+Partial update (see "The partial-update contract"). Answers **204**. An optional
+`expected_updated_at` that is out of date is **409**; the module does not send one.
+`{"foundry_id": null}` unpairs a marker.
 
 #### DELETE /maps/:mapId/markers/:markerId
-Deletes a map marker.
+Answers **204**. `expected_updated_at` is optional, as query or body. A Scribe may
+delete only their own markers.
 
 ---
 
 ### Calendar
 
-> ### Calendar routes: live, retired, and older servers
->
-> Chronicle's date and event routes are live. Current Chronicle answers the
-> retired routes (old structure, settings, import, export, advance) with
-> `410 {"error":"calendar_route_retired"}`; the module calls none of them. An
-> older Chronicle, mid-rebuild, answers calendar routes with `503
-> {"error":"calendar_rebuilding"}`, which arms the module's push pause. See
-> CLAUDE.md → "Rules the code must keep" (the calendar rule). A route marked
-> Retired below answers 410.
->
-> **Re-verify by: when calendar V5 ships.**
+All calendar routes need the calendar add-on and act on the campaign's default
+calendar. With no calendar, or one the key may not see, they answer **404**.
 
-All calendar endpoints require the calendar addon to be enabled.
+**Retired routes** answer `410 {"error":"calendar_route_retired"}` and the module
+calls none of them: `POST /calendar`; `GET /calendar/world-state`; `GET` and `PUT
+/calendar/event-categories`; `PUT` of `settings`, `months`, `weekdays`, `moons`,
+`eras`, `seasons`, `cycles`, `festivals` and `weather`; `POST /calendar/advance` and
+`/advance-time`; `GET /calendar/export`; `POST /calendar/import`. Weather is set per
+day in Chronicle, and calendars travel in the campaign export.
+
+**The blackout guard.** Only a 503 whose `error` is `calendar_rebuilding` pauses the
+module's calendar pushes. Current Chronicle never sends it; the guard is for older
+servers.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/routes.go`, the calendar group)
+
+**Players' view.** The date, events, weather, day-weather and place-weather reads take
+`?audience=players`, and so does `GET /calendar`. Chronicle then answers as an
+anonymous player sees it, whatever the key's role: hidden moons, secret eras and
+GM-only, per-player and unannounced events are left out.
+
+- Every such answer except `GET /calendar` carries `"audience":"players"`, also on an
+  empty `{}`.
+- An older Chronicle ignores the parameter. Without the echo the module leaves moons,
+  era, events and weather out of the players' snapshot
+  (`CalendarSync.publishPlayerSnapshot`).
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `readViewer`)
 
 #### GET /calendar
-Returns the full calendar with all sub-resources eager-loaded: months, weekdays,
-moons, seasons, eras, event_categories, cycles, festivals.
+The calendar with everything on it:
 
-**Response:**
-```json
-{
-  "id": "uuid", "campaign_id": "uuid", "mode": "fantasy",
-  "name": "Calendar of Harptos", "description": "...", "epoch_name": "DR",
-  "current_year": 1492, "current_month": 1, "current_day": 15,
-  "current_hour": 14, "current_minute": 30,
-  "hours_per_day": 24, "minutes_per_hour": 60, "seconds_per_minute": 60,
-  "leap_year_every": 4, "leap_year_offset": 0,
-  "months": [{ "id": 1, "name": "Hammer", "days": 30, "sort_order": 0, "is_intercalary": false, "leap_year_days": 0 }],
-  "weekdays": [{ "id": 1, "name": "First Day", "sort_order": 0, "is_rest_day": false }],
-  "moons": [{ "id": 1, "name": "Selûne", "cycle_days": 30.0, "phase_offset": 0.0, "color": "#c0c0ff" }],
-  "seasons": [{ "id": 1, "name": "Winter", "start_month": 11, "start_day": 1, "end_month": 2, "end_day": 28, "color": "#a0c4ff" }],
-  "eras": [{ "id": 1, "name": "Dale Reckoning", "start_year": 1, "end_year": null, "color": "#6366f1", "sort_order": 0 }],
-  "event_categories": [{ "id": 1, "slug": "holiday", "name": "Holiday", "icon": "⭐", "color": "#f59e0b", "sort_order": 0 }],
-  "cycles": [{ "id": 1, "name": "Zodiac", "cycle_length": 12, "type": "yearly", "sort_order": 0, "entries": [] }],
-  "festivals": [{ "id": 1, "name": "Midsummer", "month": 7, "day": null, "after_month": 7, "sort_order": 0 }]
-}
-```
+- `id, campaign_id, mode` (`fantasy` or `reallife`), `name, description, epoch_name,
+  is_default, visibility, visibility_rules, sort_order, hemisphere, created_at,
+  updated_at`
+- `current_year, current_month, current_day, current_hour, current_minute`
+- `hours_per_day, minutes_per_hour, seconds_per_minute, leap_year_every,
+  leap_year_offset, month_starts_new_week, forecasts_enabled, ask_when_day_passes`
+- `tracks_real_time`: the stored flag only. Read the working answer from
+  `GET /calendar/date`.
+- `months [{id, name, days, sort_order, is_intercalary, leap_year_days}]`
+- `weekdays [{id, name, sort_order, is_rest_day}]`
+- `moons [{id, name, cycle_days, phase_offset, color, hidden_from_players, …}]`
+- `seasons [{id, name, start_month, start_day, end_month, end_day, color, …}]`
+- `eras [{id, name, start_year, end_year?, color, sort_order, …}]`
+- `event_kinds [{id, slug, name, icon, color, sort_order, …}]`
+- `cycles [{id, name, cycle_length, type, sort_order, entries}]`
+- `festivals [{id, name, month?, day?, after_month?, sort_order, …}]`
+- `weather`, `sky_land`, `era_look`, `sun`
+
+`GET /calendars` answers `{data, total}` with every calendar the key may see; the
+module does not call it.
 
 #### GET /calendar/date
-Returns current date/time with computed state: current season, moon phases, era, weather.
-
-**Used by:** `_realtime-date-guard.mjs` →
-fetch-before-push real-time check (see below)
-
-**Response:**
 ```json
 {
   "mode": "fantasy", "year": 1492, "month": 1, "day": 15, "hour": 14, "minute": 30,
   "tracks_real_time": false,
   "current_season": { "id": 1, "name": "Winter", "color": "#a0c4ff" },
+  "current_era": { "id": 1, "name": "Dale Reckoning", "start_year": 1, "color": "#6366f1" },
   "current_moon_phases": [
     { "moon_id": 1, "moon_name": "Selûne", "phase_name": "Full Moon", "phase_position": 0.5, "phase_icon": "moon" }
   ],
-  "current_era": { "id": 1, "name": "Dale Reckoning", "start_year": 1, "color": "#6366f1" },
   "current_weather": {
     "preset_id": "rain", "preset_label": "Rain", "icon": "cloud-rain", "color": "#6b9bd2",
     "temperature_celsius": 12.0,
@@ -1363,339 +1230,229 @@ fetch-before-push real-time check (see below)
 }
 ```
 
-**Key:** `current_season`, `current_moon_phases`, `current_era`, and `current_weather` are
-computed server-side. They may be `null`/absent if no data is configured.
-
-**`tracks_real_time`**: the composed `UsesRealTime()` predicate (`mode == reallife AND` the real-time flag).
-Read defensively — `payload?.tracks_real_time === true` — never assume it's
-present (older deployments and `GET /calendar` never carry it). When `true`,
-dates are **read-only**: the module skips `PUT /calendar/date` pushes
-(fetch-before-push check via `scripts/_realtime-date-guard.mjs`, re-probed
-each push so a mid-session enable self-heals) and shows one GM notice per
-session. Pull and event sync are unaffected.
+- The four `current_*` values are worked out by the server and may be null or absent.
+- `tracks_real_time` is true only when `mode` is `reallife` and the flag is on. Read it
+  as `=== true`; an older Chronicle leaves it out.
+- While it is true, dates are read-only: the module skips every date push, checks again
+  before each one, and shows one GM notice per session
+  (`scripts/_realtime-date-guard.mjs`). Pulls and events go on.
+- A read with a key records that Foundry has seen this date.
 
 #### PUT /calendar/date
-Sets current calendar date/time to an absolute value. Rejected with **422**
-(Chronicle's W3 guard) when the target calendar's `tracks_real_time` is true —
-the module treats a 422 here identically to a pre-emptive `tracks_real_time`
-read (sets the same session guard, shows the same one-time notice), never as
-a retryable sync error.
-
-**Request:**
-```json
-{ "year": 1492, "month": 3, "day": 1, "hour": 8, "minute": 0 }
-```
-
-#### POST /calendar
-Creates the campaign's calendar. Answers `201 {"created": …, "warnings": […]}`;
-`409` when the campaign already has a calendar. The module does not call it.
+`{year, month, day, hour, minute}`, an absolute value. Owner only (**403**). A calendar
+that tracks real time is **422**, which the module treats as the read above. It never
+retries a 400, 403 or 422, and shows one notice. Answers `{status, year, month, day,
+hour, minute}`.
 
 #### POST /calendar/date/confirm
-**Optional** (newer Chronicle only). Confirms Foundry *applied* a pulled date to
-a local calendar, not merely fetched it; drives the sync chip's "SAW" (the
-`GET /calendar/date` beacon) vs "APPLIED".
+`{year, month, day}`, **204**. Says that Foundry applied a pulled date to a local
+calendar, where the date read says only that it was fetched. A signed-in web session is
+refused (403); only a key may call it.
 
-**Used by:** `_applied-date-confirm.mjs`, only after a date was applied to a Foundry
-calendar. No Foundry calendar is integrated, so nothing calls it yet (TODO(#95)).
+The module sends it only after applying a date to a Foundry calendar. No Foundry
+calendar is connected, so nothing calls it yet (TODO(#95)). A 404 or 405 means an older
+Chronicle; any failure is logged quietly and dropped.
 
-**Request:**
-```json
-{ "year": 1492, "month": 3, "day": 1 }
-```
-
-**Response:** `204 No Content`
-
-A Chronicle without the endpoint returns 404 or 405; the module tolerates both
-(one `console.debug`, no retries). Any other failure is debug-logged and
-swallowed: a missed confirmation only leaves the applied beacon stale
-(`_applied-date-confirm.mjs::isConfirmNotSupported`).
-
-#### POST /calendar/advance — retired
-Answers `410 {"error":"calendar_route_retired"}`.
-
-#### POST /calendar/advance-time — retired
-Answers `410 {"error":"calendar_route_retired"}`.
-
----
-
-#### Calendar Sub-Resources
-
-Each resource has a `GET` that returns all its definitions. Its `PUT`
-(bulk-replace) is retired and answers `410 {"error":"calendar_route_retired"}`.
-
-| Resource | Routes | Notes |
-|---|---|---|
-| Seasons | `GET /calendar/seasons` | |
-| Moons | `GET /calendar/moons` | |
-| Eras | `GET /calendar/eras` | |
-| Event categories | none | `GET` and `PUT /calendar/event-categories` both answer 410; event kinds replaced categories |
-| Cycles | `GET /calendar/cycles` | zodiac/elemental cycles |
-| Festivals | `GET /calendar/festivals` | fixed calendar entries |
-
----
-
-#### Calendar Events
+#### Lists and structure
+- `GET /calendar/seasons`, `/moons`, `/eras`, `/cycles` and `/festivals` each answer
+  `{"data": […]}`.
+- `GET /calendar/structure` answers `{id, name, mode, hours_per_day,
+  minutes_per_hour, seconds_per_minute, epoch_name, months, weekdays,
+  leap_year:{every, offset}}`.
 
 #### GET /calendar/events
-Lists events for a month. Query: `?year=1492&month=3` or `?entity_id=uuid`.
+Query `year` and `month`; without them, the current month. Answers `{data, total}`.
+There is no filter by page. The module asks one month at a time: the current year ±1
+for journal sync, the current month ±1 for its own calendar window.
 
-**Used by:** `calendar-sync.mjs` → `fetchEvents`, one request per month across the
-current year ±1, and the built-in calendar's month window (current month ±1).
+An event has:
 
-**Day weather.** `GET /calendar/weather/days?year=&month=` returns `{data,total}` of
-that month's day readings (`year`, `month`, `day`, `icon`, `preset_label`, …); below
-the Director only days up to today. **Used by:** the built-in calendar's month view.
+- `id, calendar_id, entity_id, name, description, description_html, payload, all_day,
+  color, icon, tier, status, outcome, announced, created_by, created_at, updated_at`
+- `year, month, day, start_hour, start_minute, end_year, end_month, end_day, end_hour,
+  end_minute`, and `moved_from_year`, `_month`, `_day`
+- `is_recurring, recurrence_type, recurrence_interval, recurrence_end_year`, `_month`,
+  `_day`, `recurrence_max_occurrences, recurrence_day_of_week, recurrence_rule`
+- `visibility` (`everyone` or `gm-only`), `visibility_rules`
+- `kind_id, kind_name, kind_slug, kind_icon, kind_color, entity_name, entity_icon,
+  entity_color`
+- `occurrences [{year, month, day, skipped?, moved_from?}]` on a repeating event, and
+  `occurrences_truncated`. The module expands these
+  (`_calendar-view-model.mjs` `expandOccurrences`).
 
-**Players' view.** `GET /calendar`, `GET /calendar/date`, `GET /calendar/events` and
-`GET /calendar/weather/days` take `?audience=players`: Chronicle filters the read for an anonymous player
-(hidden moons, secret eras, GM-only, per-player and unannounced events left out)
-whatever the key's role, and the date, events and day-weather answers carry
-`"audience": "players"`. An older Chronicle ignores the parameter and answers
-with the GM's view; without the echo the module leaves moons, era, events and
-day weather out of the players' snapshot. **Used by:** `CalendarSync.publishPlayerSnapshot`.
-Re-verify by: 2026-11-04 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `readViewer`; lands with Chronicle #1084)
-
-**Weather at one place.** `GET /calendar/weather/place/:entityId` answers today's
-weather where a page is: the region whose climate covers it, or the world's.
-`{"date":"Ches 7","party_here":true,"reading":{…day reading…},"region_id":"…"}`;
-`reading` is absent when there is none, `region_id` for the GM's view only.
-With `?audience=players` it answers as a player sees it, echoing
-`"audience":"players"`: a reading only when the party's weather today is
-that place's (the world counting as one place), and never the zone or lock.
-A day of one of the owner's own kinds of weather carries that kind's extras
-as `reading.extras` (`{"lightning":true,"dark":true}`, each left out when
-off) for every viewer: the module flashes forked lightning for `lightning`
-and deepens the frame for `dark`. A Chronicle from before them sends none.
-404 when the page is not in the campaign, and from a Chronicle without the
-route. **Used by:** `scene-weather.mjs`, which sends players only the
-players' answer, and nothing without the echo.
-Re-verify by: 2027-01-05 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `GetPlaceWeather`, `internal/plugins/calendar/place_weather.go` `PlaceWeatherNow`)
+`GET /calendar/events/:eventId` answers one event.
 
 #### POST /calendar/events
-Creates a calendar event. **Used by:** the built-in calendar's Add event (GM), sending `name`, `year`, `month`, `day`, `all_day`, `start_hour`/`start_minute` when timed, and `visibility` (`everyone` or `gm-only`).
+**201** with the event. Takes the writable fields above, `kind_id`, `announced`, `tier`
+and `visibility_rules` included; `visibility` may be sent as `gm-only` or `gm_only`.
+There is no `category` field.
 
-**Request:**
-```json
-{
-  "name": "Festival of the Moon",
-  "description": "ProseMirror JSON or plain text",
-  "description_html": "<p>Rendered HTML</p>",
-  "entity_id": "optional-entity-uuid",
-  "year": 1492, "month": 11, "day": 30, "start_hour": 8, "start_minute": 0,
-  "end_year": 1492, "end_month": 12, "end_day": 1, "end_hour": 23, "end_minute": 59,
-  "is_recurring": true, "recurrence_type": "yearly", "recurrence_interval": 1,
-  "recurrence_end_year": null, "recurrence_end_month": null, "recurrence_end_day": null,
-  "recurrence_max_occurrences": null,
-  "visibility": "everyone", "category": "festival",
-  "color": "#ffd700", "icon": "star", "all_day": true
-}
-```
+The module's own calendar sends `name` (cut to 200 characters), `year`, `month`,
+`day`, `all_day`, `start_hour` and `start_minute` when timed, and `visibility`.
 
-**Fields:** `color` (hex), `icon` (FontAwesome/custom id),
-`all_day`, `recurrence_interval` (periods between recurrences),
-`recurrence_end_year/month/day`, `recurrence_max_occurrences`.
+#### PUT and DELETE /calendar/events/:eventId
+`PUT` is a partial update (see "The partial-update contract") and answers
+`{"status":"ok"}`. An event the key cannot see is 404; a visibility change it may not
+make is 403. `DELETE` is Owner only and answers 204.
 
-#### PUT /calendar/events/:eventId
-Updates a calendar event. Same fields as POST; **PARTIAL update** — absent
-preserves, an explicit `null` clears, a present value replaces (see "The
-partial-update contract" under `PUT /entities/:entityId`).
+The module calls neither. A future push of a Foundry note edit must send only the name,
+the date and the body (`tools/test-partial-put-contract.mjs`).
 
-The module does not call it. A future push of a Foundry note edit must keep
-the body narrow: the name, the date and the body, nothing else
-(`tools/test-partial-put-contract.mjs`).
-
-#### DELETE /calendar/events/:eventId
-Deletes a calendar event.
-
-#### GET /calendar/events/:eventId
-Returns a single event by ID.
-
----
-
-#### Calendar Settings & Structure
-
-| Route | Behavior |
+#### Weather reads
+| Route | Answer |
 |---|---|
-| `GET /calendar/structure` | Returns the calendar structure |
-| `GET /calendar/weather` | Returns the party's weather today, or `{}` if none set. An owner's kind adds `extras` (`lightning`, `dark`); `?audience=players` answers as a player sees it and echoes `"audience":"players"`, also on `{}`. **Used by:** `scene-weather.mjs` for every scene that follows the party (players get it only with the echo). Re-verify by: 2027-01-19 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `GetWeather`) |
-| `PUT /calendar/settings`, `/months`, `/weekdays` | Retired: answer 410 |
-| `PUT /calendar/weather` | Retired: answers 410; weather is set per day in Chronicle's calendar |
-| `GET /calendar/export` | Retired: answers 410; calendars are in the campaign export |
-| `POST /calendar/import` | Retired: answers `410 {"error":"calendar_route_retired"}`; use `POST /calendar` |
+| `GET /calendar/weather` | The party's weather today, shaped as `current_weather` above, or `{}`. Used for every scene that follows the party |
+| `GET /calendar/weather/days?year=&month=` | `{data, total}` of that month's day readings: the weather fields plus `year, month, day, source, place?`. Below the Director, only days up to today |
+| `GET /calendar/weather/place/:entityId` | `{date, party_here, reading?, region_id?}`: today's weather at a page, from the region whose climate covers it or the world's |
+
+- `extras` (`{"lightning":true,"dark":true}`, each left out when off) comes from an
+  owner's own kind of weather: on the weather itself in the first route, inside
+  `reading` in the third. The module flashes lightning and darkens the frame.
+- A place's `reading` is absent when there is none. `region_id`, the zone and the lock
+  are in the GM's view only. With `audience=players` there is a reading only when the
+  party's weather today is that place's.
+- The place route is 404 when the page is not in the campaign.
+- `scene-weather.mjs` sends players only an answer that carries the echo.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/calendar_api_handler.go` `GetWeather`, `GetPlaceWeather`; `internal/plugins/calendar/place_weather.go` `PlaceWeatherNow`)
 
 ---
 
 ### Media
 
-#### POST /campaigns/:id/media
-Uploads a media file (image, etc.). Full path
-`/api/v1/campaigns/:id/media`.
-
-**Used by:** `api-client.mjs` (`uploadMedia`)
-
-**Request:** Multipart form data with `file` field.
-
-**Response:** `201` with the same media object `GET /media/:mediaId` returns.
+#### POST /media
+Multipart form with `file` and an optional `usage_type`: `attachment` (default) or
+`entity_image`. `token_loop` is refused (**400**), and the module never uploads a loop.
+A file may be 10 MB by default (the server's `MAX_UPLOAD_SIZE`), the whole body 11 MB. Answers **201** with the media object.
 
 #### GET /media/:mediaId
-Returns media metadata: `mime_type`, `file_size`, and `url`, a signed
-`/media/<id>?expires=…&sig=…` link valid for about 15 minutes. Journal sync
-uses it to copy pictures inside page text into the world's files
-(`scripts/picture-store.mjs`); a saved signed link would expire.
+Scribe or above; anyone else gets 404. The media object is `{id, campaign_id,
+uploaded_by, original_name, mime_type, file_size, usage_type, url, thumbnail_url,
+thumbnails, created_at}`.
 
-`?audience=players` answers only for a file any player could open with their
-own session, with `"audience":"players"` in the answer, and 404 otherwise. The
-shop room asks this way for the owner's picture (`PictureStore.playersLink`)
-before sending its link to players, and sends none when the answer lacks the
-echo, since an older Chronicle ignores the parameter. The GM's own screen uses
-the plain read. Re-verify by: 2026-12-28 (Chronicle
-`internal/plugins/syncapi/media_api_handler.go` `GetMedia`,
-`internal/plugins/media/player_audience.go`, from Chronicle PR #2978)
+- `url` is a signed link that lasts 15 minutes. A saved one would expire, so the module
+  copies the file into the world (`scripts/picture-store.mjs`).
+- `?audience=players` answers only for a file any player could open with their own
+  session, with `"audience":"players"` in the answer, and 404 otherwise. The module
+  sends players no link when the echo is missing.
 
-**Moving tokens.** For a token loop the answer has `usage_type` `token_loop`,
-`mime_type` `video/webm`, and `url` is the signed `/media/loops/<id>?expires=…&sig=…`
-link, not `/media/<id>`. Chronicle serves it only on that route, as exactly
-`Content-Type: video/webm`, at most 2 MiB (2,097,152 bytes), with the EBML magic
-`1A 45 DF A3`. The module (`PictureStore._copyLoop`) refuses a copy unless the
-record says `token_loop` and `video/webm`, the link is the `/media/loops/<id>`
-path of that id on the `apiUrl` host (`isChronicleLoopUrl`), the response type is
-exactly `video/webm`, the declared and the actual size are within the cap and the
-first four bytes are the magic; it stores the file as `<id>.webm` and the token
-keeps its still when any check fails. A loop is never uploaded by the module:
-`POST /media` answers 400 for `usage_type=token_loop`, and hero picture push
-skips every `.webm`. Re-verify by: 2027-01-05 (Chronicle
-`internal/plugins/syncapi/media_api_handler.go` `apiMediaFileResponse`,
-`internal/plugins/media/signed_url.go` `SignFile`, `internal/plugins/media/handler.go`
-`ServeLoop`)
+**Token loops.** A loop has `usage_type` `token_loop`, `mime_type` `video/webm` and a
+signed `/media/loops/<id>?expires=…&sig=…` link. Chronicle serves loops only on that
+route, never at `/media/<id>`, as exactly `Content-Type: video/webm`, at most 2 MiB
+(2,097,152 bytes), starting with the bytes `1A 45 DF A3`. The module checks every one of
+these and that the link is on the `apiUrl` host; if any check fails, the token keeps its
+still picture (`PictureStore._copyLoop`).
 
-#### Token fields in `fields_data`
-Read from an entity's `fields_data` for creatures and heroes
-(`scripts/_creature-pictures.mjs`, `scripts/_hero-pictures.mjs`): `token_image`
-(media id of the still token, never a loop), `token_loop` (media id of the
-moving token), `token_motion` (`"moving"` or `"still"`; absent means still; a loop
-is used only when this is `"moving"`) and `framed_image` (media id of the page
-picture's framed copy, which hover art prefers to the raw picture). `token_framing`
-is the token maker's own reopening state and is not read by the module. Ids that
-are not 36-character UUIDs are ignored. Re-verify by: 2027-01-05 (Chronicle
-`internal/plugins/entities/token_fields.go`)
-
-`token_effects` is the page's own looks for the conditions its abilities cause:
-`{"<ability key>": {"<condition>": "<look>"}}`, where the key is the ability's name
-in lower case with runs of spaces made one (at most 80 characters) and condition
-and look are lower-case slugs. Creature and hero sync copy it to the actor flag
-`effectLooks` (`scripts/_condition-variants.mjs` `pageLooks`); unknown looks are
-ignored where the look is drawn. Re-verify by: 2027-01-14 (Chronicle
-`internal/plugins/entities/token_effects.go`)
-
-#### GET / (the campaign)
-`GET /api/v1/campaigns/:id` answers the campaign. The module reads only
-`effect_looks`, absent when the owner chose nothing: `defaults` (condition to look),
-`offered` (condition to the looks players may pick; an absent condition offers every
-look, an empty list none), `abilities` (ability key as above, to condition to look),
-`kinds` (`weapon`, `magic`, `psionic` or `other`, to condition to look: the look for
-every ability of that kind, below an ability's own and above the name guess; the
-module takes an ability's kind from its keywords, `abilityKind`), `no_guess` (true turns off guessing a restrained look from the ability's name) and
-`token_frame` (Chronicle's default token frame; not read). The GM's sync reads it on
-every connect, and again on each `effect_looks.changed`, into the world setting
-`effectLooks` (`SyncManager.fetchEffectLooks`), so a saved change reaches tokens at once. Re-verify by:
-2027-01-14 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`,
-`internal/plugins/campaigns/effect_looks.go`)
-
-#### Stand-in picture (`standin`)
-An entity in `GET /entities` and `GET /entities/:id` may carry
-`"standin": {"image_path": "<media id>", "tag": "<tag name>", "others": ["<tag name>"]}`
-when the page has no `image_path` of its own
-and one of its tags has a picture: the first such tag in the page's tag order.
-`others` names later tags that also have one. Only public tags count, whatever
-the key's role, because the module saves the stand-in where players see it. The module uses `standin.image_path` for both portrait and token
-only after the page's own art and token (`_creature-pictures.mjs` `standInChoice`);
-the hero picture push never sends it back because it is a file sync wrote.
-When no tag has a picture, an NPC or creature page instead carries
-`"standin": {"image_path": "", "tag": "", "figure": "<name>"}`: one of the drawn
-silhouettes, picked from the page's public fields, tags and name. The module
-takes only a name in `STAND_IN_FIGURES` and uses its own copy,
-`assets/standins/<name>.svg` (copied unchanged from Chronicle's
-`static/img/standins/`); it is a stock picture, so it is replaced freely and
-never pushed. Absent means no stand-in. Re-verify by: 2027-01-09 (Chronicle
-`internal/plugins/syncapi/stand_in.go`, `internal/plugins/entities/stand_in.go`,
-`internal/plugins/entities/drawn_stand_in.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/media_api_handler.go` `GetMedia`, `apiMediaFileResponse`; `internal/plugins/media/player_audience.go`, `signed_url.go` `SignFile`, `webm_loop.go`, `handler.go` `ServeLoop`)
 
 #### DELETE /media/:mediaId
-Deletes a media file.
+Owner only (403). Answers 204.
+
+#### Token fields in `fields_data`
+Read for creatures and heroes (`scripts/_creature-pictures.mjs`,
+`scripts/_hero-pictures.mjs`). The media ids must be this campaign's, and the module
+ignores one that is not a 36-character UUID.
+
+| Key | Meaning |
+|---|---|
+| `token_image` | Media id of the still token, never a loop |
+| `token_loop` | Media id of the moving token |
+| `token_motion` | `moving` or `still`; absent means still. A loop is used only with `moving` |
+| `framed_image` | Media id of the page picture's framed copy, which hover art prefers |
+| `token_framing`, `token_source` | The token maker's own state (`token_framing` at most 2,048 bytes); not read |
+| `token_effects` | The page's looks for what its abilities cause, below |
+
+`token_effects` is `{"<ability key>": {"<condition>": "<look>"}}`, at most 80 abilities.
+
+- The key is the ability's name in lower case, runs of spaces made one, at most 80
+  characters.
+- Conditions and looks are lower-case slugs (`^[a-z][a-z0-9-]{0,23}$`). A look the
+  module does not know is not drawn.
+- Two reserved names set how a hero's effects are drawn: `style` (`ember`, `hallowed`,
+  `grave`, `wild`, `void`) and `shape`. The key `*` is the hero's style for every ability.
+- Sync copies the whole map to the actor flag `effectLooks`.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/entities/token_fields.go`, `token_effects.go`; `internal/plugins/campaigns/hero_styles.go`)
+
+#### GET / (the campaign)
+`GET /api/v1/campaigns/:id` answers `{id, name, slug, description, is_public,
+created_at, updated_at, effect_looks?}`. The module reads only `effect_looks`, on every
+connect and on each `effect_looks.changed`, into the world setting `effectLooks`. It is
+absent when the owner chose nothing.
+
+| Key | Meaning |
+|---|---|
+| `defaults` | Condition to look; `style` is the campaign's style |
+| `offered` | Condition (or `style`, `shape`) to the looks players may pick. Absent offers every look, an empty list none |
+| `abilities` | Ability key to condition to look, at most 400 |
+| `kinds` | `weapon`, `magic`, `psionic` or `other`, to condition to look. Ranks below an ability's own look and above a guess from its name. The module takes the kind from the ability's keywords |
+| `no_guess` | True turns off guessing a restrained look from the ability's name |
+| `token_frame` | Chronicle's default token frame; not read |
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`; `internal/plugins/campaigns/effect_looks.go`)
+
+#### Stand-in picture (`standin`)
+An entity in `GET /entities` and `GET /entities/:id` may carry `standin` when its page
+has no `image_path` of its own. Only public tags and fields count, whatever the key's
+role, because the module saves the stand-in where players see it. Absent means none.
+
+- `{"image_path":"<media id>", "tag":"<name>", "others":["<name>"]}`: the first of the
+  page's tags, in the page's order, that has a picture. `others` names later ones.
+- `{"image_path":"", "tag":"", "figure":"<name>"}`: on an NPC or creature page with no
+  such tag, one of the drawn silhouettes.
+
+The module uses a stand-in only after the page's own art and token, replaces it freely,
+and never pushes it back. It accepts only figure names in `STAND_IN_FIGURES`, drawn from
+its own copies in `assets/standins/`.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/stand_in.go`; `internal/plugins/entities/stand_in.go`, `drawn_stand_in.go`)
 
 ---
 
-### Relations (Shops/Inventory)
+### Shops
 
-#### GET /entities/:entityId/relations
-Lists an entity's relations, minus those naming a page the key cannot view.
-The Owner key sees them all, so on an actor any player can see the module adds
-no item for a `dmOnly` Has Item link or one whose page players cannot view; an
-item already linked to a `dmOnly` one is unlinked (kept) and named to the GM.
-
-**Response:** a bare array of camelCase rows (the module also accepts `{data}`):
-```json
-[
-  { "id": 12, "campaignId": "uuid", "sourceEntityId": "char-uuid", "targetEntityId": "item-uuid",
-    "relationType": "Has Item", "reverseRelationType": "In Inventory Of",
-    "metadata": { "quantity": 5, "equipped": false }, "dmOnly": false,
-    "targetEntityName": "Longsword", "createdAt": "…", "createdBy": "uuid" }
-]
-```
+These routes need the Armory add-on. A shop that is missing, hidden from the key or not
+a shop is **404**. Has Item lines come from the relation routes above.
 
 #### GET /armory/shops/:entityId/room
-The shop room window's read (`scripts/shop-room-window.mjs`). Needs the armory
-addon. 404 when the shop is missing, not a shop, or hidden from the key.
-
-**Response:**
 ```json
-{ "layout": { "...": "saved room, or null to generate one" },
+{ "layout": { "...": "the saved room, or null to generate one" },
   "goods": [ { "id": 7, "relationType": "sells", "targetEntityId": "item-uuid",
                "targetEntityName": "Rope", "metadata": { "price": 1, "currency": "gp", "quantity": 3 } } ] }
 ```
-`goods` are the shop's `sells` relations a plain player can see (no `dmOnly`
-rows, no items hidden from players), so the room can be shown to every player.
+`goods` are the `sells` relations a plain player can see, whatever the key's role: no
+`dmOnly` rows and no items hidden from players. The room may be shown to every player.
 
 #### GET /armory/shops/:entityId/buyers?actingUserId=
+`{"downtimeOpen": true, "canBuyNow": true, "buyers": [{"id": "char-uuid", "name": "Brin", "moneyKey": "gp", "money": 50}]}`
+
 #### POST /armory/shops/:entityId/buy
-The shop room's buying calls (`scripts/shop-room-window.mjs`), made by the
-GM's client: for the GM, or for a player as the Chronicle member the player
-is matched to (`actingUserId`, a query parameter on GET and a body field on
-POST). Only an Owner key, or the key of a member the owner has given DM
-access, may name someone else (403); the name must
-be a current member (404); the call then has that member's rights only. Needs
-the armory addon.
+`{"actingUserId": "member-uuid", "buyerEntityId": "char-uuid", "items": [{"relationId": 7, "quantity": 2}]}`
 
-**Buyers response:** `{"downtimeOpen": true, "canBuyNow": true, "buyers": [{"id": "char-uuid", "name": "Brin", "moneyKey": "gp", "money": 50}]}`
+- At most 50 lines, quantity 1 to 99 and 32 KB in all. Prices come from the listing,
+  never from the body.
+- Bought: `{"status": "bought", "spent": 6, "currency": "gp", "moneyLeft": 44}`.
+- A player while downtime is closed: `{"status": "requested"}`. The basket waits for the
+  GM on Chronicle's Stashes page and nothing is charged. `canBuyNow` is false then.
+- Refusals: 400 (empty basket, no coin field, a Wealth sheet, not enough coin, mixed
+  currencies), 403 (not their character), 404 (shop or good hidden), 409 (prices
+  changed, or the item could not be added).
 
-**Buy body:** `{"actingUserId": "member-uuid", "buyerEntityId": "char-uuid", "items": [{"relationId": 7, "quantity": 2}]}`
-(at most 50 lines, quantity 1–99; prices come from the listing, never the body)
+`actingUserId` follows the rule under Stashes.
 
-**Buy response:** `{"status": "bought", "spent": 6, "currency": "gp", "moneyLeft": 44}`.
-A player while downtime is closed gets `{"status": "requested"}` instead: the
-basket is stored as a request the GM approves on Chronicle's Stashes page, and
-nothing is charged yet (`canBuyNow` is false in the buyers response then).
-Refusals are `{"message": "..."}`: 400 (empty basket, no coin field, a Wealth
-sheet, not enough coin, mixed currencies), 403 (not their character), 404
-(shop or good hidden), 409 (prices changed, or the item could not be added).
-
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/syncapi/shop_api_handler.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/shop_api_handler.go`; `internal/plugins/armory/shop_buy_model.go`)
 
 ---
 
 ### DM Screen
 
-The GM's DM Screen window (`dm-screen.mjs`, parsed by `_dm-screen-view.mjs`).
-The body is Chronicle's `dmscreen.View`, the same data its own panel draws.
-A Chronicle without these routes answers 404; the window then says to update
-Chronicle. Players are refused (403) and the downtime switch is owner-only;
-the GM's sync key counts as the owner.
-Re-verify by: 2026-11-16 (Chronicle `internal/plugins/syncapi/dm_screen_api.go`, `internal/plugins/dmscreen/model.go`; added in Chronicle PR #1021)
+The data behind the GM's Table tools window (`dm-screen.mjs`, parsed by
+`_dm-screen-view.mjs`), the same as Chronicle's own panel draws. People who do not run
+the campaign are refused (**403**).
 
 #### GET /dm-screen
-Used by: `dm-screen.mjs`. Scope: read.
-
-**Response:** sections Chronicle can't fill are left out (`downtime`, `world`, `night`, `presence`, `requests`) or empty. `presence`, `requests` and `party[].player_here` came with Chronicle PR #1206; the window draws them read-only (Allow and Refuse are web routes; the sync routes are keyxmakerx/Chronicle#1425).
+A section Chronicle cannot fill (`downtime`, `world`, `night`, `presence`, `requests`)
+is left out or empty.
 ```json
 {
   "campaign_id": "uuid",
@@ -1715,46 +1472,33 @@ Used by: `dm-screen.mjs`. Scope: read.
   "conditions": [ { "name": "Bleeding", "text": "Plain rule text." } ]
 }
 ```
+Also sent and not read here: `hidden_more`, `notes`, `world.can_step`, `party[].level`,
+`party[].player_user_id`. The window shows `presence` and `requests` read-only: allowing
+and refusing are web routes.
 
 #### POST /dm-screen/reveal/:entityId
-Used by: `dm-screen.mjs`. Scope: write. Body `{}`. Makes one hidden character visible to players.
-
-**Response:** `{ "id": "uuid", "name": "The Baron", "revealed": true }`
+Body `{}`. Makes one hidden character visible to players and answers
+`{id, name, "revealed": true}`.
 
 #### POST /dm-screen/downtime
-Used by: `dm-screen.mjs`. Scope: write. Body `{ "open": true }` or `{ "open": false }`; a missing `open` is a 400.
-404 when the campaign has no Armory.
+Body `{"open": true}` or `{"open": false}`; a missing `open` is 400. Owner only (403).
+404 when the campaign has no Armory. Answers `{open, applied, failed}`: the waiting
+requests that went through or failed on opening.
 
-**Response:** `{ "open": true, "applied": 2, "failed": 0 }` (waiting requests that went through or failed on opening)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/dm_screen_api.go`; `internal/plugins/dmscreen/model.go`)
 
 ---
 
 ### Encounters
 
-The DM Screen's Encounters tab (`encounters.mjs`, parsed by
-`_encounter-list.mjs` and `_encounter-roster.mjs`). Read-only: the module never
-writes an encounter. Both routes are for the campaign owner or a co-DM; any
-other key gets 403. A Chronicle without them answers 404 and the tab says to
-update Chronicle. Re-verify by: 2026-11-12 (Chronicle `internal/plugins/syncapi/encounter_api_handler.go`, `internal/plugins/encounters/model.go`; added in Chronicle PR #1386)
+Read-only for the Encounters tab (`encounters.mjs`). Owner or co-DM key only (403).
 
 #### GET /encounters
-Used by: `encounters.mjs`. Scope: read. Query: `q` (matches the encounter or its page name), `limit` (default 50, max 100).
-
-**Response:** envelope `{"data":[...],"total":N}`, ready encounters first, then the most recently changed. The module also accepts a bare array.
-```json
-{
-  "data": [
-    { "id": "uuid", "page": { "id": "uuid", "name": "The Siege of Harrowmere" }, "name": "Ramparts fight",
-      "ready": true, "creatureCount": 7, "updatedAt": "2026-10-12T20:00:00Z" }
-  ],
-  "total": 1
-}
-```
+Query `q` (matches the encounter's or its page's name) and `limit` (default 50, max
+100). Answers `{data, total}`, ready encounters first, then the most recently changed.
+A row is `{id, page:{id,name}, name, ready, creatureCount, updatedAt}`.
 
 #### GET /encounters/:encounterID
-Used by: `encounters.mjs`. Scope: read.
-
-**Response:** `entityId` is the creature's page, `""` for a creature typed by name with no page. `group` is `A` to `H` (or empty). `start` is `seen`, `hidden` or `later`; the module treats anything else as `later`, which places nothing. `count` is how many copies the row stands for.
 ```json
 {
   "id": "uuid", "page": { "id": "uuid", "name": "The Siege of Harrowmere" }, "name": "Ramparts fight", "ready": true,
@@ -1771,866 +1515,626 @@ Used by: `encounters.mjs`. Scope: read.
 }
 ```
 
-`stages` (absent on an older Chronicle, read as none): `when.kind` is
-`manual`, `stamina` (`row`, `percent` 1 to 99: due when that row's lowest
-placed token is at or below it) or `round` (`round`: due from the start of
-that round of the fight's started tracker). `forms[].form` is a form id from
-the creature page's forms, `""` for its first form; `how` is `quiet` or
-`reveal`. The module drops references to rows the encounter doesn't have
-(`_encounter-stages.mjs` `parseStages`). Re-verify by: 2026-11-17 (Chronicle
-`internal/plugins/encounters/model.go` `Stage`; keyxmakerx/Chronicle#1504)
+- `entityId` is the creature's page, or `""` for one typed by name. `count` is how many
+  copies the row stands for. `group` is `A` to `H`, or empty.
+- `start` is `seen`, `hidden` or `later`. The module reads anything else as `later`,
+  which places nothing.
+- `when.kind` is `manual`; `stamina` (`row`, `percent` 1–99: due when that row's lowest
+  placed token is at or below it); or `round` (`round`, 2 or later: due from the start
+  of that round).
+- `forms[].form` is a form id from the creature's page, `""` for its first form. `how` is
+  `quiet`; anything else reads as `reveal`.
+- The module drops a reference to a row the encounter does not have, and a stage left
+  with nothing to do (`_encounter-stages.mjs` `parseStages`).
+
+Also sent and not read here: `kind`, `showCount`, `versions`, `shows`, `picked`.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/encounter_api_handler.go`; `internal/plugins/encounters/model.go`)
+
+---
+
+### Stashes
+
+Moving items and money between characters and stashes. Needs the Armory add-on. The
+module asks `GET /stashes/downtime` once per session; when it is refused because the
+add-on is off or Chronicle is older, Stashes is not offered.
+
+JSON is camelCase, money is a number in whole currency units, and ids are strings (a
+stash id may arrive as a number).
+
+**Acting member.** Every call may carry `actingUserId`, the Chronicle user id of a
+current member (404 otherwise): in the query on GET, in the body on POST and PUT.
+
+- The call then runs under that member's role and rules, so it only ever narrows what
+  the key may do.
+- Only an Owner key, or the key of a member with DM access, may name someone else
+  (**403**).
+- The module sends it only when relaying for a player, and must take the member from the
+  Foundry user id the socket layer attached to the request, never from the request body.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/stashes/view?characterId=` | `{downtimeOpen, canApprove, character:{id,name,moneyKey,money,items:[{itemId,name,quantity}]}, stashes:[{id,name,money,items}], destinations:[{kind,id,name}]}`. `characterId` is the page id. `moneyKey` is empty when the system has no money field |
+| POST | `/stashes/moves` | `{kind:"item"\|"money", itemId, quantity, amount, from:{kind,id}, to:{kind,id}}`, ends `character` or `stash`. An item sends `itemId` and a whole `quantity`; money sends `amount`, at most two decimals. Answers `{status:"applied"\|"pending", move}`. 403 not your character, 404 unseen stash, 409 not enough or not possible |
+| POST | `/stashes/give` | `{characterId, itemId \| mapId, quantity}`. Owner only. Exactly one of the two ids; a map goes as its handout item, made once per map. `quantity` defaults to 1. Answers `{move, itemId, itemName, characterName}`; the Has Item line arrives as a relation message |
+| GET | `/stashes/history?characterId=` or `?stashId=` | Exactly one of the two (400). `{history:[line]}`, newest first, at most 50 |
+| GET | `/stashes/requests` | `{requests:[line]}`, waiting ones only. The member must be able to approve |
+| POST | `/stashes/requests/:moveId/approve`, `/decline` | The member must be able to approve. Answers `{status, move}`: `applied`, `declined` or `failed` |
+| GET | `/stashes/downtime` | `{open}` |
+| PUT | `/stashes/downtime` | `{open}` (400 when missing); approvers only. Answers `{open, applied?, failed?}`. Not called by the module |
+
+- A **move** is `{id, kind, itemId, quantity, amount, from, to, status, reason,
+  requestedBy, decidedBy, createdAt}`.
+- A **line** is a move plus `itemName, fromName, toName, requesterName, summary`. A sheet
+  money edit has the same character at both ends.
+- The module accepts `{history}`, `{requests}`, `{data}` or a bare array
+  (`scripts/_stash-model.mjs`).
+- Only the active GM's client answers players, posts request cards and refreshes actors.
+  Replies to players travel encrypted on the module socket. A refresh deletes a Foundry
+  item only when an applied move took it from that character.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/stash_api_handler.go`, `internal/plugins/armory/stash_api.go`)
+
+### Quests
+
+Quest boards and quest sheets. Owner or co-DM key only (403). The active GM's client
+reads for players and must always add `?audience=players`, which answers what a plain
+player would see. Pay and give also need the Armory add-on.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/quests/homes` | `[{kind:"category"\|"page", id, name?}]`, categories first. `id` is the entity type id as a string, or the page id; only pages carry `name`. For players, pages they may not open are left out |
+| GET | `/quests/boards?category=<typeId>` or `?page=<entityId>` | Exactly one of the two (400). `{canManage, me, looks:{board, ledger}, boards:[{id, name, who, canChange, fill, full?, items}], mapsOn, places?}`; items below |
+| GET | `/quests/:entityID` | One quest sheet, below |
+| PUT | `/quests/:entityID` | Partial: `{version, …changed fields}`; `steps` is sent whole. **409** when `version` is out of date (the module reloads). Answers the DM view. Body at most 256 KiB |
+| GET | `/quests/party` | `[{id, name, player?, imageUrl?}]`, who rewards can go to. DM only: `audience=players` is 403, and the module never relays it |
+| POST | `/quests/pay` | `{characterId, amount, reason}`, `amount` in the sheet's main unit, two decimals, 0.01 to 1,000,000. One character per call |
+| POST | `/quests/give` | `{characterId, itemId}`: one item to one character. Answers `{itemName, characterName}` |
+
+**A board item** has `id, kind, x, y, w, r` (percentages and degrees), `mine`, `byDm`,
+`ownerName`, `ownerInitial`, and by kind:
+
+- `notice`: `questId, title, kicker, blurb, reward, status, hasSheet?, daysLeft?, auto?`
+- `note`: `text`
+- `page` or `map`: `entityId` or `mapId`, `name, typeName, url?, concealed?, imageUrl?`.
+  `imageUrl` is a Chronicle-relative link, signed so that Foundry can load it without a
+  session. A concealed page carries no name or id.
+- `string`: `from, to`
+- In the DM's view only: `hidden`, and `unseen`, which says why players cannot see a piece
+  the board shows (`page`: the page is hidden; `notice`: the notice is hidden).
+
+**A quest sheet**, DM's view: `{canEdit, version, notice, status, handedOut,
+steps:[{id,text,done,shown}], rewards:[{id,kind,text,amount,entityId,name}], foes, links,
+paid, mapId, mapName, layout, looks, mapsOn, dueCalendar, due}`.
+
+Players' view: `{canEdit, notice` (null when hidden)`, status, handedOut, steps:[{text,
+done}]` (shown ones)`, hiddenSteps, showTag, layout, looks, map, due:{label, daysLeft, …}}`.
+
+`status` is `not_started`, `active`, `done` or `failed`.
+
+The module sends hand-outs one at a time and remembers the ones that worked, so a retry
+never pays or gives twice. It then saves the quest with `handedOut: true`, and
+`status: "done"` when asked.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/quest_api_handler.go`, `internal/app/quests_api_adapter.go`, `internal/plugins/quests/model.go`)
+
+### Crafting
+
+A hero's crafting and the spoils tray, for the Satchel's Crafting tab. Needs the
+Crafting add-on. The module asks `GET /crafting/spoils` once per session and shares a
+definite answer in the world setting `craftingAvailable`; any other failure leaves the
+stored answer alone. The tab runs Chronicle's own block
+(`vendor/chronicle/crafting_block.js`), so answers are what that block reads.
+
+**Acting member.** As for Stashes; on DELETE it goes in the query. A player reads and
+works only on characters they claimed (404 for any other). The server rolls every die.
+Only the Owner or a co-DM reads the tray or ends a fight (403). Bodies are at most
+32 KiB.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/crafting/characters/:entityId` | One hero: `{character, pack, projects, recipes, benches, settings, spoils, director, party, try?, …}` |
+| POST | `/crafting/characters/:entityId/projects` | `{recipeId, picks:{"<slot>":"<itemId>"}, use?:{"<slot>":[{id, n}]}}`; `use` names remembered copies to put in first. **201** with the project. 422 when a pick is missing or wrong |
+| POST | `/crafting/projects/:projectId/roll` | `{work, bench, version}`. `work` is `clean`, `botched`, `steady`, or `skipped` for a roll without the bench; `bench` is `""` or a bench id. Answers `{project:{status, name, makes, hero, version, …}, dice, total, finished, made?, …}`. 409 when `version` is out of date or no roll is ready; 422 for a bad `work` |
+| DELETE | `/crafting/projects/:projectId` | Sets the project aside (204). 409 when it is already over |
+| POST | `/crafting/projects/:projectId/help` | `{characterId, version}`: the hero helping, on a party member's project. Answers as `roll`. Once per hero, project and respite (409) |
+| POST | `/crafting/characters/:entityId/experiment` | `{items:[{itemId, qty}]}`, at most 6 things and 20 of each (422). Answers `{outcome, recipe?, recipeId?, hint?, learned?, party?, cost, used, back}`; `outcome` is `found`, `close` or `nothing`. 409 when the hero has tried since the last respite |
+| POST | `/crafting/characters/:entityId/break-down` | `{recipeId, copy}`; `copy` is a remembered copy's id, 0 for a plain one. Answers `{item, back, notes}` |
+| GET | `/crafting/spoils` | The Director's tray, with the drop lists the fight prompt shows: `drops[{pageId, page, alsoName, lines[{itemId, mode, qty, study}]}]`, `items[{id, name}]` |
+| POST | `/crafting/spoil-lines/:lineId/take` | `{characterId}`. Answers `{hero, item, got, qty, dice?, total?, tier, …}`; `dice` is there for a harvest test. 409 when someone took it first; 422 while the find is unidentified |
+| POST | `/crafting/spoil-lines/:lineId/study` | `{characterId}`. Answers `{hero, dice, total, tier, known, lost?, item?, …}`. 409 when the hero studied it since the last respite |
+| POST | `/crafting/fights` | `{name, encounterId?, creatures:[{pageId, name, down, copies}]}`. Answers `{lines, spoils}` |
+
+- The module sends one `/crafting/fights` per confirmed prompt and must never retry a
+  failed one: without `encounterId` each call drops again.
+- `encounterId` is the one planned encounter the fight ran, left out for none or several.
+  Within 12 hours of that encounter's spoils dropping, Chronicle drops only the copies
+  past those already in.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/crafting_api_handler.go`, `internal/app/crafting_sync_adapter.go`, `internal/plugins/crafting/spoils.go`, `projects.go`, `turns.go`)
+
+### Cut scenes
+
+A scene the Director shows from Chronicle also plays for viewers in Foundry (see
+`cutscene.foundry`), who can watch it again from the Satchel until its window closes.
+Needs the `cutscenes` add-on and an Owner or co-DM key (403). The module reads whether
+the add-on is on from `GET /addons` on each connect, into the world setting
+`cutscenesAvailable`.
+
+For both routes the module must name only the member the asking Foundry user is matched
+to (`userMappings`, looked up by the socket's sender id), never one named in the request.
+
+#### GET /cutscenes/showings?user=<chronicleUserId>
+That member's showings still in their window, newest first: `{"data":[{showingId, name,
+shownAt, rewatchUntil, scene, holding?, released?, answers?}],"total":N}`.
+
+- `holding` is true while the showing waits on the Director at a moment. `released` lists
+  the moments let go.
+- `answers` are that member's own: `[{moment, way, text}]`, and for a roll also `total,
+  tier, crit, line`.
+
+#### POST /cutscenes/showings/:shid/moments/:m/answer
+One viewer's answer at moment `m`.
+
+- `{user, way:"write", text}`, 1 to 280 characters.
+- `{user, way:"director"}`: leave it to the Director.
+- `{user, way:"roll", total, crit}`, for a moment that asks for a roll: the total of the
+  player's own Draw Steel test (a whole number, -100 to 100) and whether its two d10s made
+  19 or 20.
+
+Answers `{moment, way, text}`, or for a roll `{moment, way:"roll", total, tier, crit,
+line}`. A roll already made is answered again, not replaced. Refusals carry a `message` a
+player may read: 404 when `user` is not a viewer; 409 when the moment is let go or not
+reached, the showing has stopped, someone else is answering, or the answer was already
+decided; 400 for an empty, over-long or unoffered answer.
+
+**A scene** is `{id, name, background:{kind, seconds, params, in?}, overlays:[{kind, at,
+seconds, params}], text:[{say, at, seconds, style, layout?, in?, out?}], moments?:[{at,
+ask, ways:[{kind}], to?, roll?:{test, difficulty, picks}}], ending:{kind, after?, wait?}}`.
+
+- A moment never carries the Director's note. `test` is `might`, `agility`, `reason`,
+  `intuition` or `presence`; `difficulty` is `easy`, `medium` or `hard`. The scene never
+  carries the tiers' lines; only the answer does.
+- The module hands the scene to Chronicle's own engine
+  (`vendor/chronicle/cutscene_engine.js`), which draws nothing for a kind it does not know
+  and sets `say` as text, never markup.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/cutscene_api_handler.go`, `internal/plugins/cutscenes/model.go`, `answers.go`, `service_moments.go`)
+
+### Page trackers
+
+#### GET /trackers/board[?user=<chronicleUserId>]
+Owner or co-DM key only (403). Without `user` it is the Director's full view; with it,
+exactly what that member may see (404 when not a member).
+
+`{"data":[{"page":{id,name},"trackers":[{id, kindId, name, shape, visibility, value, min,
+max, steps:[{name, text}], bands:[{at, text}], now, logCount, canChange, players?,
+alsoSeenBy?}]}],"total":N}`
+
+- `shape` is `count`, `steps` or `clock`. For `steps`, `value` is the index of the current
+  step; a clock's `max` is its number of segments. `min` and `max` are null when
+  unbounded.
+- `visibility` is `directors`, `everyone` or `players`. `now` is the value in words.
+- The module reads an unknown shape as a count and an unknown visibility as `directors`.
+- For a player, the GM's client asks for the member the sender is matched to. It rebuilds
+  the answer from `name, shape, visibility, value, min, max, steps, now` only and must drop
+  every `directors` tracker, whatever the answer holds.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/trackers_board_api_handler.go`, `internal/plugins/trackers/model.go`)
+
+### Montage tests
+
+Montages run in Foundry against a Tests block on a page (`scripts/montage.mjs`). Owner or
+co-DM key only (403). The GM's client counts the players' rolls.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/tests` | `{"data":[Test],"total":N,"truncated":bool}`. The module lists only `kind` `montage` |
+| GET | `/tests/:testID` | One `Test`: `{id, page:{id,name}, name, kind, shown, needed, limit, successes, failures, results:[{id,label,on}], recorded, rolls:[{hero,what,total,result,side,at}], offer, version, updatedAt}` |
+| POST | `/tests/:testID/tally` | `{"side":"success"\|"failure","step":1\|-1,"version":N,"roll":{hero,what,total,result}?}`. Answers the new `Test`. 400 without `version`; **409** when it is out of date, and the module reads again and tries once more. A roll is logged only when the count moved; the newest 60 are kept |
+| POST | `/tests/:testID/record` | `{"result":"<result id>","reset":bool,"version":N}`. Records the ending; `reset` clears the count and the rolls |
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/tests_api_handler.go`, `internal/app/sync_tests.go`, `internal/plugins/pagetests/model.go`)
+
+### Rolling tables
+
+Owner or co-DM key only (403). Every roll is made by Chronicle, so there is one copy of
+each table.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/roll-tables` | `{"tables":[{id, name, visibility, lines, credit?}]}`. `visibility` is `everyone`, `dm_only` or empty (everyone); `lines` is a count |
+| POST | `/roll-tables/:tableID/roll` | Body `{}`, read permission. Answers `{"table":{id, name, visibility}, "entry":{name, brief}, "index", "of"}`. `index` is the line's 0-based place among all `of` stored lines, zero-weight ones included. Day conditions are ignored. 404 for an unknown table, **409** when no line can come up |
+
+The module whispers the result to the GMs when either answer says `dm_only`, or for a roll
+"for me only". It escapes all text before showing it.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/roll_tables_api_handler.go`, `internal/plugins/rolltables/roll.go`)
+
+### Card decks
+
+Owner or co-DM key only (403). `?user=<chronicleUserId>` runs a read or a move as that
+member, under the decks' own rules for them. Every route is **404** while Card decks is off
+for the campaign. The GM's client relays a player's ask with the sender's own member.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/decks/hand[?user=]` | What the member holds and sees, below |
+| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name}], "total"}`. `?user=` is 400 |
+| POST | `/decks/:deckID/draw[?user=]` | Director: `{count}`, 1 to 5, to the shown spot. Player: `{heroId}`, one card into that hero's hand; `count` is ignored. 409 when nothing is left, no draws are left or five cards are already shown |
+| POST | `/decks/:deckID/ask` | `{heroId, cardId?}`: asks that hero's player to draw one card, spending none of their draws. The key's own user only (`?user=` is 400). The module sends `heroId` alone |
+| DELETE | `/decks/:deckID/ask/:userID` | Takes that ask back; same rule |
+| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | A player may `turn`, `show`, `play` or `discard`; a Director also `deal` (`{to:"hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404 |
+
+Every write answers `{"copyIds":[…]}`, empty for the ask routes. A 409 or 422 carries a
+sentence the module shows as it is.
+
+**The hand** is `{decks, mine, party, table, others, draws, asks}`, every list present:
+
+- `decks`: `{id:{name, kind?, kinds:[{key, name, colour}], look, discard}}`. `look` is the
+  deck's card look, read by Chronicle's card markup. The module offers "Put back" only
+  where `discard` is true, and Chronicle checks again.
+- `mine`: `[{heroId, name, acts, hand:[{deckId, copy}], play:[…]}]`
+- `party`: `[{deckId, pile, hand, used}]`; `table`: `[{deckId, cards:[{copyId, face}]}]`
+- `others`: `[{heroId, heroName, deckId, count, faces}]`
+- `draws`: `[{deckId, pile, kinds:[{kindKey, count}], drawsLeft, canDraw, invited,
+  heroes:[{id, name}]}]`
+- `asks`: `[{deckId, deckName, heroId, key}]`, the asks waiting for this member. `key` is
+  new for each ask, and the asked deck is in `draws` with `invited: true`.
+- A **copy** is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down one
+  has only the first four.
+- A **face** is `{cardId, name, kindKey, words, picture, corner, sign?, rare, when?,
+  effects?}`. The module drops the picture.
+
+A played card's effect on a hero is applied by Chronicle and reaches the actor through
+actor sync.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/model.go`)
+
+### Homebrew asks
+
+A Homebrew rule can stop and ask the Director. Owner or co-DM key only (403).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/homebrew/asks` | `{"data":[run],"total":N}`, oldest first. A run is `{id, recipe, what, status:"held", lines, at, waits?, kind, steps?, recipeId?, scope?, ask?, roll?}`. `kind` is `ask` (a Director's answer; `ask` is set) or `roll` (waiting on a player's roll) |
+| POST | `/homebrew/asks/:runID/answer` | `{"answer":"yes"\|"no"\|"other", "reply"?, "steps"?}`, at most 64 KiB. `reply` is at most 200 characters. Answers the run as it now stands; **409** when already answered, 404 when gone |
+
+The module keeps only runs with an `ask`, and reads `id`, `recipe`, `ask.asker`, `ask.ask`
+and `ask.later[].label`. It sends `reply` only with `other`, and never `steps`. The ask's
+words go to GMs only, never into a document players can read.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/homebrew_ask_api_handler.go`, `internal/plugins/homebrew/ask.go`, `run.go` `RunView`)
+
+### System state
+
+A page's per-system state, kept by a system package's widgets.
+
+#### GET /entities/:entityId/system-state/:system/:key
+`{systemId, key, public, gm?, isGm, updatedAt}`. `gm` is there only for an Owner-level
+key. A page with nothing saved answers empty halves. **404** when the key may not see the
+page.
+
+#### PUT /entities/:entityId/system-state/:system/:key
+`{"public"?: {…}, "gm"?: {…}}`, answering the same shape. A half that is left out is kept;
+a half that is sent is replaced whole. Owner-level key only (**403**). Each half is at most
+16 KiB. A `null` half or any other member is refused. Writes are not merged: the last save
+wins.
+
+| State | Read or written by | What for |
+|---|---|---|
+| `drawsteel` / `negotiation` | `negotiation-mirror.mjs`, `npc-looks.mjs`, `negotiation-argument.mjs` | The negotiation tracker. An argument recorded in Foundry sends the whole `gm` half with only the argument's fields changed, and `public` derived by the package's own rules (`widgets/negotiation-tracker.js`) |
+| `<system>` / `foundry` | `creature-sync.mjs`, `npc-stat-block.mjs` | `gm.sendBack` must be exactly `true` for a creature's `foundry_pull_fields` to go back to Chronicle |
+| `<system>` / `forms`, `form-<id>` | `creature-sync.mjs` | A creature's forms: `gm.order`, `public.shown`, `public.current`, and one form per `form-<id>`. Changing form at the table writes only `public` halves |
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/system_state_api.go`, `internal/plugins/systemstate/service.go`)
+
+### Transformation layers
+
+#### GET /entities/:entityId/layers
+Needs the `transformations` add-on. A layer changes a hero's fields without writing them.
+
+`{"layers":[{id, entityId, name, source, note, changes:[{field, op, value, label?}],
+createdAt}], "canEdit", "tokenLook":{state, name, tokenImage} | null}`
+
+- Oldest first. `op` is `set`, `add`, `append` or `remove`. `"@level"` in a value is the
+  hero's level.
+- The module keeps one Active Effect per layer on the actor. A field an effect changes is
+  left out of pushes while the effect is on, so a layer never becomes the stored value.
+- `tokenLook` is the still token the hero wears while a state lasts. Chronicle works it out
+  only from the layers the page's owner is shown as a player, so it never names a hidden
+  state. The module never sends it back as `token_image`.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/layers_api.go`, `internal/plugins/transformations/model.go`, `internal/app/transformations_adapters.go`)
+
+### Player notebook pages
+
+Not part of the REST API. The notebook (`scripts/player-notebook.mjs`, checks in
+`scripts/_notes-grant.mjs`) frames Chronicle web pages under the player's own grant and
+must never use the GM's sync key.
+
+| Page | Address |
+|---|---|
+| Allow window | `/campaigns/:id/notes/allow-app?origin=<Foundry origin>`: a pop-up where the signed-in player presses Allow |
+| Notebook | `/embed/campaigns/:id/notes/journal` |
+| Jot notes | `/embed/campaigns/:id/notes/jots` |
+| Calendar | `/embed/campaigns/:id/notes/calendar`, the default calendar as this player sees it |
+| Screen | `/embed/campaigns/:id/screen`, the Director's or the players' screen, chosen by Chronicle from the grant holder's live role |
+
+- The origin must be on Chronicle's allowed list (see "CORS Requirements"), both to get a
+  grant and to frame a page. Turning off the campaign's Sync API ends every grant's use.
+- The frames show nothing until they have the token. They then read
+  `/api/notes-app/campaigns/:id/…` with it.
+- A frame accepts messages only from its parent window. The module accepts one only from
+  Chronicle's origin (taken from `apiUrl`) and the window it opened.
+
+| Message | From, to | Fields |
+|---|---|---|
+| `chronicle:notes-grant` | Allow window to module | `token` (starts `cnt_`), `userId`, `campaignId` |
+| `chronicle:notes-grant-declined` | Allow window to module | none |
+| `chronicle:embed-ready` | frame to module | `mode`; answered with the token |
+| `chronicle:grant-rejected` | frame to module | none; the stored grant is dropped |
+| `chronicle:open-note` | both ways | `noteId` |
+| `chronicle:notes-token` | module to frame | `token`, `entityId?` |
+| `chronicle:jots-page` | module to frame | `entityId`, the page in view |
+| `chronicle:jot-target` | module to frame | `entityId`, `source` (`sheet`, `token`, `scene`, `hero`, or both empty): where a new jot goes |
+| `chronicle:theme` | module to screen frame | `dark`, a boolean. Until it arrives the frame is dark |
+| `chronicle:screen-open` | module to screen frame | `section` (`^[a-z-]{1,32}$`), `focus?: "search"` |
+
+The module keeps a grant only when `campaignId` matches and the GM has matched the
+returned `userId` to this Foundry login (Chronicle Sync → Settings → Players).
+
+Re-verify by: 2027-03-22 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `routes.go`, `allow_app.templ`; `static/js/notes_embed.js`; `internal/plugins/dmscreen/app_routes.go`)
 
 ---
 
 ## Chronicle-served Module Distribution
 
-The install/update contract: the URLs Foundry hits to fetch the module's
-manifest and zip from Chronicle (not GitHub), codified in
-`chronicle-package.json` at this repo's root (`serving.manifestEndpoint`,
-`serving.downloadEndpoint`). Hit by **Foundry itself** (install, every update
-check) and by the Update Source diagnostic dialog
-(`scripts/update-info.mjs`), which also hits the manifest endpoint manually
-so the operator can confirm reachability.
+The addresses Foundry itself uses to install and update the module from Chronicle. The
+Update Source window (`scripts/update-info.mjs`) also reads the manifest one.
 
-> Install-time URL storage, rotation effects, and `update-info.mjs` error
-> classification: `.ai.md` → "Chronicle Integration — Install & Updates".
+**Access** is a signed token in the query string (`?token=<signed>`), one per campaign,
+not the API key. It does not expire. It exists once the owner has opened the campaign's
+Foundry page (Campaign settings → Connections → Open Foundry). Both routes allow 300
+requests a minute per address.
 
-### Authentication
-
-Per-campaign signed token in the query string — not the Bearer-token API key.
-Chronicle rotates it on request from the campaign owner. Generated when the
-owner first opens the campaign's Foundry page (Manage → Foundry).
-
-```
-?token=<signed>
-```
-
-### Token rotation behavior
-
-The owner rotates their token any time from the Foundry page's Install in
-Foundry card (Rotate token → `token/rotate` below). After rotation:
-
-- The old token is **immediately invalidated**: a pre-rotation install gets
-  `403` with `{ "error": "invalid_token", "category": "auth", ... }` on its
-  next update check.
-- The new token is embedded in URLs Chronicle emits going forward;
-  reinstalling via the freshly-displayed URL works again.
-- Recovery is **reinstall**, not repair — Foundry stores the install-time URL
-  with no supported way to swap it from the module. The Update Source dialog
-  detects this (`auth` category) and suggests reinstalling.
+**Rotation.** The owner may rotate the token on that page. The old one stops at once: an
+installed module gets `403 invalid_token` at its next update check. Foundry keeps the
+address it was installed from, so the only recovery is to reinstall with the new one.
 
 ### GET /api/v1/campaigns/:campaignId/foundry-vtt/module.json
-
-Returns the resolved `module.json` for whichever version the campaign is
-pinned to (or the auto-latest version if no pin is set), with `manifest` and
-`download` fields rewritten to per-campaign Chronicle URLs.
-
-**Used by:**
-- Foundry's Install Module dialog (operator pastes this URL).
-- Foundry's native Setup → Modules → Update All on every check.
-- `scripts/update-info.mjs` for the manual "Check Chronicle for updates".
-
-**Success response (200):** A standard Foundry `module.json` body. The fields
-named in the descriptor's `serving.rewriteFields` array (currently `manifest`
-and `download`) carry Chronicle URLs:
+The `module.json` of the version this campaign uses, with the fields named in the
+descriptor's `rewriteFields` pointing at Chronicle:
 
 ```json
 {
   "id": "chronicle-sync", "version": "0.1.11",
   "manifest": "https://chronicle.example.com/api/v1/campaigns/<cid>/foundry-vtt/module.json?token=<signed>",
   "download": "https://chronicle.example.com/api/v1/campaigns/<cid>/foundry-vtt/module.zip?token=<signed>",
-  "...": "all other fields unchanged from the on-disk module.json"
+  "...": "all other fields unchanged"
 }
 ```
 
-**Error response shape:** Structured JSON body so clients (including
-`update-info.mjs`) can surface actionable messages. Three fields, all
-strings:
+### GET /api/v1/campaigns/:campaignId/foundry-vtt/module.zip
+The release as `application/zip`. Its `module.json` is rewritten the same way, so later
+update checks go to Chronicle too.
 
-```json
-{ "error": "invalid_token", "category": "auth", "message": "The install-time token was rotated by the campaign owner..." }
-```
+### Error code catalog
+Both routes answer errors as `{error, category, message}`:
 
-- `error` — code from the catalog below. **Opaque**, logs/debugging only.
-  Foundry MUST NOT branch on it — that couples Foundry to Chronicle's
-  internal naming. Branch on `category` instead.
-- `category` — one of `auth`, `config`, `not_found`, `validation`, `internal`
-  (wire field `category`; `update-info.mjs`'s `chronicleCategory` is a local rename).
-- `message` — human-readable, operator-actionable. Render verbatim.
+- `category` is `auth`, `config`, `not_found`, `validation` or `internal`. Branch on it.
+- `error` is for logs only. The module must not branch on it.
+- `message` is written for the person reading it. Show it as it is.
 
-**Authoritative catalog:** `error-catalog.json` in the Chronicle repo:
-
-```
-https://raw.githubusercontent.com/keyxmakerx/Chronicle/main/internal/plugins/foundry_vtt/error-catalog.json
-```
-
-The catalog carries `"schemaVersion": 1`. CI (`tools/check-error-catalog.mjs`,
-`.github/workflows/check-error-catalog.yml`) fetches it on every PR, push to
-`main` and weekly, and fails when the table below or `update-info.mjs`'s
-`CHRONICLE_CATEGORIES` no longer match it, or when `schemaVersion` changes.
+Chronicle's `internal/plugins/foundry_vtt/error-catalog.json` is the source, with
+`"schemaVersion": 1`. `tools/check-error-catalog.mjs` runs in CI and fails when this table
+or `CHRONICLE_CATEGORIES` in `update-info.mjs` no longer matches it.
 
 | `error` code | `category` | Description | HTTP |
 |---|---|---|---|
-| `campaign_not_found` | `not_found` | Campaign id in the URL doesn't exist (deleted, or never existed) | 404 |
-| `descriptor_invalid` | `validation` | Release zip's `chronicle-package.json` failed schema validation (`PostInstallHook`) | 422 |
-| `invalid_token` | `auth` | Token signature doesn't match (rotated, forged, truncated) | 403 |
-| `module_json_missing` | `internal` | Release zip is missing `module.json` at the descriptor's `moduleJsonPath` (Chronicle packaging bug) | 500 |
-| `no_package_registered` | `config` | No package registered for this campaign's Foundry serving slot — install / re-pin a release | 503 |
-| `no_version_available` | `config` | No pinned version and no auto-latest available (catalog empty) | 503 |
-| `pinned_version_not_installed` | `config` | Pinned version isn't in Chronicle's installed catalog (race after unpublish, or stale pin) | 503 |
-| `token_not_initialized` | `config` | Owner has never opened the campaign's Foundry page, so no token exists yet | 503 |
+| `campaign_not_found` | `not_found` | No such campaign | 404 |
+| `descriptor_invalid` | `validation` | The release's `chronicle-package.json` failed its checks | 422 |
+| `invalid_token` | `auth` | Token missing, rotated, forged or cut short | 403 |
+| `module_json_missing` | `internal` | The release has no `module.json` where the descriptor says | 500 |
+| `no_package_registered` | `config` | No module package is registered for this campaign | 503 |
+| `no_version_available` | `config` | No version is chosen and none is installed | 503 |
+| `pinned_version_not_installed` | `config` | The chosen version is not installed | 503 |
+| `token_not_initialized` | `config` | The owner has never opened the campaign's Foundry page | 503 |
 
-`error-catalog.json` also lists a catch-all `ErrInternal` constructor:
-`wildcard: true`, category `internal`, HTTP 500. Its catalog `code` is the
-placeholder `<dynamic>`; the wire `error` value is the actual Go error
-message. Treat wildcard codes as valid but **opaque** — never enumerate or
-branch on the runtime `error` value; `category` (`internal`) is authoritative
-for routing, `message` renders verbatim.
+The catalog also has one wildcard entry: category `internal`, HTTP 500, code `<dynamic>`.
+Its real `error` value is a Go error message, so never list or match it.
 
-**Fallback when `category` is missing or unrecognized:**
-`categorize()` in `scripts/update-info.mjs` trusts `body.category` if it's in
-the local `CHRONICLE_CATEGORIES` set, else derives one from HTTP status
-(401/403 → `auth`, 404 → `not_found`, else → `internal`). No
-code-to-category lookup exists by design — branching on `error` would
-reintroduce cross-repo drift; a new Chronicle category needs a paired
-Foundry-side update first.
+With no known `category`, the module uses the status: 401 or 403 is `auth`, 404 is
+`not_found`, anything else is `internal`. A new category in Chronicle needs a module
+update first.
 
-### GET /api/v1/campaigns/:campaignId/foundry-vtt/module.zip
+### Owner's pages
+Chronicle web routes under `/campaigns/:campaignId/foundry-vtt/`, Owner only. The module
+never calls them, but they change what the routes above answer.
 
-Streams the release zip for the resolved pinned version. Same token auth as
-the manifest endpoint.
-
-**Used by:** Foundry's install/update flow, after reading the `download` URL
-from the manifest response.
-
-**Response:** `application/zip` body. The embedded `module.json` carries
-Chronicle URLs (not the source zip's GitHub URLs), so subsequent update
-checks go to Chronicle. Rewritten at download time per-campaign, so two
-campaigns hitting the same source zip get differently-addressed zips.
-
-**Error response:** Same JSON error shape as the manifest endpoint (same
-`error` / `message` / `category` triple, same code catalog).
-
-### Owner-side endpoints (Chronicle web app)
-
-Part of Chronicle's web UI, **not** called by Foundry or this module.
-Documented because they affect the contract: token rotation invalidates
-installs, and the owner's update choice changes the version served to Foundry.
-Their paths are under `/campaigns/:campaignId/foundry-vtt/`, not `/api/v1`.
-
-#### POST /campaigns/:campaignId/foundry-vtt/token/rotate
-
-Owner-only. Rotates the per-campaign signed token. After rotation, all
-existing Foundry installs of this campaign's module get `invalid_token`
-errors on their next update check (see "Token rotation behavior" above).
-
-**Used by:** the Rotate token button on the owner's Foundry page.
-
-**Response (200):** The new signed token. Owner-side UI re-renders the
-per-campaign install URL with the new token embedded.
-
-#### POST /campaigns/:campaignId/foundry-vtt/update, `/update/later`, `/update/switch`, `/update/mode`
-
-Owner-only form posts behind the Module version card on the Foundry page. The
-owner picks how the campaign takes new versions (`automatic`, `approve_first`
-or `pinned`) and moves to a version with Update or Use another version. There
-is no route that writes the version directly.
-
-**Effect on Foundry:** installed instances see the new version on their next
-`module.json` check: an update offer if the served version is greater, a
-downgrade prompt if lower (Foundry's native behavior), nothing if equal.
+- `POST token/rotate` rotates the token and answers `{install_url}`.
+- `POST update`, `update/later`, `update/switch` and `update/mode` choose how new versions
+  arrive (`automatic`, `approve_first` or `pinned`) and move to one. No route writes the
+  version directly.
+- Installed worlds see the chosen version at their next check. Foundry offers an update
+  when it is newer and a downgrade when it is older.
 
 ### Serving descriptor
-
-`chronicle-package.json` at this repo's root tells Chronicle how to serve
-this module. Schema v1:
-
-```jsonc
-{
-  "schemaVersion": 1,
-  "package": {
-    "id": "chronicle-sync",       // must match module.json#/id
-    "kind": "foundry-module",
-    "moduleJsonPath": "module.json"
-  },
-  "serving": {
-    "rewriteFields": ["manifest", "download"],
-    "manifestEndpoint": "/api/v1/campaigns/{campaign_id}/foundry-vtt/module.json?token={token}",
-    "downloadEndpoint": "/api/v1/campaigns/{campaign_id}/foundry-vtt/module.zip?token={token}",
-    "perCampaignSignedToken": true,
-    "zipContentRoot": ""
-  }
-}
-```
-
-This is the **contract between this repo and Chronicle's `packages` plugin**.
-Chronicle reads it from the extracted zip via `PostInstallHook`; an absent or
-invalid descriptor falls back to hardcoded defaults matching the schema
-above. `tools/check-package-descriptor.mjs` validates it on every push.
-
-If Chronicle's URL shape changes, update all three together:
-
-1. `chronicle-package.json` (`serving.manifestEndpoint` / `downloadEndpoint`)
-2. `scripts/update-info.mjs` (`CHRONICLE_MANIFEST_RE` classifier)
-3. This section of `API-CONTRACT.md`
-
----
-
-### Stashes
-
-Move items and money between characters and stashes. All routes need the
-Armory addon; an older Chronicle, or a campaign with the addon off, answers
-**404** and the module simply does not offer Stashes (it probes
-`GET /stashes/downtime` once per session, caches a definitive answer, and keeps
-that 404 out of the error log). JSON is camelCase, money is a number in whole
-currency units, ids are strings (a stash id may arrive as a number).
-
-**Used by:** `scripts/stash-sync.mjs` (GM client only), reached by players
-through the module socket (`scripts/stash-client.mjs`).
-
-**Acting member.** Every call may carry `actingUserId` (query on GET, body on
-POST/PUT): the Chronicle user id of a current member. The call then runs under
-THAT member's role and rules. Only an Owner key, or the key of a member the owner has given DM
-access, may name someone else (403 otherwise), so naming a player only narrows what the call may do.
-The module sends it only when relaying for a player, and takes the member from
-the Foundry user id the socket layer attached to the request, never from the
-request body.
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/stashes/view?characterId=&actingUserId=` | `{downtimeOpen, canApprove, character:{id,name,moneyKey,money,items:[{itemId,name,quantity}]}, stashes:[{id,name,money,items}], destinations:[{kind,id,name}]}`. `characterId` is the Chronicle entity id (the actor's `entityId` flag). `moneyKey` is empty when the system has no money field. |
-| POST | `/stashes/give` | Body `{actingUserId, characterId, itemId \| mapId, quantity}`. The Owner's give, the same as the character page's: an Armory item, or a map as its handout item (made once per map, reused after). `quantity` defaults to 1. Answer `{move, itemId, itemName, characterName}`; the character's Has Item line arrives as the usual relation event. Used by `giveMapToActor` (`scripts/map-sheet-items.mjs`) for a linked character. |
-| POST | `/stashes/moves` | Body `{actingUserId, kind:"item"\|"money", itemId, quantity, amount, from:{kind,id}, to:{kind,id}}`, endpoint kinds `character`\|`stash`. Items send `itemId`+integer `quantity`; money sends a number `amount` (at most two decimals). Answer `{status:"applied"\|"pending", move}`. 403 not your character, 404 unseen stash, 409 not enough / not applicable. |
-| GET | `/stashes/history?characterId=&actingUserId=` | Exactly one of `characterId` or `stashId` (else 400). `{history:[line]}`, newest first, at most 50. A line has `id, kind, status, quantity, amount, itemName, fromName, toName, requesterName, summary, createdAt`; a sheet money edit has both ends the same character and reads e.g. "Wealth changed 2 → 3 · in Foundry". |
-| GET | `/stashes/requests` | `{requests:[line]}`, pending only; the actor must be able to approve. |
-| POST | `/stashes/requests/:moveId/approve`, `/decline` | Body `{actingUserId}` optional; the actor must be able to approve. Answer `{status, move}` (`applied`, `declined` or `failed`). |
-| GET | `/stashes/downtime` | `{open}`. |
-| PUT | `/stashes/downtime` | `{open, actingUserId}`; approver only. The module does not call it. |
-
-Known limits: only the active GM client answers players, posts request cards and
-refreshes actors; the Stashes button treats any Chronicle-linked actor as a
-character. Replies to players travel encrypted on the module socket; a refresh
-never deletes a Foundry item except the one an applied move took from a
-character.
-
-Lists are unwrapped defensively (`{history}`/`{requests}`/`{data}` or a bare
-array): `scripts/_stash-model.mjs`.
-
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/syncapi/stash_api_handler.go`, `internal/plugins/armory/stash_api.go`, `docs/api/openapi.yaml` Stashes tag; Chronicle PR #1022)
-
-### Quests
-
-Chronicle's quest boards and quest sheets. Every route needs a key of the
-campaign owner or a co-DM (403 otherwise). Players have no key: the active GM's
-client reads for them and always adds `?audience=players`, which answers as a
-plain player would see it. Pay and give also need the Armory addon (404 when
-it is off).
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/quests/homes` | `[{kind:"category"\|"page", id, name?}]`, the places with boards; categories first. `id` is the entity type id (as a string) for a category, the page id for a page; only pages carry `name`. With `?audience=players`, pages a player may not open are left out. |
-| GET | `/quests/boards?category=<typeId>` or `?page=<entityId>` | `{canManage, me, looks:{board, ledger}, boards:[{id, name, who, canChange, items:[…]}], mapsOn}`. An item has `id, kind (notice\|note\|page\|map\|string), x, y, w, r` (percentages and degrees) plus, by kind: notice `questId, title, kicker, blurb, reward, status, daysLeft?`; note `text, ownerName`; page or map `entityId\|mapId, name, typeName, concealed, imageUrl` (a Chronicle-relative link, signed for the API key so Foundry can load it without a session); string `from, to`. `hidden` and `unseen` appear only in the DM view; `unseen` says why players can't see a notice or page pin the board shows (`page`: the page is hidden from players; `notice`: the notice is hidden on its quest page). Exactly one of `category`, `page` (400 otherwise). |
-| GET | `/quests/:entityID` | DM view `{version, notice, status, handedOut, steps:[{id,text,done,shown}], rewards:[{id,kind,text,amount,entityId,name}], foes, links, layout, looks, due?}`; players' view `{notice (null when hidden), status, handedOut, steps (shown ones), hiddenSteps, due?:{label, daysLeft}, …}`. `status` is `not_started`, `active`, `done` or `failed`. |
-| PUT | `/quests/:entityID` | Partial: `{version, …changed fields}`; `steps` is sent whole. 409 when `version` is stale (the module reloads). Answers the DM view. Body at most 256 KiB. |
-| GET | `/quests/party` | `[{id, name, player?, imageUrl?}]`, the characters rewards can go to. DM only: `?audience=players` is refused (403), and the module never relays it. |
-| POST | `/quests/pay` | `{characterId, amount, reason}`, `amount` in the sheet's main unit (two decimals). One call per character; the module splits coin rewards itself. |
-| POST | `/quests/give` | `{characterId, itemId}`, one reward item to one character. Answers `{itemName, characterName}`. |
-
-The module sends hand-out steps one at a time and remembers the ones that
-worked, so a retry after a failure never pays or gives twice; the quest is then
-saved with `handedOut: true` (and `status: "done"` when asked).
-
-Re-verify by: 2026-11-09 (Chronicle `internal/plugins/syncapi/quest_api_handler.go`, `internal/app/quests_api_adapter.go`, `internal/plugins/quests/model.go`)
-
-### Crafting
-
-A hero's crafting and the spoils tray, for the Satchel's Crafting tab. Every
-route needs the crafting addon; an older Chronicle answers **404** and a
-campaign with the addon off answers **403** `{"error":"addon_disabled"}`. The
-module probes `GET /crafting/spoils` once per session, shares a definitive
-answer in world setting `craftingAvailable`, and keeps those answers out of the
-error log; any other failure leaves the stored answer alone.
-
-**Used by:** `scripts/crafting-relay.mjs` (GM client), reached by players
-through the module socket, and `scripts/spoils-prompt.mjs` (the active GM's
-end-of-combat prompt). The tab runs Chronicle's own Crafting block
-(`vendor/chronicle/crafting_block.js`), so the answers below are exactly what
-the block reads on the hero's Chronicle page.
-
-**Acting member.** As for Stashes: `actingUserId` goes in the query on GET and
-DELETE, in the body on POST, only when relaying for a player, and is taken from
-the socket sender's member link, never the request. Chronicle then applies
-crafting's own rules: a player reads and works only on characters they claimed
-(404 for any other), the server rolls every die, and only the Owner or a co-DM
-reads the tray or ends a fight (403). Bodies are at most 32 KiB.
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/crafting/characters/:entityId` | The block's view of one hero: `{character, pack, projects, recipes, benches, settings, spoils, director, …}`. |
-| POST | `/crafting/characters/:entityId/projects` | `{recipeId, picks:{"<slot>":"<itemId>"}, use?:{"<slot>":[{id, n}]}}` (`use` names remembered copies to put in first) → the new project (201). 422 when a pick is missing or wrong. |
-| POST | `/crafting/projects/:projectId/roll` | `{work, bench, version}`; `work` is `clean`, `botched`, `steady`, or `skipped` for a roll made without the bench; `bench` is `""` or a bench id. → `{project:{status, name, makes, hero, version, …}, dice, total, finished, made?, …}`. 409 when `version` is stale or the project has no roll ready; 422 for a bad `work`. |
-| DELETE | `/crafting/projects/:projectId` | Sets the project aside (204). 409 when it is already over. |
-| POST | `/crafting/projects/:projectId/help` | `{characterId, version}`; `characterId` is the hero helping, `projectId` a party member's project. → the roll's answer, as for `roll`. Once per hero, project and respite. |
-| POST | `/crafting/characters/:entityId/experiment` | `{items:[{itemId, qty}]}`, at most 6 things and 20 of each (422 past that). → `{outcome, recipe?, recipeId?, hint?, learned?, party?, cost, used, back}`; `outcome` is `found`, `close` or `nothing`. 409 when the hero has tried since the last respite. |
-| POST | `/crafting/characters/:entityId/break-down` | `{recipeId, copy}`; `copy` is a remembered copy's id, 0 for a plain one. → `{item, back, notes}`. |
-| GET | `/crafting/spoils` | The Director's tray. The module reads it only as the probe. |
-| POST | `/crafting/spoil-lines/:lineId/take` | `{characterId}` → `{hero, item, got, qty, dice?, total?, tier, …}`; `dice` is present when the take was a harvest test. 409 when someone took it first; 422 while the find is unidentified. |
-| POST | `/crafting/spoil-lines/:lineId/study` | `{characterId}` → `{hero, dice, total, tier, known, lost?, item?, …}`. 409 when the hero studied it since the last respite. |
-| POST | `/crafting/fights` | `{name, encounterId?, creatures:[{pageId, name, down, copies}]}` → `{lines, spoils}`. The module sends one per confirmed prompt and never retries a failed one (`scripts/spoils-prompt.mjs`). `encounterId` is the one planned encounter the combat ran (left out for none or several): within 12 hours of that encounter's spoils dropping, on Chronicle's Fight tab or an earlier call, Chronicle drops only the copies past those already in. Without it, each call drops again. The drop lists the prompt shows come from `GET /crafting/spoils` (`drops[{pageId, page, alsoName, lines[{itemId, mode, qty, study}]}]`, `items[{id, name}]`). |
-
-Errors carry `{message}`; the tab shows it as the block does. A take, start,
-break down, a try that used something or a finished project re-reads the actor
-whose pack changed (`refreshCharacters`); the GMs get a whispered line for each
-take, harvest, study, discovery, break down and finished project.
-
-Re-verify by: 2026-11-14 (Chronicle `internal/plugins/syncapi/crafting_api_handler.go`, `internal/app/crafting_sync_adapter.go`, `internal/plugins/crafting/spoils.go`, `projects.go`, `docs/api/openapi.yaml` Crafting tag; Chronicle issue #1915)
-
-### Cut scenes
-
-The Director shows a saved scene from Chronicle's Cut scenes page; players who
-are in Foundry get it there too (see `cutscene.foundry` below) and can watch it
-again from the Satchel while its rewatch window is open. Needs the `cutscenes`
-add-on; with it off the route answers **403** `{"error":"addon_disabled"}`, and
-an older Chronicle answers **404**. The module learns whether the add-on is on
-from `GET /addons` (slug `cutscenes`) once per connect and shares it in world
-setting `cutscenesAvailable`, which decides whether players' Satchels show the
-Cut scenes tab; a failed read leaves the stored answer alone.
-
-**Used by:** `scripts/cutscenes.mjs` (GM client), reached by players through
-the module socket.
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/cutscenes/showings?user=<chronicleUserId>` | That member's showings still inside their rewatch window, newest first: `{"data":[{showingId, name, shownAt, rewatchUntil, scene, holding?, released?, answers?}],"total":N}` (a bare array is read too). `shownAt` and `rewatchUntil` are RFC 3339 times; `scene` is the scene as shown (below). `holding` is true while the showing waits on the Director at a moment; `released` lists the moments let go; `answers` are that member's own, `[{moment, way, text}]`, and a roll's also `total`, `tier`, `crit`, `line`. The module asks only for the member the asking Foundry user is matched to (`userMappings`, looked up by the socket's sender id), never one named in the request. |
-| POST | `/cutscenes/showings/:shid/moments/:m/answer` | A player's answer at moment `m`, relayed by the GM's client: `{user, way, text}`, `way` one of `write` (text 1–280 characters) or `director` (no text); for a moment that asks for a roll, `{user, way: "roll", total, crit}`: the total of the player's own Draw Steel test (a whole number, −100 to 100) and whether its two d10s made 19 or 20. Owner or co-DM key, `PermWrite`. Answers `{moment, way, text}`, or for a roll `{moment, way: "roll", total, tier, crit, line}`, which the module hands the player's scene unchanged (a roll already made is answered again, not replaced); 404 when `user` is not one of the showing's viewers, 409 once the moment is let go, the showing is stopped, or the Director already decided that answer, 400 for an empty or unoffered answer, each with a `message` a player may read. The module sends only the member the sending Foundry user is matched to. |
-
-A scene (camelCase JSON): `{id, name, background:{kind, seconds, params}, overlays:[{kind, at, seconds, params}], text:[{say, at, seconds, style}], moments?:[{at, ask, ways:[{kind}], to?, roll?:{test, difficulty, picks}}], ending:{kind, after?}}`. A moment never carries the Director's note. A moment with a `roll` (`test` one of might, agility, reason, intuition, presence; `difficulty` easy, medium or hard) offers the one way `roll`; the scene never carries the tiers' lines, only the answer does. A tap scene ends by itself after a wait (the engine's `onClose('wait')`). The module passes it unchanged (keeping only these keys) to Chronicle's engine, vendored at `vendor/chronicle/cutscene_engine.js`, which draws nothing for a kind it does not know and sets `say` as text, never markup.
-
-Re-verify by: 2027-01-28 (Chronicle `internal/plugins/cutscenes/`, the syncapi routes for showings and answers, `static/js/cutscene_engine.js`)
-
-### Page trackers
-
-The DM Screen's Trackers tab and the Satchel's Trackers tab. One read, for
-the owner's or a co-DM's key: with no `user` it is the Director's full view; with
-`user` it is exactly what that member may see. Players hold no key, so the
-Satchel's tab asks the active GM's client (`trackers:list`), which reads the
-board for the member the asking Foundry user is matched to (`userMappings`,
-looked up from the socket's sender id), never one named in the request.
-
-**Used by:** `scripts/dm-trackers.mjs` (GM client), `scripts/trackers-relay.mjs`
-(the GM client's answer to players), `scripts/trackers-tab.mjs` (the player's
-tab).
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/trackers/board[?user=<chronicleUserId>]` | `{"data":[{"page":{"id","name"},"trackers":[{id, kindId, name, shape, visibility, value, min, max, steps:[{name, text}], bands:[{at, text}], now, logCount, canChange, players?}]}],"total":N}` (a bare array is read too). `shape` is `count`, `steps` or `clock`; `visibility` is `directors`, `everyone` or `players`. `value` is the current number, for `steps` the index of the current step; `min` and `max` are null when unbounded, and a clock's `max` is its number of segments. `now` is what the value means, in words. `players` (the chosen players, Director's view only) is read for the "Shown to N players" line when present. An unknown shape reads as a count and an unknown visibility as `directors`. The module draws only name, shape, visibility, value, min, max, steps and `now`; the log, bands and change rights are never kept. |
-
-What a player's client is given is rebuilt on the GM's client from those drawn
-fields only and drops every `directors` tracker, whatever the answer holds;
-the Satchel tab never offers a control.
-
-Re-verify by: 2027-01-04 (Chronicle `internal/plugins/trackers/`, the syncapi board route; built alongside this module)
-
-### Montage tests
-
-Montages run in Foundry against a Tests block on a Chronicle page. Owner's or
-co-DM's key only; a player's key is refused. Players hold no key, so their rolls
-count through the active GM's client: the GM's client tallies each landed roll.
-
-**Used by:** `scripts/montage.mjs` (GM client).
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/tests` | `{"data":[Test],"total":N,"truncated":bool}`; the module lists only `kind` `montage`. |
-| GET | `/tests/:testID` | One `Test`: `{id, page:{id,name}, name, kind, shown, needed, limit, successes, failures, results:[{result,label}], recorded, rolls:[{hero,what,total,result,side,at}], offer, version, updatedAt}`. |
-| POST | `/tests/:testID/tally` | Body `{"side":"success"\|"failure","step":1\|-1,"version":N,"roll":{hero,what,total,result}?}`. Answers the new `Test`. `version` is required (400 without it). A stale `version` is 409: the module re-reads and tries once more. A roll is logged only when the count moved (newest 60 kept). |
-| POST | `/tests/:testID/record` | Body `{"result":"<result id>","reset":bool,"version":N}`. Records the ending; `reset` clears the count and the roll log. |
-
-Re-verify by: 2027-01-10 (Chronicle `internal/plugins/pagetests/`, `internal/plugins/syncapi/tests_api_handler.go`, `internal/app/sync_tests.go`; keyxmakerx/Chronicle#3200)
-
-### Rolling tables
-
-The DM Screen's Tables tab. Every roll goes through Chronicle, so there is one
-copy of each table; the GM client posts the result as a Foundry chat message
-saying it was rolled in Chronicle, whispered to the GMs for a roll "for me
-only" and for any `dm_only` table, public otherwise.
-
-**Used by:** `scripts/dm-tables.mjs` (GM client only).
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/roll-tables` | `{"tables":[{id, name, visibility, lines, credit?}]}` (a bare array or `{data}` is read too). `visibility` is `everyone`, `dm_only` or empty (everyone); `lines` is how many lines the table has. A table with no id or no name is not listed. |
-| POST | `/roll-tables/:tableID/roll` | Body `{}`. Answers `{"table":{id, name, visibility}, "entry":{name, brief}, "index", "of"}`. `index` is the rolled line's 0-based place among the table's stored lines and `of` counts them all (zero-weight lines included); the module shows it as "line index+1 of `of`", and a value outside `0..of-1` is not shown. Day conditions (`when`) are ignored on a hand roll. A table answered as `dm_only` here rolls for the GMs only even if the list said otherwise. |
-
-All text is escaped before it is put in chat or the panel.
-
-Re-verify by: 2027-01-04 (Chronicle `internal/plugins/rolltables/`, the syncapi roll-tables routes; built alongside this module)
-
-### Card decks
-
-The DM Screen's Cards tab and the Satchel's Cards tab. Owner or co-DM keys
-only; `?user=<chronicleUserId>` runs a read or a move as that member, under the
-decks plugin's own rules for them. Every route answers 404 while Card decks is
-off for the campaign.
-
-**Used by:** `scripts/dm-cards.mjs` and `scripts/card-hand.mjs` (GM, as the key's user),
-`scripts/decks-relay.mjs` (GM client, for a player's ask, with `?user=` of the sender's own member).
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/decks/hand[?user=]` | `{"decks":{id:{name, kind?, kinds:[{key, name, colour}], look, discard}}, "mine":[{heroId, name, acts, hand:[{deckId, copy}], play:[…]}], "party":[{deckId, pile, hand, used}], "table":[{deckId, cards:[{copyId, face}]}], "others":[{heroId, heroName, deckId, count, faces}], "draws":[{deckId, pile, kinds, drawsLeft, canDraw, invited, heroes:[{id, name}]}], "asks":[{deckId, deckName, heroId, key}]}`. `asks` are the Director's asks to draw waiting for the member read as (always a list); `key` is new for each ask, and the asked deck is also in `draws` with `invited: true`. A `copy` is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down copy has only the first four. `face` is `{cardId, name, kindKey, words, picture, corner, rare, when?}`; the module draws name, kind, words, corner, rare and when, and drops the picture. A deck's `look` is its card look as Chronicle's card markup reads it (`{shape, border, turn, window, name, lettering, corner, marker, finish, back:{pattern, colour, picture, words, sign}, kinds:[{key, name, colour, sign}]}`); `discard` is true when this player may put a card from it back. |
-| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name}], "total"}`. `?user=` is refused (400). |
-| POST | `/decks/:deckID/draw[?user=]` | Body `{count}` for the Director (1 to 5, to the shown spot), `{heroId}` for a player (one card into that hero's hand; count ignored). Answers `{"copyIds":[…]}`. 409 with Chronicle's sentence when nothing is left, no draws are left or five are already shown. |
-| POST | `/decks/:deckID/ask` | Director only (the key's own user; `?user=` is 400, a player's key 403). Body `{heroId, cardId?}`: asks that hero's player to draw one card from this deck; it spends none of their draws. The module sends `heroId` alone. |
-| DELETE | `/decks/:deckID/ask/:userID` | Director only, as above: takes the ask to that player back. |
-| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | As a player: `turn`, `show`, `play`, `discard` (the module offers a discard, as "Put back", only on a deck whose `discard` is true, and Chronicle checks it again); as a Director also `deal` (`{to: "hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404. Answers `{"copyIds":[copyID]}`; 409 or 422 carries Chronicle's sentence, which the module shows under the card. An ask-first card played by a player waits for the Director and shows as an ask in the Waiting tab. |
-
-A played card's effect on a hero is applied by Chronicle; the change reaches
-the hero's actor through the normal actor sync, not through these routes.
-
-Re-verify by: 2027-01-13 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/hand.go` `HandView`, `screen.go` `ScreenView`; `look` and `discard` need Chronicle PR #3195 deployed; `asks`, `askable`, `asked` and the ask routes need #3197; `userId` on `askable` needs #3204, and without it open asks are matched by name)
-
-### Homebrew asks
-
-A Homebrew rule can stop at an "Ask the Director" step. The Waiting tab and a
-whispered GM chat card (one per ask, from the active GM's client) answer it.
-Owner or co-DM key only; anything else answers 403.
-
-**Used by:** `scripts/homebrew-asks.mjs` (every GM client keeps the list; the
-active GM posts the card), `scripts/dm-waiting.mjs`,
-`scripts/homebrew-asks-chat.mjs`.
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/homebrew/asks` | `{"data":[run view…],"total":N}`, oldest first. A run view is `{id, recipe, what, status:"held", lines, at, waits, kind, steps?, recipeId?, scope?, ask?, roll?}`. `kind` is `"ask"` (a Director's answer; `ask` is set) or `"roll"` (waiting on a player's roll; `roll` is set, no `ask`). The module keeps only runs with an `ask` and `kind` other than `roll`, and reads `id`, `recipe`, `ask.asker` (who asked), `ask.ask` (what they want to do, the recipe author's words), and `ask.later[].label` (the steps an answer may change). The card reads "<asker> wants to <ask>", "Homebrew rule “<recipe>” asks you first." and "After Yes: <later labels>". |
-| POST | `/homebrew/asks/:runID/answer` | `{"answer":"yes"\|"no"\|"other", "reply"?}`; `reply` (at most 200 characters) is sent only with `other`. Answers the run as it now stands; **409** when it was already answered, 404 when the run is gone. The module sends no `steps` edits: a Yes runs the rule as written. |
-
-The live messages `homebrew.ask` and `homebrew.answered` carry `{id, state}`
-only (`state` is `waiting` or `roll` for `homebrew.ask`; `yes`, `no`, `other`,
-`taken_back`, `rolled`, `missed` or `set_aside` for `homebrew.answered`), so
-the module reads the list again on each, and on every connect catch-up. The
-ask's words go to the GMs' cards and the DM Screen only, never to a player and
-never into a document players can read.
-
-Re-verify by: 2027-01-04 (Chronicle `internal/plugins/homebrew/ask.go`, `run.go` `RunView`, `internal/plugins/syncapi/homebrew_ask_api_handler.go`, `internal/app/homebrew_ask.go`)
-
-### Player notebook pages
-
-Not part of the REST API: the notebook (`scripts/player-notebook.mjs`,
-checks in `scripts/_notes-grant.mjs`) frames Chronicle web pages and never
-uses the GM's sync key. Everything crosses `postMessage`, and each side checks
-the other's origin (Chronicle's, taken from `apiUrl`) before acting.
-
-| Page | Address | Purpose |
-|---|---|---|
-| Allow window | `/campaigns/:id/notes/allow-app?origin=<Foundry origin>` | A pop-up where the player presses Allow. Replies `{type:"chronicle:notes-grant", token, userId, campaignId}` (token starts `cnt_`) or `{type:"chronicle:notes-grant-declined"}`. |
-| Notebook frame | `/embed/campaigns/:id/notes/journal` | The player's Journal. |
-| Jot frame | `/embed/campaigns/:id/notes/jots` | Jot notes for the page in view. |
-| Calendar frame | `/embed/campaigns/:id/notes/calendar` | The campaign's default calendar, Chronicle's own page, as this player sees it (same grant; the frame reads `/api/notes-app/campaigns/:id/calendars/…`). An older Chronicle answers 404. |
-| Screen frame | `/embed/campaigns/:id/screen` | Chronicle's own screen: the DM Screen for a Director, the players' screen for a player, chosen by Chronicle from the grant holder's live role (same grant; the frame reads `/api/notes-app/campaigns/:id/screen/embed`, `/dm-screen…`, `/player-screen…`, `/player-groups`). A Chronicle without it answers 404; the module then says Chronicle needs updating. Re-verify by: 2026-12-27 (Chronicle `internal/widgets/notes/routes.go`, `internal/plugins/dmscreen/app_routes.go`) |
-
-The module keeps a grant only when `campaignId` matches and the GM has matched
-the returned `userId` to this Foundry login (Chronicle Sync → Settings → Players); an unmatched or
-mismatched account is refused. Frame to module: `chronicle:embed-ready` (the
-module answers `chronicle:notes-token` with the token and current `entityId`),
-`chronicle:grant-rejected` (the stored grant is dropped), `chronicle:open-note`
-with `noteId`. Module to frame: `chronicle:notes-token`, `chronicle:jots-page`
-with `entityId`, `chronicle:jot-target` with `entityId` and `source`
-(`sheet`, `token`, `scene`, `hero`, or both empty: where the jot window's
-writing line files a new jot; an older Chronicle ignores it), `chronicle:open-note`;
-to the screen frame only, after the token: `chronicle:theme` with `dark` (a
-boolean: the theme of the Foundry tab or window the frame sits in; sent again
-when Foundry's theme changes) and `chronicle:screen-open` with `section` (a card
-id such as `fight` or `rules`, `^[a-z-]{1,32}$`) and optional `focus: "search"`
-(the cursor goes to that card's search). A Chronicle without them ignores them;
-until `chronicle:theme` arrives the frame is dark.
-
-Re-verify by: 2027-01-05 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `static/js/notes_embed.js` for the screen messages, `allow_app.templ`, `static/js/notes_embed.js`, `static/js/widgets/jot_capture.js`, `internal/plugins/calendar/routes.go` `RegisterAppRoutes`)
+`chronicle-package.json` at this repo's root, `schemaVersion` 1, tells Chronicle how to
+serve the module: `package` (`id`, which must match `module.json`, `kind`,
+`moduleJsonPath`) and `serving` (`rewriteFields`, `manifestEndpoint`, `downloadEndpoint`,
+`perCampaignSignedToken`, `zipContentRoot`). A release without the file gets Chronicle's
+defaults, which match it; a release with a broken one fails to install.
+
+`tools/check-package-descriptor.mjs` checks it on every push. If Chronicle's addresses
+change, update `chronicle-package.json`, `CHRONICLE_MANIFEST_RE` in
+`scripts/update-info.mjs` and this section together.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/foundry_vtt/routes.go`, `handler.go`, `token.go`, `descriptor.go`)
 
 ---
 
 ## WebSocket Protocol
 
-> **Every `calendar.*` message type below is dormant:** Chronicle's calendar
-> event publisher is gone, so none reach the wire. A structure-mismatch pause
-> cannot be cleared by its recovery path (`calendar.structure.updated`) until
-> V5; reload the world. **Re-verify by: when calendar V5 ships.**
-
 ### Connection
 ```
-GET /ws?token=<api-key>
+GET /ws?token=<api-key>&client=foundry-module&device=<identity>
 Upgrade: websocket
 ```
 
-Authentication happens at connection time via the `token` query parameter.
-If the token is invalid, the server rejects the upgrade.
+- A bad token refuses the upgrade. Chronicle closes the socket when the key expires or is
+  revoked.
+- `client=foundry-module` marks the module's own socket. Without it the `cutscene.foundry*`
+  messages never arrive and Chronicle does not count the world as connected.
+- The socket has the key owner's role; the GM's key counts as Owner.
+- Messages go one way. Chronicle discards anything a client sends.
+- The module reconnects for ever, waiting 1 second and doubling to at most 30, then reads
+  the change feed.
 
-### Message Format (Server → Client)
+### Message format
 ```json
-{ "type": "entity.updated", "campaignId": "uuid", "resourceId": "uuid", "senderId": "…", "payload": { }, "seq": 12 }
+{ "type": "entity.updated", "campaignId": "uuid", "resourceId": "uuid", "senderId": "…", "payload": { }, "seq": 12, "requiresDm": true }
 ```
-`resourceId`, `senderId`, `payload` and `seq` are optional. The "Data Payload"
-column below describes `payload`. A type whose prefix is not in the client's
-allowlist (`api-client.mjs`) is ignored. `page.changed` (no content, for
-Chronicle's own open pages) is known and ignored without a console warning.
 
-### Message Types
+- `resourceId`, `senderId`, `payload`, `seq` and `requiresDm` are optional. `seq` is the
+  change-feed number, only on types the feed records (see `GET /sync/changes`).
+- Chronicle decides who gets a message. One whose sender chose no audience goes to
+  Directors' sockets only: the Owner and members with DM access.
+- A type must match a prefix in the module's allowlist (`ALLOWED_WS_TYPE_PREFIXES` in
+  `api-client.mjs`). Any other is dropped with a console warning. `page.changed` is dropped
+  silently.
 
-| Type | Data Payload | Description |
+### Message types
+"DM" means Directors' sockets only. A payload described as "none" is a signal to read again.
+
+**Pages and lists**
+
+| Type | Payload | Who | What happens here |
+|---|---|---|---|
+| `entity.created`, `.updated` | The full entity | DM | Journals, actors and items sync it. No message for a shop's own goods |
+| `entity.deleted` | An entity with only `id` and `campaign_id` set | DM | Linked documents are set aside, never deleted |
+| `entity_type.created`, `.updated`, `.deleted` | The full type | Everyone, or DM for a DM-only type | Folders follow; on a delete, moved pages are checked again |
+| `relation.created`, `.deleted`, `.metadata_updated` | The full relation row; `resourceId` is the source page. One message per direction | DM | "Check this character's inventory again", so a missed or repeated message cannot leave it wrong. A removed relation only unlinks its item |
+| `note.created`, `.updated`, `.deleted` | `{noteId, entityId?}` | The note's own readers | Nothing. The notebook shows Chronicle's own pages |
+| `system_state.updated` | `{systemId, key}`; `resourceId` is the page | DM | The state is read again |
+| `hero_layers.changed` | none; `resourceId` is the page | DM | The hero's layers are read again |
+| `creature_add.requested` | none; `resourceId` is the creature page | DM | The page's actor is made if it has none |
+| `npc.spotlight` | none; `resourceId` is the NPC page. Not in the feed | DM | The active GM's client spotlights that NPC's token on the current scene |
+| `system_entry.changed` | `{fieldKey}`. Not in the feed | DM | That field's entries are read again |
+| `effect_looks.changed` | `{campaignId}`. Not in the feed | DM | `GET /` is read again |
+
+**Maps**
+
+| Type | Payload | Who |
 |---|---|---|
-| `entity.created` | Full entity object | New entity created |
-| `entity.updated` | Full entity object | Entity modified |
-| `entity.deleted` | `{ id: "uuid" }` | Entity deleted |
-| `entity_type.created` | Full entity type object | Entity type created |
-| `entity_type.updated` | Full entity type object | Entity type modified |
-| `entity_type.deleted` | `{ id: "uuid" }` | Entity type deleted |
-| `marker.created` | Full marker object | Map marker created |
-| `marker.updated` | Full marker object | Map marker modified |
-| `marker.deleted` | The deleted marker (with `map_id`) | Map marker deleted |
-| `drawing.created` / `.updated` / `.deleted` | Full drawing (`map_id`, `visibility`, …) | Map drawing changed |
-| `token.created` / `.updated` / `.deleted` | Full token (`map_id`, `x`, `y`, `is_hidden`, …) | Map token changed |
-| `token.moved` | `{ x, y }`; `resourceId` is the token id (no `map_id`); GM-only for a hidden token | Token dragged |
-| `layer.created` / `.updated` / `.deleted` | Full layer (`map_id`, …) | Map layer changed |
-| `fog.created` / `.updated` / `.deleted` | `{ event, map_id, region? }`; `resourceId` is the map; GM-only. A fog reset arrives as `fog.updated` | Fog changed |
-| `note.created` | `{ noteId, entityId }` — ids only; the module fetches the note. An older Chronicle sends the full note object instead | Note created |
-| `note.updated` | `{ noteId, entityId }` — ids only; the module fetches the note. An older Chronicle sends the full note object instead | Note modified |
-| `note.deleted` | `{ noteId, entityId }` (an older Chronicle sends the full note object; only the id is read) | Note deleted |
-| `relation.created` | Full relation row (`id`, `sourceEntityId`, `targetEntityId`, `relationType`, `metadata`, …); `resourceId` is the source entity | Relation row created (one message per direction) |
-| `relation.deleted` | Same | Relation row deleted |
-| `relation.metadata_updated` | Same | Relation metadata changed (quantity, equipped, stash moves) |
-| `shop.changed` | none; `resourceId` is the shop page. Players' sockets get it only for a shop page everyone may read and a listing that is not GM-only | A shop's wares changed (a listing added, removed, bought or repriced); the module refreshes that shop's open window |
-| `calendar.event.created` | Full event object | Calendar event created |
-| `calendar.event.updated` | Full event object | Calendar event modified |
-| `calendar.event.deleted` | `{ id }` | Calendar event deleted |
-| `calendar.date.advanced` | `{ year, month, day, hour, minute }` | Date/time changed |
-| `calendar.season.changed` | `{ id, name, color }` — **or `null`** when the date left a season without entering another | Season boundary crossed |
-| `calendar.moon.phase_changed` | `{ moon_id, moon_name, phase_name, phase_position }` | Moon phase changed |
-| `calendar.weather.changed` | merged `WeatherInput` (FLAT snake_case) — **or `null`** from the weather-zone paths, where it is a "refetch me" ping | Weather set or generated |
-| `calendar.structure.updated` | `null` | Calendar structure modified |
-| `calendar.cycle.changed` | `null` | Cycle edited (always fires alongside `structure.updated`) |
-| `calendar.festival.changed` | `null` | Festival edited (always fires alongside `structure.updated`) |
-| `calendar.era.changed` | `{ id, name, color }` | Era boundary crossed |
-| `calendar.worldstate.changed` | `{ date: {year, month, day}, moodTint: {color, intensity} }` | World state changed — dormant along with every other `calendar.*` type during the blackout |
-| `stash.requested` | `{ moveId, requestedBy, summary }` — ids and a size summary only | A player asked to move something; the GM client fetches `GET /stashes/requests` and posts a card |
-| `stash.settled` | `{ moveId, status, decidedBy }` | A request was answered (here or on the website); the card is rewritten |
-| `stash.moved` | `{ moveId, status, characterIds, stashIds }` | A move ran; the touched linked actors are re-pulled |
-| `stash.money_changed` | `{ characterId, moveId }` | A character's money changed (including a sheet edit); the actor is re-pulled |
-| `downtime.changed` | `{ open }` | Downtime was opened or closed; relayed to players' open windows |
-| `npc.spotlight` | none; `resourceId` is the NPC's entity id | "Show in Foundry" pressed on a Chronicle NPC page |
-| `system_state.updated` | `{ systemId, key }`; `resourceId` is the page's entity id; DM-equivalent sockets only | A system widget saved a page's per-system state (Draw Steel negotiation tracker: `systemId` `drawsteel`, `key` `negotiation`) |
-| `hero_layers.changed` | no payload; `resourceId` is the page's entity id; DM-equivalent sockets only; recorded in the change feed as `hero_layers` | The Director put a transformation layer on that page or took one off |
-| `creature_add.requested` | no payload; `resourceId` is the creature page's entity id; DM-equivalent sockets only; recorded in the change feed as `creature_add` (op `created`) | "Add to Foundry" pressed on a creature page |
-| `quest.updated` | `{ version }`; `resourceId` is the quest page's id. Sent only to DM sockets when the change is DM-only | A quest sheet was saved; open quest windows refetch |
-| `notice_boards.updated` | `{ home }` (`page` or `category`); `resourceId` is the page id or the type id | A home's boards changed; open board windows refetch |
-| `cutscene.foundry` | `{ showingId, viewers:[chronicleUserId…], scene, rewatchUntil }`; sent only to the campaign's Foundry-module socket; not in the change feed | The Director showed a cut scene to those members |
-| `cutscene.foundry_stop` | `{ showingId }`; the same audience | The Director stopped a showing; watching it again still works |
-| `cutscene.foundry_preview` | `{ previewId, director: chronicleUserId, scene }`; the same audience; nothing is stored on either side | The Director pressed Preview in Foundry on an unsaved or saved scene. One GM client plays it on its own screen (the GM `director` is matched to when that GM is playing, else the active GM) and never relays it to other clients |
-| `cutscene.foundry_answering` | `{ showingId, moment, userId, name, viewers:[chronicleUserId…] }`; the same audience; never the answer's words | A viewer answered at a moment; the module tells the showing's other viewers in Foundry who is adding to the story |
-| `cutscene.foundry_go` | `{ showingId, moment, lines:[{line, from}], viewers:[chronicleUserId…] }`; the same audience | The Director let a moment go; `lines` are what joined the story there |
-| `trackers.changed` | `{ campaignId }`; the Foundry-module socket | A page tracker changed; open tabs read the board again |
-| `effect_looks.changed` | `{ campaignId }`; Directors only; not in the change feed | The owner saved Customize's Tokens and effects; the GM's client reads `GET /` again for `effect_looks` |
-| `homebrew.ask` | `{ id, state }` (the run id; `waiting` or `roll`); Directors and the asker | A Homebrew rule stopped at "Ask the Director" or at a player's roll; the list is read again and a card posted |
-| `homebrew.answered` | `{ id, state }` (`yes`, `no`, `other`, `taken_back`, `rolled`, `missed`, `set_aside`) | An ask was answered, taken back, or its roll made or set aside; the card is settled and the list read again |
-| `roll.made` | A roll (see "Shared rolls" below); `resourceId` is the roll id. Public, gm and blind rolls in full; a self roll only to its owner's key | A roll was made at Chronicle's table or crafting, or recorded from Foundry |
-| `sync.status` | `{ connected: bool }` | Connection state change |
-| `sync.error` | `{ message }` | Synchronization error |
-| `sync.conflict` | Conflict details | Data conflict detected |
+| `marker.created`, `.updated`, `.deleted` | The full marker, also on a delete | Those who may see it |
+| `drawing.created`, `.updated`, `.deleted` | The full drawing | Those who may see it |
+| `token.created`, `.updated`, `.deleted` | The full token | DM when hidden, shadowed or fogged |
+| `token.moved` | `{x, y}`; `resourceId` is the token. No `map_id` | As above |
+| `layer.created`, `.updated`, `.deleted` | The full layer | DM for a `gm` layer |
+| `fog.created`, `.updated`, `.deleted` | `{event, map_id, region?}`; `resourceId` is the map. A reset arrives as `fog.updated` | DM |
+| `map.items.changed` | `{map_id, kind}`, `kind` being `markers`, `drawings` or `shadows`; sent just before a marker or drawing message | Not used here |
+| `hex.changed` | `{map_id, version, party_path?}` | Not used here |
 
-Every `calendar.*` message goes to DM-equivalent sockets only. An event Chronicle stores as `dm_only` goes out with `visibility: "gm-only"`; the module treats anything but `"gm-only"` as public. Players get the calendar from the GM client's republished snapshot.
+Chronicle never sends `map.updated`, so every connect reads `GET /maps`. The module answers
+the other map messages by reading that map's items again; `token.moved` only patches the
+cached token until a drag settles. It reads a `null` list as empty, and only a failed read
+leaves the drawings, and so the shadows, unknown.
 
-`relation.*` messages go to the owner's socket and sockets of members the owner has
-given DM access only (a relation can
-name a private entity). Item sync treats any of them for a linked character
-as "reconcile this character's inventory" (`scripts/_inventory-plan.mjs`),
-so a missed or repeated message cannot leave it wrong. A removed relation
-only unlinks its Foundry item; the module deletes it only when a stash
-move the GM just applied took it off that character. Re-verify by:
-2026-12-01 (Chronicle `internal/widgets/relations/service.go`,
-`internal/app/routes.go` `relationEventPublisherAdapter`; sent since
-keyxmakerx/Chronicle#1025).
+**Calendar.** All are DM only. An event stored as `dm_only` goes out with `visibility:
+"gm-only"`, and the module treats any other value as public, so that word must not change.
+Players get the calendar from the snapshot the GM's client writes. Chat announcements
+are whispers to the GMs, never public.
 
-### What the module does with `stash.*` and `downtime.changed`
+| Type | Payload | What happens here |
+|---|---|---|
+| `calendar.date.advanced` | `{year, month, day, hour, minute}`, for the default calendar only | The date and the months around it are read again |
+| `calendar.event.created`, `.updated` | The full event; `resourceId` is the event | The months are read again |
+| `calendar.event.deleted` | `{id}` | As above |
+| `calendar.weather.changed` | none | One `GET /calendar/weather`, then a GM whisper (`calendarAnnounceWeather`, on) |
+| `calendar.structure.updated` | none | `GET /calendar` is read again |
+| `calendar.cycle.changed`, `calendar.festival.changed` | none; always followed by `structure.updated` | As above |
+| `calendar.season.changed`, `calendar.era.changed`, `calendar.moon.phase_changed`, `calendar.worldstate.changed`, `calendar.weather.zones.changed` | Chronicle has the names but sends none of them | Handlers wait for the first four, with whispers `calendarAnnounceSeasonEra` (on), `calendarAnnounceMoon` (off) and `calendarAnnounceWorldstate` (on) |
 
-These reach DM-equivalent sockets only, with ids and statuses, never names.
-Handled in `scripts/stash-sync.mjs` `onMessage`, by the **active GM client
-only** (`game.users.activeGM`), and only once the Stashes probe said yes. The
-module's WebSocket allowlist includes the `stash.` and `downtime.` prefixes.
+**The table**
 
-Re-verify by: 2026-12-01 (Chronicle `internal/websocket/.ai.md`, `internal/plugins/armory/stash_events.go`)
+| Type | Payload | Who |
+|---|---|---|
+| `stash.requested` | `{moveId, requestedBy, summary}` | DM |
+| `stash.settled` | `{moveId, status, decidedBy}` | DM |
+| `stash.moved` | `{moveId, status, characterIds, stashIds}`; those actors are read again | DM |
+| `stash.money_changed` | `{characterId, moveId}` | DM |
+| `downtime.changed` | `{open}` | DM; the GM's client tells players' open windows |
+| `shop.changed` | none; `resourceId` is the shop page | Everyone, when the page is open to all and the listing is not DM-only; else DM |
+| `quest.updated` | `{version}`; `resourceId` is the quest page | Everyone, or DM for a DM-only change |
+| `notice_boards.updated` | `{home}` (`page` or `category`); `resourceId` is the page or type id | As above |
+| `trackers.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
+| `decks.changed` | none | Everyone, named players and Directors, or DM; relayed the same way |
+| `homebrew.ask` | `{id, state}`, `state` being `waiting` or `roll` | DM and the asker |
+| `homebrew.answered` | `{id, state}`: `yes`, `no`, `other`, `taken_back`, `rolled`, `missed` or `set_aside` | As above |
+| `roll.made` | A roll (see "Shared rolls"); `resourceId` is the roll id | As described there |
 
-### What the module does with map items
+**Cut scenes.** Sent only to the Foundry module's socket, DM only, and never in the change
+feed. `viewers` are Chronicle user ids.
 
-Every map item change arrives as one of the messages above, so the module
-never polls. `marker.*`, `drawing.*`, `token.*`, `layer.*` and `fog.*`
-refetch that map's items (`GET /maps/:id/{markers,drawings,tokens,layers,fog}`)
-and rewrite the player-safe copy on the map page. `token.moved` is
-patched into the GM's cached token instead, many per drag, and the stored
-token positions are rewritten once the drag settles. Chronicle answers an
-empty item list as `null`, which the module reads as an empty list; only a
-failed fetch leaves the drawings, and so the shadows, unknown.
+| Type | Payload | Meaning |
+|---|---|---|
+| `cutscene.foundry` | `{showingId, viewers, scene, rewatchUntil}` | The Director showed a scene to these members |
+| `cutscene.foundry_stop` | `{showingId}` | The showing was stopped; it can still be watched again |
+| `cutscene.foundry_preview` | `{previewId, director, scene}` | Play it on the one Director's own screen. Never pass it to other clients |
+| `cutscene.foundry_answering` | `{showingId, moment, userId, name, viewers}` | A viewer is answering. Never the answer's words |
+| `cutscene.foundry_go` | `{showingId, moment, lines:[{line, from}], viewers}` | A moment was let go; `lines` joined the story there |
 
-Chronicle also sends `map.items.changed` `{map_id, kind}` (`kind` is
-`markers`, `drawings` or `shadows`) just before each marker or drawing event,
-and `hex.changed` `{map_id, version, party_path?}` for hex-layer writes; the
-module does not handle either yet, since the per-item events above already
-refetch. Chronicle sends no message for a map row itself (`map.updated` is
-defined but never published), so every connect still reads `GET /maps`. On connect the change feed also
-names map items changed while Foundry was closed: fog entries name their
-map, other entries name the item, which the module places from what it has
-stored, refreshing every map once when it cannot. Re-verify by: 2026-12-01
-(Chronicle `internal/app/routes.go` `mapEventPublisherAdapter`,
-`internal/plugins/syncapi/map_api_handler.go`).
+**Not read here:** `table.shown`, `decks.moment`, `levelup.ready`, `entity_note.*`, and
+`cutscene.show`, `.stop` and `.moment_*`, which are for Chronicle's own pages. `sync.status`,
+`sync.error` and `sync.conflict` are defined and never sent; the module raises its own
+`sync.status` inside Foundry.
 
-### What the module does with `npc.spotlight`
+Re-verify by: 2027-03-22 (Chronicle `internal/websocket/message.go`, `hub.go` `DeliversTo`, `auth.go`; `internal/app/routes.go` the event publisher adapters; `internal/app/calendar_event_publisher.go`; `internal/plugins/calendar/event_publisher.go`)
 
-Sent to DM-equivalent sockets only, with the page id and nothing else, when
-the owner or a member given DM access presses "Show in Foundry" on an NPC
-page. It is not in the change feed, so a missed one is simply gone. The
-module's allowlist includes the `npc.` prefix; `scripts/npc-presence.mjs`
-`npcSpotlightRelay` acts on the **active GM client only**: it finds a token
-on the GM's current scene linked to that page (shown before hidden) and runs
-the same spotlight as the token HUD star. No such token, or a hidden one,
-only tells the GM. `tools/test-npc-presence.mjs`.
+### What the module does with `cutscene.*`
 
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/foundry_vtt/npc_spotlight.go`, `internal/app/npc_spotlight_adapters.go`; keyxmakerx/Chronicle#1039)
-
-### What the module does with `cutscene.foundry` and `cutscene.foundry_stop`
-
-Sent only to the Foundry module's socket, and not recorded in the change feed:
-a showing missed while the GM's Foundry was closed is not replayed, and
-players find it in the Satchel's watch-again list instead. The module's
-allowlist includes the `cutscene.` prefix; `scripts/cutscenes.mjs`
-`CutsceneRelay` acts on the **active GM client only**. For `cutscene.foundry`
-it matches each viewer to a Foundry user (`userMappings`) and, for each one
-logged in now, sends that client a knock carrying the showing id alone. The
-client answers with a one-off public key and gets the scene encrypted to it
-(`_stash-crypto.mjs`), so no other client can read it even if Foundry sends
-the socket message everywhere; the GM's client hands a scene only to a user
-matched to one of the showing's viewers, while the showing is live and inside
-its window. A viewer matched to the GM's own Foundry user plays it on the GM's
-screen. A viewer who logs in to Foundry within two minutes of the showing still
-gets it live. `cutscene.foundry_stop` sends the clients it reached a bare stop
-with the showing id. Nothing of a scene is written to a Foundry document; each
-client keeps what it received in memory for the session. The module does not
-mark a showing watched in Chronicle (the sync API has no route for it).
-
-At a moment the player answers in the scene. The answer goes on the module
-socket sealed to the active GM client's answer key (a session key pair whose
-public half comes with the scene and the watch-again list), and the GM's
-client posts it to `POST /cutscenes/showings/:shid/moments/:m/answer` for the
-member the sender is matched to; a stale key is answered with the new one.
-`cutscene.foundry_answering` goes on to the showing's other viewers logged in
-now (`cutscene:status`: id, moment, member id and name). For
-`cutscene.foundry_go` each viewer logged in now gets a knock with the id and
-moment, and fetches the lines sealed to a one-off key, only if matched to a
-viewer. A viewer who logs in while a showing holds on a moment is knocked again
-however long ago it began, and their client gets the moments let go and their
-own answers with the scene; a GM client that never heard of the showing reads
-them from `GET /cutscenes/showings?user=`.
-`tools/test-cutscene-relay.mjs`, bench `fvtt-cutscene-moment`.
-
-Re-verify by: 2027-01-28 (Chronicle `internal/websocket/message.go` `cutscene.foundry*`, `Sources`; `internal/plugins/cutscenes/`)
-
-### What the module does with `trackers.changed`, `homebrew.ask` and `homebrew.answered`
-
-The GM's client reads the list again on each (the board for the open DM
-Screen, `GET /homebrew/asks` for the Waiting tab and the cards). On
-`trackers.changed` the active GM's client also sends players' clients a notice
-on the module socket (`trackers:changed`, no data) so an open Satchel tab asks
-again; the notice is trusted only from a GM. On `homebrew.ask` and on connect
-the active GM's client posts one whispered card per ask that has none (found
-again from the chat log after a reload, so a replay never posts twice);
-`homebrew.answered` settles that run's card. Nothing here is sent to players.
-`tools/test-homebrew-asks-card.mjs`, `tools/test-trackers-relay.mjs`.
-
-Re-verify by: 2027-01-04 (Chronicle `internal/websocket/message.go`, `internal/app/homebrew_ask.go`)
-
-### What the module does with `decks.changed`
-
-`decks.changed` carries no payload. The GM's client reads the open Cards tab
-again, and the active GM's client sends players' clients `decks:changed` on the
-module socket (no data, trusted only from a GM) so an open Satchel Cards tab
-asks again. A Director's socket gets every `decks.changed`, including ones
-Chronicle addresses to named players, because Directors bypass a message's user
-list. `tools/test-decks-relay.mjs`.
-
-Re-verify by: 2027-01-04 (Chronicle `internal/app/decks_adapters.go` `decksLivePublisher`, `internal/websocket/hub.go` `DeliversTo`)
+- Only the active GM's client acts. It gives a scene only to a Foundry user matched
+  (`userMappings`) to one of the showing's viewers, while the showing is in its window.
+- Scenes, lines and answers travel sealed on the module socket (`_stash-crypto.mjs`),
+  because Foundry may hand a socket message to every client. Nothing of a scene is written
+  to a Foundry document.
+- A showing missed while the GM's Foundry was closed is not replayed; players find it in the
+  Satchel's watch-again list. A viewer who logs in within two minutes, or while it waits at a
+  moment, still gets it live.
+- The module cannot mark a showing as watched; the API has no route for it.
 
 ### What the module does with `system_state.updated`
 
-Sent to DM-equivalent sockets only, with ids and nothing of the state
-itself. The module's allowlist includes the `system_state.` prefix;
-`scripts/negotiation-mirror.mjs` acts on the **active GM client only**, on
-worlds where `game.system.id` is `draw-steel`, and only for `systemId`
-`drawsteel` with `key` `negotiation`. It reads
-
-`GET /entities/:entityId/system-state/:system/:key` →
-`{ "systemId", "key", "public": {...}, "gm": {...}, "isGm": true, "updatedAt" }`
-
-(the `gm` half is present only for an owner-level key; a 404 means an older
-Chronicle or no such page and is ignored quietly) and copies only what
-players may know onto `system.negotiation`, because an actor document
-reaches players' browsers: the motivations and pitfalls in `gm.found` that
-are still on the NPC's lists (`higher-authority` becomes the system's
-`authority`; unknown slugs are dropped), and interest and patience (clamped
-0 to 5) only when `gm.shown` is true. Impression and unfound entries stay in
-Chronicle. It also sets the actor flag `negotiationShown` to `gm.shown`,
-which is not a secret: it tells a player's sheet whether the meters are real
-or Draw Steel's starting values. The update goes to the NPC actors made from
-or linked to that page (actor flag `entityId` on an NPC actor character sync
-made from the page, or `npcEntityId`, else a unique NPC name match; heroes
-never), and carries `syncOptions()`, so character sync doesn't send it back.
-It runs once more when a GM links a page by dropping its journal on a token.
-Every GM client then fires the Foundry hook `chronicleSyncNegotiation` with
-the page id, so an open Chronicle NPC sheet reads the page again. It also writes
-the Draw Steel `npc` actor's starting 5 and 5 back while the meters are hidden,
-so numbers shown earlier don't stay on the actor.
-
-`scripts/negotiation-argument.mjs` writes the tracker when the Director records
-an argument in Foundry (the Talk tab, or a word under a test in chat): it reads
-`GET /entities/:entityId/system-state/drawsteel/negotiation` fresh, applies the
-argument by the Draw Steel package's rules (`widgets/negotiation-tracker.js`,
-the parity test runs both), and sends
-`PUT /entities/:entityId/system-state/drawsteel/negotiation` with
-`{ "gm": <whole GM half, only the argument's fields changed>, "public": <derived as the package derives it> }`.
-It needs an owner-level key (403 otherwise, shown as a notice); 404 is "no
-negotiation on this page". Chronicle's `system_state.updated` then drives the
-mirror above. Two writers (Foundry and an open Chronicle page) are not merged:
-the last save wins, as between two Chronicle tabs.
-
-Re-verify by: 2027-01-05 (Chronicle `internal/plugins/syncapi/system_state_api.go` `PutSystemState`, `bindSystemStateBody`; Chronicle-Draw-Steel `widgets/negotiation-tracker.js` `derivePublic`)
-`tools/test-negotiation-mirror.mjs`.
-
-`scripts/npc-looks.mjs` (the Chronicle NPC sheet, Director's screen only)
-reads the same `negotiation` state, `GET /entities/:entityId` (its
-`entry_html`, `fields_data.faction` and `tags`) and
-`GET /entities/:entityId/relations` for an NPC actor's page, all three at
-once, waiting at most 4 seconds and reusing the answer for 30 seconds; a 404
-on any of them is "nothing there", anything else shows what the actor holds
-with an "offline" note. It keeps what it read in memory only: nothing it
-reads is saved on a Foundry document. It shows the page's open text (secret
-spans, `section.secret` blocks and GM-only pictures left out), the faction
-and tags without `dmOnly` ones, and the relations, `dmOnly` ones marked.
-Players' screens never call these. `tools/test-npc-looks-contract.mjs`.
-
-`scripts/creature-sync.mjs` acts on `key` `foundry` for any system: it
-forgets its cached answer for that page, and reads
-`GET /entities/:entityId/system-state/<detectedSystem>/foundry` again before
-the next send-back. Only `gm.sendBack === true` lets a creature's
-`foundry_pull_fields` go back to Chronicle; no state (404) means off.
-
-For `key` `forms` or `form-<id>` it forgets that page's cached forms and, when
-the page's actor is in that form (actor flag `creatureForm`), applies the page
-again. A creature's forms are read from
-`GET /entities/:entityId/system-state/<detectedSystem>/forms`
-(`gm.order`, `public.shown`, `public.current`) and `…/form-<id>` (`gm` is the
-form; the shape is the Draw Steel package's, see its `docs/monster-builder.md`).
-Changing form at the table writes only public halves:
-`PUT /entities/:entityId/system-state/<detectedSystem>/form-<id>` with
-`{ "public": <form> }` when players first see it, then
-`PUT …/forms` with `{ "public": { …, "shown": [ids], "current": id } }`.
-The PUT needs an owner-level key; an older Chronicle without it answers 404 or
-405 and the module only logs (`tools/test-creature-forms.mjs`).
-
-Re-verify by: 2026-12-01 (Chronicle `internal/plugins/systemstate`, `internal/plugins/syncapi/system_state_api.go`; keyxmakerx/Chronicle#1051)
-
-### What the module does with `hero_layers.changed`
-
-A transformation layer (a vampire's bite, rising as a revenant) changes a
-hero's sheet fields in Chronicle without writing them. The module's
-allowlist includes the `hero_layers.` prefix; `scripts/actor-sync.mjs`
-reads, for the hero actor linked to that page,
-
-`GET /entities/:entityId/layers` →
-`{ "layers": [ { "id", "entityId", "name", "source", "note", "changes": [ { "field", "op", "value", "label"? } ], "createdAt" } ], "canEdit", "tokenLook": { "state", "name", "tokenImage" } | null }`
-
-(oldest first; `op` is `set`, `add`, `append` or `remove`; `"@level"` in a
-value is the hero's level) and keeps exactly one Active Effect per layer on
-the actor (`scripts/_layer-effects.mjs`). A `set` or `add` on a field with a
-`foundry_path` under `system.` becomes an override or an add on that path; a
-`set` of an object becomes one override per member; anything else is listed
-in the effect's description. Effects carry the flag `layer`; only those are
-ever changed or deleted. Fields an effect changes are left out of pushes
-while it is on. At connect the module reads the layers of the heroes the
-change feed lists under `hero_layers`, or every linked hero without the
-feed. A 403 `addon_disabled` (the campaign's Transformations add-on is off)
-or a 404 (an older Chronicle) stops the reads until the next message.
-`tools/test-layer-effects.mjs`, bench `chr-layer-effect`, `chr-layer-offline`.
-
-`tokenLook` names the player's look for a state that is on now: the media id
-of a still token the hero wears while it lasts. Chronicle works it out only
-from the layers the page's owner is shown as a player, so a hidden state is
-never named; `null` (or absent, on an older Chronicle) means the everyday
-token. The module keeps it on the actor (flag `tokenLook`) and redraws the
-token from the page's pictures when it changes; the look is sync's own write
-and is never sent back as `token_image`. `tools/test-hero-pictures.mjs`,
-bench `chr-token-state-look`.
-
-Re-verify by: 2026-12-15 (Chronicle `internal/plugins/transformations`, `internal/plugins/syncapi/layers_api.go`, `internal/app/transformations_adapters.go`; keyxmakerx/Chronicle#2025, #3126)
+An actor document reaches players' browsers. So from `drawsteel` / `negotiation` the active
+GM's client copies only what players may know: the motivations and pitfalls in `gm.found`
+that are still on the NPC's lists, and interest and patience (0 to 5) only when `gm.shown`
+is true. While it is not, Draw Steel's starting 5 and 5 are written back, so shown numbers
+do not stay on the actor. What is not yet found stays in Chronicle.
 
 ### What the module does with `creature_add.requested`
 
-Every creature page comes into Foundry on its own unless the GM chose
-"only when used" or stopped the page by deleting its actor; then it comes in
-when used: a fight places one, or the DM presses "Add to Foundry" on the
-page (Chronicle's
-`POST /campaigns/:id/foundry-vtt/creature-add/:eid`, a web route; the button
-shows only on a creature page of a campaign Foundry has connected to).
-`scripts/creature-sync.mjs` makes that page's actor when it has none (a page
-playing Foundry's own monster makes none). The same request is a change-feed
-row of type `creature_add`, so a world that was closed makes the actor from
-the delta on connect; a full rescan cannot see them. The highest `seq` acted
-on per page is kept in the world setting `creatureAddsHandled`, so a replay
-or the live copy of a handled request never brings back an actor the GM
-deleted. Using a stopped page takes it off the stop list.
-`tools/test-creature-add.mjs`, bench `chr-creature-add-offline`.
-
-Re-verify by: 2026-12-19 (Chronicle `internal/plugins/foundry_vtt/creature_add.go`, `internal/app/creature_add_adapters.go`, `internal/plugins/syncapi/sync_change_bus.go`)
-
-### What the module does with `note.*`
-
-Nothing reads them. The player notebook frames Chronicle's own Journal and Jot
-pages, so notes never become Foundry journals. A leftover "Chronicle Notes"
-folder is set aside on the GM's world load (`_notes-folder.mjs`).
-
-### What the module does with each `calendar.*` type
-
-Handled in `calendar-sync.mjs` `onMessage` and `_calendar-subresources.mjs`.
-Display-only: no branch writes into Foundry. Chat announcements are GM
-whispers only, so a DM-gated payload never becomes player-visible.
-
-| Type | Module behavior |
-|---|---|
-| `calendar.date.advanced` | Updates the cached date the dashboard shows and re-reads the month window. TODO(#95): apply it to the built-in calendar and confirm it back |
-| `calendar.event.created/updated/deleted` | Re-reads the month window (`scheduleRefresh`); nothing is written into Foundry documents |
-| `calendar.weather.changed` | Updates the dashboard world-state panel and whispers a GM chat line (`calendarAnnounceWeather`). `null` payload → one `GET /calendar/weather` refetch |
-| `calendar.season.changed` | Panel + GM chat line (`calendarAnnounceSeasonEra`, default **on**) |
-| `calendar.era.changed` | Panel + GM chat line (`calendarAnnounceSeasonEra`, default **on**) |
-| `calendar.moon.phase_changed` | Panel + GM chat line (`calendarAnnounceMoon`, default **off** — moons change phase every few in-world days) |
-| `calendar.worldstate.changed` | Panel + GM chat line (`calendarAnnounceWorldstate`, default **on**). Wired and tested, unreachable during blackout |
-| `calendar.structure.updated`, `calendar.cycle.changed`, `calendar.festival.changed` | Refetches `GET /calendar` into the cache |
-| any other `calendar.*` | `default:` logs one `console.debug` line **per type per session** — no silent drops |
-
-### Reconnection
-
-The client reconnects forever with exponential backoff (1 s start, 30 s cap)
-and replays queued messages.
+The same request is a `creature_add` row in the change feed, so a world that was closed makes
+the actor on connect; a full rescan cannot see it. The highest `seq` handled per page is
+kept, so a replay never brings back an actor the GM deleted.
 
 ---
 
 ## CORS Requirements
 
-Chronicle must whitelist the Foundry VTT server's origin in its CORS configuration.
-The module makes cross-origin requests from the Foundry server (typically
-`http://localhost:30000` or a custom domain) to the Chronicle server.
+The module calls Chronicle from the browser, across origins, so the address Foundry is opened
+at must be on Chronicle's list: **Site admin → API & access → Requests → CORS Origin
+Whitelist** (`/admin/api`), one origin per line, for example `http://localhost:30000`.
+Chronicle's own address is always allowed. An origin not on the list gets no CORS headers.
 
-CORS origins are managed in Chronicle's admin panel:
-**Admin > API Settings > CORS Origin Whitelist**
+| Header | Value |
+|---|---|
+| `Access-Control-Allow-Origin` | The Foundry origin, exactly |
+| `Access-Control-Allow-Methods` | `GET, POST, PUT, PATCH, DELETE, OPTIONS` |
+| `Access-Control-Allow-Headers` | Includes `Authorization`, `Content-Type`, `X-Device-Fingerprint` and `X-Chronicle-Module-Version` |
+| `Access-Control-Expose-Headers` | Includes `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-Chronicle-Audience` |
 
-Required CORS headers from Chronicle:
-```
-Access-Control-Allow-Origin: <foundry-origin>
-Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
-Access-Control-Allow-Headers: Authorization, Content-Type
-Access-Control-Allow-Credentials: true
-```
+`Access-Control-Allow-Credentials` is never sent: the module uses its key, not cookies. A
+browser may keep a preflight answer for an hour.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/middleware/cors.go`, `internal/plugins/syncapi/admin_dashboard.templ`)

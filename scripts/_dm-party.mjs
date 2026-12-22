@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the DM Screen's Party tab: whose stash view to read, and
+ * Pure helpers for Table tools' Party tab: whose stash view to read, and
  * the shared stashes from that view as rows.
  */
 

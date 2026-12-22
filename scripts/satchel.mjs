@@ -10,9 +10,9 @@
  * load the first time they are shown; Crafting, Cut scenes and Trackers
  * reload each time, so the spoils tray, the watch-again list and the
  * trackers are never stale. Every user gets one; the GM's Stash tab points
- * at the DM Screen, the GM's Crafting tab shows the hero whose sheet
- * button opened it, and the Trackers tab is for players (the GM has them in
- * the DM Screen).
+ * at Table tools, the GM's Crafting tab shows the hero whose sheet
+ * button opened it, and the Trackers and Cards tabs are for players (the GM
+ * has them in Table tools).
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
@@ -146,10 +146,10 @@ class SatchelWindow extends ApplicationV2 {
     // The Cut scenes tab appears once Chronicle has them on or a scene arrives.
     this._scenesHook = Hooks.on(CHANGED_HOOK, () => this._offerCutscenes());
     this._offerCutscenes();
-    // The GM's trackers are in the DM Screen; the tab is for players.
+    // The GM's trackers are in Table tools; the tab is for players.
     const trackers = this._root.querySelector('[data-satchel-tab="trackers"]');
     if (trackers) trackers.hidden = !showTrackersTab(game.user);
-    // Cards come the same way: the GM's are in the DM Screen.
+    // Cards come the same way: the GM's are in Table tools.
     const cards = this._root.querySelector('[data-satchel-tab="cards"]');
     if (cards) cards.hidden = !showTrackersTab(game.user);
     this.show(this.tab);

@@ -1,5 +1,5 @@
 /**
- * Chronicle's card decks as the Satchel's Cards tab and the DM Screen's Cards
+ * Chronicle's card decks as the Satchel's Cards tab and Table tools' Cards
  * tab draw them, as pure view models.
  *
  * `GET /decks/hand` and `GET /decks/screen` (API-CONTRACT.md) are read

@@ -181,7 +181,7 @@ export async function testConnection(root, button) {
   }
 }
 
-/** The Players tab's Refresh button: fetch Chronicle's members again. */
+/** The Players tab's "Fetch members again" button. */
 export async function refreshMembers(button) {
   button.disabled = true;
   try {

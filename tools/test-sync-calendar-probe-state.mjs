@@ -2,9 +2,10 @@
 /**
  * Tests for `calendarStateFromError` (scripts/_calendar-probe-state.mjs).
  *
- * A failed `GET /calendar` probe must map to an actionable banner state: 503
- * → 'rebuilding', 404 → 'absent' (no calendar configured), 401/403 → 'auth' (fix
- * the token), else 'unreachable'. The classifier keys on the HTTP status
+ * A failed `GET /calendar` probe must map to an actionable banner state: a
+ * `calendar_rebuilding` body → 'rebuilding', 404 → 'absent' (no calendar
+ * configured), 401/403 → 'auth' (fix the token), else, a bare 503 included,
+ * 'unreachable'. The classifier keys on the HTTP status
  * (numeric `err.status`, or the api-client's "Chronicle API error <status>:"
  * prefix), not on a bare digit run, so a response body that merely contains
  * "404" can't misclassify the banner.

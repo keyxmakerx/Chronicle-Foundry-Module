@@ -1,8 +1,9 @@
 /**
  * Deleting something in Foundry never deletes its Chronicle copy without
- * asking (#107). Chronicle deletes pages and notes for good, and a bulk
- * delete in Foundry (a clean-up, another module, a system update that
- * recreates actors) would otherwise take them all with it at once. Deletes
+ * asking (#107). A page goes to Chronicle's Trash with its sub-pages, a
+ * removed item link is simply gone, and a bulk delete in Foundry (a clean-up,
+ * another module, a system update that recreates actors) would otherwise
+ * take them all with it at once. Deletes
  * that come within a moment of each other are asked about together, and
  * the answer defaults to keeping them. `tools/test-remote-deletes.mjs`.
  */

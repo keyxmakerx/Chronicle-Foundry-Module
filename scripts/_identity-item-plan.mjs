@@ -1,6 +1,7 @@
 /**
- * Plans which "identity" items (ancestry, culture, career, kit) on an actor
- * must be swapped to match what Chronicle says. PURE: no Foundry globals.
+ * Plans which "identity" items (ancestry, culture, career, kit, complication)
+ * on an actor must be swapped to match what Chronicle says. PURE: no Foundry
+ * globals.
  *
  * Only single-item collection fields of one concrete item type are eligible.
  * class and subclass drive the game system's own advancement, and level and

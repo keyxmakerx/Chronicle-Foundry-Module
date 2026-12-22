@@ -201,7 +201,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
   }
 
   /* ----------------------------------------------------------
-     Data (replaces v1 getData)
+     Data
      ---------------------------------------------------------- */
 
   /** @override */
@@ -536,7 +536,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
   }
 
   /* ----------------------------------------------------------
-     Render lifecycle (replaces v1 activateListeners / close)
+     Render lifecycle
      ---------------------------------------------------------- */
 
   /** @override */

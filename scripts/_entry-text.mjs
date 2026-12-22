@@ -4,7 +4,7 @@
  *
  * Chronicle stores an entry written through the AI tools as the Markdown it
  * was written in: `**bold**`, `@[Page]` mentions, `---` rules. Saved into an
- * item as if it were HTML, that showed as raw markup. Entries that already
+ * item as if it were HTML, that would show as raw markup. Entries that already
  * hold HTML (package entries, the page editor) keep their markup and only get
  * their mentions converted.
  *

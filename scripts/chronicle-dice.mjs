@@ -161,7 +161,7 @@ function setting(key, fallback) {
   }
 }
 
-/** This client's Thrown dice choice: chronicle, dice-so-nice or off. */
+/** This client's Thrown dice choice: chronicle or off. */
 export function diceMode() {
   return cleanMode(setting(MODE_SETTING, startMode), startMode);
 }
@@ -192,7 +192,7 @@ function throwPlan(message) {
 
 let warned = false;
 
-/** Once a session: Chronicle's dice couldn't start here, and where to switch. */
+/** Once a session: Chronicle's dice couldn't start here; rolls still show in chat. */
 function warnOnce(err) {
   log.warn('Chronicle dice: a roll was not thrown', err);
   if (warned) return;

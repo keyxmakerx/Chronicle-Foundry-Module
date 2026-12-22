@@ -59,7 +59,7 @@ function withTimeout(options, ms) {
 
 /**
  * Allowed WebSocket message type prefixes.
- * Messages with types not matching any prefix are silently ignored to prevent
+ * Messages with types not matching any prefix are ignored with a console warning, to prevent
  * unexpected handler invocations from malformed or spoofed messages.
  * @type {ReadonlyArray<string>}
  */

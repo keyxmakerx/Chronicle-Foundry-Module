@@ -804,7 +804,7 @@
             </div>
           </div>
 
-          {{!-- Diagnostics section (F-QoL) --}}
+          {{!-- Connection counts --}}
           <h3 class="section-heading">{{localize "CHRONICLE.Dashboard.Diagnostics.Connection"}}</h3>
           <div class="diagnostics-grid">
             <div class="stat-box">
@@ -856,7 +856,7 @@
           </div>
           {{/if}}
 
-          {{!-- Sync Capability — what CAN pull vs what DOES (WS-4) --}}
+          {{!-- Sync Capability: what CAN pull vs what DOES --}}
           {{#if capability}}
           <h3 class="section-heading">{{localize "CHRONICLE.Dashboard.Health.SyncCapability"}}</h3>
           {{#if capability.available}}

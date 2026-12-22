@@ -1,7 +1,7 @@
 /**
  * Chronicle Sync - one way to read the trackers board
  *
- * The DM Screen's tab, the Satchel's tab and the ribbon all read the board
+ * Table tools' tab, the Satchel's tab and the ribbon all read the board
  * here: a GM from Chronicle directly, a player through the active GM's
  * client (trackers-relay.mjs). Nothing is kept; each caller holds its own
  * copy and refreshes on TRACKERS_CHANGED_HOOK.

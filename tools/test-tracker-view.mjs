@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Page trackers as the DM Screen and the Satchel draw them: the board's
+ * Page trackers as Table tools and the Satchel draw them: the board's
  * grouping, each shape's value, ring and bar, who sees it, what a player is
  * never given, and that every word from Chronicle is escaped.
  */

@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Tables (the DM Screen's Tables tab)
+ * Chronicle Sync - Tables (the Tables tab of Table tools)
  *
  * Chronicle's rolling tables: a find box and one row per table. Roll shows
  * the result to everyone; the eye button rolls it for the GMs only, and a

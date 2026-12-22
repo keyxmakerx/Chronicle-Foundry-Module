@@ -2,11 +2,11 @@
  * Chronicle Sync - the tracker ribbon
  *
  * An optional slim bar of the trackers a person may see, which each person
- * turns on for themselves (client setting `trackerRibbon`, or the unbound
- * shortcut). Like the calendar strip it can be dragged anywhere, keeps its
- * spot per person, and shrinks to a small pill. A GM reads the board from
- * Chronicle; a player gets theirs through the GM's client. The GM's ribbon
- * also holds an asks chip (opens the DM Screen's Waiting tab) and a die that
+ * turns on for themselves (the Widgets drawer or the unbound shortcut;
+ * client setting `trackerRibbon`). Like the calendar strip it can be dragged
+ * anywhere, keeps its spot per person, and shrinks to a small pill. A GM reads
+ * the board from Chronicle; a player gets theirs through the GM's client. The GM's ribbon
+ * also holds an asks chip (opens Table tools' Waiting tab) and a die that
  * opens quick roll (tracker-quick-roll.mjs). Nothing here is written to a
  * Foundry document, and a failure only hides the ribbon.
  */

@@ -4,7 +4,7 @@
  * A stage, planned on the encounter in Chronicle, says when something changes
  * mid-fight: creatures take another form, and "later" rows arrive. A stage is
  * due when its moment comes (a creature low on Stamina, or the start of a
- * round); the DM Screen says so and the GM presses Start or Not yet. Nothing
+ * round); Table tools says so and the GM presses Start or Not yet. Nothing
  * starts on its own, and a manual stage is never due, only startable.
  */
 
@@ -70,7 +70,7 @@ export function stageMet(stage, ctx) {
 }
 
 /**
- * What the DM Screen shows for each stage: 'started', 'due' or 'waiting'.
+ * What Table tools shows for each stage: 'started', 'due' or 'waiting'.
  * Not yet holds a due stage back until the next round of the fight.
  * @param {object[]} stages
  * @param {{round: number, tokens: Array}} ctx

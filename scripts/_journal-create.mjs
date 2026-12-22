@@ -1,14 +1,13 @@
 /**
  * Pure helpers for pushing a journal made in Foundry to Chronicle as a page.
  *
- * Chronicle's `POST /entities` (`apiCreateEntityRequest`) accepts only
- * name, entity_type_id, type_label, is_private, fields_data and
- * owner_user_id. It has no text field, so the journal text goes in a
- * follow-up `PUT /entities/:id` as `entry` (`apiUpdateEntityRequest`).
+ * Chronicle's `POST /entities` (`apiCreateEntityRequest`) has no text field, so
+ * the journal text goes in a follow-up `PUT /entities/:id` as `entry`
+ * (`apiUpdateEntityRequest`).
  * See tools/test-journal-create.mjs.
  */
 
-/** Keys Chronicle's create request accepts. The test pins bodies to this list. */
+/** Keys a create body may carry, all of them read by Chronicle. The test pins bodies to this list. */
 export const ENTITY_CREATE_KEYS = Object.freeze([
   'name', 'entity_type_id', 'type_label', 'is_private', 'fields_data', 'owner_user_id',
 ]);

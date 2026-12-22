@@ -1,4 +1,4 @@
-/* DM Screen (scripts/dm-screen.mjs): three panels side by side, like a GM
+/* Table tools (scripts/dm-screen.mjs): three panels side by side, like a GM
    screen, in the module's shared colours (styles/tokens.css) so it follows
    Foundry's light and dark themes. Foundry's global button and input styles
    are reset inside .dms so the panels look the same in v12, v13 and v14. The

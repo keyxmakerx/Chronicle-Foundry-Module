@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Trackers (the DM Screen's Trackers tab)
+ * Chronicle Sync - Trackers (the Trackers tab of Table tools)
  *
  * Every page tracker as the Director sees it, grouped by page: who sees it,
  * its value, and what that value means now. Read-only: changing a tracker
