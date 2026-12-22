@@ -35,6 +35,7 @@ export function cleanFace(raw) {
     kindKey: str(raw.kindKey, 32),
     words: str(raw.words, WORDS_MAX).trim(),
     corner: str(raw.corner, 16),
+    sign: str(raw.sign, 32),
     rare: raw.rare === true,
     when: str(raw.when, 300).trim(),
   };
