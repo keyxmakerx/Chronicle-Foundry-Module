@@ -2450,9 +2450,19 @@
       },
       "Finish": {
         "Name": "Dice mat finish",
-        "Hint": "Detailed only: paper, or the Foundry window colours.",
+        "Hint": "Detailed only: paper, the Foundry window colours, or a crafted finish.",
         "paper": "Paper",
         "kit": "Window colours"
+      },
+      "Surface": {
+        "Name": "Dice mat surface",
+        "Hint": "Detailed only: the mat the dice land on.",
+        "paper": "Plain"
+      },
+      "Set": {
+        "tabletop": "Tabletop",
+        "storybook": "Storybook",
+        "otherworld": "Otherworldly"
       },
       "Others": {
         "Name": "Show other people's dice on the mat",
@@ -2461,6 +2471,7 @@
       "Choice": {
         "Level": "Detail",
         "Finish": "Finish",
+        "Mat": "Mat",
         "OthersShort": "Others' dice",
         "Shape": "Your tray",
         "Roll": "Roll"

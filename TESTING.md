@@ -1383,7 +1383,8 @@ Details for Characters, Maps, Shops and Calendar are under their own sections.
 
 ## Dice mat
 
-- [ ] Open the Dice mat from the scene controls: rows under the mat read Roll, Detail, Finish, Your tray, Others' dice. Press Flat paper: the mat turns to paper and Finish goes away
+- [ ] Open the Dice mat from the scene controls: rows under the mat read Roll, Detail, Finish, Mat, Your tray, Others' dice. Press Flat paper: the mat turns to paper and Finish and Mat go away
+- [ ] On Detailed, pick **Oak** under Finish and **Oxblood leather** under Mat (the list is grouped Tabletop, Storybook, Otherworldly): the mat changes at once, in light and dark, and Configure Settings shows the same two choices. Broken: the mat stays green, or a list holds only Paper
 - [ ] Pick d10 twice and + twice, press Roll: a "2d10 + 2" roll appears in chat in your roll mode; with the world connected and the roll public, its dice land on the mat in front of a tower at the bottom edge whose roof is your tag colour
 - [ ] As a player, set Your tray to Bowl, then roll publicly: on the GM's mat that player's seat shows a bowl rimmed in their colour. Turn Others' dice off: other people's seats and dice go away, yours stays
 - [ ] Click into the chat box and type "r": nothing rolls. Click a die button on the mat and press R: it rolls

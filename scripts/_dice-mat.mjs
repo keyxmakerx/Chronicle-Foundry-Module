@@ -17,7 +17,10 @@ export const MAT_FILES = ['dice_tray_art.js', 'dice_tray_core.js'];
 export const MAT_MESSAGE = 'dice-mat';
 
 export const MAT_LEVELS = ['simple', 'flat', 'detailed'];
+// Paper and the style kit lead because they follow the page; the crafted finishes come from the art.
 export const MAT_FINISHES = ['paper', 'kit'];
+/** The groups Chronicle's Mat picker puts the art's surfaces in, in its order. */
+export const MAT_SETS = ['tabletop', 'storybook', 'otherworld'];
 
 const SIDES = [4, 6, 8, 10, 12, 20];
 const MAX_DICE = 10;
@@ -27,12 +30,47 @@ const COLOUR_RE = /^#[0-9a-fA-F]{6}$/;
 const NAME_MAX = 60;
 const FORMULA_MAX = 80;
 
-/** A person's three choices, each falling back to its default when bad. */
-export function cleanChoices(raw) {
+/**
+ * The finishes to offer, `{value, label}`; a null label is the module's own
+ * string. The names of the crafted ones are read from the vendored art, so a
+ * finish added there shows up by itself.
+ * @param {object} [art] - Chronicle.diceTrayArt, once loaded
+ */
+export function finishChoices(art) {
+  return [
+    ...MAT_FINISHES.map((value) => ({ value, label: null })),
+    ...Object.entries(art?.FINISHES ?? {}).map(([value, f]) => ({ value, label: String(f?.label || value) })),
+  ];
+}
+
+/** The mats to offer, `{value, label, set}`; `paper` is the plain mat and always there. */
+export function surfaceChoices(art) {
+  return [
+    { value: 'paper', label: null, set: null },
+    ...Object.entries(art?.SURFACES ?? {}).map(([value, s]) => ({
+      value, label: String(s?.label || value), set: MAT_SETS.includes(s?.set) ? s.set : null,
+    })),
+  ];
+}
+
+/** Mats as a picker lists them: the ungrouped ones, then each set that has any. */
+export function groupChoices(list) {
+  return [null, ...MAT_SETS]
+    .map((set) => ({ set, items: list.filter((c) => (c.set ?? null) === set) }))
+    .filter((g) => g.items.length);
+}
+
+/**
+ * A person's choices, each falling back to its default when bad. A finish or
+ * mat the art doesn't know is Paper.
+ */
+export function cleanChoices(raw, art) {
   const r = raw && typeof raw === 'object' ? raw : {};
+  const known = (list, v) => (list.some((c) => c.value === v) ? v : 'paper');
   return {
     level: MAT_LEVELS.includes(r.level) ? r.level : 'detailed',
-    finish: MAT_FINISHES.includes(r.finish) ? r.finish : 'paper',
+    finish: known(finishChoices(art), r.finish),
+    surface: known(surfaceChoices(art), r.surface),
     others: r.others !== false,
   };
 }

@@ -20,15 +20,22 @@ import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
 import { DICE_MODE_HOOK, diceMode, readyTrayStage } from './chronicle-dice.mjs';
 import {
-  MAT_FILES, MAT_FINISHES, MAT_LEVELS, MAT_POOL_SIDES, MAT_SHAPES, cleanChoices, cleanShape, createSeats, matLevel,
-  matMessage, matView, readMatMessage, seatColor, seatSpot,
+  MAT_FILES, MAT_FINISHES, MAT_LEVELS, MAT_POOL_SIDES, MAT_SHAPES, cleanChoices, cleanShape, createSeats, finishChoices,
+  groupChoices, matLevel, matMessage, matView, readMatMessage, seatColor, seatSpot, surfaceChoices,
 } from './_dice-mat.mjs';
 import { addDie, createPool, formulaOf, poolIsEmpty, setModifier } from './_dice-tray.mjs';
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
 // Chronicle's 3D stage for the mat's dice; without it the mat draws flat dice.
 const STAGE_FILE = 'dice_tray_stage.js';
-const SETTINGS = { level: 'diceMatLevel', finish: 'diceMatFinish', others: 'diceMatOthers', shape: 'diceMatShape' };
+const SETTINGS = {
+  level: 'diceMatLevel', finish: 'diceMatFinish', surface: 'diceMatSurface', others: 'diceMatOthers', shape: 'diceMatShape',
+};
+// Configure Settings reads these when it opens, so the art's names are added once it has loaded.
+const finishOptions = Object.fromEntries(MAT_FINISHES.map((v) => [v, `CHRONICLE.DiceMat.Finish.${v}`]));
+const surfaceOptions = { paper: 'CHRONICLE.DiceMat.Surface.paper' };
+/** Chronicle.diceTrayArt, once loaded: the finishes and mats on offer. */
+let art = null;
 // Everyone's own tower or bowl, on their Foundry user so every client draws it.
 const SHAPE_FLAG = 'diceShape';
 const KEEP = 10;
@@ -51,7 +58,11 @@ export function registerDiceMatSettings() {
   });
   game.settings.register(MODULE_ID, SETTINGS.finish, {
     ...common, name: 'CHRONICLE.DiceMat.Finish.Name', hint: 'CHRONICLE.DiceMat.Finish.Hint', type: String, default: 'paper',
-    choices: { paper: 'CHRONICLE.DiceMat.Finish.paper', kit: 'CHRONICLE.DiceMat.Finish.kit' },
+    choices: finishOptions,
+  });
+  game.settings.register(MODULE_ID, SETTINGS.surface, {
+    ...common, name: 'CHRONICLE.DiceMat.Surface.Name', hint: 'CHRONICLE.DiceMat.Surface.Hint', type: String, default: 'paper',
+    choices: surfaceOptions,
   });
   game.settings.register(MODULE_ID, SETTINGS.others, {
     ...common, name: 'CHRONICLE.DiceMat.Others.Name', hint: 'CHRONICLE.DiceMat.Others.Hint', type: Boolean, default: true,
@@ -63,8 +74,16 @@ export function registerDiceMatSettings() {
   });
 }
 
+/** Takes the finishes and mats from the loaded art, for the panel and Configure Settings. */
+function useArt(shim) {
+  art = shim.diceTrayArt ?? art;
+  for (const c of finishChoices(art)) if (c.label) finishOptions[c.value] = c.label;
+  for (const c of surfaceChoices(art)) if (c.label) surfaceOptions[c.value] = c.label;
+}
+
 /** Seats redraw when anyone's tower or bowl changes. */
 export function registerDiceMatHooks() {
+  loadVendored([MAT_FILES[0]]).then(useArt).catch((err) => log.warn('Dice mat: could not load its looks', err));
   Hooks.on('updateUser', (user, change) => {
     if (change?.flags?.[MODULE_ID] && SHAPE_FLAG in change.flags[MODULE_ID]) panel?.paintSeats();
   });
@@ -77,7 +96,9 @@ function setting(k) {
 
 function choices() {
   return {
-    ...cleanChoices({ level: setting(SETTINGS.level), finish: setting(SETTINGS.finish), others: setting(SETTINGS.others) }),
+    ...cleanChoices({
+      level: setting(SETTINGS.level), finish: setting(SETTINGS.finish), surface: setting(SETTINGS.surface), others: setting(SETTINGS.others),
+    }, art),
     shape: cleanShape(setting(SETTINGS.shape)),
   };
 }
@@ -131,6 +152,7 @@ function load() {
   // The 3D stage sits between the art it draws on and the core that makes trays.
   loading = loading || loadVendored([MAT_FILES[0], STAGE_FILE, ...MAT_FILES.slice(1)]).then((shim) => {
     if (!shim.diceTray?.mount) throw new Error('dice tray did not register');
+    useArt(shim);
     // Without the stage's engine the core draws flat dice, as it does without WebGL.
     if (shim.diceTrayStage?.ready) readyTrayStage(shim.diceTrayStage).catch((err) => log.warn('Dice mat: 3D dice unavailable, flat dice instead', err));
     return shim.diceTray;
@@ -184,7 +206,7 @@ class DiceMatWindow extends ApplicationV2 {
     shareShape();
     const style = () => getComputedStyle(this._host);
     this._tray = tray.mount(body, {
-      own: false, level: drawnLevel(c), finish: c.finish, others: c.others,
+      own: false, level: drawnLevel(c), finish: c.finish, surface: c.surface, others: c.others,
       tokens: () => {
         const s = style();
         const g = (n, f) => hexOf(s.getPropertyValue(n).trim(), f);
@@ -358,7 +380,8 @@ class DiceMatWindow extends ApplicationV2 {
     row.className = 'cs-mat-set';
     const groups = [
       ['level', SETTINGS.level, 'Level', MAT_LEVELS.map((v) => [v, t(`Level.${v}`)])],
-      ['finish', SETTINGS.finish, 'Finish', MAT_FINISHES.map((v) => [v, t(`Finish.${v}`)])],
+      ['finish', SETTINGS.finish, 'Finish', null],
+      ['surface', SETTINGS.surface, 'Mat', null],
       ['shape', SETTINGS.shape, 'Shape', MAT_SHAPES.map((v) => [v, t(`Shape.${v}`)])],
       ['others', SETTINGS.others, 'OthersShort', [[true, t('On')], [false, t('Off')]]],
     ];
@@ -366,10 +389,23 @@ class DiceMatWindow extends ApplicationV2 {
       const line = document.createElement('div');
       line.className = 'cs-mat-set-row';
       line.dataset.matRow = key;
-      const name = document.createElement('span');
+      const name = document.createElement(opts ? 'span' : 'label');
       name.className = 'cs-mat-lbl';
       name.id = `cs-mat-l-${key}`;
       name.textContent = t(`Choice.${label}`);
+      const save = (value) => {
+        game.settings.set(MODULE_ID, setting, value).catch((err) => log.warn('Could not save a dice mat choice', err));
+      };
+      // A long list of values is a picker, as on Chronicle's card, not a strip of buttons.
+      if (!opts) {
+        const pick = this._picker(key);
+        pick.id = `cs-mat-p-${key}`;
+        name.htmlFor = pick.id;
+        pick.addEventListener('change', () => save(pick.value));
+        line.append(name, pick);
+        row.append(line);
+        continue;
+      }
       const seg = document.createElement('span');
       seg.className = 'cs-mat-seg';
       seg.setAttribute('role', 'group');
@@ -380,9 +416,7 @@ class DiceMatWindow extends ApplicationV2 {
         b.textContent = text;
         b.dataset.matKey = key;
         b.dataset.matValue = String(value);
-        b.addEventListener('click', () => {
-          game.settings.set(MODULE_ID, setting, value).catch((err) => log.warn('Could not save a dice mat choice', err));
-        });
+        b.addEventListener('click', () => save(value));
         seg.append(b);
       }
       line.append(name, seg);
@@ -392,14 +426,36 @@ class DiceMatWindow extends ApplicationV2 {
     return row;
   }
 
+  /** The finish or mat picker, its mats grouped as Chronicle groups them. */
+  _picker(key) {
+    const pick = document.createElement('select');
+    pick.className = 'cs-mat-pick';
+    pick.dataset.matPick = key;
+    const option = (c) => new Option(c.label ?? t(`${key === 'finish' ? 'Finish' : 'Surface'}.${c.value}`), c.value);
+    const groups = key === 'finish' ? [{ set: null, items: finishChoices(art) }] : groupChoices(surfaceChoices(art));
+    for (const g of groups) {
+      let into = pick;
+      if (g.set) {
+        into = document.createElement('optgroup');
+        into.label = t(`Set.${g.set}`);
+        pick.append(into);
+      }
+      into.append(...g.items.map(option));
+    }
+    return pick;
+  }
+
   _paintChoices(row, c) {
     if (!row) return;
     for (const b of row.querySelectorAll('[data-mat-key]')) {
       b.setAttribute('aria-pressed', String(String(c[b.dataset.matKey]) === b.dataset.matValue));
     }
-    // Finish only changes the Detailed mat, as on Chronicle's card.
-    const finish = row.querySelector('[data-mat-row="finish"]');
-    if (finish) finish.hidden = drawnLevel(c) !== 'detailed';
+    for (const p of row.querySelectorAll('[data-mat-pick]')) p.value = c[p.dataset.matPick];
+    // The finish and the mat are drawn only at Detailed, as on Chronicle's card.
+    for (const k of ['finish', 'surface']) {
+      const line = row.querySelector(`[data-mat-row="${k}"]`);
+      if (line) line.hidden = drawnLevel(c) !== 'detailed';
+    }
   }
 
   show(entry) { if (this._tray) this._take(entry, true); }
@@ -409,6 +465,7 @@ class DiceMatWindow extends ApplicationV2 {
     const c = choices();
     this._tray.setLevel(drawnLevel(c));
     this._tray.setFinish(c.finish);
+    this._tray.setSurface(c.surface);
     this._tray.setOthers(c.others);
     this._paintChoices(this._host?.querySelector('.cs-mat-set'), c);
     this.paintSeats();
