@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Chronicle's calendar plugin is mid-rebuild (V5); all calendar routes
- * answer `503 {"error":"calendar_rebuilding", …}` (503, not 404, so this
- * module doesn't take its "too old Chronicle" compatibility path). Pins:
+ * Some older Chronicle servers answer every calendar route with
+ * `503 {"error":"calendar_rebuilding", …}` (503, not 404, so this module
+ * doesn't take its "too old Chronicle" compatibility path). Pins:
  * `calendarStateFromError` maps it to its own 'rebuilding' state (never
  * 'absent' or 'auth'); the thrown error carries `status`/`code` so callers
  * don't regex the message; many world-time ticks cost one request and one

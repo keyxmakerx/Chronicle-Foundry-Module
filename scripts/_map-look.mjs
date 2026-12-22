@@ -25,6 +25,8 @@ export const PIN_STYLES = Object.freeze(['drop', 'seal', 'flag', 'dot', 'shield'
  */
 export const PIN_FINISHES = Object.freeze(['piece', 'enamel', 'medal', 'stamp', 'metal', 'flat']);
 const PIN_SIZES = ['s', 'm', 'l'];
+/** Chronicle's pin kinds; a map may rename and recolour them, never add one. */
+const PIN_KINDS = ['location', 'city', 'town', 'party', 'danger', 'treasure', 'quest', 'note'];
 const PIN_LABELS = ['always', 'hover', 'never'];
 
 /** Chronicle's fallback icon for a marker with none, or one it doesn't know. */
@@ -50,11 +52,35 @@ function _oneOf(v, allowed, fallback) {
 }
 
 /**
+ * A map's renamed and recoloured pin kinds, only what it changed.
+ * @private
+ */
+function _kinds(raw) {
+  const out = {};
+  for (const id of PIN_KINDS) {
+    const k = raw && typeof raw === 'object' ? raw[id] : null;
+    const label = typeof k?.label === 'string'
+      ? Array.from(k.label.replace(/\p{Cc}/gu, '').trim()).slice(0, 30).join('').trim() : '';
+    const color = typeof k?.color === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(k.color) ? k.color : '';
+    if (label || color) out[id] = { ...(label && { label }), ...(color && { color }) };
+  }
+  return Object.keys(out).length ? { kinds: out } : {};
+}
+
+/** The map's grid overlay, when it has one. @private */
+function _grid(raw) {
+  if (raw?.type !== 'square' && raw?.type !== 'hex') return {};
+  const within = (v, lo, hi, fallback) => (Number.isFinite(v) && v > 0 ? Math.min(hi, Math.max(lo, v)) : fallback);
+  return { grid: { type: raw.type, size: within(raw.size, 10, 300, 50), strength: within(raw.strength, 5, 80, 30) } };
+}
+
+/**
  * Resolve a map's look. Mirrors Chronicle's `ResolveDisplay`: a map's own
  * frame wins, else the campaign's; tint is on unless the map turned it off.
  * @param {*} displaySettings the map row's `display_settings`
  * @param {string} [campaignFrame] from `GET /maps/look`
- * @returns {{ frame: string, tint: boolean, pinFinish: string, pinStyle: string, pinSize: string, pinLabels: string }}
+ * @returns {{ frame: string, tint: boolean, pinFinish: string, pinStyle: string, pinSize: string, pinLabels: string,
+ *   kinds?: Object<string, {label?: string, color?: string}>, grid?: {type: string, size: number, strength: number} }}
  */
 export function resolveMapLook(displaySettings, campaignFrame) {
   const d = _parseDisplay(displaySettings);
@@ -68,6 +94,8 @@ export function resolveMapLook(displaySettings, campaignFrame) {
     pinStyle: _oneOf(pins.style, PIN_STYLES, 'drop'),
     pinSize: _oneOf(pins.size, PIN_SIZES, 'm'),
     pinLabels: _oneOf(pins.labels, PIN_LABELS, 'hover'),
+    ..._kinds(d.kinds),
+    ..._grid(d.grid),
   };
 }
 
@@ -85,6 +113,8 @@ export function sanitizeLook(look) {
     pinStyle: _oneOf(l.pinStyle, PIN_STYLES, 'drop'),
     pinSize: _oneOf(l.pinSize, PIN_SIZES, 'm'),
     pinLabels: _oneOf(l.pinLabels, PIN_LABELS, 'hover'),
+    ..._kinds(l.kinds),
+    ..._grid(l.grid),
   };
 }
 

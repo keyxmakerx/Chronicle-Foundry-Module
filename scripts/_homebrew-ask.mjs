@@ -7,7 +7,7 @@
  * key) and takes an answer at `POST /homebrew/asks/:runID/answer`. The live
  * messages `homebrew.ask` and `homebrew.answered` carry only `{id, state}`,
  * so every screen that hears one reads the list again. The ask's words are
- * the Director's: they go into the whispered GM card and the DM Screen only,
+ * the Director's: they go into the whispered GM card and Table tools only,
  * never to a player and never into a document players can read. Every word is
  * escaped because a chat message is HTML. tools/test-homebrew-ask.mjs pins it.
  */

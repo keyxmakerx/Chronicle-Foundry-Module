@@ -3635,19 +3635,6 @@ function _setNestedValue(obj, path, value) {
 }
 
 /**
- * Find the "Player Characters" sub-type ID within a flat entity-type list.
- *
- * Accepts a child type whose `parent_id` (or `parent_type_id`) equals
- * `parentTypeId` AND whose slug or name identifies it as the PC sub-type.
- * Slug matching normalises underscores/spaces → hyphens before comparing.
- *
- * Exported for unit tests.
- *
- * @param {Array<object>} types  - Flat list from GET /entity-types.
- * @param {number|string} parentTypeId
- * @returns {number|string|null}
- */
-/**
  * Pick the Chronicle entity type that holds this world's characters.
  *
  * The type carrying the system's "character" preset owns the sheet, so it wins;
@@ -3673,6 +3660,19 @@ export function _pickCharacterType(types, slug) {
   return null;
 }
 
+/**
+ * Find the "Player Characters" sub-type ID within a flat entity-type list.
+ *
+ * Accepts a child type whose `parent_id` (or `parent_type_id`) equals
+ * `parentTypeId` AND whose slug or name identifies it as the PC sub-type.
+ * Slug matching normalises underscores/spaces → hyphens before comparing.
+ *
+ * Exported for unit tests.
+ *
+ * @param {Array<object>} types  - Flat list from GET /entity-types.
+ * @param {number|string} parentTypeId
+ * @returns {number|string|null}
+ */
 export function _findPcSubtypeId(types, parentTypeId) {
   if (!parentTypeId || !Array.isArray(types)) return null;
   const match = types.find((t) => {

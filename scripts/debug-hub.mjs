@@ -67,7 +67,7 @@ const REPORTS_FLAG = 'reports';
  * The entry that holds the reports, found by its module flag (never by
  * name). Its default ownership is NONE, which is meant to keep Foundry from
  * sending it, or its flags, to a player's client; the live check in
- * TESTING.md (module #94) is what confirms that on each Foundry version.
+ * TESTING.md is what confirms that on each Foundry version.
  * @returns {JournalEntry|null}
  */
 export function findStore() {

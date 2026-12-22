@@ -361,6 +361,17 @@ export class SyncManager {
     return journals ? journals.playersCanOpenPage(entityId) === true : false;
   }
 
+  /**
+   * Whether anything in the world still names a picture copy. True when that
+   * can't be told, so callers never blank a picture that is in use.
+   * @param {string} mediaId
+   * @returns {boolean}
+   */
+  pictureInUse(mediaId) {
+    const journals = this._modules.find((m) => typeof m.pictureInUse === 'function');
+    return journals ? journals.pictureInUse(mediaId) !== false : true;
+  }
+
   /** The connected Chronicle's version, or null before it is known. */
   getChronicleVersion() {
     return this._chronicleVersion;
@@ -904,7 +915,7 @@ export class SyncManager {
   /**
    * Fetch the campaign's enabled addons and cache whether the
    * player-character-claiming addon is active.
-   * Gracefully degrades when the addons endpoint is not yet deployed.
+   * A Chronicle without the endpoint leaves claiming off.
    * @private
    */
   async _fetchAddons() {
@@ -1098,8 +1109,7 @@ export class SyncManager {
       // what a failed push left only here.
       await this._sendKept();
 
-      // Pull sync mappings modified since last sync, following has_more
-      // (the endpoint returns 100 rows per call).
+      // Pull sync mappings modified since last sync, following has_more.
       const result = await walkSyncPull(
         (since) => this.api.get(`/sync/pull?since=${encodeURIComponent(since)}&limit=${PULL_PAGE_SIZE}`),
         lastSync,

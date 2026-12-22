@@ -2,8 +2,8 @@
  * Shows each Chronicle member's profile picture as their Foundry user avatar.
  *
  * GM only: updating another user needs the GM, and the member list comes
- * from the GM's API key. Runs after each member fetch (connect, and the
- * dashboard's refresh); Chronicle sends no event for a profile change.
+ * from the GM's API key. Runs after each member fetch (connect, and "Fetch
+ * members again" in Settings); Chronicle sends no event for a profile change.
  * The decisions are in `_avatar-sync.mjs`.
  */
 

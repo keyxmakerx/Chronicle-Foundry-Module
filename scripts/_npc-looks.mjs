@@ -138,8 +138,8 @@ const TAB_ORDER = ['talk', 'abilities', 'features', 'people', 'effects', 'biogra
 
 /**
  * Draw Steel's NPC tab group without its Stats tab (the boxes sit above the
- * tabs), with Talk and People added. Which of them a shape shows is decided
- * per draw (`shapeTabs`).
+ * tabs), with Talk and People added. The sheet's `_prepareTabs` takes away the
+ * ones a shape or a player doesn't get.
  * @param {{primary?: {tabs?: {id: string}[], initial?: string, labelPrefix?: string}}} baseTabs
  * @returns {object}
  */

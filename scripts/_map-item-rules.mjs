@@ -1,7 +1,7 @@
 /**
  * Pure rules for giving a Chronicle map to a character in Foundry: which
  * item type carries it, and who must be able to open the map's journal.
- * The GM gives the map (Key Maker's sign-off); players never pick maps.
+ * The GM gives the map; players never pick maps.
  */
 
 /** Item types that read as "something you carry", in order of preference. */

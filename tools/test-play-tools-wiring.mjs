@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The DM Screen's Tables, Trackers and Waiting tabs and the Satchel's
+ * Table tools' Tables, Trackers and Waiting tabs and the Satchel's
  * Trackers tab are wired: each tab has a pane, the panes are mounted and
  * torn down with the window, every string is in en.json, the sheet is
  * loaded, and the tables' roll goes through Chronicle and into chat.

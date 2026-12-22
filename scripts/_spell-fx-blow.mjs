@@ -202,7 +202,7 @@ const cl = (x) => Math.max(0, Math.min(1, x));
  * (standing almost still for a beat on the hit), how far what it draws on
  * the target is driven back, the shake, and how far along the blow the
  * attacker's hand has moved (back through the wind-up, in on the blow).
- * @param {string} blow  one of BLOWS, or a program of the blade's shapes (bladeProgram)
+ * @param {string} blow  one of BLOWS, or a program blowProgram picked
  * @param {number} t  seconds since it began
  * @returns {{t: number, kb: number, shk: number[], step: number}}
  */

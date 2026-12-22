@@ -258,7 +258,7 @@ export class CreatureSync {
 
   /**
    * Every page's match, read again on connect. An older Chronicle has no
-   * matching (404) and every page makes its actor, as before; a failed read
+   * matching (404) and every page makes its own actor; a failed read
    * keeps the last answer rather than making copies of matched monsters.
    */
   async _loadMatches() {

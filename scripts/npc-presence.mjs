@@ -8,7 +8,7 @@
  *   NPC. Stored as a token flag so late joiners see it; one NPC at a time;
  *   switches itself off after two quiet minutes.
  * - Open page: the NPC's synced Chronicle journal.
- * The DM Screen's Cast tab lists the scene's NPCs with the same three buttons.
+ * Table tools' Cast tab lists the scene's NPCs with the same three buttons.
  *
  * "Show in Foundry" on a Chronicle NPC page arrives as `npc.spotlight` and
  * runs the same spotlight on the active GM's client (`npcSpotlightRelay`).
@@ -131,9 +131,9 @@ function _pagePrivate(journal) {
   return (journal?.ownership?.default ?? 0) < CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER;
 }
 
-/* ---------------- DM Screen Cast ---------------- */
+/* ---------------- Table tools: Cast ---------------- */
 
-/** The current scene's Chronicle NPC tokens, for the DM Screen's Cast tab. */
+/** The current scene's Chronicle NPC tokens, for Table tools' Cast tab. */
 export function sceneCast() {
   if (!canvas?.ready) return [];
   const pages = syncedPages();

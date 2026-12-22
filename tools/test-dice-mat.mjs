@@ -16,7 +16,7 @@ import { THREE_FILE } from '../scripts/_hourglass.mjs';
 import { DICE_CRIT_FILES, DICE_ENGINE_SOURCES, DICE_SET_FILES } from '../scripts/_dice-engine.mjs';
 import {
   MAT_FILES, MAT_MESSAGE, MAT_POOL_SIDES, cleanChoices, cleanShape, createSeats, isMatRoll, matMessage, matView,
-  matLevel, readMatMessage, seatColor, seatKey, seatSpot,
+  matLevel, readMatMessage, seatColor, seatKey, seatSpot, MAT_SETS, finishChoices, groupChoices, surfaceChoices,
 } from '../scripts/_dice-mat.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -74,9 +74,54 @@ test('a view is rebuilt field by field and never carries extras', () => {
 });
 
 test('cleanChoices falls back on bad input', () => {
-  assert.deepEqual(cleanChoices(undefined), { level: 'detailed', finish: 'paper', others: true });
-  assert.deepEqual(cleanChoices({ level: 'x', finish: 5, others: 'no' }), { level: 'detailed', finish: 'paper', others: true });
-  assert.deepEqual(cleanChoices({ level: 'flat', finish: 'kit', others: false }), { level: 'flat', finish: 'kit', others: false });
+  const plain = { level: 'detailed', finish: 'paper', surface: 'paper', others: true };
+  assert.deepEqual(cleanChoices(undefined), plain);
+  assert.deepEqual(cleanChoices({ level: 'x', finish: 5, surface: 5, others: 'no' }), plain);
+  assert.deepEqual(cleanChoices({ level: 'flat', finish: 'kit', others: false }), { ...plain, level: 'flat', finish: 'kit', others: false });
+});
+
+// The vendored art, run as the page runs it.
+function vendoredArt() {
+  const ctx = { console, Chronicle: {} };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(readFileSync(join(VENDOR, MAT_FILES[0]), 'utf8'), ctx, { filename: MAT_FILES[0] });
+  return ctx.Chronicle.diceTrayArt;
+}
+
+test('the art\'s finishes and mats are all offered and kept; unknown ones are Paper', () => {
+  const art = vendoredArt();
+  const finishes = finishChoices(art).map((c) => c.value);
+  const mats = surfaceChoices(art).map((c) => c.value);
+  assert.deepEqual(finishes, ['paper', 'kit', ...Object.keys(art.FINISHES)]);
+  assert.deepEqual(mats, ['paper', ...Object.keys(art.SURFACES)]);
+  assert.ok(finishes.length > 2 && mats.length > 1);
+  for (const finish of finishes) assert.equal(cleanChoices({ finish }, art).finish, finish);
+  for (const surface of mats) assert.equal(cleanChoices({ surface }, art).surface, surface);
+  for (const bad of ['mahogany', 'constructor', '__proto__', '']) {
+    assert.equal(cleanChoices({ finish: bad }, art).finish, 'paper', bad);
+    assert.equal(cleanChoices({ surface: bad }, art).surface, 'paper', bad);
+  }
+});
+
+test('a look added to the art shows up by itself, and mats are grouped as Chronicle groups them', () => {
+  const art = { FINISHES: { jade: { label: 'Jade' } }, SURFACES: { ice: { label: 'Ice', set: 'otherworld' }, felt: { label: 'Felt', set: 'tabletop' }, odd: { label: 'Odd', set: 'new' } } };
+  assert.deepEqual(finishChoices(art).at(-1), { value: 'jade', label: 'Jade' });
+  const groups = groupChoices(surfaceChoices(art));
+  assert.deepEqual(groups.map((g) => [g.set, g.items.map((c) => c.value)]), [[null, ['paper', 'odd']], ['tabletop', ['felt']], ['otherworld', ['ice']]]);
+  // Every set the vendored art uses has a group and a name.
+  const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
+  for (const s of Object.values(vendoredArt().SURFACES)) assert.ok(MAT_SETS.includes(s.set) && lang.Set[s.set], s.label);
+});
+
+test('the chosen mat reaches the tray and both settings are offered', () => {
+  const src = read('scripts/dice-mat.mjs');
+  assert.match(src, /surface: c\.surface, others: c\.others/);
+  assert.match(src, /this\._tray\.setSurface\(c\.surface\)/);
+  assert.match(src, /SETTINGS\.surface, \{[\s\S]*?choices: surfaceOptions/);
+  assert.match(src, /loadVendored\(\[MAT_FILES\[0\]\]\)\.then\(useArt\)/);
+  const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
+  assert.ok(lang.Choice.Mat && lang.Surface.paper && lang.Surface.Name && lang.Surface.Hint);
 });
 
 test('a socket message from a non-GM is ignored; from a GM the receiver sets mine', () => {
@@ -126,7 +171,7 @@ test('the window shows its choices and saves them to the same client settings', 
   const src = read('scripts/dice-mat.mjs');
   assert.match(src, /this\._host\.replaceChildren\(body, this\._rollRow\(\), this\._choicesRow\(c\)\)/);
   assert.match(src, /game\.settings\.set\(MODULE_ID, setting, value\)/);
-  assert.match(src, /finish\.hidden = drawnLevel\(c\) !== 'detailed'/);
+  assert.match(src, /for \(const k of \['finish', 'surface'\]\)[\s\S]{0,120}line\.hidden = drawnLevel\(c\) !== 'detailed'/);
   assert.match(src, /this\._paintChoices\(this\._host\?\.querySelector\('\.cs-mat-set'\), c\)/);
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat;
   for (const k of ['Level', 'Finish', 'OthersShort', 'Shape']) assert.ok(lang.Choice[k], k);

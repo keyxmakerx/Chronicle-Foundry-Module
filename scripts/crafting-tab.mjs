@@ -6,17 +6,18 @@
  * the hero's Chronicle page shows. Its calls reach Chronicle through
  * craftRequest; any other call (the Director's editors) is refused, since
  * those stay on Chronicle. Until the bench comes to Foundry, the block's
- * "Work at the bench" says where the bench is instead.
+ * "Work at the bench" says where the bench is instead, and a moment the block
+ * would play there goes straight to its result panel.
  */
 
 import { getSetting } from './settings.mjs';
 import { loadVendored, loadVendoredStyles } from './vendor-chronicle.mjs';
-import { craftActionFor } from './_craft-relay.mjs';
+import { craftActionFor, momentDoneOf } from './_craft-relay.mjs';
 import { craftRequest } from './crafting-relay.mjs';
 
 const t = (key) => game.i18n.localize(`CHRONICLE.Crafting.${key}`);
 
-const SCRIPTS = ['crafting_lib.js', 'crafting_tray.js', 'crafting_block.js'];
+const SCRIPTS = ['crafting_lib.js', 'crafting_tray.js', 'crafting_turns.js', 'crafting_block.js'];
 const STYLES = ['crafting.css', 'spoils.css'];
 
 /** The bench on the hero's Chronicle page, or null when Chronicle isn't set up. */
@@ -55,8 +56,18 @@ export async function mountCraftingTab(pane, entityId) {
   pane.replaceChildren(wrap);
 
   const onMissing = (event) => {
-    if (event.detail?.widget !== 'craft_bench') return;
+    const widget = event.detail?.widget;
     const box = event.target;
+    // A roll's dressed moment has no script here; the result already says it.
+    if (widget === 'craft_moment_look') box.hidden = true;
+    if (widget !== 'craft_bench') return;
+    const done = momentDoneOf(box);
+    if (done) {
+      if (box.parentNode) box.parentNode.hidden = true;
+      // After the block has finished drawing, and only if this bench is still in it.
+      queueMicrotask(() => { if (box.parentNode) done(); });
+      return;
+    }
     const p = document.createElement('p');
     p.className = 'cra-fine';
     p.textContent = t('BenchOnChronicle');

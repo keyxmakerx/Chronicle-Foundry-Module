@@ -72,7 +72,7 @@ function centerOf(el) {
 let screen = null;
 
 /**
- * Open the DM Screen, or bring it forward when it is already open.
+ * Open Table tools, or bring it forward when it is already open.
  * @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi
  * @param {{tab?: string}} [opts] - a tab to land on, such as `trackers` or `waiting`
  */

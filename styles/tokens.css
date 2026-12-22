@@ -50,6 +50,22 @@
   --cs-page-shadow: 0 1px 2px rgba(17, 24, 39, 0.06), 0 1px 3px rgba(17, 24, 39, 0.08);
   --cs-page-shadow-raised: 0 6px 16px -4px rgba(17, 24, 39, 0.12), 0 2px 4px -2px rgba(17, 24, 39, 0.06);
   --cs-page-shadow-pressed: inset 0 1px 3px rgba(17, 24, 39, 0.18);
+  /* Chronicle's own map colours, so a drawing reads the same here. */
+  --cs-map-sheet: #ffffff;
+  --cs-map-ink: #111827;
+  --cs-map-accent: #6366f1;
+  --cs-map-danger: #dc2626;
+  --cs-map-water: #3b82f6;
+  --cs-map-sea: #2563eb;
+  --cs-map-road: #8a5a2c;
+  --cs-map-trail: #9a7b4f;
+  --cs-map-grid: #241c10;
+  --cs-map-on-colour: #ffffff;
+  --cs-map-shade: rgb(0 0 0 / 0.35);
+  --cs-map-text-shade: rgb(0 0 0 / 0.5);
+  --cs-map-shadow: rgb(10 12 18 / 0.22);
+  --cs-map-shadow-pill: rgb(10 12 18 / 0.7);
+  --cs-map-shadow-edge: rgb(255 255 255 / 0.6);
 }
 
 .theme-dark,
@@ -89,4 +105,19 @@ body:not(.theme-dark):not(.theme-light) #sidebar {
   --cs-page-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.4);
   --cs-page-shadow-raised: 0 6px 16px -4px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
   --cs-page-shadow-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --cs-map-sheet: #1f2937;
+  --cs-map-ink: #f9fafb;
+  --cs-map-accent: #6366f1;
+  --cs-map-danger: #dc2626;
+  --cs-map-water: #3b82f6;
+  --cs-map-sea: #2563eb;
+  --cs-map-road: #8a5a2c;
+  --cs-map-trail: #9a7b4f;
+  --cs-map-grid: #241c10;
+  --cs-map-on-colour: #ffffff;
+  --cs-map-shade: rgb(0 0 0 / 0.35);
+  --cs-map-text-shade: rgb(0 0 0 / 0.5);
+  --cs-map-shadow: rgb(10 12 18 / 0.22);
+  --cs-map-shadow-pill: rgb(10 12 18 / 0.7);
+  --cs-map-shadow-edge: rgb(255 255 255 / 0.6);
 }

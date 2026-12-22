@@ -3,22 +3,17 @@
  *
  * When a Chronicle calendar tracks real-world time, `GET /calendar/date`
  * carries `tracks_real_time: true` and Chronicle rejects date writes with a
- * 422. This module centralizes the push-side reaction so all push sites
- * (calendar-sync.mjs's hook-triggered pushes, sync-dashboard.mjs's manual
- * push button) share one guard implementation.
+ * 422. CalendarSync.pushDate, the one place that sends a date, asks here
+ * first and reports a 422 here if the calendar changed in between.
  *
  * Pull/event sync is untouched — this only gates `PUT /calendar/date`.
- * `GET /calendar` (the structure payload) does NOT carry this field; never
- * read it from there.
+ * `GET /calendar` carries the stored flag alone, which can be on while the
+ * calendar is not real-time; `GET /calendar/date` gives the working answer.
  */
 
 import { handleIfCalendarRebuilding, noteCalendarAnswerOk } from './_calendar-blackout-guard.mjs';
 
-/**
- * Session-scoped notice state. A module-level singleton so calendar-sync.mjs
- * and sync-dashboard.mjs — two independent classes — share one "shown
- * already" flag without either owning the other.
- */
+/** Whether the notice was shown this session, so the check and the 422 give one between them. */
 const state = {
   noticeShown: false,
 };
@@ -43,7 +38,7 @@ export function tracksRealTime(payload) {
 }
 
 /**
- * Classify a thrown api-client error as Chronicle's W3 real-time rejection
+ * Classify a thrown api-client error as Chronicle's real-time rejection
  * (422). Mirrors `_calendar-probe-state.mjs`'s `calendarStateFromError`:
  * prefer an explicit numeric `err.status`, else parse the api-client's
  * authoritative "Chronicle API error <status>:" prefix — never key on a bare
@@ -61,8 +56,8 @@ export function isRealTimeRejection(err) {
 
 /**
  * Show the one-time-per-session GM notice that date pushes are paused.
- * Idempotent — safe to call from every gated push site (including the 422
- * backstop path); only the first call in a session actually notifies.
+ * Safe to call from the check and from the 422 backstop: only the first call
+ * in a session notifies.
  */
 export function notifyRealTimePushPaused() {
   if (state.noticeShown) return;

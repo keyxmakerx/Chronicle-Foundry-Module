@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the DM Screen's Encounters list (scripts/encounters.mjs).
+ * Pure helpers for Table tools' Encounters list (scripts/encounters.mjs).
  *
  * Chronicle's GET /encounters answers `{"data":[...],"total":N}` for the
  * owner or a co-DM; these read it defensively so an older or newer Chronicle

@@ -5,10 +5,12 @@
  * thin strip with the date, time and weather over a tiny live sky, which
  * anyone can drag anywhere, the Sky Clock (`sky-clock.mjs`), a glass globe
  * in a corner, or the hourglass (`hourglass.mjs`), a small 3D glass with the
- * sky above the day's sand. Each shrinks to a small globe (the spot, look and size are
- * kept per person). Clicking the date opens the
- * month, where each day up to today shows its sky and weather. The GM's strip
- * has small arrows that step an hour, and the month has Set date and Add
+ * sky above the day's sand. Each shrinks to a small globe (the spot, look and
+ * size are kept per person). Clicking the strip's date opens Chronicle's
+ * calendar window, or the month for a person who isn't connected; the
+ * hourglass opens a day panel that leads to both. In the month each day up to
+ * today shows its sky and weather. The GM's strip has small arrows that step
+ * an hour, and the month has Set date and Add
  * event; all of it writes to Chronicle through CalendarSync. Players draw
  * from the `calendarSnapshot` world setting the GM's client publishes
  * (players hold no key). Events stay Chronicle's own: nothing here creates a
@@ -22,7 +24,7 @@ import { openCalendarWindow } from './player-notebook.mjs';
 import { currentMotion } from './motion.mjs';
 import { SkyClock } from './sky-clock.mjs';
 import { Hourglass } from './hourglass.mjs';
-import { absoluteHour, momentsOf } from './_hourglass.mjs';
+import { momentsOf } from './_hourglass.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
 import { armRail, fitRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
@@ -33,8 +35,9 @@ async function putAway() {
   ui.notifications.info(t('PutAwayDone'));
 }
 import {
-  clampPlace, daySky, eventsOn, formatDate, formatTemperature, formatTime, isUsableSnapshot,
-  monthGrid, monthName, moonIconClass, shiftMonth, skyGradient, skyParticles, weatherIconClass,
+  clampPlace, comingUpEvents, daySky, expandOccurrences, formatDate, formatTemperature, formatTime,
+  isUsableSnapshot, marksOn, monthGrid, monthLines, monthName, moonSvg, movedFrom, shiftMonth, skyGradient,
+  skyParticles, snapshotEntries, weatherIconClass,
 } from './_calendar-view-model.mjs';
 
 const t = (key, data) => (data
@@ -84,6 +87,7 @@ export function calendarView() {
         calendar: v.calendar,
         date: v.date,
         season: info.current_season || null,
+        era: info.current_era || null,
         weather: w ? {
           label: w.preset_label || w.description, icon: w.icon, temperature_celsius: w.temperature_celsius,
           preset_id: w.preset_id, preset_label: w.preset_label, precipitation: w.precipitation,
@@ -98,7 +102,10 @@ export function calendarView() {
   }
   const snap = getSetting('calendarSnapshot');
   if (!isUsableSnapshot(snap)) return null;
-  return { gm: false, ...snap, dayWeather: snap.dayWeather || [], readOnly: true };
+  return {
+    gm: false, ...snap, events: snapshotEntries(snap.calendar, snap.events),
+    dayWeather: snap.dayWeather || [], readOnly: true,
+  };
 }
 
 function particlesHtml(kind) {
@@ -119,9 +126,12 @@ function moreText(v) {
   if (v.season?.name) parts.push(esc(v.season.name));
   const temp = formatTemperature(v.weather?.temperature_celsius, unit);
   if (temp) parts.push(esc(temp));
-  for (const m of (v.moons || []).slice(0, 3)) {
-    parts.push(`${esc(m.name || '')} ${esc(m.phase_name || '')} <i class="${moonIconClass(m.phase_icon)}" aria-hidden="true"></i>`);
+  const moons = v.moons || [];
+  for (const m of moons.slice(0, 3)) {
+    parts.push(`${esc(m.name || '')} ${esc(m.phase_name || '')} ${moonSvg(m.phase_icon)}`);
   }
+  // The strip is narrow: the rest are counted here and named in the day panel.
+  if (moons.length > 3) parts.push(`+${moons.length - 3}`);
   return parts.join(' · ');
 }
 
@@ -356,15 +366,17 @@ let hourglassRail = '';
 
 /** What the glass says to a screen reader and on hover: the date, the time and today's moments. */
 function hourglassLabel(v) {
-  const moments = momentsOf(v).map((m) => `${formatTime(v.calendar, m.time)} ${m.name}`);
+  const moments = momentsOf(v)
+    .map((m) => `${formatTime(v.calendar, m.time)} ${m.name}${m.off ? ` (${t('TitleCalledOff')})` : ''}`);
   const date = t('HourglassLabel', { date: formatDate(v.calendar, v.date), time: formatTime(v.calendar, v.date) });
   return moments.length ? `${date} ${t('HourglassMoments', { list: moments.join(', ') })}` : date;
 }
 
 /**
  * The hourglass look. The glass's canvas is made once and kept across
- * renders (it holds the WebGL context); only the row of tools under it is
- * redrawn. If the glass can't draw here, the globe takes its place.
+ * renders (it holds the WebGL context); only the reading and the buttons
+ * round it are redrawn. If the glass can't draw here, the globe takes its
+ * place.
  */
 function renderHourglass(v) {
   if (!wid) {
@@ -472,9 +484,8 @@ function onLookOutside(ev) {
 
 /**
  * The look menu, from the fan's look button: strip, Sky Clock or hourglass.
- * It is the same per-person setting as Configure Settings, so either place
- * shows the other's choice. Picking from the small globe also grows it, so
- * the new look shows at once.
+ * The choice is kept per person, and this menu is the only place to make it.
+ * Picking from the small globe also grows it, so the new look shows at once.
  */
 function openLookMenu(anchor) {
   if (lookMenu) { closeLookMenu(); return; }
@@ -637,32 +648,21 @@ function openInfo() {
   popover.querySelector('button')?.focus({ preventScroll: true });
 }
 
-/** Events after today, soonest first, at most `n`. */
-function comingUp(v, n) {
-  const cal = v.calendar;
-  const today = absoluteHour(cal, { ...v.date, hour: 0, minute: 0 });
-  const at = (e) => absoluteHour(cal, { year: e.year, month: e.month, day: e.day, hour: e.all_day ? 0 : e.start_hour ?? 0, minute: e.start_minute ?? 0 });
-  return (v.events || [])
-    .filter((e) => Number.isFinite(e.year) && at(e) >= today + (Number(cal.hours_per_day) || 24))
-    .sort((a, b) => at(a) - at(b))
-    .slice(0, n);
-}
-
 function renderInfo() {
   const v = currentView();
   if (!popover || !v) { closeMonth(); return; }
   const unit = getSetting('calendarTemperatureUnit') || 'C';
-  const line = [formatTime(v.calendar, v.date), v.weather?.label, v.season?.name, formatTemperature(v.weather?.temperature_celsius, unit)]
+  const line = [formatTime(v.calendar, v.date), v.weather?.label, v.season?.name, v.era?.name, formatTemperature(v.weather?.temperature_celsius, unit)]
     .filter(Boolean).map((x) => esc(x)).join(' · ');
-  const moons = (v.moons || []).slice(0, 3)
-    .map((m) => `<span><i class="${moonIconClass(m.phase_icon)}" aria-hidden="true"></i> ${esc(m.name || '')} ${esc(m.phase_name || '')}</span>`).join('');
+  const moons = (v.moons || [])
+    .map((m) => `<span>${moonSvg(m.phase_icon)} ${esc(m.name || '')} ${esc(m.phase_name || '')}</span>`).join('');
   const step = (u, n, label) => `<button type="button" data-step="${u}" data-n="${n}" ${v.readOnly ? 'disabled' : ''}>${esc(label)}</button>`;
   const gm = v.gm ? `<div class="ccal-info-steps" role="group" aria-label="${esc(t('InfoTime'))}"><span>${esc(t('InfoTime'))}</span>${step('hour', -1, t('InfoBackHour'))}${step('hour', 1, t('InfoForwardHour'))}${step('day', 1, t('InfoForwardDay'))}</div>` : '';
   const moments = momentsOf(v);
   const momentRows = moments.length
-    ? moments.map((m) => `<li><span class="ccal-dot" style="--ccal-dot:${esc(m.color)}"></span>${esc(formatTime(v.calendar, m.time))} · ${esc(m.name)}</li>`).join('')
+    ? moments.map((m) => `<li${m.off ? ` class="ccal-off" title="${esc(t('CalledOff'))}"` : ''}><span class="ccal-dot" style="--ccal-dot:${esc(m.color)}"></span>${esc(formatTime(v.calendar, m.time))} · <span class="ccal-name">${esc(m.name)}</span></li>`).join('')
     : `<li class="ccal-info-none">${esc(t('InfoNoMoments'))}</li>`;
-  const next = comingUp(v, 4).map((e) => `<li><span class="ccal-info-when">${esc(formatDate(v.calendar, { year: e.year, month: e.month, day: e.day }))}</span> ${esc(e.name || '')}</li>`).join('');
+  const next = comingUpEvents(v.calendar, v.events, v.date, 4).map((e) => `<li><span class="ccal-info-when">${esc(formatDate(v.calendar, { year: e.year, month: e.month, day: e.day }))}</span> ${esc(e.name || '')}</li>`).join('');
   popover.innerHTML = `<button type="button" class="ccal-info-close" aria-label="${esc(t('InfoClose'))}" title="${esc(t('InfoClose'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     <h3>${esc(formatDate(v.calendar, v.date))}</h3>
     <div class="ccal-info-line">${line}</div>
@@ -727,16 +727,20 @@ function onKey(ev) {
 function monthData(v, y, m) {
   const key = `${y}-${m}`;
   if (v.gm && extraMonths.has(key)) return extraMonths.get(key);
-  const inMonth = (x) => x.year === y && x.month === m;
-  return { events: (v.events || []).filter(inMonth), days: (v.dayWeather || []).filter(inMonth) };
+  // The grid and list pick this month's events out themselves: one may start
+  // in an earlier month and run into this one.
+  return { events: v.events || [], days: (v.dayWeather || []).filter((x) => x.year === y && x.month === m) };
 }
 
 /** GM: load a month outside the nearby window once, then redraw. */
 async function ensureMonth(v, y, m) {
   if (!v.gm || !source?._api) return;
   const key = `${y}-${m}`;
-  const near = (v.events || []).some((e) => e.year === y && e.month === m)
-    || (v.dayWeather || []).some((d) => d.year === y && d.month === m);
+  // The months either side of today are already read.
+  const near = [-1, 0, 1].some((delta) => {
+    const n = shiftMonth(v.calendar, v.date.year, v.date.month, delta);
+    return n.y === y && n.m === m;
+  });
   if (extraMonths.has(key) || near) return;
   extraMonths.set(key, { events: [], days: [] });
   try {
@@ -745,7 +749,7 @@ async function ensureMonth(v, y, m) {
       source._api.get(`/calendar/events?year=${y}&month=${m}`),
       source._api.get(`/calendar/weather/days?year=${y}&month=${m}`).catch(() => []),
     ]);
-    extraMonths.set(key, { events: unwrap(events), days: unwrap(days) });
+    extraMonths.set(key, { events: expandOccurrences(v.calendar, unwrap(events)), days: unwrap(days) });
     renderMonth();
   } catch (err) {
     // Forget the month so reopening it tries again.
@@ -759,6 +763,19 @@ function isPast(v, y, m, d) {
   return y < n.year || (y === n.year && (m < n.month || (m === n.month && d <= n.day)));
 }
 
+/** One row under the grid; a called-off name is struck through, a moved one says where to or from. */
+function monthLineHtml(v, { day, e, ghost, off }) {
+  const gmOnly = e.visibility === 'gm-only';
+  const from = movedFrom(e);
+  let note = '';
+  if (ghost) note = t('MovedTo', { date: formatDate(v.calendar, e) });
+  else if (off) note = t('CalledOff');
+  else if (e.occurrence_from) note = t('MovedFrom', { date: formatDate(v.calendar, e.occurrence_from) });
+  else if (from) note = `${t('Moved')}, ${t('PlannedFor', { date: formatDate(v.calendar, from) })}`;
+  const cls = [gmOnly ? 'ccal-gmline' : '', off ? 'ccal-off' : '', ghost ? 'ccal-moved' : ''].filter(Boolean).join(' ');
+  return `<div${cls ? ` class="${cls}"` : ''}><b>${Number(day) || ''}</b> <span class="ccal-name">${esc(e.name)}</span>${note ? ` <small>${esc(note)}</small>` : ''}${gmOnly ? ` (${esc(t('GmOnly'))})` : ''}</div>`;
+}
+
 function renderMonth() {
   const v = currentView();
   if (!popover || !v || !shown) { closeMonth(); return; }
@@ -768,20 +785,26 @@ function renderMonth() {
   const wxByDay = new Map(days.map((d) => [d.day, d]));
   const cell = (d) => {
     if (!d) return '<div class="ccal-pad"></div>';
-    const list = eventsOn(events, shown.y, shown.m, d);
+    const marks = marksOn(v.calendar, events, shown.y, shown.m, d);
     const wx = isPast(v, shown.y, shown.m, d) ? wxByDay.get(d) : null;
     const today = shown.y === v.date.year && shown.m === v.date.month && d === v.date.day;
     const cls = [today ? 'ccal-today' : '', wx ? 'ccal-wxday' : '',
-      list.length ? (list.every((e) => e.visibility === 'gm-only') ? 'ccal-gmev' : 'ccal-ev') : ''].filter(Boolean).join(' ');
+      marks.length ? (marks.every((x) => x.e.visibility === 'gm-only') ? 'ccal-gmev' : 'ccal-ev') : '',
+      marks.length && marks.every((x) => x.off) ? 'ccal-off' : '',
+      marks.length && marks.every((x) => x.ghost) ? 'ccal-moved' : ''].filter(Boolean).join(' ');
     const style = wx ? ` style="background:${daySky(wx.icon)}"` : '';
-    const title = [wx?.label, ...list.map((e) => e.name)].filter(Boolean).join(' · ');
+    const named = (x) => {
+      if (x.ghost) return `${x.e.name}, ${t('TitleMovedTo', { date: formatDate(v.calendar, x.e) })}`;
+      return x.off ? `${x.e.name} (${t('TitleCalledOff')})` : x.e.name;
+    };
+    const title = [wx?.label, ...marks.map(named)].filter(Boolean).join(' · ');
     return `<div class="${cls}"${style}${title ? ` title="${esc(title)}"` : ''}>${d}${wx ? `<i class="fa-solid ${weatherIconClass(wx.icon)}" aria-hidden="true"></i>` : ''}</div>`;
   };
   const head = g.headers.length ? `<div class="ccal-head">${g.headers.map((h) => `<span>${esc(h)}</span>`).join('')}</div>` : '';
   const cols = g.festival ? Math.max(1, Math.min(g.rows[0].length, 7)) : g.headers.length;
   const body = `<div class="ccal-grid" style="grid-template-columns:repeat(${cols},1fr)">${g.rows.flat().map(cell).join('')}</div>`;
-  const listed = [...events].sort((a, b) => (a.day - b.day)).slice(0, 8).map((e) =>
-    `<div${e.visibility === 'gm-only' ? ' class="ccal-gmline"' : ''}><b>${Number(e.day) || ''}</b> ${esc(e.name)}${e.visibility === 'gm-only' ? ` (${esc(t('GmOnly'))})` : ''}</div>`).join('');
+  const listed = monthLines(v.calendar, events, shown.y, shown.m).slice(0, 8)
+    .map((line) => monthLineHtml(v, line)).join('');
   const gmTools = v.gm
     ? `<div class="ccal-tools"><button type="button" data-act="set" ${v.readOnly ? 'disabled' : ''}>${esc(t('SetDate'))}&hellip;</button>
        <button type="button" data-act="add">${esc(t('AddEvent'))}</button></div>`

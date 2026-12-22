@@ -184,10 +184,6 @@ export function registerSettings() {
     default: false,
   });
 
-  // Defense-in-depth layer on top of Chronicle's server-side sanitization
-  // and Foundry's render-time sanitization: see _html-sanitizer.mjs.
-  // Default false = sanitization ON; an operator can set true for
-  // high-trust deployments where it strips legitimate inline styling.
   // Synced journals open as Chronicle pages (chronicle-sheet.mjs). Read
   // when a journal is made and on connect; turning it off gives linked
   // journals Foundry's sheet back.
@@ -246,6 +242,10 @@ export function registerSettings() {
     default: '',
   });
 
+  // Defense-in-depth layer on top of Chronicle's server-side sanitization
+  // and Foundry's render-time sanitization: see _html-sanitizer.mjs.
+  // Default false = sanitization ON; an operator can set true for
+  // high-trust deployments where it strips legitimate inline styling.
   game.settings.register(MODULE_ID, 'skipIncomingSanitization', {
     name: game.i18n.localize('CHRONICLE.Settings.SkipIncomingSanitization.Name'),
     hint: game.i18n.localize('CHRONICLE.Settings.SkipIncomingSanitization.Hint'),

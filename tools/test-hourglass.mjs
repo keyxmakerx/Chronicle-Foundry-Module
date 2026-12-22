@@ -188,3 +188,10 @@ test('the fan stays out while the look menu it opened is open', () => {
   assert.match(bar, /lookHost = anchor\.closest\('\.cs-rail-host'\);\s*lookHost\?\.classList\.add\('cs-rail-on'\);/);
   assert.match(bar, /function closeLookMenu\(\) \{\s*if \(!lookMenu\) return;\s*lookHost\?\.classList\.remove\('cs-rail-on'\);/);
 });
+
+test('a moment takes its kind\'s colour, and a called-off one says so', () => {
+  const date = { year: 1, month: 1, day: 1 };
+  const [m] = momentsOf({ calendar: CAL, date, events: [{ ...date, start_hour: 2, name: 'x', kind_color: '#abcdef', status: 'called_off' }] });
+  assert.equal(m.color, '#abcdef');
+  assert.equal(m.off, true);
+});
