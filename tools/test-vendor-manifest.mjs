@@ -64,6 +64,9 @@ function freshnessPairs() {
   const cutTex = fxTest.match(/const CUT_TEX = \[([^\]]*)\]/);
   assert.ok(cutTex, 'test-fx-engine.mjs keeps its CUT_TEX list');
   for (const [, f] of cutTex[1].matchAll(/'([\w.]+)'/g)) pairs.set(`cut_tex/${f}`, `static/js/fx/cut_tex/${f}`);
+  const cutFilm = fxTest.match(/const CUT_FILM = \[([^\]]*)\]/);
+  assert.ok(cutFilm, 'test-fx-engine.mjs keeps its CUT_FILM list');
+  for (const [, f] of cutFilm[1].matchAll(/'([\w.]+)'/g)) pairs.set(`cut_film/${f}`, `static/js/cut_film/${f}`);
   for (const f of SHOP_ROOM_FILES) pairs.set(f, `static/js/widgets/${f}`);
   const sky = read('tools/test-sky-clock.mjs').match(/const SKY_FILES = \[([^\]]*)\]/);
   assert.ok(sky, 'test-sky-clock.mjs keeps its SKY_FILES list');
