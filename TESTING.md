@@ -566,14 +566,11 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 
 GM only. The window for the tabs that act on Foundry's scenes and tokens.
 
-- [ ] The Director group has a **Table tools** button (a rook); a player has none. Click it -> a d20 rolls out and the window unfolds into three leaves; a click or Escape skips that
-- [ ] The world leaf shows In session / Downtime. Press the other one -> it asks first, then a notice says how many waiting requests went through
-- [ ] The party leaf lists each hero on one line; a row opens for detail, with a green dot when that player is on Chronicle now. The top strip says who is here and when the next game night is
-- [ ] With requests waiting, **Waiting on you** lists them and links to the Stashes page
-- [ ] **Rules** tab: **Find a condition** filters the list. **Reveal** tab: **Reveal** on a hidden character shows it to players in Chronicle
+- [ ] The Director group has a **Table tools** button (a rook); a player has none. Click it -> a d20 rolls out and the window rises on its **Encounters** tab, with seven tabs in one row; a click or Escape skips that
+- [ ] **DM Screen**, at the end of the tab row -> the sidebar opens on Chronicle's DM Screen, which has the world, the party, rules and reveals. Broken: any of those four still drawn in Table tools
 - [ ] **Cast** lists the scene's tokens that belong to a Chronicle page and no player, hidden ones marked Hidden. **Spotlight**, **Talk as** (then **Stop talking**) and **Page** do what the token's own buttons do. A player's hero never appears
 - [ ] **Party** shows each shared stash with its money and items; **Move things** opens a hero's Stashes window; a shop's **Open** opens its shop room. With stashes off in Chronicle, it says so
-- [ ] A refused key, or Chronicle down -> the window says why, with **Try again**
+- [ ] A refused key, or Chronicle down -> each tab that needs Chronicle says so, with **Try again**; **Cast** still works
 
 ### Table tools: Tables, Trackers and Waiting
 
@@ -617,7 +614,7 @@ Needs the setup above, a waiting Homebrew ask, and a GM and a linked player on t
 
 GM only. Needs a key for the campaign owner or a co-GM, creature sync on, and a scene with a grid. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one that arrives later.
 
-- [ ] Director group → **Encounters**, with Table tools closed, then open on another tab -> Table tools shows its Encounters tab. **Open the Fight card on the DM Screen**, under the list -> the sidebar tab opens on the Fight card. A GM with no API key on this computer -> the button opens the Fight card
+- [ ] Director group → **Encounters**, with Table tools closed, then open on another tab -> Table tools shows its Encounters tab. A GM with no API key on this computer -> the button opens the Fight card
 - [ ] Table tools → **Encounters**: fights marked Ready come first; **Search planned encounters** finds others. A player's key -> a plain message
 - [ ] Open the fight -> one row per copy ("Hobgoblin Soldier 1", "2", "3") with its group and planned start, all **Not placed**. A creature with no actor, page or compendium namesake -> "Not in Foundry yet" and Place greyed out
 - [ ] A row naming a Chronicle page never used in Foundry -> Place works: it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down
