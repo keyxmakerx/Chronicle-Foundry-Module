@@ -19,6 +19,8 @@ import { findLinked } from './_link-fence.mjs';
 import {
   ROLL_MESSAGE_TYPE,
   SeenRolls,
+  bentChange,
+  bentNote,
   buildChatData,
   characterIdOf,
   hasRollMessage,
@@ -26,6 +28,7 @@ import {
   isRouteMissing,
   judgeIncoming,
   postBodies,
+  rollMessage,
 } from './_roll-relay.mjs';
 import { feedDiceMat } from './dice-mat.mjs';
 import { abilityActionType } from './crit-rule.mjs';
@@ -75,9 +78,11 @@ export const rollRelay = {
     if (!game.user?.isGM) return;
     // The mat takes the roll before chat's judgement: it has its own, and a
     // roll made in Foundry should show there too.
-    this._feedMat(msg.payload);
+    // Bending a roll throws no dice, so the mat keeps the throw it has.
+    const bent = !!bentNote(msg.payload);
+    if (!bent) this._feedMat(msg.payload);
     if (!_isActiveGM()) return;
-    return this._postIncoming(msg.payload);
+    return bent ? this._bendIncoming(msg.payload) : this._postIncoming(msg.payload);
   },
 
   /** Show a public roll on the Dice mat and, from the active GM, relay it to players. */
@@ -90,6 +95,21 @@ export const rollRelay = {
       learnRollerLook(known, payload?.rollerDice).catch(() => {});
     } catch (err) {
       log.warn('Could not show a Chronicle roll on the Dice mat', err);
+    }
+  },
+
+  /** A fate card bent a roll: its chat message shows the roll as it now stands. */
+  async _bendIncoming(payload) {
+    if (!judgeIncoming(payload).ok) return;
+    const message = rollMessage(game.messages, payload.id);
+    if (!message) return this._postIncoming(payload);
+    try {
+      const change = bentChange(payload, message, { powerRolls: game.system?.id === 'draw-steel' });
+      if (!change) return;
+      change.rolls = change.rolls.map((r) => Roll.fromData(r));
+      await message.update(change, syncOptions());
+    } catch (err) {
+      log.warn('Could not show a bent Chronicle roll in chat', err);
     }
   },
 

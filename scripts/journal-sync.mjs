@@ -713,6 +713,18 @@ export class JournalSync {
   }
 
   /**
+   * Whether any document in the world names a picture copy, whoever can open
+   * it. True when the world can't be read whole.
+   * @param {string} mediaId
+   * @returns {boolean}
+   */
+  pictureInUse(mediaId) {
+    const id = String(mediaId || '').toLowerCase();
+    const sources = this._pictureSources();
+    return !id || !sources || sources.some((s) => String(s.text || '').toLowerCase().includes(id));
+  }
+
+  /**
    * Point a hidden page's pictures that show one copy back at Chronicle.
    * A failure leaves the page showing a blank picture on the GM's screen,
    * never the picture to players.
@@ -3006,7 +3018,9 @@ export class JournalSync {
     if (!entity?.fields_data || typeof entity.fields_data !== 'object') return null;
     const defs = this._tree.types.get(entity.entity_type_id)?.fields;
     if (!Array.isArray(defs)) return null;
-    return playerSafeFacts(entity.fields_data, defs);
+    return playerSafeFacts(entity.fields_data, defs, {
+      overrides: entity.field_overrides, canOpen: (id) => this.playersCanOpenPage(id),
+    });
   }
 
   /**

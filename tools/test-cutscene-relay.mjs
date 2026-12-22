@@ -477,9 +477,11 @@ test('the quiet line names who else is answering, and every word of it is transl
   assert.equal(whoKey([], false), null);
   assert.deepEqual(whoKey(['Ana'], false), { key: 'MomentAdding', data: { name: 'Ana' } });
   assert.deepEqual(whoKey(['Ana', 'Bo', 'Cy'], false), { key: 'MomentAddingMany', data: { names: 'Ana, Bo', last: 'Cy' } });
+  assert.deepEqual(whoKey(['Ana'], false, true), { key: 'MomentRolling', data: { name: 'Ana' } });
+  assert.deepEqual(whoKey(['Ana', 'Bo'], false, true), { key: 'MomentRollingMany', data: { names: 'Ana', last: 'Bo' } });
   assert.deepEqual(whoKey(['Ana', 'Bo'], true), { key: 'MomentAnsweringOne', data: { name: 'Ana' } });
   const lang = JSON.parse(read('lang/en.json')).CHRONICLE.Cutscenes;
-  for (const k of ['MomentAdding', 'MomentAddingMany', 'MomentAnsweringOne', 'MomentSomeone']) assert.equal(typeof lang[k], 'string', k);
+  for (const k of ['MomentAdding', 'MomentAddingMany', 'MomentRolling', 'MomentRollingMany', 'MomentAnsweringOne', 'MomentSomeone']) assert.equal(typeof lang[k], 'string', k);
   for (const [, k] of read('scripts/cutscenes.mjs').matchAll(/: t\('(Moment[A-Za-z]+)'\)/g)) assert.equal(typeof lang[k], 'string', k);
 });
 

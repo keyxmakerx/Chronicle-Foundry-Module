@@ -298,9 +298,107 @@
   z-index: 1;
 }
 
-.chronicle-map-viewer .chronicle-drawing {
-  pointer-events: none;
+.chronicle-map-viewer .cs-highlights {
+  mix-blend-mode: multiply;
 }
+
+.chronicle-map-viewer .chronicle-drawing-layer text {
+  font-family: system-ui, sans-serif;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Diagram boxes and roads follow the theme, as Chronicle's do; their stored
+   colours are not used. */
+.chronicle-map-viewer .cs-shp-room { fill: var(--cs-map-sheet); fill-opacity: 0.92; stroke: var(--cs-map-ink); }
+.chronicle-map-viewer .cs-shp-area { fill: var(--cs-map-accent); fill-opacity: 0.14; stroke: var(--cs-map-accent); }
+.chronicle-map-viewer .cs-shp-water { fill: var(--cs-map-water); fill-opacity: 0.3; stroke: var(--cs-map-water); }
+.chronicle-map-viewer .cs-shp-danger { fill: var(--cs-map-danger); fill-opacity: 0.16; stroke: var(--cs-map-danger); }
+.chronicle-map-viewer .cs-shp-wall { fill: var(--cs-map-ink); fill-opacity: 0.92; stroke: none; }
+.chronicle-map-viewer .cs-shp-name { fill: var(--cs-map-ink); stroke: var(--cs-map-sheet); font-weight: 600; }
+
+.chronicle-map-viewer .cs-road,
+.chronicle-map-viewer .cs-road-case { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.chronicle-map-viewer .cs-road-case { stroke: var(--cs-map-sheet); stroke-opacity: 0.75; }
+.chronicle-map-viewer .cs-road-case-trail { stroke-opacity: 0.55; }
+.chronicle-map-viewer .cs-road-case-sea_lane { stroke-opacity: 0.5; }
+.chronicle-map-viewer .cs-road-road { stroke: var(--cs-map-road); }
+.chronicle-map-viewer .cs-road-trail { stroke: var(--cs-map-trail); }
+.chronicle-map-viewer .cs-road-river_route { stroke: var(--cs-map-water); }
+.chronicle-map-viewer .cs-road-sea_lane { stroke: var(--cs-map-sea); }
+.chronicle-map-viewer .cs-road-hidden { opacity: 0.55; }
+.chronicle-map-viewer .chronicle-drawing-layer .cs-road-name { fill: var(--cs-map-ink); stroke: var(--cs-map-sheet); font-style: italic; font-weight: 600; }
+
+.chronicle-map-viewer .cs-map-text { stroke: var(--cs-map-text-shade); }
+.chronicle-map-viewer .cs-step-shade { fill: var(--cs-map-shade); }
+.chronicle-map-viewer .cs-step { stroke: var(--cs-map-on-colour); }
+.chronicle-map-viewer .cs-step-number { fill: var(--cs-map-on-colour); font-weight: 700; }
+.chronicle-map-viewer .cs-bubble { fill: var(--cs-map-sheet); stroke-linejoin: round; }
+.chronicle-map-viewer .cs-bubble-text { fill: var(--cs-map-ink); }
+
+.chronicle-map-viewer .cs-shadow { fill: var(--cs-map-shadow); stroke: var(--cs-map-shadow-edge); }
+.chronicle-map-viewer .cs-shadow-pill { fill: var(--cs-map-shadow-pill); }
+.chronicle-map-viewer .cs-shadow-label { fill: var(--cs-map-on-colour); font-weight: 600; }
+
+.chronicle-map-viewer .cs-grid { fill: none; stroke: var(--cs-map-grid); }
+
+/* ---- A map with no picture ---- */
+
+.chronicle-map-viewer .map-viewport.no-picture {
+  background-color: var(--cs-surface-2);
+}
+
+.chronicle-map-viewer .map-sheet {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--cs-map-sheet);
+  border: 1px solid var(--cs-line);
+}
+
+/* ---- Pin card ---- */
+
+.chronicle-map-viewer .chronicle-marker:focus-visible {
+  outline: 2px solid var(--cs-info);
+  outline-offset: 2px;
+}
+
+/* Counter-scaled, so it keeps its screen size at any zoom. */
+.chronicle-map-viewer .cs-pincard {
+  position: absolute;
+  z-index: 12;
+  width: 250px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cs-text);
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-line);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px var(--cs-map-shade);
+  cursor: auto;
+  transform-origin: 0 0;
+  transform: scale(var(--cs-inv-zoom, 1)) translate(calc(-50% + var(--cs-card-shift, 0px)), calc(-100% - var(--cs-card-up, 44px)));
+}
+
+.chronicle-map-viewer .cs-pincard.below {
+  transform: scale(var(--cs-inv-zoom, 1)) translate(calc(-50% + var(--cs-card-shift, 0px)), 10px);
+}
+
+.chronicle-map-viewer .cs-pincard-title { display: flex; align-items: center; gap: 6px; font-size: 14px; padding-right: 18px; overflow-wrap: anywhere; }
+.chronicle-map-viewer .cs-pincard-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; }
+.chronicle-map-viewer .cs-pincard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; color: var(--cs-text-muted); }
+.chronicle-map-viewer .cs-pincard-desc { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow: auto; }
+.chronicle-map-viewer .cs-pincard-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chronicle-map-viewer .cs-pincard button { width: auto; min-height: 0; margin: 0; line-height: 1.4; }
+.chronicle-map-viewer .cs-pincard-btn { padding: 3px 10px; font-size: 12px; color: var(--cs-text); background: var(--cs-surface-2); border: 1px solid var(--cs-line); border-radius: 6px; }
+.chronicle-map-viewer .cs-pincard-link { align-self: flex-start; padding: 0; font-size: 12px; color: var(--cs-info); background: none; border: 0; }
+.chronicle-map-viewer .cs-pincard button.cs-pincard-close { position: absolute; top: 6px; right: 6px; padding: 2px 5px; color: var(--cs-text-muted); background: none; border: 0; }
+
 
 /* ============================================================
    Chronicle Tokens Layer

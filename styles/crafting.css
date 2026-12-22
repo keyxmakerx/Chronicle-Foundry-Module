@@ -92,6 +92,11 @@
   background: var(--cs-surface-2);
 }
 
+.cs-craft .btn-danger {
+  border-color: rgb(var(--cs-bad-rgb) / 0.5);
+  color: var(--cs-bad);
+}
+
 .cs-craft .btn-sm {
   min-height: 28px;
   padding: 0 10px;

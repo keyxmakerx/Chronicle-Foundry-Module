@@ -167,3 +167,22 @@ test('an older Chronicle without the day-weather route still publishes, with no 
   assert.equal(saved.length, 1);
   assert.deepEqual(saved[0][1].dayWeather, []);
 });
+
+test('a repeat read in three months becomes one entry per date, for the GM and in the players\' copy', async () => {
+  saved.length = 0;
+  const event = (dates) => ({ id: 'w', name: 'Market', year: 1492, month: 1, day: 3, visibility: 'everyone', occurrences: dates.map(([month, day]) => ({ year: 1492, month, day })) });
+  const api = makeApi([
+    ['/calendar/date?audience=players', { year: 1492, month: 2, day: 1, audience: 'players' }],
+    ['/calendar/events?', (p) => {
+      const month = Number(/month=(\d+)/.exec(p)[1]);
+      return { data: [event([[month, 3], [month, 10]])], audience: 'players' };
+    }],
+    ['/calendar?audience=players', cal],
+  ]);
+  const cs = makeSync(api);
+  const { events } = await cs._fetchMonthsAround();
+  assert.deepEqual(events.map((e) => `${e.month}-${e.day}`), ['1-3', '1-10', '2-3', '2-10', '3-3', '3-10']);
+  await cs.publishPlayerSnapshot();
+  assert.equal(saved[0][1].events.length, 1);
+  assert.equal(saved[0][1].events[0].dates.length, 6);
+});

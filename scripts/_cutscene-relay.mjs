@@ -627,15 +627,17 @@ export function isHolding(entry, now = Date.now()) {
 /**
  * The quiet line under a moment's question, as a language key and its data:
  * who else is answering. A moment one person answers is theirs once they
- * start.
+ * start, and one that asks for a roll says they are rolling.
  * @param {string[]} names
  * @param {boolean} one
+ * @param {boolean} [rolling]
  * @returns {{key: string, data?: object}|null}
  */
-export function whoKey(names, one) {
+export function whoKey(names, one, rolling = false) {
   const list = (Array.isArray(names) ? names : []).filter(Boolean);
   if (!list.length) return null;
   if (one) return { key: 'MomentAnsweringOne', data: { name: list[0] } };
-  if (list.length === 1) return { key: 'MomentAdding', data: { name: list[0] } };
-  return { key: 'MomentAddingMany', data: { names: list.slice(0, -1).join(', '), last: list[list.length - 1] } };
+  const doing = rolling ? 'MomentRolling' : 'MomentAdding';
+  if (list.length === 1) return { key: doing, data: { name: list[0] } };
+  return { key: `${doing}Many`, data: { names: list.slice(0, -1).join(', '), last: list[list.length - 1] } };
 }

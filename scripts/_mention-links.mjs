@@ -1,12 +1,17 @@
 /**
- * What a Chronicle mention (`<a data-mention-id>` in page text) becomes on
- * screen in Foundry. The saved page keeps Chronicle's own link, so a push
+ * What a Chronicle mention (`<a data-mention-id>` in page text), a mention of
+ * a Foundry scene and any other link inside Chronicle become on screen in
+ * Foundry. The saved page keeps Chronicle's own link, so a push
  * sends it back unchanged; only the drawn link is swapped. Its href is a
  * Chronicle path, which inside Foundry would leave the game, so it is never
  * drawn as it is. Pure: `tools/test-mention-links.mjs`.
  */
 
 export const MENTION_SELECTOR = 'a[data-mention-id]';
+/** A Foundry scene mentioned in page text, with the scene's id. */
+export const SCENE_SELECTOR = 'span[data-type="foundry-scene"][data-scene-id]';
+/** Any other link to a page of the Chronicle site, saved as a site path: a note, a rule. */
+export const SITE_LINK_SELECTOR = 'a[href^="/campaigns/"]:not([data-mention-id])';
 
 /**
  * The name to show: Chronicle writes "@Name"; Foundry's links carry no "@".
@@ -72,4 +77,22 @@ export function mentionTarget(mention, { journalFor, isGM, siteBase, hiddenLabel
     return { kind: 'text', label };
   }
   return { kind: 'text', label: hiddenLabel };
+}
+
+/**
+ * Decide how a link to another Chronicle page is drawn. Its words are the
+ * writer's own, so they stay as they are for everyone; only where it goes
+ * changes. A page with a journal here this user may read opens that journal,
+ * the GM's other links open Chronicle, and a player, who may have no
+ * Chronicle account, reads plain text.
+ * @param {string|null|undefined} href
+ * @param {{journalFor: Function, isGM: boolean, siteBase?: string|null}} ctx - as in `mentionTarget`
+ * @returns {{kind: 'journal', journalId: string}|{kind: 'chronicle', url: string}|{kind: 'text'}}
+ */
+export function siteLinkTarget(href, { journalFor, isGM, siteBase }) {
+  const id = /^\/campaigns\/[^/]+\/entities\/([^/?#]+)/.exec(String(href ?? ''))?.[1];
+  const journal = id ? journalFor(id) : null;
+  if (journal?.canRead) return { kind: 'journal', journalId: journal.id };
+  const url = isGM ? chronicleMentionUrl(href, siteBase) : null;
+  return url ? { kind: 'chronicle', url } : { kind: 'text' };
 }

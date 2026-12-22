@@ -11,7 +11,7 @@
 
 import { escapeHtml } from './_escape-html.mjs';
 import { getSetting, setSetting } from './settings.mjs';
-import { buildPlayerSnapshot, clampDate, shiftMonth, stepDate } from './_calendar-view-model.mjs';
+import { buildPlayerSnapshot, clampDate, expandOccurrences, shiftMonth, stepDate } from './_calendar-view-model.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { shouldSkipDatePush, isRealTimeRejection, notifyRealTimePushPaused } from './_realtime-date-guard.mjs';
 import { calendarBlackoutActive, handleIfCalendarRebuilding, noteCalendarAnswerOk } from './_calendar-blackout-guard.mjs';
@@ -303,15 +303,16 @@ export class CalendarSync {
   }
 
   /**
-   * Events around the current month, one entry per occurrence (a repeating
-   * event appears once per date, all under one id).
+   * Events around the current month, one entry per date: the server sends a
+   * repeating event once with its dates, and several months can hold the same
+   * event, so entries are expanded and then merged by id and date.
    * @param {string} [audience]
    * @private
    */
   async _fetchMonthsAround(audience) {
     const { items, confirmed, failed } = await this._readMonthsAround('/calendar/events', audience);
     const seen = new Set();
-    const events = items.filter((e) => {
+    const events = expandOccurrences(this._chronicleCalendar, items).filter((e) => {
       const key = `${e.id}|${e.year}-${e.month}-${e.day}`;
       if (e.id == null || seen.has(key)) return false;
       seen.add(key);

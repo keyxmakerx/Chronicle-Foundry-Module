@@ -317,7 +317,7 @@ export async function openMontage() {
   let tests;
   try {
     const out = await api.get('/tests');
-    tests = (Array.isArray(out) ? out : out?.data ?? []).filter((x) => x?.kind === 'montage' && !x.recorded);
+    tests = (Array.isArray(out) ? out : out?.data ?? []).filter((x) => M.isMontage(x) && !x.recorded);
     if (out?.truncated) ui.notifications.info(t('Errors.Truncated'));
   } catch (err) {
     console.warn('Chronicle Sync | Montage tests unavailable', err);

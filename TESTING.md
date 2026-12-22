@@ -56,6 +56,7 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] The same from the Table tab's power roll line (a characteristic showing the hero's number) -> the hero speaks; a plain d20 from the Table -> the player's name, as before
 - [ ] As the GM, roll from a player's hero sheet -> the hero speaks
 - [ ] A hero with no linked actor in Foundry -> the roll shows under the player's name, no console errors
+- [ ] In Chronicle, play a fate card on a power roll that is already in Foundry's chat -> the same chat message changes to the new dice and total with the card's line under its label; no second message, and no dice thrown again
 
 ## Fight records
 
@@ -82,6 +83,8 @@ and rewrites `scripts/_vendor-manifest.mjs`.
 - [ ] Create page in Chronicle -> JournalEntry appears in Foundry
 - [ ] Update page name -> JournalEntry name updates
 - [ ] Update page entry (rich text) -> JournalEntry pages update
+- [ ] In a page's text add a checklist with one item ticked, a link to a note and a mention of a Foundry scene -> the journal shows boxes with one tick; for the GM the note opens Chronicle in a new tab and the scene's name opens that scene; for a player both are plain words. Broken: bullets with no boxes, or a click that leaves the game
+- [ ] A page with a calendar date, a link to another page and a list among its fields -> the panel beside the page shows the date with its month's name, the other page's name as a link, and the list's names. Broken: a long id, `1043-3-22`, or text starting with `[{`
 - [ ] Toggle page privacy -> JournalEntry ownership changes
 - [ ] Delete page -> JournalEntry set aside (unlinked, in the "Chronicle: removed" folder), never deleted
 
@@ -217,6 +220,13 @@ test player Observer on the map journal.
 - [ ] Change it back to Everyone → it reappears for the player
 - [ ] A map whose page flags already hold a GM-only marker: **Sync all maps again** strips it
 
+### Drawings and pin cards
+- [ ] In Chronicle draw a circle, a road with a name, a numbered step, a speech bubble, a room and a placed picture; open the map in Foundry as the GM and as a player -> each looks as on Chronicle and keeps its line and text size when you zoom, and the circle is round. Broken: something missing, an oval, or the player's picture is an empty spot
+- [ ] Add a shadow and a DM-only drawing -> the GM sees the dashed shadow box; the player sees neither, and neither is in the page flags
+- [ ] On a map players can open, place a picture and then cover it with a shadow or make it DM only -> the player no longer sees it, and the address of the picture they had shows a blank
+- [ ] Click a pin, or Tab to it and press Enter -> a card with its name, kind and description; a pin that opens a map has **Open <map>** only when that map's journal is shared with you. Escape or a click elsewhere closes it
+- [ ] Open a map with no picture, with a background colour set and a kind renamed in Chronicle -> a blank sheet on that colour (not a flat strip), and the new kind name in the add-marker window
+
 ### Marker icons and the map's look
 - [ ] A map set to a frame or pin shape in Chronicle shows that frame and pin shape in the viewer
 - [ ] The viewer's **Toggle Labels** button overrides the map's name setting for that viewer
@@ -268,6 +278,9 @@ pushes for 30 seconds with one GM notice (API-CONTRACT.md).
 - [ ] Player client: the same strip and month, without arrows, Set date or Add event; GM-only events, hidden moons, secret eras and future days' weather never appear
 - [ ] Move the date in Chronicle -> the strip updates for the GM and every player
 - [ ] A calendar hidden from players in Chronicle -> players see no strip
+- [ ] A weekly event and a five-day event in Chronicle -> open the month: the weekly one has a dot on every week (none on a skipped date, a moved date on its new day) and the five-day one on all five days, for GM and player. Broken: only the first date has a dot
+- [ ] Call off one event and move another in Chronicle -> the called-off day's dot is faded and struck and its row struck through; the old day of the moved one has a dashed ring and "Moved to …". Neither a player nor GM sees the called-off one under Coming up
+- [ ] Open the hourglass's day panel -> the era's name is in the date line, every visible moon is listed, and each moon's disc is lit like Chronicle's (waxing on the right)
 - [ ] Turn Calendar off in Chronicle Sync → Settings → What syncs -> the strip disappears for everyone without a reload
 - [ ] Configure Settings -> Calendar temperature unit °F -> only your strip switches to °F
 
@@ -1150,6 +1163,7 @@ Needs a Chronicle with quest boards (a category or a place page with at least on
 - [ ] As GM, tick a step, toggle its eye, change the status -> Chronicle's page shows the same after a refresh; an edit made in Chronicle shows in the open Foundry window without reopening it
 - [ ] As GM, **Hand out** with a coin reward and two characters -> each sheet gets its share, with "as a reward for <quest>" in its money history; with an item reward -> the item lands on the chosen character; the ledger reads "Handed out to the party"
 - [ ] As a player, the board shows only what Chronicle shows a player: no hidden notices, no hidden steps (a "More steps the party has yet to learn" line instead), no ledger
+- [ ] As GM, pin a page players can't see: it reads **Page hidden from players** under it (a notice hidden on its quest page reads **Notice hidden on its quest page**); hover and press the open-lock button -> the mark goes and "Players can see it now." shows. Broken: no mark, or a player's board shows one
 - [ ] A journal synced from a Chronicle quest page has an **Open quest** button in its header
 - [ ] With no GM connected, a player's board says it needs the GM to be connected
 
@@ -1164,6 +1178,8 @@ Needs Chronicle's crafting addon on, a character linked to an actor, and a playe
 - [ ] **Study it** on an unidentified find -> the test shows; on a pass the find is named for everyone; a second study before the next respite is greyed out with "tries again after the next respite"
 - [ ] Start a recipe, then roll it after a respite was logged on Chronicle -> the points go up; a roll that finishes it puts the item on the sheet and the GM gets "finished …"
 - [ ] **Work at the bench** says the bench is on Chronicle and links to the hero's page there
+- [ ] **Try something new**: pick items, **Try it** -> the result panel shows at once and the sheet loses what was used; broken is an empty box, a "bench is on Chronicle" note in place of the result, or a long wait
+- [ ] **Break one down**, then **Help** on a party member's project -> each shows its result panel; the GM is whispered "broke down …", and "helped … finish …" only when the help finished it (broken: no whisper, or an error on the player's tab)
 - [ ] Make the window narrow -> the rows stack (name, then chips, then buttons) without overlapping, in light and dark
 - [ ] With no GM connected, a player's tab says crafting waits for the GM, and fills in by itself once the GM joins
 - [ ] A player cannot reach another player's hero: the tab only ever shows the character they own
@@ -1373,7 +1389,8 @@ Details for Characters, Maps, Shops and Calendar are under their own sections.
 
 ## Dice mat
 
-- [ ] Open the Dice mat from the scene controls: rows under the mat read Roll, Detail, Finish, Your tray, Others' dice. Press Flat paper: the mat turns to paper and Finish goes away
+- [ ] Open the Dice mat from the scene controls: rows under the mat read Roll, Detail, Finish, Mat, Your tray, Others' dice. Press Flat paper: the mat turns to paper and Finish and Mat go away
+- [ ] On Detailed, pick **Oak** under Finish and **Oxblood leather** under Mat (the list is grouped Tabletop, Storybook, Otherworldly): the mat changes at once, in light and dark, and Configure Settings shows the same two choices. Broken: the mat stays green, or a list holds only Paper
 - [ ] Pick d10 twice and + twice, press Roll: a "2d10 + 2" roll appears in chat in your roll mode; with the world connected and the roll public, its dice land on the mat in front of a tower at the bottom edge whose roof is your tag colour
 - [ ] As a player, set Your tray to Bowl, then roll publicly: on the GM's mat that player's seat shows a bowl rimmed in their colour. Turn Others' dice off: other people's seats and dice go away, yours stays
 - [ ] Click into the chat box and type "r": nothing rolls. Click a die button on the mat and press R: it rolls

@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
-  SeenRolls, buildChatData, buildRollData, characterIdOf, flavorFor, powerTierOf, hasRollMessage, heroSpeaker,
+  SeenRolls, bentChange, buildChatData, buildRollData, characterIdOf, flavorFor, powerTierOf, hasRollMessage, heroSpeaker,
   isRouteMissing, judgeIncoming, modeOf, postBodies,
 } from '../scripts/_roll-relay.mjs';
 
@@ -51,6 +51,31 @@ test('chat data keeps the dice, modifier, total, speaker, flavor and flag', () =
   });
   assert.equal(data.whisper, undefined);
   assert.equal(data.blind, undefined);
+});
+
+const bent = (over) => payload({ label: 'Might, edge', total: 21, modifier: 4, dice: [{ sides: 10, value: 8 }, { sides: 10, value: 9 }], bent: 'Second <wind>: rerolled a 7, got 8', ...over });
+
+test("a fate card's bend changes the roll's own message, once, and says what it did", () => {
+  const message = { id: 'm1', ...buildChatData(payload(), { gmIds: GMS }) };
+  const change = bentChange(bent(), message);
+  assert.equal(change.content, '21');
+  assert.equal(change.flavor, 'Might, edge (Tier 3)<br>Second &lt;wind&gt;: rerolled a 7, got 8');
+  assert.equal(change.rolls[0].total, 21);
+  assert.deepEqual(change.rolls[0].terms[0].results.map((r) => r.result), [8, 9]);
+  for (const k of ['whisper', 'blind', 'speaker', 'author']) assert.ok(!(k in change), k);
+  const after = { flags: { 'chronicle-sync': { roll: { id: 'r1', origin: 'chronicle', ...change['flags.chronicle-sync.roll'] } } } };
+  assert.equal(bentChange(bent(), after), null, 'the same bend sent twice changes nothing');
+  assert.equal(bentChange(payload(), message), null, 'a roll no card bent changes nothing');
+  assert.equal(bentChange(bent(), null), null);
+  assert.equal(bentChange(bent({ id: 'other' }), message), null);
+  assert.equal(bentChange(bent(), { flags: { 'chronicle-sync': { roll: { id: 'r1', origin: 'foundry' } } } }), null);
+});
+
+test('a bent roll with no message yet is posted with its note, and only then', () => {
+  const data = buildChatData(bent(), { gmIds: GMS });
+  assert.equal(data.flags['chronicle-sync'].roll.bent, bent().bent);
+  assert.ok(data.flavor.includes('Second &lt;wind&gt;'));
+  assert.ok(!('bent' in buildChatData(payload(), { gmIds: GMS }).flags['chronicle-sync'].roll));
 });
 
 test('mixed dice make separate terms; a negative modifier subtracts', () => {

@@ -36,13 +36,17 @@
         <svg class="cqb-strings" data-cqb-strings aria-hidden="true"></svg>
         {{#each board.pins}}
           {{#if isNotice}}
-            <button type="button" class="cqb-pin cqb-notice{{#if hidden}} cqb-veiled{{/if}}" style="{{style}}" data-id="{{id}}" data-action="openQuest" data-quest="{{questId}}" aria-label="{{title}}">
+            <div class="cqb-pin cqb-notice{{#if hidden}} cqb-veiled{{/if}}" style="{{style}}" data-id="{{id}}">
+              <button type="button" class="cqb-open" data-action="openQuest" data-quest="{{questId}}" aria-label="{{title}}">
               <span class="cqb-tack"></span>
               <span class="cqb-paper"><span class="cqb-k">{{kicker}}</span><span class="cqb-t">{{title}}</span>{{#if blurb}}<span class="cqb-x">{{blurb}}</span>{{/if}}{{#if reward}}<span class="cqb-rw">{{reward}}</span>{{/if}}</span>
               {{#if stamp}}<span class="cqb-stamp">{{stamp}}</span>{{/if}}
               {{#if days}}<span class="cqb-days{{#if late}} late{{else if soon}} soon{{/if}}">{{days}}</span>{{/if}}
               {{#if hidden}}<span class="cqb-hiddenmark">{{localize "CHRONICLE.Quests.HiddenFromPlayers"}}</span>{{/if}}
-            </button>
+              </button>
+              {{#if unseen}}<span class="cqb-unseen">{{unseenText}}</span>{{/if}}
+              {{#if revealId}}<button type="button" class="cqb-reveal" data-action="revealPage" data-page="{{revealId}}" data-item="{{id}}" title="{{revealText}}" aria-label="{{revealText}}"><i class="fa-solid fa-lock-open" aria-hidden="true"></i></button>{{/if}}
+            </div>
           {{else if isNote}}
             <div class="cqb-pin cqb-note{{#if hidden}} cqb-veiled{{/if}}" style="{{style}}" data-id="{{id}}">
               <span class="cqb-tack brass"></span>
@@ -54,6 +58,8 @@
               <span class="cqb-tack"></span>
               <span class="cqb-photo">{{#if image}}<img src="{{image}}" alt="" loading="lazy" data-cqb-img>{{/if}}<span class="cqb-initial"{{#if image}} hidden{{/if}}>{{initial}}</span><span class="cqb-cap">{{name}}</span></span>
               {{#if hidden}}<span class="cqb-hiddenmark">{{localize "CHRONICLE.Quests.HiddenFromPlayers"}}</span>{{/if}}
+              {{#if unseen}}<span class="cqb-unseen">{{unseenText}}</span>{{/if}}
+              {{#if revealId}}<button type="button" class="cqb-reveal" data-action="revealPage" data-page="{{revealId}}" data-item="{{id}}" title="{{revealText}}" aria-label="{{revealText}}"><i class="fa-solid fa-lock-open" aria-hidden="true"></i></button>{{/if}}
             </div>
           {{/if}}
         {{/each}}

@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CHRONICLE_SHEET_CLASS, MAX_FACTS, pageTitleHidden, playerSafeFacts, sheetClassPlan, sheetModel,
+  CHRONICLE_SHEET_CLASS, MAX_FACTS, climateName, factShown, pageTitleHidden, playerSafeFacts, sheetClassPlan, sheetModel,
+  terrainName,
 } from '../scripts/_chronicle-sheet-model.mjs';
 
 const defs = [
@@ -41,7 +42,7 @@ test('facts carry only values every reader of the journal may see', () => {
 test('facts are empty, never guessed, without definitions or values', () => {
   assert.deepEqual(playerSafeFacts({ type: 'City' }, null), []);
   assert.deepEqual(playerSafeFacts(null, defs), []);
-  assert.deepEqual(playerSafeFacts({ type: '', walled: false, ruler: { name: 'x' }, pop: NaN }, defs), []);
+  assert.deepEqual(playerSafeFacts({ type: '', walled: null, ruler: { name: 'x' }, pop: NaN }, defs), []);
 });
 
 test('facts are capped and short', () => {
@@ -50,6 +51,87 @@ test('facts are capped and short', () => {
   const facts = playerSafeFacts(data, many);
   assert.equal(facts.length, MAX_FACTS);
   assert.equal(facts[0].value.length, 160);
+});
+
+const facts = (data, fields, opts) => playerSafeFacts(data, fields, opts).map((f) => [f.label, f.value]);
+
+test("a page's own field changes are followed, and no change opens a kept field", () => {
+  const overrides = {
+    hidden: ['region'],
+    modified: { type: { label: 'Kind' }, gm_notes: { label: 'Rumour', type: 'text' } },
+    added: [{ key: 'motto', label: 'Motto', type: 'text' }, { key: 'backstory', label: 'Past', type: 'text' }, { key: 'trap', label: 'Trap', type: 'text', gm_only: true }],
+  };
+  const data = { type: 'City', region: 'Imix', gm_notes: 'bribed', backstory: 'mine', motto: 'We endure', trap: 'pit' };
+  assert.deepEqual(facts(data, defs, { overrides }), [['Kind', 'City'], ['Motto', 'We endure']]);
+  assert.deepEqual(facts({ type: 'City' }, defs, { overrides: { hidden: 'x', modified: null, added: {} } }), [['Type', 'City']]);
+});
+
+test("a token's settings, lists and rule markers read as words or are left out", () => {
+  const fields = [
+    { key: 'token_image', label: 'Token image', type: 'text' },
+    { key: 'framed_image', label: 'Framed image', type: 'text' },
+    { key: 'complications_json', label: 'Complications Data', type: 'textarea' },
+    { key: 'titles_json', label: 'Titles Data', type: 'text' },
+    { key: 'inventory', label: 'Inventory', type: 'text', json_list: true },
+    { key: 'broken_json', label: 'Broken', type: 'text' },
+    { key: 'note', label: 'Note', type: 'text' },
+    { key: 'sign', label: 'Sign', type: 'text' },
+  ];
+  assert.deepEqual(facts({
+    token_image: 'abc', framed_image: 'def', complications_json: '[{"name":"x"}]',
+    titles_json: '[{"name":"Knight","id":4},{"name":"Zombie Slayer"}]', inventory: [{ name: 'Rope' }, { name: 'Lamp' }],
+    broken_json: '{"half":', note: 'It can {@condition taunted|taunt} or {@condition bleeding} you', sign: '[Closed]',
+  }, fields), [
+    ['Titles', 'Knight, Zombie Slayer'], ['Inventory', 'Rope, Lamp'], ['Note', 'It can taunt or bleeding you'], ['Sign', '[Closed]'],
+  ]);
+});
+
+test('a box reads Yes or No, a climate and a terrain by name', () => {
+  const fields = [
+    { key: 'a', label: 'A', type: 'checkbox' }, { key: 'b', label: 'B', type: 'checkbox' }, { key: 'c', label: 'C', type: 'checkbox' },
+    { key: 'cl', label: 'Climate', type: 'climate' }, { key: 'te', label: 'Terrain', type: 'terrain' },
+  ];
+  assert.deepEqual(facts({ a: 'true', b: false, cl: 'mediterranean', te: 'open-sea' }, fields),
+    [['A', 'Yes'], ['B', 'No'], ['Climate', 'Warm coast'], ['Terrain', 'Open sea']]);
+});
+
+const PAGE = '3f0c6b1e-6f0b-4b52-9d1c-0a2f3c4d5e6f';
+
+test('a linked page is kept only when players can open it, and reads as its name', () => {
+  const fields = [{ key: 'home', label: 'Home', type: 'link' }];
+  assert.deepEqual(playerSafeFacts({ home: PAGE }, fields), []);
+  assert.deepEqual(playerSafeFacts({ home: 'not an id' }, fields, { canOpen: () => true }), []);
+  const [fact] = playerSafeFacts({ home: PAGE }, fields, { canOpen: (id) => id === PAGE });
+  assert.deepEqual(fact, { label: 'Home', value: PAGE, kind: 'page' });
+  const dateText = () => 'date';
+  assert.deepEqual(factShown(fact, { dateText, pageFor: () => ({ name: 'Imix', uuid: 'JournalEntry.J1' }) }),
+    { label: 'Home', value: 'Imix', uuid: 'JournalEntry.J1' });
+  assert.equal(factShown(fact, { dateText, pageFor: () => null }), null);
+  assert.equal(factShown({ label: 'Home', value: PAGE }, { dateText, pageFor: () => null }), null);
+});
+
+test("a calendar date reads in the calendar's own months, and ordinary words stay as typed", () => {
+  const fields = [{ key: 'died', label: 'Died on', type: 'calendar_date' }, { key: 'code', label: 'Code', type: 'text' }];
+  const [died, code] = playerSafeFacts({ died: '1043-3-22|1', code: '10-4-2' }, fields);
+  assert.deepEqual(died, { label: 'Died on', value: '1043-3-22', kind: 'date' });
+  const ctx = { pageFor: () => null, dateText: (d) => `${d.day} Mirtul ${d.year}` };
+  assert.deepEqual(factShown(died, ctx), { label: 'Died on', value: '22 Mirtul 1043' });
+  assert.deepEqual(factShown(code, ctx), { label: 'Code', value: '10-4-2' });
+  assert.deepEqual(playerSafeFacts({ died: 'last spring' }, fields), []);
+});
+
+const chronicle = process.env.CHRONICLE_DIR;
+test("climate and terrain names are Chronicle's", { skip: !chronicle && 'set CHRONICLE_DIR' }, () => {
+  const names = (file, list) => {
+    const src = readFileSync(`${chronicle}/internal/plugins/${file}`, 'utf8');
+    const block = src.slice(src.indexOf(`var ${list} = [`));
+    return [...block.slice(0, block.search(/^\}/m)).matchAll(/\{(?:ID: )?"([a-z-]+)", (?:Name: |Label: )?"([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  };
+  const terrains = names('entities/field_terrain.go', 'Terrains');
+  const climates = names('calendar/weather_climates.go', 'WeatherClimates');
+  assert.ok(terrains.length > 3 && climates.length > 3, 'the lists were not found');
+  for (const [id, name] of terrains) assert.equal(terrainName(id), name);
+  for (const [id, name] of climates) assert.equal(climateName(id), name);
 });
 
 const labels = { overview: 'Overview', playerNotes: 'Player notes' };

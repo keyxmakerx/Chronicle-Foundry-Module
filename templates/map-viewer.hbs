@@ -18,54 +18,20 @@
     {{#if hasChronicleMap}}{{> "modules/chronicle-sync/templates/map-frame-ornaments.hbs"}}{{/if}}
     <div class="cs-mp-vpwrap">
   {{!-- Viewport --}}
-  <div class="map-viewport">
+  <div class="map-viewport{{#if sheet}} no-picture{{/if}}"{{#if background}} style="background-color: {{background}};"{{/if}}>
     <div class="map-container">
       {{#if src}}
-        <img class="map-image" src="{{src}}" alt="Map" draggable="false" />
+        <img class="map-image map-surface" src="{{src}}" alt="Map" draggable="false" />
+      {{else if sheet}}
+        <div class="map-surface map-sheet" style="aspect-ratio: {{sheet.w}} / {{sheet.h}};"></div>
       {{/if}}
 
-      {{!-- Drawings overlay (SVG, percentage viewBox 0-100) --}}
-      {{#if drawings.length}}
-      <svg class="chronicle-drawing-layer" viewBox="0 0 100 100"
-           preserveAspectRatio="none" aria-hidden="true">
-        {{#each drawings}}
-          {{#if (eq type "rectangle")}}
-          <rect class="chronicle-drawing"
-                x="{{x}}" y="{{y}}" width="{{w}}" height="{{h}}"
-                fill="{{fill}}" fill-opacity="{{fillAlpha}}"
-                stroke="{{stroke}}" stroke-width="{{strokeWidth}}"
-                vector-effect="non-scaling-stroke"
-                data-drawing-id="{{id}}" />
-          {{else if (eq type "ellipse")}}
-          <ellipse class="chronicle-drawing"
-                   cx="{{cx}}" cy="{{cy}}" rx="{{rx}}" ry="{{ry}}"
-                   fill="{{fill}}" fill-opacity="{{fillAlpha}}"
-                   stroke="{{stroke}}" stroke-width="{{strokeWidth}}"
-                   vector-effect="non-scaling-stroke"
-                   data-drawing-id="{{id}}" />
-          {{else if (eq type "line")}}
-          <line class="chronicle-drawing"
-                x1="{{x1}}" y1="{{y1}}" x2="{{x2}}" y2="{{y2}}"
-                stroke="{{stroke}}" stroke-width="{{strokeWidth}}"
-                vector-effect="non-scaling-stroke"
-                data-drawing-id="{{id}}" />
-          {{else if (eq type "polygon")}}
-          <polygon class="chronicle-drawing"
-                   points="{{pointsAttr}}"
-                   fill="{{fill}}" fill-opacity="{{fillAlpha}}"
-                   stroke="{{stroke}}" stroke-width="{{strokeWidth}}"
-                   vector-effect="non-scaling-stroke"
-                   data-drawing-id="{{id}}" />
-          {{else if (eq type "freehand")}}
-          <polyline class="chronicle-drawing"
-                    points="{{pointsAttr}}"
-                    fill="none"
-                    stroke="{{stroke}}" stroke-width="{{strokeWidth}}"
-                    vector-effect="non-scaling-stroke"
-                    data-drawing-id="{{id}}" />
-          {{/if}}
-        {{/each}}
-      </svg>
+      {{!-- Drawings, filled after render (scripts/_map-drawings.mjs); the
+            highlighter sheet multiplies with the map under it. --}}
+      {{#if hasChronicleMap}}
+      <svg class="chronicle-drawing-layer" data-drawings="under" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <svg class="chronicle-drawing-layer cs-highlights" data-drawings="highlights" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <svg class="chronicle-drawing-layer" data-drawings="over" preserveAspectRatio="none" aria-hidden="true"></svg>
       {{/if}}
 
       {{!-- Tokens overlay --}}
@@ -123,7 +89,7 @@
       <div class="chronicle-marker-layer cs-labels-{{labelMode}}" data-labels="{{look.pinLabels}}">
         {{#each chronicleMarkers}}
           <div class="chronicle-marker cs-pin {{category}} {{#if isDmOnly}}dm-only{{/if}} {{#if pin.dim}}cs-pin-dim{{/if}}"
-               data-marker-id="{{id}}"
+               data-marker-id="{{id}}" tabindex="0" role="button" aria-label="{{label}}"
                style="left: {{x}}%; top: {{y}}%; width: {{pin.w}}px; height: {{pin.h}}px; margin-left: -{{pin.ax}}px; margin-top: -{{pin.ay}}px; transform-origin: {{pin.ax}}px {{pin.ay}}px;"
                title="{{label}} — {{audienceLabel}}">
             {{{shapeSvg}}}

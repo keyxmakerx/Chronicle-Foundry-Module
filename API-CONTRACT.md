@@ -2029,7 +2029,7 @@ it is off).
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/quests/homes` | `[{kind:"category"\|"page", id, name?}]`, the places with boards; categories first. `id` is the entity type id (as a string) for a category, the page id for a page; only pages carry `name`. With `?audience=players`, pages a player may not open are left out. |
-| GET | `/quests/boards?category=<typeId>` or `?page=<entityId>` | `{canManage, me, looks:{board, ledger}, boards:[{id, name, who, canChange, items:[…]}], mapsOn}`. An item has `id, kind (notice\|note\|page\|map\|string), x, y, w, r` (percentages and degrees) plus, by kind: notice `questId, title, kicker, blurb, reward, status, daysLeft?`; note `text, ownerName`; page or map `entityId\|mapId, name, typeName, concealed, imageUrl` (a Chronicle-relative link, signed for the API key so Foundry can load it without a session); string `from, to`. `hidden` appears only in the DM view. Exactly one of `category`, `page` (400 otherwise). |
+| GET | `/quests/boards?category=<typeId>` or `?page=<entityId>` | `{canManage, me, looks:{board, ledger}, boards:[{id, name, who, canChange, items:[…]}], mapsOn}`. An item has `id, kind (notice\|note\|page\|map\|string), x, y, w, r` (percentages and degrees) plus, by kind: notice `questId, title, kicker, blurb, reward, status, daysLeft?`; note `text, ownerName`; page or map `entityId\|mapId, name, typeName, concealed, imageUrl` (a Chronicle-relative link, signed for the API key so Foundry can load it without a session); string `from, to`. `hidden` and `unseen` appear only in the DM view; `unseen` says why players can't see a notice or page pin the board shows (`page`: the page is hidden from players; `notice`: the notice is hidden on its quest page). Exactly one of `category`, `page` (400 otherwise). |
 | GET | `/quests/:entityID` | DM view `{version, notice, status, handedOut, steps:[{id,text,done,shown}], rewards:[{id,kind,text,amount,entityId,name}], foes, links, layout, looks, due?}`; players' view `{notice (null when hidden), status, handedOut, steps (shown ones), hiddenSteps, due?:{label, daysLeft}, …}`. `status` is `not_started`, `active`, `done` or `failed`. |
 | PUT | `/quests/:entityID` | Partial: `{version, …changed fields}`; `steps` is sent whole. 409 when `version` is stale (the module reloads). Answers the DM view. Body at most 256 KiB. |
 | GET | `/quests/party` | `[{id, name, player?, imageUrl?}]`, the characters rewards can go to. DM only: `?audience=players` is refused (403), and the module never relays it. |
@@ -2067,17 +2067,21 @@ reads the tray or ends a fight (403). Bodies are at most 32 KiB.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/crafting/characters/:entityId` | The block's view of one hero: `{character, pack, projects, recipes, benches, settings, spoils, director, …}`. |
-| POST | `/crafting/characters/:entityId/projects` | `{recipeId, picks:{"<slot>":"<itemId>"}}` → the new project (201). 422 when a pick is missing or wrong. |
+| POST | `/crafting/characters/:entityId/projects` | `{recipeId, picks:{"<slot>":"<itemId>"}, use?:{"<slot>":[{id, n}]}}` (`use` names remembered copies to put in first) → the new project (201). 422 when a pick is missing or wrong. |
 | POST | `/crafting/projects/:projectId/roll` | `{work, bench, version}`; `work` is `clean`, `botched`, `steady`, or `skipped` for a roll made without the bench; `bench` is `""` or a bench id. → `{project:{status, name, makes, hero, version, …}, dice, total, finished, made?, …}`. 409 when `version` is stale or the project has no roll ready; 422 for a bad `work`. |
 | DELETE | `/crafting/projects/:projectId` | Sets the project aside (204). 409 when it is already over. |
+| POST | `/crafting/projects/:projectId/help` | `{characterId, version}`; `characterId` is the hero helping, `projectId` a party member's project. → the roll's answer, as for `roll`. Once per hero, project and respite. |
+| POST | `/crafting/characters/:entityId/experiment` | `{items:[{itemId, qty}]}`, at most 6 things and 20 of each (422 past that). → `{outcome, recipe?, recipeId?, hint?, learned?, party?, cost, used, back}`; `outcome` is `found`, `close` or `nothing`. 409 when the hero has tried since the last respite. |
+| POST | `/crafting/characters/:entityId/break-down` | `{recipeId, copy}`; `copy` is a remembered copy's id, 0 for a plain one. → `{item, back, notes}`. |
 | GET | `/crafting/spoils` | The Director's tray. The module reads it only as the probe. |
 | POST | `/crafting/spoil-lines/:lineId/take` | `{characterId}` → `{hero, item, got, qty, dice?, total?, tier, …}`; `dice` is present when the take was a harvest test. 409 when someone took it first; 422 while the find is unidentified. |
 | POST | `/crafting/spoil-lines/:lineId/study` | `{characterId}` → `{hero, dice, total, tier, known, lost?, item?, …}`. 409 when the hero studied it since the last respite. |
 | POST | `/crafting/fights` | `{name, encounterId?, creatures:[{pageId, name, down, copies}]}` → `{lines, spoils}`. The module sends one per confirmed prompt and never retries a failed one (`scripts/spoils-prompt.mjs`). `encounterId` is the one planned encounter the combat ran (left out for none or several): within 12 hours of that encounter's spoils dropping, on Chronicle's Fight tab or an earlier call, Chronicle drops only the copies past those already in. Without it, each call drops again. The drop lists the prompt shows come from `GET /crafting/spoils` (`drops[{pageId, page, alsoName, lines[{itemId, mode, qty, study}]}]`, `items[{id, name}]`). |
 
-Errors carry `{message}`; the tab shows it as the block does. A take, start or
-finished project re-reads the hero's actor (`refreshCharacters`); the GMs get a
-whispered line for each take, harvest, study and finished project.
+Errors carry `{message}`; the tab shows it as the block does. A take, start,
+break down, a try that used something or a finished project re-reads the actor
+whose pack changed (`refreshCharacters`); the GMs get a whispered line for each
+take, harvest, study, discovery, break down and finished project.
 
 Re-verify by: 2026-11-14 (Chronicle `internal/plugins/syncapi/crafting_api_handler.go`, `internal/app/crafting_sync_adapter.go`, `internal/plugins/crafting/spoils.go`, `projects.go`, `docs/api/openapi.yaml` Crafting tag; Chronicle issue #1915)
 

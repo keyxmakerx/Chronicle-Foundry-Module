@@ -142,7 +142,7 @@ export function screenContext(view, { apiUrl } = {}) {
     world = {
       date: str(v.world.date_label) + (time ? ` · ${time}` : ''),
       weather: str(v.world.weather),
-      calendarUrl: siteUrl(apiUrl, `/campaigns/${campaign}/calendars/${encodeURIComponent(str(v.world.calendar_id))}`),
+      calendarUrl: siteUrl(apiUrl, `/campaigns/${campaign}/calendars/${encodeURIComponent(str(v.world.calendar_id))}/view`),
     };
   }
 

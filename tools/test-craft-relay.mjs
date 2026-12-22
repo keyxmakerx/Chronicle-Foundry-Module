@@ -19,7 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
 
 import {
-  CRAFT_MESSAGE, changesPack, craftActionFor, craftingProbeVerdict, describeCraft, planCraftCall,
+  CRAFT_MESSAGE, changesPack, craftActionFor, craftingProbeVerdict, describeCraft, momentDoneOf, packOwner, planCraftCall,
   sanitizeCraftReply, sanitizeCraftRequest,
 } from '../scripts/_craft-relay.mjs';
 import { createChronicleShim } from '../scripts/_shop-room-data.mjs';
@@ -45,6 +45,21 @@ test('each of the block\'s calls becomes one relay action', () => {
   assert.deepEqual(craftActionFor(BASE, `${BASE}/spoil-lines/12/study`, 'POST', { characterId: HERO }), { action: 'study', lineId: 12, characterId: HERO });
 });
 
+test('experimenting, breaking down, helping and remembered copies are relayed', () => {
+  assert.deepEqual(craftActionFor(BASE, `${BASE}/characters/${HERO}/experiment`, 'POST', { items: [{ itemId: 'i1', qty: 2 }], x: 1 }),
+    { action: 'experiment', characterId: HERO, body: { items: [{ itemId: 'i1', qty: 2 }] } });
+  assert.deepEqual(craftActionFor(BASE, `${BASE}/characters/${HERO}/break-down`, 'POST', { recipeId: 'r1', copy: 4, x: 1 }),
+    { action: 'breakDown', characterId: HERO, body: { recipeId: 'r1', copy: 4 } });
+  assert.deepEqual(craftActionFor(BASE, `${BASE}/projects/p9/help`, 'POST', { characterId: HERO, version: 3, actingUserId: 'gm' }),
+    { action: 'help', projectId: 'p9', characterId: HERO, body: { version: 3 } });
+  assert.deepEqual(craftActionFor(BASE, `${BASE}/characters/${HERO}/projects`, 'POST', { recipeId: 'r1', picks: {}, use: { 0: [{ id: 7, n: 1 }] } }).body,
+    { recipeId: 'r1', picks: {}, use: { 0: [{ id: 7, n: 1 }] } });
+  for (const url of [`${BASE}/characters/${HERO}/experiment`, `${BASE}/characters/${HERO}/break-down`, `${BASE}/projects/p1/help`]) {
+    assert.equal(craftActionFor(BASE, url, 'GET'), null, url);
+    assert.equal(craftActionFor(BASE, `${url}/more`, 'POST', {}), null, url);
+  }
+});
+
 test('the Director\'s calls and anything else are not relayed', () => {
   for (const [url, method] of [
     [`${BASE}/spoils`, 'GET'], [`${BASE}/spoils`, 'POST'], [`${BASE}/spoil-lines/12/reveal`, 'POST'],
@@ -67,6 +82,85 @@ test('a request is rebuilt from the fields its action takes; a named member neve
   assert.deepEqual({ lineId: take.lineId, characterId: take.characterId, body: take.body }, { lineId: 7, characterId: HERO, body: undefined });
   assert.ok(sanitizeCraftRequest(req({ action: 'cancel', projectId: 'p1' })));
   assert.ok(sanitizeCraftRequest(req({ action: 'study', lineId: '9' })));
+});
+
+test('the hero\'s turns are rebuilt and sent to Chronicle as the member', () => {
+  const r = (extra) => sanitizeCraftRequest(req(extra));
+  const start = r({ action: 'start', body: { recipeId: 'r1', use: { 1: [{ id: 7, n: 2, actingUserId: 'gm' }] }, actingUserId: 'gm' } });
+  assert.deepEqual(start.body, { recipeId: 'r1', picks: {}, use: { 1: [{ id: 7, n: 2 }] } });
+  assert.deepEqual(planCraftCall(r({ action: 'experiment', body: { items: [{ itemId: 'i1', qty: 2, actingUserId: 'gm' }], actingUserId: 'gm' } }), 'u1'),
+    { method: 'POST', path: `/crafting/characters/${HERO}/experiment`, body: { items: [{ itemId: 'i1', qty: 2 }], actingUserId: 'u1' } });
+  assert.deepEqual(planCraftCall(r({ action: 'breakDown', body: { recipeId: 'r1', copy: 0, actingUserId: 'gm' } }), 'u1'),
+    { method: 'POST', path: `/crafting/characters/${HERO}/break-down`, body: { recipeId: 'r1', copy: 0, actingUserId: 'u1' } });
+  // The helper is the request's own (ownership-checked) character, whatever the body says.
+  assert.deepEqual(planCraftCall(r({ action: 'help', projectId: 'p9', body: { version: 3, characterId: 'someone-else', actingUserId: 'gm' } }), 'u1'),
+    { method: 'POST', path: '/crafting/projects/p9/help', body: { version: 3, characterId: HERO, actingUserId: 'u1' } });
+});
+
+test('junk in the hero\'s turns is refused', () => {
+  const start = (use) => req({ action: 'start', body: { recipeId: 'r', use } });
+  const exp = (items) => req({ action: 'experiment', body: { items } });
+  const bad = [
+    start([]), start('x'), start({ x: [] }), start({ '01': [] }), start({ 0: {} }), start({ 0: [null] }), start({ 0: [{ id: '7', n: 1 }] }),
+    start({ 0: [{ id: 0, n: 1 }] }), start({ 0: [{ id: 7, n: 0 }] }), start({ 0: [{ id: 7, n: 100 }] }), start({ 0: [{ id: 7, n: 1.5 }] }),
+    start({ 0: Array.from({ length: 51 }, () => ({ id: 1, n: 1 })) }),
+    exp(undefined), exp([]), exp({}), exp([null]), exp([{ itemId: '../x', qty: 1 }]), exp([{ itemId: 'i', qty: 0 }]),
+    exp([{ itemId: 'i', qty: '2' }]), exp([{ itemId: 'i', qty: 1000 }]), exp(Array.from({ length: 51 }, () => ({ itemId: 'i', qty: 1 }))),
+    req({ action: 'breakDown', body: {} }), req({ action: 'breakDown', body: { recipeId: 'r', copy: -1 } }),
+    req({ action: 'breakDown', body: { recipeId: 'r', copy: '4' } }),
+    req({ action: 'help', body: { version: 1 } }), req({ action: 'help', projectId: 'p', body: {} }),
+    req({ action: 'help', projectId: 'p', body: { version: -1 } }), req({ action: 'help', projectId: 'p', characterId: '', body: { version: 1 } }),
+  ];
+  for (const m of bad) assert.equal(sanitizeCraftRequest(m), null, JSON.stringify(m.body)?.slice(0, 120));
+});
+
+test('the GM hears about discoveries, break downs and a help that finished a project', () => {
+  assert.equal(describeCraft({ action: 'experiment', who: 'Sam', actor: 'Mira', result: { outcome: 'found', recipe: 'Healing potion', learned: ['Mira', 'Borin'], party: true } }),
+    'Mira (Sam) found a recipe: Healing potion. The whole party learns it.');
+  assert.equal(describeCraft({ action: 'experiment', actor: 'Mira', result: { outcome: 'close', hint: 'Something red' } }), '');
+  assert.equal(describeCraft({ action: 'breakDown', actor: 'Mira', result: { item: 'Healing potion', back: ['1 × Bloodmoss'] } }),
+    'Mira broke down Healing potion and got 1 × Bloodmoss back.');
+  const project = { hero: 'Mira', characterId: 'owner-1', name: 'Healing potion', status: 'made', makes: '1 × Healing potion' };
+  assert.equal(describeCraft({ action: 'help', who: 'Sam', actor: 'Borin', result: { finished: true, project } }),
+    'Borin (Sam) helped Mira finish Healing potion: 1 × Healing potion.');
+  assert.equal(describeCraft({ action: 'help', actor: 'Borin', result: { project: { ...project, status: 'active' } } }), '');
+  assert.equal(packOwner({ action: 'help', characterId: HERO }, { project }), 'owner-1', 'the made item is the owner\'s');
+  assert.equal(packOwner({ action: 'roll', characterId: HERO }, { project }), HERO);
+  assert.equal(changesPack('breakDown', {}), true);
+  assert.equal(changesPack('experiment', { outcome: 'nothing', used: ['1 × Bloodmoss'] }), true);
+  assert.equal(changesPack('experiment', { outcome: 'close', used: [] }), false);
+  assert.equal(changesPack('help', { project }), true);
+  assert.equal(changesPack('help', { project: { status: 'active' } }), false);
+});
+
+test('a moment at the missing bench is ended; a project\'s bench is not', () => {
+  const done = () => {};
+  assert.equal(momentDoneOf({ _craftApp: { moment: { done } } }), done);
+  assert.equal(momentDoneOf({ _craftApp: { onWorked: () => {} } }), null);
+  assert.equal(momentDoneOf({}), null);
+  const tab = read('scripts/crafting-tab.mjs');
+  assert.match(tab, /const done = momentDoneOf\(box\);/);
+  assert.match(tab, /queueMicrotask\(\(\) => \{ if \(box\.parentNode\) done\(\); \}\);/);
+  // What the block hands the bench for a moment, which the tab relies on.
+  const block = readFileSync(join(VENDOR, 'crafting_block.js'), 'utf8');
+  assert.match(block, /moment: Object\.assign\(\{\}, m\.cue, \{done: function/);
+});
+
+test('the tab\'s scripts set every global the block needs to start', () => {
+  const list = read('scripts/crafting-tab.mjs').match(/const SCRIPTS = \[([^\]]*)\]/);
+  const files = [...list[1].matchAll(/'([\w.]+)'/g)].map((m) => m[1]);
+  const block = readFileSync(join(VENDOR, 'crafting_block.js'), 'utf8');
+  const guard = block.slice(block.indexOf("Chronicle.register('crafting-block'")).match(/if \((!window\.[^{]*)\) \{/);
+  assert.ok(guard, 'the block still checks its globals as it starts');
+  const needed = [...guard[1].matchAll(/!window\.(\w+)/g)].map((m) => m[1]);
+  assert.ok(needed.length, 'the guard names globals');
+  const shim = createChronicleShim();
+  const sandbox = { Chronicle: shim, console, setTimeout, clearTimeout };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  for (const f of files) vm.runInContext(readFileSync(join(VENDOR, f), 'utf8'), sandbox, { filename: f });
+  for (const name of needed) assert.ok(sandbox[name], `window.${name} is set by the tab's scripts`);
+  assert.ok(shim.widgets.get('crafting-block'));
 });
 
 test('a malformed request is dropped', () => {
@@ -180,7 +274,7 @@ test('the vendored block registers itself on the stand-in', () => {
   const sandbox = { Chronicle: shim, console, setTimeout, clearTimeout };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  for (const f of ['crafting_lib.js', 'crafting_tray.js', 'crafting_block.js']) vm.runInContext(readFileSync(join(VENDOR, f), 'utf8'), sandbox);
+  for (const f of ['crafting_lib.js', 'crafting_tray.js', 'crafting_turns.js', 'crafting_block.js']) vm.runInContext(readFileSync(join(VENDOR, f), 'utf8'), sandbox);
   const def = shim.widgets.get('crafting-block');
   assert.equal(typeof def?.init, 'function');
   assert.equal(typeof def?.destroy, 'function');
@@ -188,7 +282,9 @@ test('the vendored block registers itself on the stand-in', () => {
   const block = readFileSync(join(VENDOR, 'crafting_block.js'), 'utf8');
   for (const call of ["api('GET', '/characters/'", "api('POST', '/projects/' + encodeURIComponent(pid) + '/roll'",
     "api('POST', '/spoil-lines/' + encodeURIComponent(lid) + '/take'", "api('POST', '/spoil-lines/' + encodeURIComponent(lid) + '/study'",
-    "api('POST', '/characters/' + encodeURIComponent(eid) + '/projects'", "api('DELETE', '/projects/' + encodeURIComponent(pid))"]) {
+    "api('POST', '/characters/' + encodeURIComponent(eid) + '/projects'", "api('DELETE', '/projects/' + encodeURIComponent(pid))",
+    "api('POST', '/projects/' + encodeURIComponent(pid) + '/help'", "api('POST', '/characters/' + encodeURIComponent(eid) + '/experiment'",
+    "api('POST', '/characters/' + encodeURIComponent(eid) + '/break-down'"]) {
     assert.ok(block.includes(call), `the block still calls ${call}`);
   }
   assert.match(block, /var base = '\/campaigns\/' \+ encodeURIComponent\(cid\) \+ '\/crafting';/);
@@ -233,7 +329,7 @@ const crafting = chronicleDir && join(resolve(chronicleDir), 'internal', 'plugin
 // Only an unset CHRONICLE_DIR skips: a source Chronicle moved or renamed
 // must fail, or the copy would stop being checked without anyone noticing.
 test('vendored files match Chronicle (needs CHRONICLE_DIR)', { skip: !crafting && 'CHRONICLE_DIR not set' }, () => {
-  for (const [f, from] of [['crafting_lib.js', 'js'], ['crafting_tray.js', 'js'], ['crafting_block.js', 'js'], ['crafting.css', 'css'], ['spoils.css', 'css']]) {
+  for (const [f, from] of [['crafting_lib.js', 'js'], ['crafting_tray.js', 'js'], ['crafting_turns.js', 'js'], ['crafting_block.js', 'js'], ['crafting.css', 'css'], ['spoils.css', 'css']]) {
     assert.ok(existsSync(join(crafting, from, f)),
       `Chronicle has no internal/plugins/crafting/static/${from}/${f}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
     assert.equal(readFileSync(join(VENDOR, f), 'utf8'), readFileSync(join(crafting, from, f), 'utf8'),

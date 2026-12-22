@@ -59,8 +59,8 @@
 .cqb-pin { position: absolute; z-index: 2; transform: rotate(var(--r, 0deg)); }
 .cqb-pin:hover, .cqb-pin:focus-visible { z-index: 4; }
 .cqb[data-look="plain"] .cqb-pin { transform: none; }
-button.cqb-pin { all: unset; position: absolute; z-index: 2; transform: rotate(var(--r, 0deg)); cursor: pointer; box-sizing: border-box; }
-button.cqb-pin:focus-visible .cqb-paper { outline: 2px solid var(--color-text-hyperlink, #ff6400); outline-offset: 2px; }
+.cqb-open { all: unset; display: block; width: 100%; cursor: pointer; box-sizing: border-box; }
+.cqb-open:focus-visible .cqb-paper { outline: 2px solid var(--color-text-hyperlink, #ff6400); outline-offset: 2px; }
 .cqb-tack {
   position: absolute; top: -5px; left: 50%; width: 12px; height: 12px; margin-left: -6px; z-index: 2; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff8 0 2px, var(--cq-tack) 3px); box-shadow: 0 2px 2px rgb(0 0 0 / .45);
@@ -72,7 +72,7 @@ button.cqb-pin:focus-visible .cqb-paper { outline: 2px solid var(--color-text-hy
   background: linear-gradient(var(--cq-paper), var(--cq-paper-2)); box-shadow: 0 3px 8px rgb(0 0 0 / .35);
   transition: transform .15s ease;
 }
-button.cqb-pin:hover .cqb-paper { transform: translateY(-2px) scale(1.02); }
+.cqb-open:hover .cqb-paper { transform: translateY(-2px) scale(1.02); }
 .cqb-k { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--cq-ink-soft); }
 .cqb-t { font-family: var(--cq-fell); font-size: 15px; line-height: 1.15; }
 .cqb-x { font-size: 12px; font-style: italic; color: var(--cq-ink-soft); }
@@ -104,6 +104,17 @@ button.cqb-pin:hover .cqb-paper { transform: translateY(-2px) scale(1.02); }
 
 .cqb-veiled { opacity: .6; }
 .cqb-hiddenmark { display: block; margin-top: 2px; font-size: 10px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; }
+/* Why players can't see a pin: Chronicle's chip under it, for the GM. */
+.cqb-unseen {
+  position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); z-index: 4; white-space: nowrap;
+  padding: 1px 7px; border-radius: 99px; font: 600 10px var(--cq-ui); color: var(--cs-surface); background: var(--cs-text);
+}
+.cqb-reveal {
+  all: unset; position: absolute; top: -8px; right: -8px; z-index: 5; display: grid; place-items: center; width: 24px; height: 24px;
+  border-radius: 50%; font-size: 11px; cursor: pointer; color: var(--cs-surface); background: var(--cs-text); opacity: 0;
+}
+.cqb-pin:hover .cqb-reveal, .cqb-pin:focus-within .cqb-reveal { opacity: 1; }
+.cqb-reveal:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
 .cqb-empty { position: absolute; inset: 0; justify-content: center; margin: 0; border: 0; color: #f5ecd8; text-shadow: 0 1px 2px #000; }
 .cqb[data-look="plain"] .cqb-empty { color: inherit; text-shadow: none; }
 
@@ -164,7 +175,7 @@ button.cqb-pin:hover .cqb-paper { transform: translateY(-2px) scale(1.02); }
 
 @media (prefers-reduced-motion: reduce) {
   .cqb-paper { transition: none; }
-  button.cqb-pin:hover .cqb-paper { transform: none; }
+  .cqb-open:hover .cqb-paper { transform: none; }
 }
 
 }

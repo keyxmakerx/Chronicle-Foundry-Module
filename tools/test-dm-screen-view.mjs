@@ -56,7 +56,7 @@ test('screenContext: strip, world and links match the site panel', () => {
   const c = screenContext(VIEW, { apiUrl: 'https://chronicle.example/' });
   assert.equal(c.night.tally, '3 coming · 1 maybe · 2 no answer');
   assert.equal(c.world.date, '3 Frostfall 1204 · 14:00');
-  assert.equal(c.world.calendarUrl, 'https://chronicle.example/campaigns/camp%201/calendars/cal-1');
+  assert.equal(c.world.calendarUrl, 'https://chronicle.example/campaigns/camp%201/calendars/cal-1/view');
   assert.equal(c.downtime.note, 'Moves need your OK. Shops are closed.');
   assert.equal(c.downtime.pending, '2 requests waiting on you');
   assert.equal(c.downtime.pendingUrl, 'https://chronicle.example/campaigns/camp%201/armory/stashes');

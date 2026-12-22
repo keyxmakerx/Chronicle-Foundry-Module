@@ -361,6 +361,17 @@ export class SyncManager {
     return journals ? journals.playersCanOpenPage(entityId) === true : false;
   }
 
+  /**
+   * Whether anything in the world still names a picture copy. True when that
+   * can't be told, so callers never blank a picture that is in use.
+   * @param {string} mediaId
+   * @returns {boolean}
+   */
+  pictureInUse(mediaId) {
+    const journals = this._modules.find((m) => typeof m.pictureInUse === 'function');
+    return journals ? journals.pictureInUse(mediaId) !== false : true;
+  }
+
   /** The connected Chronicle's version, or null before it is known. */
   getChronicleVersion() {
     return this._chronicleVersion;

@@ -22,7 +22,9 @@ import { isPublicJwk } from './_stash-crypto.mjs';
 export const CRAFT_MESSAGE = 'craft';
 
 /** What a player may ask for, one per call the Crafting block makes. */
-export const CRAFT_ACTIONS = Object.freeze(['view', 'start', 'roll', 'cancel', 'take', 'study']);
+export const CRAFT_ACTIONS = Object.freeze([
+  'view', 'start', 'roll', 'cancel', 'take', 'study', 'help', 'experiment', 'breakDown',
+]);
 
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 // How a bench's steps went, as Chronicle's roll route takes it; a roll made
@@ -30,6 +32,11 @@ const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const WORK = new Set(['clean', 'botched', 'steady', 'skipped']);
 const MAX_PICKS = 50;
 const MAX_SLOT = 99;
+// A recipe asks for at most 99 of a material, so no more copies go in one line.
+const MAX_KEPT = 99;
+// Wider than what one try takes, so Chronicle refuses an over-full try in its
+// own words instead of the relay dropping it unanswered.
+const MAX_TRY_QTY = 999;
 const MAX_REPLY_CHARS = 64 * 1024;
 // The hero's view carries the pack, every known recipe and the tray.
 export const MAX_VIEW_REPLY_CHARS = 1024 * 1024;
@@ -39,6 +46,56 @@ const lineNo = (v) => {
   const n = Number(v);
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 };
+
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : -1);
+
+/** A material line's index, as the key of `picks` and `use`, or false. */
+const isSlot = (key) => {
+  const n = Number(key);
+  return Number.isInteger(n) && n >= 0 && n <= MAX_SLOT && String(n) === key;
+};
+
+/**
+ * The remembered copies to put in first, per material line:
+ * `{slot: [{id, n}]}`. Returns a rebuilt copy, or null for junk.
+ */
+function cleanUse(use) {
+  if (use === undefined || use === null) return {};
+  if (!isObject(use) || Object.keys(use).length > MAX_PICKS) return null;
+  const out = {};
+  for (const [slot, list] of Object.entries(use)) {
+    if (!isSlot(slot) || !Array.isArray(list) || list.length > MAX_PICKS) return null;
+    const kept = [];
+    for (const k of list) {
+      if (!isObject(k) || !(count(k.id) > 0) || !(count(k.n) > 0) || k.n > MAX_KEPT) return null;
+      kept.push({ id: k.id, n: k.n });
+    }
+    out[slot] = kept;
+  }
+  return out;
+}
+
+/** What goes into a try, `[{itemId, qty}]`, rebuilt, or null for junk. */
+function cleanTry(items) {
+  if (!Array.isArray(items) || !items.length || items.length > MAX_PICKS) return null;
+  const out = [];
+  for (const it of items) {
+    if (!isObject(it) || !isId(it.itemId) || !(count(it.qty) > 0) || it.qty > MAX_TRY_QTY) return null;
+    out.push({ itemId: it.itemId, qty: it.qty });
+  }
+  return out;
+}
+
+/**
+ * The bench a missing widget was playing a moment for (a try, a break down
+ * or a help) has a `done` to call, so the block goes on to the result; null
+ * for the bench a project is worked at.
+ */
+export function momentDoneOf(box) {
+  const done = box?._craftApp?.moment?.done;
+  return typeof done === 'function' ? done : null;
+}
 
 /**
  * Turn one of the Crafting block's calls into a relay action, or null for a
@@ -60,7 +117,18 @@ export function craftActionFor(base, url, method, body) {
   const [a, id, c, d] = parts;
   if (a === 'characters' && parts.length === 2 && m === 'GET') return { action: 'view', characterId: id };
   if (a === 'characters' && c === 'projects' && parts.length === 3 && m === 'POST') {
-    return { action: 'start', characterId: id, body: { recipeId: b.recipeId, picks: b.picks } };
+    const use = b.use && Object.keys(b.use).length ? { use: b.use } : {};
+    return { action: 'start', characterId: id, body: { recipeId: b.recipeId, picks: b.picks, ...use } };
+  }
+  if (a === 'characters' && c === 'experiment' && parts.length === 3 && m === 'POST') {
+    return { action: 'experiment', characterId: id, body: { items: b.items } };
+  }
+  if (a === 'characters' && c === 'break-down' && parts.length === 3 && m === 'POST') {
+    return { action: 'breakDown', characterId: id, body: { recipeId: b.recipeId, copy: b.copy } };
+  }
+  if (a === 'projects' && c === 'help' && parts.length === 3 && m === 'POST') {
+    // The project is another hero's; characterId is the one helping.
+    return { action: 'help', projectId: id, characterId: b.characterId, body: { version: b.version } };
   }
   if (a === 'projects' && c === 'roll' && parts.length === 3 && m === 'POST') {
     return { action: 'roll', projectId: id, body: { work: b.work, bench: b.bench, version: b.version } };
@@ -93,11 +161,33 @@ export function sanitizeCraftRequest(msg) {
       const slots = Object.keys(given);
       if (slots.length > MAX_PICKS) return null;
       for (const slot of slots) {
-        const n = Number(slot);
-        if (!Number.isInteger(n) || n < 0 || n > MAX_SLOT || String(n) !== slot || !isId(given[slot])) return null;
+        if (!isSlot(slot) || !isId(given[slot])) return null;
         picks[slot] = given[slot];
       }
-      out.body = { recipeId: b.recipeId, picks };
+      const use = cleanUse(b.use);
+      if (!use) return null;
+      out.body = { recipeId: b.recipeId, picks, ...(Object.keys(use).length ? { use } : {}) };
+      return out;
+    }
+    case 'experiment': {
+      const items = cleanTry(b.items);
+      if (!items) return null;
+      out.body = { items };
+      return out;
+    }
+    case 'breakDown': {
+      // Copy 0 is a plain one.
+      const copy = count(b.copy ?? 0);
+      if (!isId(b.recipeId) || copy < 0) return null;
+      out.body = { recipeId: b.recipeId, copy };
+      return out;
+    }
+    case 'help': {
+      // characterId (above) is the helper, which the GM's client checks the sender owns.
+      const version = count(b.version);
+      if (!isId(msg.projectId) || version < 0) return null;
+      out.projectId = msg.projectId;
+      out.body = { version };
       return out;
     }
     case 'roll': {
@@ -144,6 +234,12 @@ export function planCraftCall(req, actingUserId = null) {
       return { method: 'POST', path: `/crafting/projects/${enc(req.projectId)}/roll`, body: { ...req.body, ...acting } };
     case 'cancel':
       return { method: 'DELETE', path: `/crafting/projects/${enc(req.projectId)}${q}` };
+    case 'experiment':
+      return { method: 'POST', path: `/crafting/characters/${enc(req.characterId)}/experiment`, body: { ...req.body, ...acting } };
+    case 'breakDown':
+      return { method: 'POST', path: `/crafting/characters/${enc(req.characterId)}/break-down`, body: { ...req.body, ...acting } };
+    case 'help':
+      return { method: 'POST', path: `/crafting/projects/${enc(req.projectId)}/help`, body: { ...req.body, characterId: req.characterId, ...acting } };
     default:
       return { method: 'POST', path: `/crafting/spoil-lines/${req.lineId}/${req.action}`, body: { characterId: req.characterId, ...acting } };
   }
@@ -165,13 +261,17 @@ export function sanitizeCraftReply(inner, action) {
 }
 
 /**
- * The GM's chat line for a take, harvest, study or finished project, or ""
- * for a call that needs none. Plain text; the caller escapes it. `who` is
- * the Foundry user, named when it isn't the hero.
+ * The GM's chat line for a take, harvest, study, discovery, break down or
+ * finished project, or "" for a call that needs none. Plain text; the caller
+ * escapes it. `who` is the Foundry user, named when it isn't the hero.
+ * `actor` is the acting hero's name, for the answers that don't carry it.
  */
-export function describeCraft({ action, who, result }) {
+export function describeCraft({ action, who, result, actor }) {
   const r = result && typeof result === 'object' ? result : {};
-  const hero = String(r.hero || r.project?.hero || 'A hero');
+  // A help's answer names the project's owner, not the hero helping; a
+  // discovery's first learner is the hero who tried.
+  const named = action === 'help' ? actor : r.hero || r.project?.hero || r.learned?.[0] || actor;
+  const hero = String(named || 'A hero');
   const by = who && who !== hero ? ` (${who})` : '';
   const rolled = Number.isFinite(r.total) ? ` (rolled ${r.total})` : '';
   switch (action) {
@@ -193,15 +293,33 @@ export function describeCraft({ action, who, result }) {
       if (!p || p.status !== 'made') return '';
       return `${hero}${by} finished ${p.name || 'a project'}${p.makes ? `: ${p.makes}` : ''}.`;
     }
+    case 'help': {
+      const p = r.project;
+      if (!p || p.status !== 'made') return '';
+      return `${hero}${by} helped ${p.hero || 'a party member'} finish ${p.name || 'a project'}${p.makes ? `: ${p.makes}` : ''}.`;
+    }
+    case 'experiment':
+      if (r.outcome !== 'found') return '';
+      return `${hero}${by} found a recipe: ${r.recipe || 'a new one'}.${r.party ? ' The whole party learns it.' : ''}`;
+    case 'breakDown': {
+      const back = Array.isArray(r.back) && r.back.length ? ` and got ${r.back.join(', ')} back` : '';
+      return `${hero}${by} broke down ${r.item || 'an item'}${back}.`;
+    }
     default:
       return '';
   }
 }
 
+/** The hero whose pack a call changed: a finished help lands in the owner's. */
+export function packOwner(req, result) {
+  return (req.action === 'help' && result?.project?.characterId) || req.characterId;
+}
+
 /** Whether an action changes what the hero carries, so the actor is re-read. */
 export function changesPack(action, result) {
-  if (action === 'take' || action === 'start') return true;
-  return action === 'roll' && result?.project?.status === 'made';
+  if (action === 'take' || action === 'start' || action === 'breakDown') return true;
+  if (action === 'experiment') return result?.outcome === 'found' || result?.used?.length > 0;
+  return (action === 'roll' || action === 'help') && result?.project?.status === 'made';
 }
 
 /**
