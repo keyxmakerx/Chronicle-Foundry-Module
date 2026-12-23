@@ -133,6 +133,7 @@
 .chronicle-dm-screen .dms-leaves.dms-wide .dms-leaf-l,
 .chronicle-dm-screen .dms-leaves.dms-wide .dms-leaf-m { flex: 1 1 0; }
 .chronicle-dm-screen .dms-elist, .chronicle-dm-screen .dms-efight { display: grid; gap: .35rem; align-content: start; }
+.chronicle-dm-screen .dms button.dms-efightcard { width: auto; margin-top: .5rem; padding: 0; font-size: .88em; text-decoration: underline; text-underline-offset: 2px; }
 .chronicle-dm-screen .dms-eready { margin: .2rem 0 0; color: var(--dms-warn); }
 .chronicle-dm-screen .dms .dms-eitem {
   display: grid; gap: .1rem; width: 100%; padding: .4rem .55rem; border: 1px solid var(--dms-leaf-edge); border-radius: .45rem; text-align: left;

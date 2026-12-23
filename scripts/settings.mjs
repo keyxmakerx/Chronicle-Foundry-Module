@@ -927,8 +927,7 @@ export async function migrateApiKeyToClientScope() {
  * Apply a pasted connect line: write URL, campaign id and the CLIENT-scoped
  * API key, then clear the raw line. All-or-nothing: an invalid line or a
  * non-GM changes nothing. Neither the line nor the key is logged. The
- * running SyncManager is not restarted (it reads these settings in start()),
- * so the GM is told to reload.
+ * caller starts or reconnects sync (`SyncManager.applyConnection`).
  *
  * @param {string} raw - Value of the `connectLine` setting.
  * @returns {Promise<boolean>} true if the connection settings were written.

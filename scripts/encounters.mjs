@@ -131,9 +131,14 @@ export function initEncounterHooks() {
 
 /** The Encounters tab's controller; the Table tools window owns one for its life. */
 export class EncountersPane {
-  /** @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi */
-  constructor(getApi) {
+  /**
+   * @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi
+   * @param {{openFightCard?: Function}} [opts] - opens Chronicle's own Fight
+   *   card; the pane offers the way there only when it is given
+   */
+  constructor(getApi, { openFightCard = null } = {}) {
     this._getApi = getApi;
+    this._openFightCard = openFightCard;
     this._root = null;
     this._q = '';
     this._list = null;
@@ -161,7 +166,8 @@ export class EncountersPane {
     root.innerHTML = `
       <div data-enc-listview>
         <input type="search" class="dms-search" data-enc-q placeholder="${escapeHtml(t('SearchPlaceholder'))}" aria-label="${escapeHtml(t('SearchPlaceholder'))}" value="${escapeHtml(this._q)}">
-        <div class="dms-elist" data-enc-list aria-live="polite"></div>
+        <div class="dms-elist" data-enc-list aria-live="polite"></div>${this._openFightCard
+    ? `<button type="button" class="dms-efightcard" data-enc-act="fightCard">${escapeHtml(t('FightCard'))}</button>` : ''}
       </div>
       <div class="dms-efight" data-enc-fight hidden></div>`;
     root.addEventListener('click', this._onClick);
@@ -479,6 +485,7 @@ export class EncountersPane {
       switch (act) {
         case 'open': await this._openEncounter(btn.dataset.id); break;
         case 'retryList': await this._loadList(); break;
+        case 'fightCard': await this._openFightCard?.(); break;
         case 'back':
           this._disarm();
           this._open = null;

@@ -8,14 +8,16 @@
 import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
 import { touchesLinkFlags } from './_set-aside.mjs';
 import { noticeText } from './_escape-html.mjs';
-import { LINK_KINDS, linkOf, linkHash, readRecord, recordValue, unconfirmedLinks } from './_link-record.mjs';
-import { linkFence } from './_link-fence.mjs';
+import { LINK_KINDS, linkOf, linkHash, readRecord, recordHolds, recordValue, recordVersion, unconfirmedLinks } from './_link-record.mjs';
+import { linkFence, creatureFence } from './_link-fence.mjs';
 
 /** The world setting that holds the record. */
 export const LINK_RECORD_SETTING = 'linkRecord';
 
-const DOCS = [['JournalEntry', 'journals'], ['Actor', 'actors']];
+const DOCS = [['JournalEntry', 'journals'], ['Actor', 'actors'], ['Actor', 'creatures']];
 const FLUSH_MS = 200;
+/** Longer than another GM's client takes to save a link it just made. */
+const SETTLE_MS = 600;
 const NAMES_SHOWN = 10;
 
 export default class LinkRecord {
@@ -41,16 +43,16 @@ export default class LinkRecord {
     for (const [doc, kind] of DOCS) {
       const keys = LINK_KINDS[kind];
       this._on(`preUpdate${doc}`, (d, change, _o, userId) => {
-        if (this._mine(userId) && touchesLinkFlags(change, FLAG_SCOPE, keys)) this._before.set(d.uuid, linkOf(d, FLAG_SCOPE, kind));
+        if (this._mine(userId) && touchesLinkFlags(change, FLAG_SCOPE, keys)) this._before.set(`${kind} ${d.uuid}`, linkOf(d, FLAG_SCOPE, kind));
       });
       // The new link is read from the update itself; the old one, which only
       // leaves the record, from the preUpdate hook when it ran.
       this._on(`update${doc}`, (d, change, _o, userId) => {
         if (!this._mine(userId) || !touchesLinkFlags(change, FLAG_SCOPE, keys)) return;
-        const before = this._before.get(d.uuid) ?? null;
-        this._before.delete(d.uuid);
+        const before = this._before.get(`${kind} ${d.uuid}`) ?? null;
+        this._before.delete(`${kind} ${d.uuid}`);
         const after = linkOf(d, FLAG_SCOPE, kind);
-        if (after) linkFence.linkedByGM(d.id);
+        if (after) (kind === 'creatures' ? creatureFence : linkFence).linkedByGM(d.id);
         this._note(kind, d.id, before, after);
       });
       this._on(`create${doc}`, (d, _o, userId) => {
@@ -106,19 +108,37 @@ export default class LinkRecord {
    */
   async save() {
     await this._noted;
-    const recorded = readRecord(game.settings.get(MODULE_ID, LINK_RECORD_SETTING));
+    const raw = game.settings.get(MODULE_ID, LINK_RECORD_SETTING);
+    const recorded = readRecord(raw);
     if (!recorded || (!this._add.size && !this._drop.size)) return;
     for (const h of this._drop) recorded.delete(h);
     for (const h of this._add) recorded.add(h);
     this._add.clear();
     this._drop.clear();
-    await game.settings.set(MODULE_ID, LINK_RECORD_SETTING, recordValue(recorded));
+    await game.settings.set(MODULE_ID, LINK_RECORD_SETTING, recordValue(recorded, recordVersion(raw)));
+  }
+
+  /** Every linked document, the saved record, and the links it does not hold. */
+  async _compare() {
+    const docs = [];
+    for (const [coll, kind] of [[game.journal, 'journals'], [game.actors, 'actors'], [game.actors, 'creatures']]) {
+      for (const doc of coll?.contents ?? []) {
+        const link = linkOf(doc, FLAG_SCOPE, kind);
+        if (link) docs.push({ kind, id: doc.id, name: doc.name, doc, link, hash: await linkHash(kind, doc.id, link) });
+      }
+    }
+    const raw = game.settings.get(MODULE_ID, LINK_RECORD_SETTING);
+    const recorded = readRecord(raw);
+    const undone = recorded ? unconfirmedLinks(docs.filter((d) => recordHolds(raw, d.kind)), recorded) : [];
+    return { docs, raw, undone };
   }
 
   /**
    * When sync starts, undo every link the record doesn't hold, warn the GM
    * which, and save the record as the links that stand. The first time, with
-   * no record yet, the links as they are become it. Every GM client running
+   * no record yet or none for that kind of link, the links as they are become
+   * it. A link the record lacks is looked at twice, since another GM's client
+   * may have made it a moment ago. Every GM client running
    * sync checks, since each pulls through the links it finds and the active
    * GM's client may not be running sync; a second check finds nothing to undo.
    * Local only, so it finishes before sync reads or sends anything.
@@ -127,23 +147,20 @@ export default class LinkRecord {
    */
   async checkLinks(unlink) {
     if (game.user?.isGM !== true) return [];
-    await this._noted;
+    // This GM's own links not saved yet count too.
+    await this.save();
 
-    const docs = [];
-    for (const [coll, kind] of [[game.journal, 'journals'], [game.actors, 'actors']]) {
-      for (const doc of coll?.contents ?? []) {
-        const link = linkOf(doc, FLAG_SCOPE, kind);
-        if (link) docs.push({ kind, id: doc.id, name: doc.name, doc, link, hash: await linkHash(kind, doc.id, link) });
-      }
+    let { docs, raw, undone } = await this._compare();
+    if (undone.length) {
+      await new Promise((resolve) => { setTimeout(resolve, SETTLE_MS); });
+      ({ docs, raw, undone } = await this._compare());
     }
-
-    const recorded = readRecord(game.settings.get(MODULE_ID, LINK_RECORD_SETTING));
-    const undone = recorded ? unconfirmedLinks(docs, recorded) : [];
     for (const d of undone) await unlink(d.kind, d.doc);
 
     // Saved only when it changes, so a start with nothing new writes nothing.
+    const recorded = readRecord(raw);
     const standing = recordValue(docs.filter((d) => !undone.includes(d)).map((d) => d.hash));
-    if (!recorded || JSON.stringify(recordValue(recorded)) !== JSON.stringify(standing)) {
+    if (!recorded || JSON.stringify(recordValue(recorded, recordVersion(raw))) !== JSON.stringify(standing)) {
       await game.settings.set(MODULE_ID, LINK_RECORD_SETTING, standing);
     }
     if (this._add.size || this._drop.size) await this.save();

@@ -17,13 +17,21 @@
 export const LINK_KINDS = {
   journals: ['entityId', 'noteId'],
   actors: ['entityId'],
+  creatures: ['creatureEntityId'],
 };
+
+/**
+ * The record version that first held each kind added since version 1. Until a
+ * record reaches it, that kind's links are taken as they are.
+ */
+const SINCE = { creatures: 2 };
+const RECORD_VERSION = 2;
 
 /**
  * The link a document carries, or null when it carries none.
  * @param {{getFlag: Function}} doc
  * @param {string} scope the module's flag scope
- * @param {'journals'|'actors'} kind
+ * @param {'journals'|'actors'|'creatures'} kind
  * @returns {Record<string, string>|null}
  */
 export function linkOf(doc, scope, kind) {
@@ -37,7 +45,7 @@ export function linkOf(doc, scope, kind) {
 
 /**
  * The hash that stands for one document's link in the record.
- * @param {'journals'|'actors'} kind
+ * @param {'journals'|'actors'|'creatures'} kind
  * @param {string} id the document's id
  * @param {Record<string, string>} link
  * @returns {Promise<string>}
@@ -61,13 +69,35 @@ export function readRecord(raw) {
 }
 
 /**
+ * The version of a saved record. A save between checks keeps it: only a
+ * check has seen every document, so only a check may move it on.
+ * @param {unknown} raw
+ * @returns {number}
+ */
+export function recordVersion(raw) {
+  return Number.isInteger(raw?.v) ? raw.v : 1;
+}
+
+/**
+ * Whether a saved record holds this kind's links, so one it lacks was not
+ * made by a GM's sync.
+ * @param {unknown} raw
+ * @param {string} kind
+ * @returns {boolean}
+ */
+export function recordHolds(raw, kind) {
+  return !!LINK_KINDS[kind] && recordVersion(raw) >= (SINCE[kind] ?? 1);
+}
+
+/**
  * The setting value for a set of hashes, sorted so the same links always
  * save the same value.
  * @param {Iterable<string>} hashes
+ * @param {number} [v]
  * @returns {{v: number, links: string[]}}
  */
-export function recordValue(hashes) {
-  return { v: 1, links: [...new Set(hashes)].sort() };
+export function recordValue(hashes, v = RECORD_VERSION) {
+  return { v, links: [...new Set(hashes)].sort() };
 }
 
 /**

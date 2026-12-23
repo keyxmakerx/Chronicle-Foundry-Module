@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stateKey, statusLabel, statusTooltip, sinceText, isChronicleChange } from '../scripts/_status-dot.mjs';
+import { stateKey, dotState, statusLabel, statusTooltip, sinceText, isChronicleChange } from '../scripts/_status-dot.mjs';
 
 const lang = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8'));
 const lookup = (key) => key.split('.').reduce((o, k) => o?.[k], lang);
@@ -21,7 +21,7 @@ const localize = (key) => {
 const format = (key, data) => localize(key).replace(/\{(\w+)\}/g, (_, k) => data[k]);
 
 test('every state has a label and a tooltip in lang/en.json', () => {
-  for (const state of ['connected', 'connecting', 'reconnecting', 'disconnected']) {
+  for (const state of ['connected', 'connecting', 'reconnecting', 'disconnected', 'notSetUp']) {
     assert.ok(statusLabel(state, localize).startsWith('Chronicle'));
     assert.ok(statusTooltip(state, { lastChangeAt: null, now: 0, localize, format }).length > 0);
   }
@@ -30,6 +30,15 @@ test('every state has a label and a tooltip in lang/en.json', () => {
 test('an unknown state reads as disconnected', () => {
   assert.equal(stateKey('weird'), 'disconnected');
   assert.equal(statusLabel(undefined, localize), 'Chronicle: Disconnected');
+});
+
+test('with no connection saved the dot says so and opens the settings instead of reconnecting', () => {
+  assert.equal(dotState('disconnected', false), 'notSetUp');
+  assert.equal(dotState(undefined, false), 'notSetUp');
+  assert.equal(dotState('disconnected', true), 'disconnected');
+  assert.equal(dotState('connected', false), 'connected');
+  const src = readFileSync(new URL('../scripts/module.mjs', import.meta.url), 'utf8');
+  assert.match(src, /if \(shown\(\) === 'notSetUp'\) \{\s*openDashboard\('settings'\);\s*\} else if \(syncManager\.api\.state === 'disconnected'\)/);
 });
 
 test('connected tooltip says when the last change came', () => {

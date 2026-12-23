@@ -26,6 +26,7 @@ import { getSetting } from './settings.mjs';
 import { currentMotion } from './motion.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { downtimeNotice, errorKey, screenContext } from './_dm-screen-view.mjs';
+import { openScreenTab } from './chronicle-screen.mjs';
 import { EncountersPane } from './encounters.mjs';
 import { CastPane } from './dm-cast.mjs';
 import { PartyPane } from './dm-party.mjs';
@@ -118,7 +119,7 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     /** Hero ids folded open, kept across re-renders. */
     this._openHeroes = new Set();
     this._tab = '';
-    this._encounters = new EncountersPane(getApi);
+    this._encounters = new EncountersPane(getApi, { openFightCard: () => openScreenTab({ section: 'fight' }) });
     this._cast = new CastPane();
     this._party = new PartyPane();
     this._tables = new TablesPane(getApi);

@@ -104,7 +104,7 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
  * unknown-type warning, so each one is not a console line per event.
  * @type {ReadonlySet<string>}
  */
-const IGNORED_WS_TYPES = new Set(['page.changed']);
+const IGNORED_WS_TYPES = new Set(['page.changed', 'hex.changed']);
 
 /**
  * Check whether a WebSocket message type is in the allowlist.
@@ -650,14 +650,6 @@ export class ChronicleAPI {
    */
   async createEntityType(body) {
     return this.post('/entity-types', body);
-  }
-
-  /**
-   * Fetch relation types for the current campaign.
-   * @returns {Promise<Array>}
-   */
-  async getRelationTypes() {
-    return this.get('/relations/types');
   }
 
   /**

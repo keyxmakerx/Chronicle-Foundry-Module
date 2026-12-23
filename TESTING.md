@@ -21,7 +21,7 @@ again.
 
 ## Connection & Status
 
-- [ ] Watch the status dot -> green when connected, yellow while reconnecting, red when not
+- [ ] Watch the status dot -> green when connected, yellow while reconnecting, red when not. Before anything is set up it says **Not set up**, and a click opens the settings
 - [ ] Hover the dot while connected -> the tooltip says when the last change came from Chronicle, or that none has since connecting; the time moves on between hovers
 - [ ] Stop Chronicle for 30 seconds and edit a journal, then start it -> "Connection lost…", then "Reconnected.", and the edit reaches Chronicle by itself
 - [ ] Settings → Connection: change the API key to a wrong one and Save -> no reload is asked; Test connection runs by itself and shows the key refused. Put the right key back and Save -> the steps and the dot turn green without a reload
@@ -557,7 +557,7 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 - [ ] A player who never pressed Allow opens it -> "Your Chronicle screen isn't connected to Foundry yet" and **Connect to Chronicle** -> Chronicle's Allow window -> Allow fills the tab with the players' screen, no border around it. A player who already connected the notebook skips this. The GM sees Chronicle's DM Screen, as on the website
 - [ ] GM scene controls: two groups, **Chronicle Sync** (Open Chronicle Sync, Sync everything now, problems, settings) and **Director** (DM Screen, Encounters, Table tools and the rest). A player has one **Chronicle** group and neither of those. Broken: a button that looks pressed, or an empty slot. **Sync everything now** -> "Chronicle: synced. Nothing is waiting.", or that some changes are still waiting
 - [ ] Sidebar folded away, press **Open the DM Screen** (player: **Open the players' screen**) -> the sidebar opens on the tab, not a floating window. Foundry v12 has no tab, so the buttons open a window
-- [ ] **Encounters** -> the tab opens on the Fight card. **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
+- [ ] **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
 - [ ] Switch Foundry between light and dark, or narrow the sidebar fully -> the screen follows, and keeps its icon bar down the side
 - [ ] The pop-out icon, or a right-click on the sidebar tab -> the screen in its own window, edge to edge. Move and resize it, close it, reload, open it -> same place and size, for this person only
 - [ ] Disconnect the app in Chronicle, then use the screen -> "Chronicle no longer accepts this connection" and a **Connect to Chronicle** button
@@ -617,6 +617,7 @@ Needs the setup above, a waiting Homebrew ask, and a GM and a linked player on t
 
 GM only. Needs a key for the campaign owner or a co-GM, creature sync on, and a scene with a grid. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one that arrives later.
 
+- [ ] Director group → **Encounters**, with Table tools closed, then open on another tab -> Table tools shows its Encounters tab. **Open the Fight card on the DM Screen**, under the list -> the sidebar tab opens on the Fight card. A GM with no API key on this computer -> the button opens the Fight card
 - [ ] Table tools → **Encounters**: fights marked Ready come first; **Search planned encounters** finds others. A player's key -> a plain message
 - [ ] Open the fight -> one row per copy ("Hobgoblin Soldier 1", "2", "3") with its group and planned start, all **Not placed**. A creature with no actor, page or compendium namesake -> "Not in Foundry yet" and Place greyed out
 - [ ] A row naming a Chronicle page never used in Foundry -> Place works: it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down
