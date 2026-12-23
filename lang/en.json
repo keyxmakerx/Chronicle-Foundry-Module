@@ -536,7 +536,7 @@
       "ConnectLine": {
         "Name": "Connect line",
         "Hint": "Paste the connect line from Chronicle (your campaign → Campaign settings → Connections → Open Foundry, under Connection) and save. It fills in the URL, campaign ID and API key for you, then clears itself. GM only.",
-        "Success": "Connected to Chronicle. Reload Foundry to start syncing.",
+        "Success": "Connection to Chronicle saved.",
         "Invalid": "That is not a valid Chronicle connect line ({reason}). Nothing was changed.",
         "GmOnly": "Only a GM can apply a Chronicle connect line. Nothing was changed.",
         "Failed": "Could not save the connection settings. See the console for details."
@@ -654,13 +654,15 @@
         "connected": "Chronicle: Connected",
         "connecting": "Chronicle: Connecting…",
         "reconnecting": "Chronicle: Reconnecting…",
-        "disconnected": "Chronicle: Disconnected"
+        "disconnected": "Chronicle: Disconnected",
+        "notSetUp": "Chronicle: Not set up"
       },
       "Tooltip": {
         "connected": "Connected to Chronicle. Click to open the dashboard.",
         "connecting": "Connecting to Chronicle…",
         "reconnecting": "Connection lost. Reconnecting automatically…",
-        "disconnected": "Disconnected from Chronicle. Click to reconnect. Right-click for the dashboard."
+        "disconnected": "Disconnected from Chronicle. Click to reconnect. Right-click for the dashboard.",
+        "notSetUp": "Chronicle Sync isn't set up on this computer yet. Click to connect it."
       },
       "LastChange": "Last change from Chronicle: {when}.",
       "NoChangeYet": "No changes from Chronicle since connecting.",
@@ -696,7 +698,7 @@
       "BroughtIn": "Chronicle Sync brought in {n} creatures from Chronicle. They are in the Chronicle: Creatures folder.",
       "BroughtInOne": "Chronicle Sync brought in {name} from Chronicle. It is in the Chronicle: Creatures folder.",
       "ManyTitle": "Bring in {n} creatures?",
-      "ManyAsk": "Chronicle has {n} creature pages that are not in Foundry yet. Each would become an actor in the Chronicle: Creatures folder, and new pages would follow as they are written. To be asked again later, turn Sync Creatures off and on in Chronicle Sync's settings.",
+      "ManyAsk": "Chronicle has {n} creature pages that are not in Foundry yet. Each would become an actor in the Chronicle: Creatures folder, and new pages would follow as they are written. To be asked again later, turn Creatures off and on in Chronicle Sync's settings.",
       "ManyAll": "Bring them all in",
       "ManyUsed": "Only when used in a fight",
       "DeletedTitle": "{name} deleted",
@@ -1433,7 +1435,7 @@
       "Close": "Close the widgets drawer",
       "DragDrawer": "Drag to move the drawer",
       "Hint": "Drag a widget onto the table, anywhere, or use Put on table. Each person keeps their own table.",
-      "Foot": "While this drawer is open, the \u00d7 on a widget puts it away.",
+      "Foot": "The \u00d7 on a widget puts it away.",
       "Name": {
         "calendar": "Calendar",
         "ribbon": "Tracker ribbon",

@@ -121,7 +121,7 @@ test("a calendar date reads in the calendar's own months, and ordinary words sta
 });
 
 const chronicle = process.env.CHRONICLE_DIR;
-test("climate and terrain names are Chronicle's", { skip: !chronicle && 'set CHRONICLE_DIR' }, () => {
+test("climate and terrain names are Chronicle's", { skip: !chronicle && 'needs CHRONICLE_DIR' }, () => {
   const names = (file, list) => {
     const src = readFileSync(`${chronicle}/internal/plugins/${file}`, 'utf8');
     const block = src.slice(src.indexOf(`var ${list} = [`));

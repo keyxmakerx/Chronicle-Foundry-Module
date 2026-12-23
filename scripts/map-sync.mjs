@@ -37,7 +37,7 @@ import {
   PLAYER_IMAGE_DIR, parsePlayerImageUrl, playerImageFileName,
   shadowSignature,
 } from './_map-player-image.mjs';
-import { PictureStore } from './picture-store.mjs';
+import { PictureStore, SIGNED_LINK_TTL_MS } from './picture-store.mjs';
 import { PICTURE_DIR_NAME } from './_inline-pictures.mjs';
 import { mapsToRefresh } from './_map-feed.mjs';
 import {
@@ -188,17 +188,11 @@ export class MapSync {
     this._openCounts = new Map();
 
     /**
-     * Cache of resolved media URLs by media id. Chronicle returns signed
-     * URLs (`?expires=…&sig=…`) with a ~24h validity window — caching them
-     * indefinitely would surface as a broken `page.src` after the expiry
-     * on long-running sessions. Entries TTL out at `_mediaUrlCacheTtlMs`
-     * so the next `_resolveMediaUrl` call re-fetches `/media/:id`.
+     * Signed picture links by media id, each reused for `SIGNED_LINK_TTL_MS`.
+     * A link kept past Chronicle's expiry shows a broken picture.
      * @type {Map<string, {url: string, cachedAt: number}>}
      */
     this._mediaUrlCache = new Map();
-
-    /** Cache TTL for signed media URLs. 1h — well inside Chronicle's ~24h window. */
-    this._mediaUrlCacheTtlMs = 60 * 60 * 1000;
 
     /**
      * FIFO ring buffer of recent failures, surfaced in the sync dashboard.
@@ -329,7 +323,7 @@ export class MapSync {
 
     if (!forceFresh) {
       const entry = this._mediaUrlCache.get(mediaId);
-      if (entry && (Date.now() - entry.cachedAt) < this._mediaUrlCacheTtlMs) {
+      if (entry && (Date.now() - entry.cachedAt) < SIGNED_LINK_TTL_MS) {
         return entry.url;
       }
     }
@@ -710,8 +704,8 @@ export class MapSync {
 
     if (count === 1) {
       // Re-resolve the image URL up front. Chronicle's media URLs are
-      // signed and expire (~24h); the value persisted in `page.src` will
-      // 404 on long-running sessions. Refreshing here means each viewer
+      // signed and expire within minutes, so the one persisted in `page.src`
+      // is likely dead. Refreshing here means each viewer
       // open gets a working URL, and players inherit it via the page
       // update broadcast.
       await this._refreshMapImage(mapId).catch((err) =>

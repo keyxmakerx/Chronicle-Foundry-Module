@@ -415,7 +415,7 @@ test('WS dispatch: type that partially matches (substring, not prefix) → rejec
   } finally { uninstallWebSocketStub(); }
 });
 
-test('WS dispatch: page.changed is dropped without the unknown-type warning', () => {
+test('WS dispatch: page.changed and hex.changed are dropped without the unknown-type warning', () => {
   installWebSocketStub();
   const warn = console.warn;
   const warned = [];
@@ -426,6 +426,7 @@ test('WS dispatch: page.changed is dropped without the unknown-type warning', ()
     let fired = false;
     api.on('page.changed', () => { fired = true; });
     dispatch(api, { type: 'page.changed', resourceId: 'x' });
+    dispatch(api, { type: 'hex.changed', payload: { map_id: 'm', version: 2 } });
     assert.equal(fired, false, 'the module does not use page.changed');
     assert.deepEqual(warned, [], 'a known, ignored type must not warn');
     dispatch(api, { type: 'mystery.thing' });

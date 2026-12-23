@@ -292,3 +292,86 @@ test('under "only when used", "Add to Foundry" pressed while the world was close
   const placed = await creatureSyncOf(world).ensureActor(e.id);
   assert.equal(placed?.getFlag(FLAG, 'creatureEntityId'), e.id, 'a fight makes it again');
 }, { settings: ONLY_USED }));
+
+/** An actor a player owns, not linked to any page. */
+const petOf = (name) => Actor.create({ name, type: 'npc', system: { hp: 5 }, ownership: { default: 0, benchPlayer00001: 3 } });
+const point = (world, actor, id) => world.asPlayer(() => actor.update({ [`flags.${FLAG}.creatureEntityId`]: id }));
+/** The page's fields as sent by this Foundry, none when the list is empty. */
+const sentTo = (reqs, id) => writes(reqs).filter((r) => r.url.startsWith(`/entities/${id}`)).map((r) => `${r.method} ${r.url}`);
+
+test('only sync links a creature: a player\'s change is undone at once, nothing crosses, and the page still gets its own actor', () => scenario('creature-relink-live', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const e = await chronicleCreature(seed, 'Pale Warden', { challenge_rating: '9', hp: 80 });
+  await settle();
+  assert.ok(!actorFor(world, e.id), 'no actor yet');
+  const pet = await petOf('Biscuit');
+
+  const reqs = await recordRequests(async () => {
+    await point(world, pet, e.id);
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { challenge_rating: '10', hp: 80 } });
+    await settle();
+    await pet.update({ 'system.hp': 1 });
+    await settle();
+  });
+  assert.equal(pet.name, 'Biscuit');
+  assert.equal(pet.system.cr, undefined, 'no stat block arrived');
+  assert.deepEqual(sentTo(reqs, e.id), []);
+  assert.equal(pet.getFlag(FLAG, 'creatureEntityId'), undefined, 'undone');
+  assert.ok(world.log.notifications.warn.some((m) => m.includes('PlayerLinkUndone')), 'the GM is told');
+
+  await seed.addToFoundry(e.id);
+  await waitFor(() => actorFor(world, e.id), 10000, 'its own actor');
+  await settle();
+  assert.notEqual(actorFor(world, e.id).id, pet.id);
+  assert.equal(actorFor(world, e.id).system.cr, '10');
+  await closeWorld(world);
+  await openWorld(world, MODULES);
+  assert.equal(actorFor(world, e.id)?.system.cr, '10', 'the link a GM\'s sync made stands on the next open');
+}, { settings: ONLY_USED }));
+
+test('an actor a player makes with a creature link on it arrives unlinked', () => scenario('creature-relink-create', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const e = await chronicleCreature(seed, 'Moss Queen', { challenge_rating: '6' });
+  await settle();
+  // A player's client can send sync's own write options too.
+  const made = await world.asPlayer(() => Actor.create(
+    { name: 'Twig', type: 'npc', flags: { [FLAG]: { creatureEntityId: e.id } } }, { chronicleSync: true, chronicleSyncApply: true },
+  ));
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { challenge_rating: '7' } });
+  await settle();
+  assert.equal(made.system?.cr, undefined, 'no stat block arrived');
+  assert.equal(made.getFlag(FLAG, 'creatureEntityId'), undefined, 'undone');
+}, { settings: ONLY_USED }));
+
+test('a creature link a player changes while no GM is online is undone on the next open; the ones sync made stand', () => scenario('creature-relink-offline', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const kept = await chronicleCreature(seed, 'Old Drake', { challenge_rating: '4' });
+  const other = await chronicleCreature(seed, 'Far Lich', { challenge_rating: '20', hp: 300 });
+  await added(seed, world, kept);
+  const pet = await petOf('Crumb');
+  await settle();
+  await closeWorld(world);
+
+  await point(world, pet, other.id);
+  const reqs = await recordRequests(async () => { await openWorld(world, MODULES); await settle(); });
+  assert.equal(pet.system.cr, undefined, 'no stat block arrived');
+  assert.deepEqual(sentTo(reqs, other.id), []);
+  assert.equal(pet.getFlag(FLAG, 'creatureEntityId'), undefined, 'undone');
+  assert.ok(actorFor(world, kept.id), 'a link sync made stands');
+}, { settings: ONLY_USED }));
+
+test('the first open after an update keeps every creature link that is already there', () => scenario('creature-relink-first-open', async ({ seed, world }) => {
+  await openWorld(world, MODULES);
+  const a = await chronicleCreature(seed, 'Cave Bear', { challenge_rating: '2' });
+  await added(seed, world, a);
+  await settle();
+  await closeWorld(world);
+  // What a module from before creature links were recorded leaves behind.
+  await world.game.settings.set('chronicle-sync', 'linkRecord', { v: 1, links: [] });
+  await openWorld(world, MODULES);
+  assert.ok(actorFor(world, a.id), 'kept on the first open');
+  await closeWorld(world);
+  await openWorld(world, MODULES);
+  assert.ok(actorFor(world, a.id), 'and on the next');
+  assert.ok(!world.log.notifications.warn.some((m) => m.includes('LinksUndoneOnConnect')), 'nothing was undone');
+}, { settings: ON }));

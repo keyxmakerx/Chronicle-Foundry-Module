@@ -469,3 +469,17 @@ test('a map with no picture fields warns no one; one whose picture fails to load
   assert.match(broken.toasts[0].text, /could not be loaded/);
   assert.match(broken.errors[0].message, /med-9/);
 });
+
+test('a picture link is asked for again before Chronicle\'s 15 minutes are up', async (t) => {
+  const ms = new MapSync();
+  let asked = 0;
+  ms._api = { get: async () => { asked++; return { url: `/media/pic?sig=${asked}` }; } };
+  let now = 1_000_000;
+  t.mock.method(Date, 'now', () => now);
+  const first = await ms._resolveMediaUrl('pic');
+  now += 5 * 60_000;
+  assert.equal(await ms._resolveMediaUrl('pic'), first, 'reused while fresh');
+  now += 9 * 60_000;
+  assert.notEqual(await ms._resolveMediaUrl('pic'), first, 'not kept for 14 minutes');
+  assert.equal(asked, 2);
+});

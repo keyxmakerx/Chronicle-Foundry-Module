@@ -6,7 +6,7 @@
  * through the SyncManager which owns the WebSocket connection.
  */
 
-import { getSetting, registerSettings, migrateApiKeyToClientScope } from './settings.mjs';
+import { getSetting, registerSettings, migrateApiKeyToClientScope, isConfigured } from './settings.mjs';
 import { SyncManager } from './sync-manager.mjs';
 import { ensureCurrentWorldIdentity } from './_world-identity.mjs';
 import { JournalSync } from './journal-sync.mjs';
@@ -98,7 +98,7 @@ import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { removedFolder } from './_set-aside.mjs';
-import { stateKey, statusLabel, statusTooltip, isChronicleChange } from './_status-dot.mjs';
+import { stateKey, dotState, statusLabel, statusTooltip, isChronicleChange } from './_status-dot.mjs';
 
 /** @type {SyncManager|null} */
 let syncManager = null;
@@ -251,8 +251,6 @@ Hooks.once('init', () => {
   Handlebars.registerHelper('eq', (a, b) => a === b);
   Handlebars.registerHelper('neq', (a, b) => a !== b);
   Handlebars.registerHelper('lt', (a, b) => a < b);
-  // Serialize a value as JSON for embedding in a data-* attribute.
-  Handlebars.registerHelper('json', (v) => new Handlebars.SafeString(JSON.stringify(v ?? {})));
   Handlebars.registerHelper('timeAgo', (isoString) => {
     if (!isoString) return 'Never';
     const diff = Date.now() - new Date(isoString).getTime();
@@ -761,7 +759,8 @@ function _addStatusIndicator() {
   const format = (key, data) => game.i18n.format(key, data);
   // When Chronicle last sent a change, for the tooltip.
   let lastChangeAt = null;
-  const tooltip = (state) => statusTooltip(state ?? syncManager.api.state, {
+  const shown = (state) => dotState(state ?? syncManager.api.state, isConfigured());
+  const tooltip = (state) => statusTooltip(shown(state), {
     lastChangeAt, now: Date.now(), lang: game.i18n.lang, localize, format,
   });
 
@@ -770,10 +769,10 @@ function _addStatusIndicator() {
     if (!state) state = syncManager.api.state;
     indicator.className = `chronicle-sync-status ${stateKey(state)}`;
     indicator.title = tooltip(state);
-    indicator.querySelector('.status-text').textContent = statusLabel(state, localize);
+    indicator.querySelector('.status-text').textContent = statusLabel(shown(state), localize);
   };
   // "3 minutes ago" goes stale, so the tooltip is worked out again on hover.
-  indicator.addEventListener('mouseenter', () => { indicator.title = tooltip(); });
+  indicator.addEventListener('mouseenter', () => { updateState(); });
 
   // Event-driven state updates (no polling).
   let wasConnected = false;
@@ -791,9 +790,12 @@ function _addStatusIndicator() {
   });
   updateState();
 
-  // Click to open the sync dashboard, or reconnect if disconnected.
+  // Click to open the sync dashboard, reconnect if disconnected, or set the
+  // connection up when there is none.
   indicator.addEventListener('click', () => {
-    if (syncManager.api.state === 'disconnected') {
+    if (shown() === 'notSetUp') {
+      openDashboard('settings');
+    } else if (syncManager.api.state === 'disconnected') {
       syncManager.api.connect();
       ui.notifications.info(localize('CHRONICLE.Status.ReconnectingNow'));
     } else {
