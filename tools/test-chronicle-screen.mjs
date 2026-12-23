@@ -67,7 +67,6 @@ test('the screen buttons and key open the sidebar tab; Table tools opens the old
   assert.match(mod, /openDMScreen: \(\) => \{ openScreenTab\(\); \}/);
   assert.match(mod, /dmScreen: \(\) => \{ openScreenTab\(\); \}/);
   assert.match(mod, /screen: \(\) => \{ openScreenTab\(\); \}/);
-  assert.match(mod, /encounters: \(\) => \{ openScreenTab\(\{ section: 'fight' \}\); \}/);
   assert.match(mod, /openScreenTab\(\{ section: 'rules', focus: 'search' \}\)/);
   assert.doesNotMatch(mod, /openScreenWindow/, 'the window is only the tab\'s pop-out and fallback');
   assert.match(mod, /registerFindRuleKey\(game\.keybindings/);
@@ -155,4 +154,15 @@ test('the screen frame gets its theme and any asked-for card once it is ready, a
   assert.match(screen, /if \(!tab \|\| typeof sidebar\?\.changeTab !== 'function'\) return openScreenWindow\(card\);/);
   assert.match(screen, /if \(sidebar\.expanded === false\) sidebar\.expand\?\.\(\);/);
   assert.match(screen, /sidebar\.changeTab\(SCREEN_TAB, 'primary'\);/);
+});
+
+test('Encounters opens the module\'s own list, or Chronicle\'s Fight card without a key', async () => {
+  const mod = await read('scripts/module.mjs');
+  assert.match(mod, /encounters: openEncounters,/);
+  const fn = mod.slice(mod.indexOf('function openEncounters()'));
+  const body = fn.slice(0, fn.indexOf('\n}\n'));
+  const [connected, without] = body.split('} else {');
+  assert.match(connected, /getSetting\('apiKey'\)/, 'the list is read with this GM\'s own key');
+  assert.match(connected, /openDMScreen\(.*\{ tab: 'encounters' \}\)/);
+  assert.match(without, /openScreenTab\(\{ section: 'fight' \}\)/);
 });

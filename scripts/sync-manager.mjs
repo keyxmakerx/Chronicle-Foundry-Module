@@ -26,6 +26,7 @@ import { EFFECT_LOOKS_SETTING, EFFECT_LOOKS_WS } from './condition-looks.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { LINK_FLAGS } from './_set-aside.mjs';
 import LinkRecord from './link-record.mjs';
+import { unlinkCreature } from './creature-sync.mjs';
 import { fetchChronicleVersion } from './_chronicle-version.mjs';
 import { checkVendoredAssets } from './_vendor-check.mjs';
 import { connectionAction } from './_connection-change.mjs';
@@ -1041,6 +1042,10 @@ export class SyncManager {
       await this._linkRecord.checkLinks(async (kind, doc) => {
         if (kind === 'journals') {
           await doc.update(flagRemoval(FLAG_SCOPE, ...LINK_FLAGS, 'pushedPermissions'), syncOptions());
+          return;
+        }
+        if (kind === 'creatures') {
+          await unlinkCreature(doc);
           return;
         }
         const actors = this._modules.find((m) => typeof m._unlinkCopy === 'function');

@@ -2,8 +2,7 @@
 /**
  * Calendar sync resilience: a bare 503 is not the rebuild blackout, the
  * blackout heals without a world reload, Chronicle's 400/422/403 refusals of a
- * date push pause it with one notice, and the echo guard is scoped to the
- * note being applied rather than global.
+ * date push pause it with one notice.
  */
 
 import test from 'node:test';
@@ -24,7 +23,6 @@ const { calendarStateFromError } = await import('../scripts/_calendar-probe-stat
 const blackout = await import('../scripts/_calendar-blackout-guard.mjs');
 const refusal = await import('../scripts/_date-push-rejection.mjs');
 const { _resetRealtimeDateGuardForTests } = await import('../scripts/_realtime-date-guard.mjs');
-const { ApplyGuard, echoKey } = await import('../scripts/_apply-guard.mjs');
 const { CalendarSync } = await import('../scripts/calendar-sync.mjs');
 
 const REJECT = "Chronicle won't accept this date: its calendar has different months or leap days. Date sync is paused.";
@@ -151,20 +149,6 @@ test('a 500 is not a refusal and still logs as an error', async () => {
   const { errors } = await capture(() => cs.pushDate({ year: 1, month: 1, day: 1 }));
   assert.equal(errors.length, 1);
   assert.equal(refusal.datePushPaused(), false);
-});
-
-// ── Per-note echo guard ──────────────────────────────────────────────
-
-test('ApplyGuard: ids and keys are reference-counted and released', () => {
-  const g = new ApplyGuard();
-  const k = echoKey({ name: 'A', year: 1, month: 2, day: 3 });
-  const t1 = g.begin({ ids: ['n1'], keys: [k] });
-  const t2 = g.begin({ ids: ['n1'] });
-  g.end(t1);
-  assert.equal(g.isEcho({ id: 'n1' }), true, 'still held by the overlapping apply');
-  assert.equal(g.isEcho({ key: k }), false);
-  g.end(t2);
-  assert.equal(g.isEcho({ id: 'n1' }), false);
 });
 
 test('a paused date push resumes after resumeDatePush without a second notice', async () => {

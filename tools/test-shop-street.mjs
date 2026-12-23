@@ -118,7 +118,7 @@ test('every painted shop picture is vendored, and every painter with it', () => 
   for (const f of SHOP_STREET_FILES) assert.ok(existsSync(join(VENDOR, f)), f);
 });
 
-test('with CHRONICLE_DIR, no painted shop picture of Chronicle\'s is left behind', { skip: !process.env.CHRONICLE_DIR }, () => {
+test('with CHRONICLE_DIR, no painted shop picture of Chronicle\'s is left behind (needs CHRONICLE_DIR)', { skip: !process.env.CHRONICLE_DIR && 'CHRONICLE_DIR not set' }, () => {
   for (const [dir, names] of Object.entries(SHOP_ART)) {
     const src = join(resolve(process.env.CHRONICLE_DIR), 'static/img/shop', dir);
     assert.deepEqual(readdirSync(src).filter((f) => f.endsWith('.webp')).sort(), [...names].sort(), `static/img/shop/${dir}`);

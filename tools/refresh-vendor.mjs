@@ -27,6 +27,8 @@ const ROLLS = 'internal/plugins/rolls/static/js/';
 /** The realistic sky's pictures (Chronicle's static/js/widgets/sky_tex/). */
 const SKY_TEX = [
   'fx_bits.webp',
+  'fx_bleed.webp',
+  'fx_bloodmoon.webp',
   'fx_bolts.webp',
   'fx_comet.webp',
   'fx_corona.webp',
@@ -47,6 +49,7 @@ const SKY_TEX = [
   'sky_aether.webp',
   'sky_altocu.webp',
   'sky_aurora.webp',
+  'sky_blood.webp',
   'sky_cirrus.webp',
   'sky_cumulus.webp',
   'sky_dust.webp',
@@ -318,6 +321,8 @@ export const SHOP_ART = {
 export const SOURCES = [
   ['cutscenes', 'static/js/cutscene_engine.js'],
   ...['core', 'score', 'bodies', 'sound', 'stage', 'ladder', 'cutscene_fx'].map((f) => ['effects', `static/js/fx/${f}.js`]),
+  // Which look each named ability plays, as the Effects tab previews it.
+  ['effects', 'static/js/condition_looks/hero_styles.js'],
   // The cut scenes' pictures, kept in cut_tex/ beside cutscene_fx.js, which looks for them there.
   ...CUT_TEX.map((f) => ['effects', `static/js/fx/cut_tex/${f}`, `cut_tex/${f}`]),
   // The filmed scenes, kept in cut_film/ beside cutscene_engine.js, which looks for them there.

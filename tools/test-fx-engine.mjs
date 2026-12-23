@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * The effects engine's files (vendor/chronicle/*, engine "effects") are
- * unchanged copies of Chronicle's static/js/fx/. With CHRONICLE_DIR set,
+ * unchanged copies of Chronicle's static/js/fx/, and of the list of which
+ * look each named ability plays (static/js/condition_looks/). With CHRONICLE_DIR set,
  * each is compared byte for byte, and a file Chronicle moved fails rather
  * than skips.
  *
@@ -54,10 +55,12 @@ const CUT_FILM = [
   'time.webm',
   'time.webp',
 ];
-for (const f of [...FX_FILES, ...CUT_TEX.map((t) => `cut_tex/${t}`), ...CUT_FILM.map((t) => `cut_film/${t}`)]) {
+// The list the Effects tab previews from.
+const LOOK_FILES = ['hero_styles.js'];
+for (const f of [...FX_FILES, ...LOOK_FILES, ...CUT_TEX.map((t) => `cut_tex/${t}`), ...CUT_FILM.map((t) => `cut_film/${t}`)]) {
   const mine = new URL(`../vendor/chronicle/${f}`, import.meta.url);
-  // The films sit beside the scene engine, everything else in fx/.
-  const from = f.startsWith('cut_film/') ? 'static/js' : 'static/js/fx';
+  // The films sit beside the scene engine, the list with the looks, everything else in fx/.
+  const from = f.startsWith('cut_film/') ? 'static/js' : LOOK_FILES.includes(f) ? 'static/js/condition_looks' : 'static/js/fx';
   const theirs = process.env.CHRONICLE_DIR && join(process.env.CHRONICLE_DIR, from, f);
   test(`the vendored ${f} matches Chronicle's (needs CHRONICLE_DIR)`, { skip: !theirs && 'CHRONICLE_DIR not set' }, () => {
     assert.ok(existsSync(theirs), `Chronicle has no ${from}/${f}; it moved or was renamed, so update tools/refresh-vendor.mjs`);

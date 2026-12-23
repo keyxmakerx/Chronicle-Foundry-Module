@@ -21,7 +21,7 @@ again.
 
 ## Connection & Status
 
-- [ ] Watch the status dot -> green when connected, yellow while reconnecting, red when not
+- [ ] Watch the status dot -> green when connected, yellow while reconnecting, red when not. Before anything is set up it says **Not set up**, and a click opens the settings
 - [ ] Hover the dot while connected -> the tooltip says when the last change came from Chronicle, or that none has since connecting; the time moves on between hovers
 - [ ] Stop Chronicle for 30 seconds and edit a journal, then start it -> "Connection lost…", then "Reconnected.", and the edit reaches Chronicle by itself
 - [ ] Settings → Connection: change the API key to a wrong one and Save -> no reload is asked; Test connection runs by itself and shows the key refused. Put the right key back and Save -> the steps and the dot turn green without a reload
@@ -561,7 +561,7 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 - [ ] A player who never pressed Allow opens it -> "Your Chronicle screen isn't connected to Foundry yet" and **Connect to Chronicle** -> Chronicle's Allow window -> Allow fills the tab with the players' screen, no border around it. A player who already connected the notebook skips this. The GM sees Chronicle's DM Screen, as on the website
 - [ ] GM scene controls: two groups, **Chronicle Sync** (Open Chronicle Sync, Sync everything now, problems, settings) and **Director** (DM Screen, Encounters, Table tools and the rest). A player has one **Chronicle** group and neither of those. Broken: a button that looks pressed, or an empty slot. **Sync everything now** -> "Chronicle: synced. Nothing is waiting.", or that some changes are still waiting
 - [ ] Sidebar folded away, press **Open the DM Screen** (player: **Open the players' screen**) -> the sidebar opens on the tab, not a floating window. Foundry v12 has no tab, so the buttons open a window
-- [ ] **Encounters** -> the tab opens on the Fight card. **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
+- [ ] **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
 - [ ] Switch Foundry between light and dark, or narrow the sidebar fully -> the screen follows, and keeps its icon bar down the side
 - [ ] The pop-out icon, or a right-click on the sidebar tab -> the screen in its own window, edge to edge. Move and resize it, close it, reload, open it -> same place and size, for this person only
 - [ ] Disconnect the app in Chronicle, then use the screen -> "Chronicle no longer accepts this connection" and a **Connect to Chronicle** button
@@ -570,14 +570,11 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 
 GM only. The window for the tabs that act on Foundry's scenes and tokens.
 
-- [ ] The Director group has a **Table tools** button (a rook); a player has none. Click it -> a d20 rolls out and the window unfolds into three leaves; a click or Escape skips that
-- [ ] The world leaf shows In session / Downtime. Press the other one -> it asks first, then a notice says how many waiting requests went through
-- [ ] The party leaf lists each hero on one line; a row opens for detail, with a green dot when that player is on Chronicle now. The top strip says who is here and when the next game night is
-- [ ] With requests waiting, **Waiting on you** lists them and links to the Stashes page
-- [ ] **Rules** tab: **Find a condition** filters the list. **Reveal** tab: **Reveal** on a hidden character shows it to players in Chronicle
+- [ ] The Director group has a **Table tools** button (a rook); a player has none. Click it -> a d20 rolls out and the window rises on its **Encounters** tab, with seven tabs in one row; a click or Escape skips that
+- [ ] **DM Screen**, at the end of the tab row -> the sidebar opens on Chronicle's DM Screen, which has the world, the party, rules and reveals. Broken: any of those four still drawn in Table tools
 - [ ] **Cast** lists the scene's tokens that belong to a Chronicle page and no player, hidden ones marked Hidden. **Spotlight**, **Talk as** (then **Stop talking**) and **Page** do what the token's own buttons do. A player's hero never appears
 - [ ] **Party** shows each shared stash with its money and items; **Move things** opens a hero's Stashes window; a shop's **Open** opens its shop room. With stashes off in Chronicle, it says so
-- [ ] A refused key, or Chronicle down -> the window says why, with **Try again**
+- [ ] A refused key, or Chronicle down -> each tab that needs Chronicle says so, with **Try again**; **Cast** still works
 
 ### Table tools: Tables, Trackers and Waiting
 
@@ -621,6 +618,7 @@ Needs the setup above, a waiting Homebrew ask, and a GM and a linked player on t
 
 GM only. Needs a key for the campaign owner or a co-GM, creature sync on, and a scene with a grid. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one that arrives later.
 
+- [ ] Director group → **Encounters**, with Table tools closed, then open on another tab -> Table tools shows its Encounters tab. A GM with no API key on this computer -> the button opens the Fight card
 - [ ] Table tools → **Encounters**: fights marked Ready come first; **Search planned encounters** finds others. A player's key -> a plain message
 - [ ] Open the fight -> one row per copy ("Hobgoblin Soldier 1", "2", "3") with its group and planned start, all **Not placed**. A creature with no actor, page or compendium namesake -> "Not in Foundry yet" and Place greyed out
 - [ ] A row naming a Chronicle page never used in Foundry -> Place works: it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down
@@ -661,6 +659,7 @@ First-level ability looks.
 
 - [ ] Healing Grace on an ally -> a warm thread closes their wounds. Faith Is Our Armor -> iron shards ring the ally. Battle Cry -> three embers burn into the ally's edge. On an enemy these play nothing
 - [ ] Staggering Curse on a monster -> a ring of thorns. Judgment or Mark -> a sigil drops onto the token and smoulders until the effect ends. Mind Spike -> rings, then a spike
+- [ ] Abilities on Chronicle's list, played by a Conduit: Sacrificial Offer on a monster -> the curse, not a dark comet. Warrior's Prayer on a monster -> the bolt its damage draws. Defend with a monster targeted -> nothing on the monster. Broken: the hero's **Effects** tab previews one thing and the table shows another
 - [ ] Black Ash Teleport, then move the caster's token within 10 seconds -> black ash is dragged to where it lands. Moving with no ability used -> nothing
 
 Hero styles and shapes. Needs a hero linked to a Chronicle page. The campaign sets styles and shapes in Chronicle: Customize → **Tokens and effects** → **Hero styles**. A hero's own pick: their page → **Editor** on the picture → **Effects**. Each change shows the next time the ability is used.

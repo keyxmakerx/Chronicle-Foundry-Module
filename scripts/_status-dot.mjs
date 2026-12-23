@@ -4,11 +4,22 @@
  * functions passed in.
  */
 
-const STATES = new Set(['connected', 'connecting', 'reconnecting', 'disconnected']);
+const STATES = new Set(['connected', 'connecting', 'reconnecting', 'disconnected', 'notSetUp']);
 
 /** Any state the client doesn't name reads as disconnected. */
 export function stateKey(state) {
   return STATES.has(state) ? state : 'disconnected';
+}
+
+/**
+ * What the dot says and does: with no connection saved there is nothing to
+ * reconnect to, so a disconnected client reads as not set up.
+ * @param {string} state
+ * @param {boolean} configured
+ */
+export function dotState(state, configured) {
+  const key = stateKey(state);
+  return key === 'disconnected' && !configured ? 'notSetUp' : key;
 }
 
 /** "Chronicle: Connected" and the like. */

@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  linkOf, linkHash, readRecord, recordValue, unconfirmedLinks,
+  linkOf, linkHash, readRecord, recordHolds, recordValue, unconfirmedLinks,
 } from '../scripts/_link-record.mjs';
 
 const SCOPE = 'chronicle-sync';
@@ -44,7 +44,7 @@ test('the record reads only well-formed hashes; no record is null', () => {
   assert.equal(readRecord(null), null);
   assert.equal(readRecord({ v: 1 }), null);
   assert.deepEqual([...readRecord({ v: 1, links: [good, 'nope', 5] })], [good]);
-  assert.deepEqual(recordValue(['b'.repeat(64), good, good]), { v: 1, links: [good, 'b'.repeat(64)] });
+  assert.deepEqual(recordValue(['b'.repeat(64), good, good]), { v: 2, links: [good, 'b'.repeat(64)] });
 });
 
 test('only the record confirms a link; a page link, a note link or an actor link it lacks is not', async () => {
@@ -201,6 +201,47 @@ test('a link noted just before sync stops or the tab closes is saved, not left f
   } finally {
     delete globalThis.window;
   }
+});
+
+test('an actor\'s creature page is a link of its own, taken as it is the first time and checked after', async () => {
+  const bear = doc('bear', { creatureEntityId: 'page-bear' });
+  const both = doc('both', { entityId: 'npc-page', creatureEntityId: 'page-both' });
+  // A record from before creature links were held.
+  const v1 = recordValue([await linkHash('actors', 'both', { entityId: 'npc-page' })], 1);
+  assert.equal(recordHolds(v1, 'actors'), true);
+  assert.equal(recordHolds(v1, 'creatures'), false);
+  const w = world({ actors: [bear, both], record: v1 });
+  const first = unlinker();
+  const lr = new LinkRecord();
+  lr.start();
+  // A link this GM's sync makes before the check doesn't pass the old record off as a new one.
+  const wolf = doc('wolf', { creatureEntityId: 'page-wolf' });
+  Hooks.call('createActor', wolf, {}, 'gm');
+  await lr.save();
+  assert.equal(w.record().v, 1);
+  assert.deepEqual(await lr.checkLinks(first.fn), []);
+  assert.deepEqual(first.undone, []);
+  assert.equal(w.record().v, 2);
+  assert.equal(readRecord(w.record()).size, 3);
+
+  // From now on one the record lacks is undone, and the actor's other link stands.
+  both.flags.creatureEntityId = 'page-other';
+  const next = unlinker();
+  assert.deepEqual((await lr.checkLinks(next.fn)).map((d) => d.kind), ['creatures']);
+  assert.deepEqual(next.undone, ['creatures:both']);
+  assert.ok(readRecord(w.record()).has(await linkHash('actors', 'both', { entityId: 'npc-page' })));
+  lr.stop();
+});
+
+test('a link another GM\'s client made a moment ago stands once its record lands', async () => {
+  const fresh = doc('imp', { creatureEntityId: 'page-imp' });
+  const w = world({ actors: [fresh], record: recordValue([]) });
+  const hash = await linkHash('creatures', 'imp', { creatureEntityId: 'page-imp' });
+  setTimeout(() => w.settings.set('chronicle-sync.linkRecord', recordValue([hash])), 200);
+  const { undone, fn } = unlinker();
+  await new LinkRecord().checkLinks(fn);
+  assert.deepEqual(undone, []);
+  assert.deepEqual(w.record(), recordValue([hash]));
 });
 
 test('links noted before the first connect wait for it rather than start a partial record', async () => {

@@ -69,11 +69,15 @@ export default class LinkFence {
 }
 
 /**
- * The module's one fence. The guards fence through it and every lookup by
- * link that sync writes through, or that decides what a player may do, reads
- * it, so a document whose link is being undone is found by none of them.
+ * The fence for journals' and heroes' links. The guards fence through it and
+ * every lookup by link that sync writes through, or that decides what a player
+ * may do, reads it, so a document whose link is being undone is found by none
+ * of them.
  */
 export const linkFence = new LinkFence();
+
+/** The same for an actor's creature page, a link of its own beside `entityId`. */
+export const creatureFence = new LinkFence();
 
 /**
  * The document in `collection` linked to page `entityId`, or null. A fenced

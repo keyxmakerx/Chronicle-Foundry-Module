@@ -541,7 +541,7 @@
       "ConnectLine": {
         "Name": "Connect line",
         "Hint": "Paste the connect line from Chronicle (your campaign → Campaign settings → Connections → Open Foundry, under Connection) and save. It fills in the URL, campaign ID and API key for you, then clears itself. GM only.",
-        "Success": "Connected to Chronicle. Reload Foundry to start syncing.",
+        "Success": "Connection to Chronicle saved.",
         "Invalid": "That is not a valid Chronicle connect line ({reason}). Nothing was changed.",
         "GmOnly": "Only a GM can apply a Chronicle connect line. Nothing was changed.",
         "Failed": "Could not save the connection settings. See the console for details."
@@ -659,13 +659,15 @@
         "connected": "Chronicle: Connected",
         "connecting": "Chronicle: Connecting…",
         "reconnecting": "Chronicle: Reconnecting…",
-        "disconnected": "Chronicle: Disconnected"
+        "disconnected": "Chronicle: Disconnected",
+        "notSetUp": "Chronicle: Not set up"
       },
       "Tooltip": {
         "connected": "Connected to Chronicle. Click to open the dashboard.",
         "connecting": "Connecting to Chronicle…",
         "reconnecting": "Connection lost. Reconnecting automatically…",
-        "disconnected": "Disconnected from Chronicle. Click to reconnect. Right-click for the dashboard."
+        "disconnected": "Disconnected from Chronicle. Click to reconnect. Right-click for the dashboard.",
+        "notSetUp": "Chronicle Sync isn't set up on this computer yet. Click to connect it."
       },
       "LastChange": "Last change from Chronicle: {when}.",
       "NoChangeYet": "No changes from Chronicle since connecting.",
@@ -701,7 +703,7 @@
       "BroughtIn": "Chronicle Sync brought in {n} creatures from Chronicle. They are in the Chronicle: Creatures folder.",
       "BroughtInOne": "Chronicle Sync brought in {name} from Chronicle. It is in the Chronicle: Creatures folder.",
       "ManyTitle": "Bring in {n} creatures?",
-      "ManyAsk": "Chronicle has {n} creature pages that are not in Foundry yet. Each would become an actor in the Chronicle: Creatures folder, and new pages would follow as they are written. To be asked again later, turn Sync Creatures off and on in Chronicle Sync's settings.",
+      "ManyAsk": "Chronicle has {n} creature pages that are not in Foundry yet. Each would become an actor in the Chronicle: Creatures folder, and new pages would follow as they are written. To be asked again later, turn Creatures off and on in Chronicle Sync's settings.",
       "ManyAll": "Bring them all in",
       "ManyUsed": "Only when used in a fight",
       "DeletedTitle": "{name} deleted",
@@ -1382,8 +1384,8 @@
         "Hint": "GM only."
       },
       "OpenDMScreen": {
-        "Name": "Open the GM Screen",
-        "Hint": "GM only. Opens Chronicle's DM Screen in its own window. Works once the world is connected to Chronicle."
+        "Name": "Open the DM Screen",
+        "Hint": "GM only. Opens Chronicle's DM Screen in the sidebar. Works once the world is connected to Chronicle."
       },
       "OpenSatchel": {
         "Name": "Open my Satchel",
@@ -1419,7 +1421,7 @@
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
-      "Encounters": "Encounters: open the Fight card on the DM Screen",
+      "Encounters": "Encounters: place a planned fight on the scene",
       "Screen": "Open the players' screen",
       "TableTools": "Table tools: encounters, cast, party, tables, trackers, waiting and cards",
       "Satchel": "Open my Satchel",
@@ -1439,7 +1441,7 @@
       "Close": "Close the widgets drawer",
       "DragDrawer": "Drag to move the drawer",
       "Hint": "Drag a widget onto the table, anywhere, or use Put on table. Each person keeps their own table.",
-      "Foot": "While this drawer is open, the \u00d7 on a widget puts it away.",
+      "Foot": "The \u00d7 on a widget puts it away.",
       "Name": {
         "calendar": "Calendar",
         "ribbon": "Tracker ribbon",
@@ -1736,8 +1738,7 @@
     },
     "DMScreen": {
       "Title": "Table tools",
-      "WorldEmptyTitle": "No world state yet",
-      "WorldEmpty": "Add a calendar or turn on the Armory to see the world's date and game state here.",
+      "ToScreenTip": "The world, the party, rules and reveals: open the DM Screen",
       "Skip": "Click anywhere to skip",
       "Retry": "Try again",
       "Cast": {
@@ -1769,12 +1770,7 @@
         "NoShops": "No shop pages are synced to this world."
       },
       "Error": {
-        "NotSetUp": "Connect this world to Chronicle first (Chronicle Sync settings).",
-        "NeedsUpdate": "This Chronicle can't fill Table tools yet. Update Chronicle to use them here.",
-        "BadKey": "Chronicle didn't accept this world's sync key. Check it in the Chronicle Sync settings.",
-        "NotAllowed": "Chronicle refused Table tools for this sync key. Check that the Sync API is on for the campaign and the key can read.",
-        "Failed": "Table tools couldn't load from Chronicle. Try again in a moment.",
-        "Action": "Chronicle didn't accept that change. Try again in a moment."
+        "NotSetUp": "Connect this world to Chronicle first (Chronicle Sync settings)."
       }
     },
     "Tables": {
@@ -2327,7 +2323,7 @@
       "NotSetUp": "This world isn't connected to a Chronicle campaign yet. Ask your GM to set it up.",
       "PopupBlocked": "Your browser blocked the Chronicle window. Allow pop-ups for this Foundry and try again.",
       "Refused": {
-        "unmapped": "Chronicle said yes, but your GM hasn't matched your Foundry login to a Chronicle player yet. Ask them to match you in Chronicle Sync > Members, then try again.",
+        "unmapped": "Chronicle said yes, but your GM hasn't matched your Foundry login to a Chronicle player yet. Ask them to match you in Chronicle Sync, under Settings, Players, then try again.",
         "mismatch": "The Chronicle account that pressed Allow isn't the one your GM matched to your Foundry login. Sign in to Chronicle as yourself and try again.",
         "campaign": "That Chronicle window was for a different campaign. Try again from the Satchel's Notebook tab."
       }

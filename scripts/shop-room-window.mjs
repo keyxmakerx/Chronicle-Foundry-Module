@@ -618,7 +618,7 @@ export function registerShopRoomSocket() {
       return;
     }
     // Shows, hides and answers count only from a GM.
-    if (!game.users.get(senderId ?? data.userId)?.isGM) return;
+    if (!game.users.get(senderId)?.isGM) return;
     if (data.action === 'reply') {
       onBuyReply(data);
       return;
