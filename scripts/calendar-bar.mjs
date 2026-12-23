@@ -71,7 +71,12 @@ const extraMonths = new Map();
  * the calendar (sync off, no calendar, or one players may not see).
  */
 function currentView() {
-  if (!getSetting('calendarStrip') || !getSetting('syncEnabled') || !getSetting('syncCalendar')) return null;
+  return getSetting('calendarStrip') ? calendarView() : null;
+}
+
+/** The calendar this client knows, whether or not it is on the table; null with none. */
+export function calendarView() {
+  if (!getSetting('syncEnabled') || !getSetting('syncCalendar')) return null;
   if (game.user.isGM && source) {
     const v = source.gmView;
     if (v.calendar && v.date) {

@@ -25,6 +25,9 @@ const {
   sanitizeShopRoomMessage, shopEndpoints, SHOP_ROOM_FILES, SHOP_ROOM_MESSAGE,
 } = await import('../scripts/_shop-room-data.mjs');
 
+const { MAX_STREET_CHARS } = await import('../scripts/_shop-street-data.mjs');
+const { SOURCES, targetOf } = await import('./refresh-vendor.mjs');
+
 const API_URL = 'https://chronicle.example.com';
 const CAMP = '11111111-2222-3333-4444-555555555555';
 const SHOP = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -124,13 +127,13 @@ test('buy reply (decrypted): passes a good answer, rejects a malformed one', () 
   }
 });
 
-test('buy reply: a room answer may be larger, but only up to the room cap', () => {
+test('buy reply: a room answer may be larger, but only up to the street cap', () => {
   const ok = { type: SHOP_ROOM_MESSAGE, action: 'reply', requestId: 'r1', toUserId: 'p1', status: 200 };
   const room = { ...ok, body: { layout: { x: 'y'.repeat(200 * 1024) } } };
   assert.equal(sanitizeShopBuyReply(room), null, 'a buying answer keeps the small cap');
   assert.ok(sanitizeShopBuyReply(room, MAX_ROOM_REPLY_CHARS), 'a room answer fits the room cap');
-  const huge = { ...ok, body: { x: 'y'.repeat(MAX_ROOM_REPLY_CHARS) } };
-  assert.equal(sanitizeShopBuyReply(huge, Infinity), null, 'no caller can lift the room cap');
+  const huge = { ...ok, body: { x: 'y'.repeat(MAX_STREET_CHARS) } };
+  assert.equal(sanitizeShopBuyReply(huge, Infinity), null, 'no caller can lift the last cap');
 });
 
 const SALE_STRINGS = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8')).CHRONICLE.ShopRoom;
@@ -270,7 +273,7 @@ test('players get only the picture Chronicle cleared for them, on every way in',
 test('a show without a picture clears the one the room had, and the redraw key counts it', () => {
   const win = readFileSync(join(REPO_ROOT, 'scripts', 'shop-room-window.mjs'), 'utf8');
   assert.match(win, /else if \(this\._pictureId\) pictureUrls\.delete\(this\._pictureId\);\s*this\._pictureId = seen\?\.id \|\| '';/);
-  assert.match(win, /JSON\.stringify\(\[[^\]]*this\._name, this\._pictureId\]\)/);
+  assert.match(win, /JSON\.stringify\(\[[^\]]*this\._name, this\._pictureId, !!this\._room\.outside\]\)/);
 });
 
 test('a refused buy brings the shelves as they are now', () => {
@@ -385,16 +388,30 @@ test('every starter room the packs add keeps its own parts', () => {
   for (const s of added) assert.equal(JSON.stringify(C.normalise(s).skeleton), JSON.stringify(s.skeleton), `${s.name} fell back to the counter's parts`);
 });
 
+test('the shop window has no frame, like the calendar window', () => {
+  const src = readFileSync(join(REPO_ROOT, 'scripts', 'shop-room-window.mjs'), 'utf8');
+  const css = readFileSync(join(REPO_ROOT, 'styles', 'chronicle-sync.css'), 'utf8');
+  assert.match(src, /'chronicle-shop-room-window', 'cs-borderless'/);
+  assert.match(readFileSync(join(REPO_ROOT, 'scripts', 'shop-street-window.mjs'), 'utf8'), /'chronicle-shop-street-window', 'cs-borderless'/);
+  assert.match(css, /:is\(\.chronicle-shop-room-window, \.chronicle-shop-street-window\)\.cs-borderless \{ border: 0;/);
+  assert.match(css, /:is\(\.chronicle-shop-room-window, \.chronicle-shop-street-window\) \.window-content \{\s*padding: 0;\s*border: 0;/);
+  // The painted scene's own frame goes too, over the widget's unlayered styles.
+  assert.match(css, /\.chronicle-shop-outside \.ss-stage \{ border: 0 !important;/);
+  // The door's text colours go through the widget's variables, or its unlayered styles win.
+  assert.match(css, /\.shr \.shr-front \{[^}]*--color-text-primary: #efe7da;/);
+});
+
 const chronicleDir = process.env.CHRONICLE_DIR;
-const chronicleWidgets = chronicleDir && join(resolve(chronicleDir), 'static', 'js', 'widgets');
 // Only an unset CHRONICLE_DIR skips: a source Chronicle moved or renamed
 // must fail, or the copy would stop being checked without anyone noticing.
-test('vendored files match Chronicle (needs CHRONICLE_DIR)', { skip: !chronicleWidgets && 'CHRONICLE_DIR not set' }, () => {
-  for (const f of SHOP_ROOM_FILES) {
-    assert.ok(existsSync(join(chronicleWidgets, f)),
-      `Chronicle has no static/js/widgets/${f}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
-    assert.equal(readFileSync(join(VENDOR, f), 'utf8'), readFileSync(join(chronicleWidgets, f), 'utf8'),
-      `vendor/chronicle/${f} differs from Chronicle's; copy it again from static/js/widgets/`);
+test('vendored files match Chronicle (needs CHRONICLE_DIR)', { skip: !chronicleDir && 'CHRONICLE_DIR not set' }, () => {
+  // Every shop file: the room, the painted buildings, the street and their pictures.
+  for (const entry of SOURCES.filter(([engine]) => engine === 'shop')) {
+    const [, source] = entry;
+    const there = join(resolve(chronicleDir), source);
+    assert.ok(existsSync(there), `Chronicle has no ${source}; it moved or was renamed, so update tools/refresh-vendor.mjs`);
+    assert.ok(readFileSync(join(VENDOR, targetOf(entry))).equals(readFileSync(there)),
+      `vendor/chronicle/${targetOf(entry)} differs from Chronicle's; copy it again from ${source}`);
   }
 });
 

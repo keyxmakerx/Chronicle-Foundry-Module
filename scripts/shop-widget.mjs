@@ -11,6 +11,8 @@ import { getSetting } from './settings.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { isShopJournal, journalFromRow } from './_shop-journal.mjs';
 import { bindContextEntry } from './context-entries.mjs';
+import { outsideForPlayers } from './_shop-street-data.mjs';
+import { fetchStreet } from './shop-outside.mjs';
 import { ShopRoomWindow, chronicleUserFor, setShopBuyRelay } from './shop-room-window.mjs';
 
 /**
@@ -104,6 +106,7 @@ export class ShopWidget {
       shopId: entityId,
       name: shopName,
       enter,
+      openShop: (id, name) => this.openShop(id, name),
       onClose: () => this._openWindows.delete(entityId),
     });
 
@@ -119,6 +122,7 @@ export class ShopWidget {
    * @param {{action: string, shopId: string, body?: object}} req - Checked request.
    */
   async _relayBuy(user, req) {
+    if (req.action === 'street') return this._relayStreet();
     const win = this._openWindows.get(req.shopId);
     // A player who owns an entry could have written its shop link
     // themselves, so only an entry they can see but not edit counts.
@@ -143,9 +147,21 @@ export class ShopWidget {
       const { layout, goods, image, picture } = room._room;
       const body = { campaignId: getSetting('campaignId'), name: room._name, image, layout, goods };
       if (picture) body.picture = picture;
+      const outside = outsideForPlayers(room._room.outside, req.shopId);
+      if (outside) body.outside = outside;
       return { status: 200, body };
     }
     return room.runAction(req.action, req.body, chronicleUserId, user.name);
+  }
+
+  /** The street as every player may see it; Chronicle leaves the rest out. */
+  async _relayStreet() {
+    try {
+      const view = await fetchStreet(this._api, { players: true });
+      return view ? { status: 200, body: view } : { status: 404, body: {} };
+    } catch (err) {
+      return { status: err.status || 502, body: {} };
+    }
   }
 
   /** The unrendered room that answers players for a shop the GM hasn't opened. */

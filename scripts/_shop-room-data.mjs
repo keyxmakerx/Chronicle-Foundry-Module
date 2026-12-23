@@ -7,15 +7,18 @@
 
 import { _isAllowedImageHost } from './_url-validation.mjs';
 import { isPublicJwk } from './_stash-crypto.mjs';
+import { escapeHtml } from './_escape-html.mjs';
+import { sanitizeStreet, streetEndpoint, MAX_STREET_CHARS } from './_shop-street-data.mjs';
 
 /** Socket message type for showing and hiding a shop room to players. */
 export const SHOP_ROOM_MESSAGE = 'shop-room';
 
-/** Chronicle's shop room files under vendor/chronicle/, in load order. The parts packs add to the counter's tables, so they follow it and precede the widget. */
+/** Chronicle's shop room files under vendor/chronicle/, in load order. The parts packs add to the counter's tables and the long rooms draw with them, so they follow it and precede the widget. */
 export const SHOP_ROOM_FILES = [
   'shop_room_icons.js', 'shop_room_paper.js', 'shop_room_counter.js',
   'shop_room_parts_strange.js', 'shop_room_parts_trades.js', 'shop_room_parts_places.js',
-  'shop_room_parts_buildings.js', 'shop_room_keeper.js', 'shop_room.js',
+  'shop_room_parts_buildings.js', 'shop_room_long.js', 'shop_room_live.js',
+  'shop_room_keeper.js', 'shop_room.js',
 ];
 
 // Limits on a shown shop, well above anything Chronicle saves (its room
@@ -62,6 +65,7 @@ export function createChronicleShim() {
   const answer = (status, body) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
   return {
     widgets,
+    escapeHtml,
     register(slug, def) { widgets.set(slug, def); },
     setRoute(prefix, handler) {
       if (handler) routes.set(prefix, handler);
@@ -95,6 +99,12 @@ export function createChronicleShim() {
         actions.delete(ep.buyers);
         actions.delete(ep.buy);
       }
+    },
+    /** The street the shop_street widget reads: one shop's own outside, or with no shop id the whole street. */
+    setStreet(campaignId, shopId, view) {
+      const url = streetEndpoint(campaignId, shopId);
+      if (view) data.set(url, view);
+      else data.delete(url);
     },
     async apiFetch(url, opts = {}) {
       const method = (opts.method || 'GET').toUpperCase();
@@ -157,6 +167,8 @@ export function sanitizeShopRoomMessage(msg, apiUrl) {
     && typeof pic.url === 'string' && /^https?:/i.test(pic.url) && _isAllowedImageHost(pic.url, apiUrl)) {
     out.picture = { id: want, url: pic.url };
   }
+  const outside = sanitizeStreet(msg.outside);
+  if (outside) out.outside = outside;
   return out;
 }
 
@@ -221,9 +233,11 @@ export const MAX_ROOM_REPLY_CHARS = MAX_LAYOUT_CHARS + 384 * 1024;
  */
 export function sanitizeShopBuyRequest(msg) {
   if (!msg || typeof msg !== 'object' || msg.type !== SHOP_ROOM_MESSAGE) return null;
-  if (msg.action !== 'buyers' && msg.action !== 'buy' && msg.action !== 'open') return null;
-  if (!ID_RE.test(String(msg.requestId || '')) || !ID_RE.test(String(msg.shopId || ''))) return null;
-  if (!isPublicJwk(msg.publicKey)) return null;
+  if (!['buyers', 'buy', 'open', 'street'].includes(msg.action)) return null;
+  if (!ID_RE.test(String(msg.requestId || '')) || !isPublicJwk(msg.publicKey)) return null;
+  // The street is every shop, so it names none.
+  if (msg.action === 'street') return { action: 'street', requestId: msg.requestId, shopId: '', publicKey: msg.publicKey };
+  if (!ID_RE.test(String(msg.shopId || ''))) return null;
   const out = { action: msg.action, requestId: msg.requestId, shopId: msg.shopId, publicKey: msg.publicKey };
   if (msg.action === 'buyers' || msg.action === 'open') return out;
 
@@ -253,7 +267,7 @@ export function sanitizeShopBuyReply(msg, maxChars = MAX_REPLY_CHARS) {
   const status = Number(msg.status);
   if (!Number.isInteger(status) || status < 200 || status > 599) return null;
   if (!msg.body || typeof msg.body !== 'object' || Array.isArray(msg.body)) return null;
-  if (JSON.stringify(msg.body).length > Math.min(maxChars, MAX_ROOM_REPLY_CHARS)) return null;
+  if (JSON.stringify(msg.body).length > Math.min(maxChars, MAX_STREET_CHARS)) return null;
   const out = { requestId: msg.requestId, toUserId: msg.toUserId, status, body: msg.body };
   if (msg.goods !== undefined) {
     if (!Array.isArray(msg.goods) || msg.goods.length > MAX_GOODS) return null;

@@ -273,6 +273,10 @@ Needs a Chronicle with weather by place, a place page with its own climate, and 
 ## Shop Widget
 
 - [ ] Open the shop three ways: right-click its journal → **Open Chronicle Shop**, **Open shop** in the journal's title bar, and **Open** under Chronicle Sync → Linked → Shops -> the same room each time, with Chronicle's furniture, keeper picture and wares
+- [ ] Look at the shop's small window -> no frame, and the painted building its Chronicle page shows, in the calendar's hour and weather when that street follows the calendar. Press the building -> its door grows and the long painted room opens
+- [ ] Change the storefront in Chronicle and open the shop again -> the new building
+- [ ] Director tools → **Open the shop street** -> every shop, one tab per town, arrows to walk when they don't fit. Press a building -> that shop's window, and Foundry stays where it was
+- [ ] Player: Chronicle tools → **Open the shop street** -> only shops players may see. Press one whose journal they can see -> it opens. With no GM logged in -> "The shop is closed"
 - [ ] Hover an item -> its name and price; click the keeper -> their lines. In the wares, price and stock are right, sold-out goods are faded, hidden and GM-only goods are missing
 - [ ] Drag a row from the wares onto a character sheet -> an item is made there. Change price or stock in Chronicle -> the open room updates
 - [ ] **Show to players** -> the room opens on each player's screen without Arrange or Show buttons. **Stop showing** -> it closes there

@@ -1423,6 +1423,19 @@ a shop is **404**. Has Item lines come from the relation routes above.
 `goods` are the `sells` relations a plain player can see, whatever the key's role: no
 `dmOnly` rows and no items hidden from players. The room may be shown to every player.
 
+#### GET /armory/shops/street?audience=players&shop=
+```json
+{ "open": true, "truncated": false,
+  "shops": [ { "id": "uuid", "name": "The Gilded Anvil", "url": "/campaigns/…",
+               "townId": "uuid", "townName": "Harrowgate", "saved": true, "front": { "...": "the storefront" } } ],
+  "looks": { "town-uuid": { "place": "city", "weather": "rain", "hour": "dusk", "follow": true } } }
+```
+- Answers as the key's own viewer, or with `audience=players` as any player sees it, so
+  that answer may go to every player.
+- `shop` keeps that shop, the dealers beside it and its town's look. One the viewer can't
+  see leaves `shops` empty.
+- An older Chronicle answers 404.
+
 #### GET /armory/shops/:entityId/buyers?actingUserId=
 `{"downtimeOpen": true, "canBuyNow": true, "buyers": [{"id": "char-uuid", "name": "Brin", "moneyKey": "gp", "money": 50}]}`
 
