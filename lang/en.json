@@ -1377,8 +1377,8 @@
         "Hint": "GM only."
       },
       "OpenDMScreen": {
-        "Name": "Open the GM Screen",
-        "Hint": "GM only. Opens Chronicle's DM Screen in its own window. Works once the world is connected to Chronicle."
+        "Name": "Open the DM Screen",
+        "Hint": "GM only. Opens Chronicle's DM Screen in the sidebar. Works once the world is connected to Chronicle."
       },
       "OpenSatchel": {
         "Name": "Open my Satchel",
@@ -1414,7 +1414,7 @@
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
-      "Encounters": "Encounters: open the Fight card on the DM Screen",
+      "Encounters": "Encounters: place a planned fight on the scene",
       "Screen": "Open the players' screen",
       "TableTools": "Table tools: encounters, cast, party, tables, trackers, waiting and cards",
       "Satchel": "Open my Satchel",
@@ -2163,6 +2163,7 @@
       "SearchPlaceholder": "Search planned encounters",
       "ReadyHeading": "Ready for game night",
       "NoneReady": "No fights are marked ready. Search to find one.",
+      "FightCard": "Open the Fight card on the DM Screen",
       "More": "{n} more planned encounters. Type a page or creature name to find one.",
       "NoMatch": "No encounters match.",
       "Loading": "Loading…",
@@ -2321,7 +2322,7 @@
       "NotSetUp": "This world isn't connected to a Chronicle campaign yet. Ask your GM to set it up.",
       "PopupBlocked": "Your browser blocked the Chronicle window. Allow pop-ups for this Foundry and try again.",
       "Refused": {
-        "unmapped": "Chronicle said yes, but your GM hasn't matched your Foundry login to a Chronicle player yet. Ask them to match you in Chronicle Sync > Members, then try again.",
+        "unmapped": "Chronicle said yes, but your GM hasn't matched your Foundry login to a Chronicle player yet. Ask them to match you in Chronicle Sync, under Settings, Players, then try again.",
         "mismatch": "The Chronicle account that pressed Allow isn't the one your GM matched to your Foundry login. Sign in to Chronicle as yourself and try again.",
         "campaign": "That Chronicle window was for a different campaign. Try again from the Satchel's Notebook tab."
       }

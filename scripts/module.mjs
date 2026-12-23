@@ -6,7 +6,7 @@
  * through the SyncManager which owns the WebSocket connection.
  */
 
-import { registerSettings, migrateApiKeyToClientScope } from './settings.mjs';
+import { getSetting, registerSettings, migrateApiKeyToClientScope } from './settings.mjs';
 import { SyncManager } from './sync-manager.mjs';
 import { ensureCurrentWorldIdentity } from './_world-identity.mjs';
 import { JournalSync } from './journal-sync.mjs';
@@ -661,6 +661,19 @@ async function syncEverythingNow() {
 }
 
 /**
+ * The Encounters button: Table tools on its Encounters tab, which places a
+ * planned fight's creatures on the scene. The list is read with this GM's own
+ * key, so without one Chronicle's Fight card opens instead.
+ */
+function openEncounters() {
+  if (syncManager?.api && getSetting('apiUrl') && getSetting('campaignId') && getSetting('apiKey')) {
+    openDMScreen(() => syncManager?.api ?? null, { tab: 'encounters' });
+  } else {
+    openScreenTab({ section: 'fight' });
+  }
+}
+
+/**
  * Add Chronicle's groups to Foundry's scene controls: for a GM, Chronicle Sync
  * (the dashboard's sections) and Director (the DM Screen, Table tools and the
  * on-table tools); for a player, one Chronicle group with their screen and the
@@ -679,7 +692,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       problems: () => { openDashboard('problems'); },
       settings: () => { openDashboard('settings'); },
       dmScreen: () => { openScreenTab(); },
-      encounters: () => { openScreenTab({ section: 'fight' }); },
+      encounters: openEncounters,
       screen: () => { openScreenTab(); },
       findRule,
       tableTools: () => { openDMScreen(() => syncManager?.api ?? null); },
