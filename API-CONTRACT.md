@@ -1444,51 +1444,6 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/shop_api_handler.g
 
 ---
 
-### DM Screen
-
-The data behind the GM's Table tools window (`dm-screen.mjs`, parsed by
-`_dm-screen-view.mjs`), the same as Chronicle's own panel draws. People who do not run
-the campaign are refused (**403**).
-
-#### GET /dm-screen
-A section Chronicle cannot fill (`downtime`, `world`, `night`, `presence`, `requests`)
-is left out or empty.
-```json
-{
-  "campaign_id": "uuid",
-  "downtime": { "open": false, "can_toggle": true, "pending": 2 },
-  "world": { "calendar_id": "uuid", "date_label": "3 Frostfall 1204", "time_label": "14:00", "weather": "Light snow" },
-  "night": { "name": "Session 12", "when": "Fri 3 Oct, 7pm", "going": 3, "maybe": 1, "cant": 0, "no_answer": 2 },
-  "presence": { "here": 3, "total": 4, "here_names": ["Ana", "Bo", "Cy"], "away_names": ["Dee"] },
-  "requests": { "items": [ { "kind": "move", "id": 4, "text": "Bren: move 2 × Rope from A to B", "created_at": "2026-10-03T15:00:00Z" } ], "more": 3 },
-  "foundry": { "connected": true, "never_seen": false, "last_seen": "2026-10-03T15:00:00Z" },
-  "system_name": "Draw Steel",
-  "party_filled": true,
-  "party": [
-    { "id": "uuid", "name": "Vex", "player_name": "Sam", "player_here": true, "subtitle": "Shadow", "conditions": ["Bleeding"],
-      "meters": [ { "label": "Stamina", "current": "12", "max": "30", "has_max": true, "percent": 40, "low": true } ] }
-  ],
-  "hidden": [ { "id": "uuid", "name": "The Baron", "type_name": "Character", "revealed": false } ],
-  "conditions": [ { "name": "Bleeding", "text": "Plain rule text." } ]
-}
-```
-Also sent and not read here: `hidden_more`, `notes`, `world.can_step`, `party[].level`,
-`party[].player_user_id`. The window shows `presence` and `requests` read-only: allowing
-and refusing are web routes.
-
-#### POST /dm-screen/reveal/:entityId
-Body `{}`. Makes one hidden character visible to players and answers
-`{id, name, "revealed": true}`.
-
-#### POST /dm-screen/downtime
-Body `{"open": true}` or `{"open": false}`; a missing `open` is 400. Owner only (403).
-404 when the campaign has no Armory. Answers `{open, applied, failed}`: the waiting
-requests that went through or failed on opening.
-
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/dm_screen_api.go`; `internal/plugins/dmscreen/model.go`)
-
----
-
 ### Encounters
 
 Read-only for the Encounters tab (`encounters.mjs`). Owner or co-DM key only (403).

@@ -17,11 +17,12 @@ function langHas(root, key) {
   return key.split('.').reduce((o, p) => o?.[p], root) !== undefined;
 }
 
-test('the DM Screen has the play tabs after Party, each with a pane', () => {
+test('Table tools has its seven tabs, each with a pane, and opens on Encounters', () => {
   const hbs = read('templates/dm-screen.hbs');
   const order = [...hbs.matchAll(/data-action="dmsTab" data-tab="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order.slice(order.indexOf('party')), ['party', 'tables', 'trackers', 'cards', 'waiting']);
-  for (const name of ['tables', 'trackers', 'cards', 'waiting']) assert.match(hbs, new RegExp(`data-dms-pane="${name}"`));
+  assert.deepEqual(order, ['encounters', 'cast', 'party', 'tables', 'trackers', 'cards', 'waiting']);
+  assert.deepEqual([...hbs.matchAll(/data-dms-pane="(\w+)"/g)].map((m) => m[1]).sort(), [...order].sort());
+  assert.match(read('scripts/dm-screen.mjs'), /this\._tab = 'encounters';/);
   assert.match(hbs, /data-dms-badge hidden/);
 });
 
@@ -32,9 +33,15 @@ test('the window mounts each pane, counts the waiting asks, and tears down with 
     assert.match(src, new RegExp(`querySelector\\('\\[${hook}\\]'\\)`));
   }
   assert.match(src, /this\._tables\.destroy\(\);\s*this\._trackers\.destroy\(\);\s*this\._waiting\.destroy\(\);\s*this\._cards\.destroy\(\);\s*Hooks\.off\(ASKS_HOOK, this\._asksHook\);/);
-  assert.match(src, /const WIDE_TABS = \['encounters', 'cast', 'tables', 'trackers', 'waiting', 'cards'\];/);
   // The opening is the screen's own; no new motion is added.
   assert.doesNotMatch(read('scripts/dm-tables.mjs') + read('scripts/dm-trackers.mjs') + read('scripts/dm-waiting.mjs') + read('scripts/dm-cards.mjs') + read('scripts/cards-tab.mjs'), /\.animate\(|@keyframes/);
+});
+
+test('the window draws no copy of the DM Screen, and has a way to it', () => {
+  const src = read('scripts/dm-screen.mjs');
+  assert.doesNotMatch(src, /api\.(get|post)\(/, 'each tab reads for itself, so one failed read never empties the window');
+  assert.match(read('templates/dm-screen.hbs'), /data-action="toScreen"[^\n]*CHRONICLE\.Screen\.TabTitleGM/, 'named as the tab it opens');
+  assert.match(src, /static _onToScreen\(\) \{\s*openScreenTab\(\);/);
 });
 
 test('a table rolls through Chronicle, posts a chat message, and a Director-only or for-me roll is whispered to the GMs', () => {

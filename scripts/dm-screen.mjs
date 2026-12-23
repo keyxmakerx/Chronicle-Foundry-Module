@@ -1,20 +1,17 @@
 /**
- * Chronicle Sync - Table tools (the module's own GM screen)
+ * Chronicle Sync - Table tools
  *
- * Chronicle's DM Screen itself is shown by chronicle-screen.mjs. This window
- * stays for the tabs that act on this Foundry world's scenes and tokens,
- * which Chronicle's page can't: it opens from the Table tools button. It
- * also draws the GM's control panel from Chronicle: the world
- * (downtime switch, date, weather), the party folded to one line per hero,
- * and the system's conditions plus hidden characters to reveal. It reads
- * Chronicle's GET /dm-screen, the same view Chronicle's own panel draws, and
- * copies nothing into Foundry documents.
+ * The GM's window for what acts on this Foundry world's scenes, tokens and
+ * chat, which Chronicle's page can't. The world, the party's state, rules and
+ * reveals are on Chronicle's own DM Screen (chronicle-screen.mjs), one word
+ * away at the end of the tab row; they are not drawn here, so nothing here
+ * can fall behind that page. Each tab reads what it needs and says so itself
+ * when it can't, so one failed read never takes the others with it.
  *
  * Opening it plays the site's opening: a d20 rolls out of the toolbar
- * button, lands on 20, and the screen unfolds out of it while the faces fall
+ * button, lands on 20, and the window rises out of it while the faces fall
  * and settle. One click or Escape skips it; reduced motion gets a fade.
- * Nothing loops. GM only; the key is the GM's own sync key. Its Encounters
- * tab (encounters.mjs) loads a planned fight as a roster for the scene, Cast
+ * Nothing loops. GM only. Its Encounters tab (encounters.mjs) loads a planned fight as a roster for the scene, Cast
  * (dm-cast.mjs) lists the scene's NPCs and Party (dm-party.mjs) shows the
  * shared stashes and the shops. Tables (dm-tables.mjs) rolls Chronicle's
  * rolling tables, Trackers (dm-trackers.mjs) shows the page trackers and
@@ -22,10 +19,7 @@
  * and Cards (dm-cards.mjs) draws and deals from Chronicle's card decks.
  */
 
-import { getSetting } from './settings.mjs';
 import { currentMotion } from './motion.mjs';
-import { noticeText } from './_escape-html.mjs';
-import { downtimeNotice, errorKey, screenContext } from './_dm-screen-view.mjs';
 import { openScreenTab } from './chronicle-screen.mjs';
 import { EncountersPane } from './encounters.mjs';
 import { CastPane } from './dm-cast.mjs';
@@ -94,15 +88,10 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     id: 'chronicle-dm-screen',
     classes: ['chronicle-dm-screen'],
     window: { title: 'CHRONICLE.DMScreen.Title', icon: 'fa-solid fa-dice-d20', resizable: true },
-    position: { width: 980, height: 'auto' },
+    position: { width: 700, height: 'auto' },
     actions: {
-      downtime: DMScreenWindow._onDowntime,
-      downtimeAsk: DMScreenWindow._onDowntimeAsk,
-      downtimeCancel: DMScreenWindow._onDowntimeCancel,
-      reveal: DMScreenWindow._onReveal,
       dmsTab: DMScreenWindow._onTab,
-      hero: DMScreenWindow._onHero,
-      retry: DMScreenWindow._onRetry,
+      toScreen: DMScreenWindow._onToScreen,
     },
   };
 
@@ -112,14 +101,8 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 
   constructor(getApi) {
     super();
-    this._getApi = getApi;
-    /** @type {object|null} Chronicle's view, null until loaded */
-    this._view = null;
-    this._error = '';
-    /** Hero ids folded open, kept across re-renders. */
-    this._openHeroes = new Set();
-    this._tab = '';
-    this._encounters = new EncountersPane(getApi, { openFightCard: () => openScreenTab({ section: 'fight' }) });
+    this._tab = 'encounters';
+    this._encounters = new EncountersPane(getApi);
     this._cast = new CastPane();
     this._party = new PartyPane();
     this._tables = new TablesPane(getApi);
@@ -130,36 +113,12 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     this._fx = { anims: [], nodes: [], raf: 0, playing: false, onKey: null };
   }
 
-  async _load() {
-    const api = this._getApi?.();
-    if (!api || !getSetting('apiUrl') || !getSetting('campaignId') || !getSetting('apiKey')) {
-      this._error = t('Error.NotSetUp');
-      return;
-    }
-    try {
-      this._view = await api.get('/dm-screen');
-      this._error = '';
-    } catch (err) {
-      this._error = t(`Error.${errorKey(err)}`);
-    }
-  }
-
-  /** @override */
-  async _prepareContext(options) {
-    const context = await super._prepareContext(options);
-    if (!this._view && !this._error) await this._load();
-    if (this._error) return { ...context, error: this._error, retryLabel: t('Retry') };
-    return { ...context, ...screenContext(this._view, { apiUrl: getSetting('apiUrl') }) };
-  }
-
   /** @override */
   _onRender(context, options) {
     super._onRender?.(context, options);
     const root = this.element.querySelector('[data-dms-root]');
     if (!root) return;
-    this._restoreState(root);
-    root.querySelector('[data-dms-filter]')?.addEventListener('input', (e) => this._filter(e.target));
-    root.querySelector('[data-dms-party]')?.addEventListener('scroll', (e) => partyEdges(e.target));
+    this.showTab(this._tab);
     const encounters = root.querySelector('[data-dms-enc]');
     if (encounters) this._encounters.mount(encounters);
     const cast = root.querySelector('[data-dms-cast]');
@@ -175,20 +134,7 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     const cards = root.querySelector('[data-dms-cards]');
     if (cards) this._cards.mount(cards);
     this._badge();
-    if (options.isFirstRender && !this._error) this._playOpening(root);
-    else this._refreshParty();
-  }
-
-  /** Put back the open heroes, chosen tab and filter after a re-render. */
-  _restoreState(root) {
-    root.querySelectorAll('[data-dms-hero]').forEach((hero, i) => {
-      const id = this._view?.party?.[i]?.id;
-      if (!id || !this._openHeroes.has(id)) return;
-      hero.classList.add('dms-open');
-      hero.querySelector('[data-action="hero"]')?.setAttribute('aria-expanded', 'true');
-    });
-    const tab = this._tab && root.querySelector(`[data-action="dmsTab"][data-tab="${this._tab}"]`);
-    if (tab) selectTab(root, tab);
+    if (options.isFirstRender) this._playOpening(root);
   }
 
   /** Switch to a tab by name; an unknown name leaves the screen as it is. */
@@ -207,20 +153,6 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     badge.hidden = n === 0;
     badge.textContent = String(n);
     badge.setAttribute('aria-label', game.i18n.format('CHRONICLE.HomebrewAsk.Count', { n }));
-  }
-
-  _refreshParty() {
-    const list = this.element?.querySelector('[data-dms-party]');
-    if (!list) return;
-    fitOpenHeroes(list);
-    partyEdges(list);
-  }
-
-  _filter(input) {
-    const q = input.value.trim().toLowerCase();
-    this.element.querySelectorAll('[data-dms-cond]').forEach((d) => {
-      d.hidden = q !== '' && !d.dataset.dmsCond.toLowerCase().includes(q);
-    });
   }
 
   // ---- Opening and closing -------------------------------------------
@@ -320,7 +252,6 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     const win = this.element;
     if (reduceMotion()) {
       if (currentMotion() === 'calm') this._anim(win, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
-      this._refreshParty();
       return;
     }
     this._setPlaying(true);
@@ -348,29 +279,20 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     this._unfold(win, root, cx, cy, BREAK);
   }
 
-  // The window rises out of where the die stood, stands, and swings open.
+  // The window rises out of where the die stood, and its panel swings up.
   _unfold(win, root, fromX, fromY, delay) {
     const rect = win.getBoundingClientRect();
     const dx = fromX - (rect.left + rect.width / 2);
     const dy = fromY - (rect.top + rect.height / 2);
-    const narrow = rect.width < 640;
-    const side = narrow ? 'rotateX' : 'rotateY';
-    const L = root.querySelector('[data-dms-leaf="l"]');
-    const M = root.querySelector('[data-dms-leaf="m"]');
-    const R = root.querySelector('[data-dms-leaf="r"]');
-    this._anim(win, [
+    const rise = this._anim(win, [
       { transform: `translate(${dx}px,${dy}px) scale(.1)`, opacity: 0 },
       { transform: `translate(${dx * 0.6}px,${dy * 0.6}px) scale(.22)`, opacity: 1, offset: 0.2 },
       { transform: `translate(${dx * 0.3}px,${dy * 0.3}px) scale(.6)`, opacity: 1, offset: 0.55 },
       { transform: 'none', opacity: 1 },
     ], { duration: 950, delay, easing: 'cubic-bezier(.3,.5,.3,1)' });
-    if (M) this._anim(M, [{ transform: 'rotateX(-80deg)' }, { transform: 'rotateX(-80deg)', offset: 0.15 }, { transform: 'rotateX(6deg)', offset: 0.8 }, { transform: 'none' }], { duration: 800, delay });
-    if (L) this._anim(L, [{ transform: `${side}(${narrow ? '-' : ''}178deg)` }, { transform: `${side}(${narrow ? '8' : '-8'}deg)`, offset: 0.75 }, { transform: 'none' }], { duration: 620, delay: delay + 650, easing: 'cubic-bezier(.3,.7,.3,1)' });
-    const last = R ? this._anim(R, [{ transform: `${side}(${narrow ? '' : '-'}178deg)` }, { transform: `${side}(${narrow ? '-8' : '8'}deg)`, offset: 0.75 }, { transform: 'none' }], { duration: 620, delay: delay + 730, easing: 'cubic-bezier(.3,.7,.3,1)' }) : null;
-    root.querySelectorAll('.dms-strip').forEach((n) => {
-      this._anim(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: delay + 1150 });
-    });
-    if (last) last.onfinish = () => this._setPlaying(false);
+    const leaf = root.querySelector('[data-dms-leaf]');
+    if (leaf) this._anim(leaf, [{ transform: 'rotateX(-80deg)' }, { transform: 'rotateX(-80deg)', offset: 0.15 }, { transform: 'rotateX(6deg)', offset: 0.8 }, { transform: 'none' }], { duration: 800, delay });
+    rise.onfinish = () => this._setPlaying(false);
   }
 
   _setPlaying(on) {
@@ -391,7 +313,6 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       fx.onKey = null;
       // The falling faces may still be settling; only the skip hint goes.
       fx.nodes.forEach((n) => { n.style.pointerEvents = 'none'; n.querySelector('.dms-skip')?.remove(); });
-      this._refreshParty();
     }
   }
 
@@ -449,86 +370,15 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     return super.close({ ...options, animate: false });
   }
 
-  static async _onRetry() {
-    this._view = null;
-    this._error = '';
-    await this.render();
-  }
-
   static _onTab(_event, target) {
     this._tab = target.dataset.tab;
     selectTab(this.element, target);
   }
 
-  // Heroes start folded to one line; a click folds the rest open, and an
-  // open hero is always shown whole.
-  static _onHero(_event, target) {
-    if (this._fx.playing) return;
-    const hero = target.closest('[data-dms-hero]');
-    const index = [...this.element.querySelectorAll('[data-dms-hero]')].indexOf(hero);
-    const id = this._view?.party?.[index]?.id;
-    const open = !hero.classList.contains('dms-open');
-    hero.classList.toggle('dms-open', open);
-    target.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (id) {
-      if (open) this._openHeroes.add(id);
-      else this._openHeroes.delete(id);
-    }
-    setTimeout(() => {
-      const list = hero.closest('[data-dms-party]');
-      if (!list) return;
-      fitOpenHeroes(list);
-      if (open) showWhole(list, hero);
-      partyEdges(list);
-    }, 340);
-  }
-
-  // The switch asks before it changes anything; see screenContext.
-  static _onDowntimeAsk() {
-    const box = this.element.querySelector('[data-dms-confirm]');
-    if (!box) return;
-    box.hidden = false;
-    box.querySelector('[data-action="downtimeCancel"]')?.focus();
-  }
-
-  static _onDowntimeCancel() {
-    const box = this.element.querySelector('[data-dms-confirm]');
-    if (box) box.hidden = true;
-  }
-
-  static async _onDowntime(_event, target) {
-    const api = this._getApi?.();
-    if (!api) return;
-    const open = target.dataset.open === 'true';
-    this.element.querySelectorAll('[data-action^="downtime"]').forEach((b) => { b.disabled = true; });
-    try {
-      const res = await api.post('/dm-screen/downtime', { open });
-      ui.notifications.info(downtimeNotice(open, res));
-    } catch (err) {
-      ui.notifications.warn(err?.serverMessage ? noticeText(err.serverMessage) : t('Error.Action'));
-    }
-    await this._load();
-    await this.render();
-  }
-
-  static async _onReveal(_event, target) {
-    const api = this._getApi?.();
-    const id = target.dataset.id;
-    if (!api || !id) return;
-    target.disabled = true;
-    try {
-      await api.post(`/dm-screen/reveal/${encodeURIComponent(id)}`, {});
-      const row = this._view?.hidden?.find((h) => h.id === id);
-      if (row) row.revealed = true;
-      await this.render();
-    } catch (err) {
-      target.disabled = false;
-      ui.notifications.warn(err?.serverMessage ? noticeText(err.serverMessage) : t('Error.Action'));
-    }
+  static _onToScreen() {
+    openScreenTab();
   }
 }
-
-const WIDE_TABS = ['encounters', 'cast', 'tables', 'trackers', 'waiting', 'cards'];
 
 function selectTab(root, tab) {
   const name = tab.dataset.tab;
@@ -538,43 +388,4 @@ function selectTab(root, tab) {
   root.querySelectorAll('[data-dms-pane]').forEach((p) => {
     p.hidden = p.dataset.dmsPane !== name;
   });
-  // A roster or a row of buttons needs room, so the panel widens for those tabs.
-  root.querySelector('.dms-leaves')?.classList.toggle('dms-wide', WIDE_TABS.includes(name));
-}
-
-// The list grows past its usual height when one open hero alone wouldn't
-// fit, and the others move aside.
-function fitOpenHeroes(list) {
-  list.style.maxHeight = '';
-  const cap = list.clientHeight;
-  let need = 0;
-  list.querySelectorAll('[data-dms-hero].dms-open').forEach((h) => {
-    need = Math.max(need, h.offsetHeight + 8);
-  });
-  if (need > cap) list.style.maxHeight = `${need}px`;
-}
-
-function showWhole(list, hero) {
-  const top = hero.offsetTop;
-  const bottom = top + hero.offsetHeight;
-  let target = list.scrollTop;
-  if (bottom > list.scrollTop + list.clientHeight) target = bottom - list.clientHeight + 4;
-  if (top < target) target = Math.max(0, top - 4);
-  if (target !== list.scrollTop) list.scrollTo({ top: target, behavior: reduceMotion() ? 'auto' : 'smooth' });
-}
-
-// Fades the list edge and counts the heroes still below it.
-function partyEdges(list) {
-  const end = list.scrollTop + list.clientHeight >= list.scrollHeight - 2;
-  list.classList.toggle('dms-at-end', end);
-  list.classList.toggle('dms-scrolled', list.scrollTop > 2);
-  const bottom = list.getBoundingClientRect().bottom;
-  let below = 0;
-  list.querySelectorAll('[data-dms-hero]').forEach((h) => {
-    if (h.getBoundingClientRect().top > bottom - 12) below++;
-  });
-  const more = list.parentNode.querySelector('[data-dms-more]');
-  if (!more) return;
-  more.hidden = end || !below;
-  more.textContent = `${below} more below`;
 }

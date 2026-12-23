@@ -1732,8 +1732,7 @@
     },
     "DMScreen": {
       "Title": "Table tools",
-      "WorldEmptyTitle": "No world state yet",
-      "WorldEmpty": "Add a calendar or turn on the Armory to see the world's date and game state here.",
+      "ToScreenTip": "The world, the party, rules and reveals: open the DM Screen",
       "Skip": "Click anywhere to skip",
       "Retry": "Try again",
       "Cast": {
@@ -1765,12 +1764,7 @@
         "NoShops": "No shop pages are synced to this world."
       },
       "Error": {
-        "NotSetUp": "Connect this world to Chronicle first (Chronicle Sync settings).",
-        "NeedsUpdate": "This Chronicle can't fill Table tools yet. Update Chronicle to use them here.",
-        "BadKey": "Chronicle didn't accept this world's sync key. Check it in the Chronicle Sync settings.",
-        "NotAllowed": "Chronicle refused Table tools for this sync key. Check that the Sync API is on for the campaign and the key can read.",
-        "Failed": "Table tools couldn't load from Chronicle. Try again in a moment.",
-        "Action": "Chronicle didn't accept that change. Try again in a moment."
+        "NotSetUp": "Connect this world to Chronicle first (Chronicle Sync settings)."
       }
     },
     "Tables": {
@@ -2165,7 +2159,6 @@
       "SearchPlaceholder": "Search planned encounters",
       "ReadyHeading": "Ready for game night",
       "NoneReady": "No fights are marked ready. Search to find one.",
-      "FightCard": "Open the Fight card on the DM Screen",
       "More": "{n} more planned encounters. Type a page or creature name to find one.",
       "NoMatch": "No encounters match.",
       "Loading": "Loading…",

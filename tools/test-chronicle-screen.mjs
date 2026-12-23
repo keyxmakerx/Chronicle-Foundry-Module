@@ -156,7 +156,7 @@ test('the screen frame gets its theme and any asked-for card once it is ready, a
   assert.match(screen, /sidebar\.changeTab\(SCREEN_TAB, 'primary'\);/);
 });
 
-test('Encounters opens the module\'s own list, and keeps the way to Chronicle\'s Fight card', async () => {
+test('Encounters opens the module\'s own list, or Chronicle\'s Fight card without a key', async () => {
   const mod = await read('scripts/module.mjs');
   assert.match(mod, /encounters: openEncounters,/);
   const fn = mod.slice(mod.indexOf('function openEncounters()'));
@@ -165,11 +165,4 @@ test('Encounters opens the module\'s own list, and keeps the way to Chronicle\'s
   assert.match(connected, /getSetting\('apiKey'\)/, 'the list is read with this GM\'s own key');
   assert.match(connected, /openDMScreen\(.*\{ tab: 'encounters' \}\)/);
   assert.match(without, /openScreenTab\(\{ section: 'fight' \}\)/);
-  const dm = await read('scripts/dm-screen.mjs');
-  assert.match(dm, /new EncountersPane\(getApi, \{ openFightCard: \(\) => openScreenTab\(\{ section: 'fight' \}\) \}\)/);
-  const pane = await read('scripts/encounters.mjs');
-  assert.match(pane, /data-enc-act="fightCard"/);
-  assert.match(pane, /case 'fightCard': await this\._openFightCard\?\.\(\); break;/);
-  // The Combat tab lists planned fights too, and offers no way out of itself.
-  assert.match(await read('scripts/fight-tab.mjs'), /new EncountersPane\(app\._csGetApi \?\? \(\(\) => null\)\)/);
 });
