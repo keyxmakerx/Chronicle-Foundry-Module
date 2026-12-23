@@ -18,7 +18,8 @@
  * comet when they aren't there; the others wait the same moment and then
  * play their code-only version. A weapon ability that plays no spell plays a
  * blow (_spell-fx-blow.mjs) on the same canvas, at Full motion only; its
- * hit-stop, shake and knock-back are drawn, and no token moves.
+ * hit-stop, shake and knock-back are drawn, and no token moves. An ability
+ * on Chronicle's own list (_spell-fx-named.mjs) plays the look it names.
  */
 
 import { MODULE_ID } from './constants.mjs';
@@ -33,6 +34,7 @@ import { spellImpact } from './hit-feel.mjs';
 import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowProgram, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
 import { BLOW_PREFIX, LEVEL1_PREFIX } from './_spell-fx-strike-shader.mjs';
 import { ALLY_LOOKS, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
+import { namedLook } from './_spell-fx-named.mjs';
 import { ALL_LOOKS, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
@@ -159,21 +161,28 @@ function onMessage(message) {
   const base = spellFor({ distanceType: item.system?.distance?.type, damageTypes: damageTypesIn(item.system), name: item.name, keywords: item.system?.keywords });
   const system = item.system?.toObject?.() ?? item.system;
   const text = abilityText(system);
-  const mark = level1For({ distanceType: item.system?.distance?.type, keywords: item.system?.keywords, name: item.name, text });
+  const guess = level1For({ distanceType: item.system?.distance?.type, keywords: item.system?.keywords, name: item.name, text });
 
   const caster = tokenOf(message.speaker?.token ? canvas.tokens.get(message.speaker.token) : item.actor);
   if (!shown(caster)) return;
   const targets = targetsOf(message).filter(shown);
   // A spell aimed at something needs something to aim at; one that fills the space round the caster does not.
   const target = targets[0] ?? null;
+  const owner = item.actor;
+  // Chronicle's list first. Where its look can't play (an ally's look with an
+  // enemy as the target, or below Full motion) the ability's own spell or blow does.
+  const named = namedLook(item.name, {
+    caster: { looks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: owner.type === 'hero' },
+    campaign: setting(EFFECT_LOOKS_SETTING) || null,
+  });
+  if (named && queueLevel1(item, named, caster, target, motion, level)) return;
   // A psionic strike of psychic damage is a mind spike, not the shadow comet its damage type would draw.
-  if (mark === 'mind') return queueLevel1(item, mark, caster, target, motion, level);
-  if (!base) return queueBlow(item, caster, target, motion, level) || queueLevel1(item, mark, caster, target, motion, level);
+  if (guess === 'mind') return named ? undefined : queueLevel1(item, guess, caster, target, motion, level);
+  if (!base) return queueBlow(item, caster, target, motion, level) || (!named && queueLevel1(item, guess, caster, target, motion, level));
   const { shape, element } = base;
   const ownArea = shape === 'ring' || shape === 'aura';
   if (!target && !ownArea) return;
 
-  const owner = item.actor;
   const spell = pickSpell({ shape, element }, {
     abilityNames: [item.name],
     caster: { looks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: owner.type === 'hero' },
