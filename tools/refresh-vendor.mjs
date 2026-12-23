@@ -27,6 +27,8 @@ const ROLLS = 'internal/plugins/rolls/static/js/';
 /** The realistic sky's pictures (Chronicle's static/js/widgets/sky_tex/). */
 const SKY_TEX = [
   'fx_bits.webp',
+  'fx_bleed.webp',
+  'fx_bloodmoon.webp',
   'fx_bolts.webp',
   'fx_comet.webp',
   'fx_corona.webp',
@@ -47,6 +49,7 @@ const SKY_TEX = [
   'sky_aether.webp',
   'sky_altocu.webp',
   'sky_aurora.webp',
+  'sky_blood.webp',
   'sky_cirrus.webp',
   'sky_cumulus.webp',
   'sky_dust.webp',
