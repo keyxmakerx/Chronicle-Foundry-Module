@@ -94,3 +94,18 @@ test('seenByPlayers: Limited or more for the default or a non-GM user', () => {
   assert.equal(seenByPlayers({ default: 0, p1: 0 }, isGM), false);
   assert.equal(seenByPlayers(null, isGM), false);
 });
+
+test('an item sync added from the hero\'s own list is taken for the Has Item line of the same name, not doubled', () => {
+  const rels = [{ ...rel(1, 'sword', {}), targetEntityName: 'Longsword' }];
+  const listed = { ...item('a', null, null), name: ' longsword', listed: true };
+  const plan = planInventory(rels, [listed]);
+  assert.deepEqual(plan.create, []);
+  assert.deepEqual(plan.adopt, [{ id: 'a', relationId: 1, entityId: 'sword' }]);
+  // The GM's own item of that name is never taken, nor a listed one that is no belonging (a spell).
+  assert.equal(planInventory(rels, [{ ...listed, listed: false }]).create.length, 1);
+  assert.equal(planInventory(rels, [{ ...listed, quantity: undefined }]).create.length, 1);
+  // Two lines need two items.
+  const two = planInventory([...rels, { ...rel(2, 'sword', {}), targetEntityName: 'Longsword' }], [listed]);
+  assert.equal(two.adopt.length, 1);
+  assert.equal(two.create.length, 1);
+});

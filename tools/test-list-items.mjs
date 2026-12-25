@@ -281,3 +281,50 @@ test('a feature Chronicle added at level-up is found by name in the world, then 
     system: { description: { value: '<p>Once a round, shift 1.</p>' }, prerequisites: { level: 4 } },
   });
 });
+
+// A package's list whose items must come out ready to use.
+const SPELLS = {
+  key: 'spells_json', type: 'string', json_list: true, foundry_collection: 'items', foundry_item_type: ['spell'], foundry_writable: true,
+  foundry_item_fields: { name: 'name', level: 'system.level', prepared: 'system.prepared' },
+  foundry_item_added: { 'system.prepared': { value: 1, when: 'system.level' } },
+};
+const spellWorld = () => ({
+  items: ['Bless', 'Light', 'Shield'].map((name) => ({
+    name, type: 'spell', toObject: () => ({ _id: name, name, type: 'spell', system: { level: name === 'Light' ? 0 : 1, prepared: 0 } }),
+  })),
+});
+async function addSpells(field, list) {
+  const actor = fakeActor();
+  const fieldsData = { [field.key]: JSON.stringify(list) };
+  const { steps } = planListItems({ items: [], fields: [field], fieldsData, applied: null });
+  await applyListItems(actor, steps, spellWorld(), { fieldsByKey: { [field.key]: field }, fieldsData });
+  return Object.fromEntries(actor.writes[0].data.map((d) => [d.name, d.system]));
+}
+
+test('an item sync adds gets the values the package declares, only when its condition holds', async () => {
+  const got = await addSpells(SPELLS, ['Bless', 'Light']);
+  assert.equal(got.Bless.prepared, 1);
+  assert.equal(got.Light.prepared, 0, 'level 0: the condition does not hold');
+  const { foundry_item_added: _, ...plain } = SPELLS;
+  assert.equal((await addSpells(plain, ['Bless'])).Bless.prepared, 0, 'nothing declared: copied as it is');
+});
+
+test('what Chronicle\'s list says of the item wins over the declared value, and one made here gets it too', async () => {
+  const got = await addSpells(SPELLS, [{ name: 'Bless', level: 1, prepared: 0 }, { name: 'Shield', prepared: 2 }, { name: 'Homebrew Ray', level: 2 }, { name: 'Homebrew Spark', level: 0 }]);
+  assert.equal(got.Bless.prepared, 0);
+  assert.equal(got.Shield.prepared, 2);
+  assert.equal(got['Homebrew Ray'].prepared, 1);
+  assert.equal(got['Homebrew Spark'].prepared, undefined);
+});
+
+test('a declared value outside system.* or not plain is never written', async () => {
+  const got = await addSpells({ ...SPELLS, foundry_item_added: {
+    name: { value: 'x' }, 'flags.core.a': { value: 1 }, 'system.__proto__.a': { value: 1 }, 'system.prepared': { value: { a: 1 } }, 'system.level': 3,
+  } }, ['Bless']);
+  assert.deepEqual(got.Bless, { level: 1, prepared: 0 });
+});
+
+test('an item the hero already holds is not written, declared values or not', () => {
+  const items = [{ id: 's1', name: 'Bless', type: 'spell', system: { level: 1, prepared: 0 } }];
+  assert.deepEqual(planListItems({ items, fields: [SPELLS], fieldsData: { spells_json: '["Bless"]' }, applied: null }).steps, []);
+});

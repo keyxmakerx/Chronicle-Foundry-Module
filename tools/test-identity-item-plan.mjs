@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planIdentityItems, identityFieldDefs, identityPicks } from '../scripts/_identity-item-plan.mjs';
 import { findIdentityItem, applyIdentityItem, applyIdentityPlan } from '../scripts/_identity-item-apply.mjs';
+import { cleanPrefer, preferFlagChange } from '../scripts/_item-declared.mjs';
 
 const single = (key, type) => ({ key, type: 'string', foundry_collection: 'items', foundry_item_type: [type], foundry_item_single: true });
 const DEFS = [
@@ -106,7 +107,7 @@ function fakePack(collection, packageType, docs, { documentName = 'Item' } = {})
   const calls = { index: 0, fields: null, got: [] };
   return {
     collection, documentName, metadata: { packageType }, calls,
-    async getIndex(opts) { calls.index++; calls.fields = opts?.fields; return docs.map((d, i) => ({ _id: `p${i}`, name: d.name, type: d.type })); },
+    async getIndex(opts) { calls.index++; calls.fields = opts?.fields; return docs.map((d, i) => ({ _id: `p${i}`, name: d.name, type: d.type, ...(d.index ?? {}) })); },
     async getDocument(id) { calls.got.push(id); return docs[Number(id.slice(1))]; },
   };
 }
@@ -215,4 +216,57 @@ test('a joined kit field: each missing kit replaces one Chronicle no longer name
   assert.deepEqual(plan({ kit: 'Shining Armor, Spellsword' }, [items[0]]),
     [{ fieldKey: 'kit', itemType: 'kit', wantName: 'Spellsword', removeIds: [] }], 'a second kit is added');
   assert.deepEqual(plan({ kit: 'Panther, Spellsword' }, items, 'none'), [], 'first apply keeps the sheet\'s own kits');
+});
+
+// --- which edition's item, when the package says ----------------------------
+
+const edition = (name, type, rules, from) => ({ ...doc(name, type, { from }), index: { system: { source: { rules } } } });
+const PREFER = { 'system.source.rules': 'B' };
+
+test('with two editions in the system packs, the one the package prefers is found, whichever pack comes first', async () => {
+  const older = fakePack('sys.old', 'system', [edition('Bless', 'spell', 'A', 'old')]);
+  const newer = fakePack('sys.new', 'system', [edition('Bless', 'spell', 'B', 'new')]);
+  const game = fakeWorld({ packs: [older, newer] });
+  assert.equal((await findIdentityItem(game, 'spell', 'Bless', PREFER)).toObject().from, 'new');
+  assert.deepEqual(older.calls.fields, ['type', 'system.source.rules']);
+  assert.equal((await findIdentityItem(game, 'spell', 'Bless', { 'system.source.rules': 'A' })).toObject().from, 'old');
+  assert.equal((await findIdentityItem(game, 'spell', 'Bless')).toObject().from, 'old', 'nothing declared: the first pack, as before');
+});
+
+test('one pack holding both editions gives the preferred one, and an entry only the other edition has is still found', async () => {
+  const both = fakePack('sys.all', 'system', [edition('Bless', 'spell', 'A', 'old'), edition('Bless', 'spell', 'B', 'new'), edition('Relic', 'spell', 'A', 'old')]);
+  const game = fakeWorld({ packs: [both] });
+  assert.equal((await findIdentityItem(game, 'spell', 'Bless', PREFER)).toObject().from, 'new');
+  assert.equal((await findIdentityItem(game, 'spell', 'Relic', PREFER)).toObject().from, 'old');
+});
+
+test('the world\'s own item still wins over compendiums, the preferred one first among several', async () => {
+  const w = (rules) => ({ ...doc('Bless', 'spell'), system: { source: { rules } } });
+  const [a, b] = [w('A'), w('B')];
+  const pack = fakePack('sys.new', 'system', [edition('Bless', 'spell', 'B', 'new')]);
+  assert.equal(await findIdentityItem(fakeWorld({ worldItems: [a, b], packs: [pack] }), 'spell', 'Bless', PREFER), b);
+  assert.equal(await findIdentityItem(fakeWorld({ worldItems: [a], packs: [pack] }), 'spell', 'Bless', PREFER), a);
+});
+
+test('an identity pick takes the preferred edition too', async () => {
+  const older = fakePack('sys.old', 'system', [edition('Sage', 'background', 'A', 'old')]);
+  const newer = fakePack('sys.new', 'system', [edition('Sage', 'background', 'B', 'new')]);
+  const actor = fakeActor();
+  const step = { fieldKey: 'background', itemType: 'background', wantName: 'Sage', removeIds: [] };
+  await applyIdentityPlan(actor, [step], fakeWorld({ packs: [older, newer] }), {}, {}, {}, PREFER);
+  assert.equal(actor.log[0][1][0].from, 'new');
+});
+
+test('only plain system paths with plain values are taken as a preference', () => {
+  assert.deepEqual(cleanPrefer({ 'system.source.rules': 'B', name: 'x', 'system.__proto__.a': 'x', 'system.a': { b: 1 }, 'system.n': 2 }), { 'system.source.rules': 'B', 'system.n': 2 });
+  assert.equal(cleanPrefer({ name: 'x' }), null);
+  assert.equal(cleanPrefer('system.a'), null);
+  assert.equal(cleanPrefer(null), null);
+});
+
+test('the preference is noted on a hero only while a class or subclass waits to be finished', () => {
+  assert.deepEqual(preferFlagChange(null, PREFER, true), PREFER);
+  assert.equal(preferFlagChange({ ...PREFER }, PREFER, true), undefined);
+  assert.equal(preferFlagChange({ ...PREFER }, PREFER, false), null);
+  assert.equal(preferFlagChange(null, null, true), undefined, 'a package that declares none writes nothing');
 });

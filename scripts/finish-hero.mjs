@@ -19,6 +19,7 @@ import { escapeHtml, noticeText } from './_escape-html.mjs';
 import { choiceDialog } from './_dialogs.mjs';
 import { takeHold } from './level-up-hold.mjs';
 import { findIdentityItem } from './_identity-item-apply.mjs';
+import { ITEM_PREFER_FLAG, cleanPrefer } from './_item-declared.mjs';
 import { CLASS_PICK_FLAG, pickToFinish, offersCard, SUBCLASS_PICK_FLAG, subclassesToFinish, CLASS_CHANGE_FLAG, classChangeToFinish, classItemLevel, readClassPickFlag, readClassChangeFlag, readSubclassPickFlag } from './_finish-hero.mjs';
 
 const LINE_CLASS = 'chronicle-finish-hero';
@@ -31,6 +32,9 @@ let queue = Promise.resolve();
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.FinishHero.${key}`, data)
   : game.i18n.localize(`CHRONICLE.FinishHero.${key}`));
+
+/** Which edition's class or subclass to hand over, as sync noted it. */
+const preferOf = (actor) => cleanPrefer(actor.getFlag?.(FLAG_SCOPE, ITEM_PREFER_FLAG));
 
 /** What the actor still needs, from its flag and its items. */
 function pendingPick(actor) {
@@ -238,7 +242,7 @@ export async function addSubclass(actor) {
   if (!subs) return;
   const sub = subs[0];
   try {
-    const item = await findIdentityItem(game, 'subclass', sub);
+    const item = await findIdentityItem(game, 'subclass', sub, preferOf(actor));
     if (!item) {
       ui.notifications?.warn(t('NoSub', { sub: escapeHtml(sub) }));
       await actor.sheet?.render({ force: true });
@@ -279,7 +283,7 @@ export async function finishHero(actor) {
   const pick = pendingPick(actor);
   if (!pick) return;
   try {
-    const item = await findIdentityItem(game, 'class', pick.name);
+    const item = await findIdentityItem(game, 'class', pick.name, preferOf(actor));
     if (!item) {
       ui.notifications?.warn(t('NoClass', { cls: escapeHtml(pick.name) }));
       await actor.sheet?.render({ force: true });
