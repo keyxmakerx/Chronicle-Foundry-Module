@@ -49,7 +49,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "cut_film/time.webm": { engine: "effects", source: "static/js/cut_film/time.webm", digest: "c6bcd0f07774" },
   "cut_film/time.webp": { engine: "effects", source: "static/js/cut_film/time.webp", digest: "f63c7ff3f85c" },
   "gl_shared.js": { engine: "sky", source: "static/js/widgets/gl_shared.js", digest: "58b87bf38ac1" },
-  "shop_room.js": { engine: "shop", source: "static/js/widgets/shop_room.js", digest: "23181d5a9444" },
+  "shop_room.js": { engine: "shop", source: "static/js/widgets/shop_room.js", digest: "fc8fb3e5698f" },
   "shop_room_counter.js": { engine: "shop", source: "static/js/widgets/shop_room_counter.js", digest: "308f3aae58de" },
   "shop_room_icons.js": { engine: "shop", source: "static/js/widgets/shop_room_icons.js", digest: "c20c1dbc2311" },
   "shop_room_keeper.js": { engine: "shop", source: "static/js/widgets/shop_room_keeper.js", digest: "948ecfe7e3ca" },
