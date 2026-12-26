@@ -39,7 +39,10 @@ export function preparePlan(plan, cssW, cssH, inner = CLEAR_INNER) {
     gusts: plan.gusts ? { ...plan.gusts, r: seeds(plan.gusts.n, 71) } : null,
     grit: plan.grit ? { ...plan.grit, n: n(plan.grit.n), r: seeds(n(plan.grit.n), 81) } : null,
     frost: plan.frost ? { ...plan.frost, r: seeds(plan.frost.n, 101) } : null,
-    shapes: (plan.shapes || []).map((sh, i) => ({ ...sh, seed: 7919 * (i + 1) + (sh.salt | 0) })),
+    shapes: (plan.shapes || []).map((sh, i) => {
+      for (const name of SHAPE_ART[sh.kind] || []) loadArt(name);
+      return { ...sh, seed: 7919 * (i + 1) + (sh.salt | 0) };
+    }),
     snow: plan.snow ? { ...plan.snow, n: n(plan.snow.n), r: seeds(n(plan.snow.n), 21) } : null,
     hail: plan.hail ? { ...plan.hail, n: n(plan.hail.n), r: seeds(n(plan.hail.n), 31) } : null,
     fog: plan.fog.map((f, i) => ({ ...f, radius: f.r, r: seeds(f.n, 41 + i) })),
@@ -48,6 +51,58 @@ export function preparePlan(plan, cssW, cssH, inner = CLEAR_INNER) {
 }
 
 const sprites = new Map();
+
+/** Which painted pictures each shape draws with, so a plan asks for them before its first frame. */
+const SHAPE_ART = { funnel: ['vortex'], rift: ['rift'], aurora: ['aurora'] };
+let artBase = null;
+try { artBase = new URL('../assets/weather/', import.meta.url).href; } catch { /* no module URL: code-drawn shapes only */ }
+const pictures = new Map();
+
+/** Start loading a painted picture once; a failure leaves it null for good, and the shape draws in code. */
+function loadArt(name) {
+  if (pictures.has(name)) return pictures.get(name);
+  const p = { img: null };
+  pictures.set(name, p);
+  if (!artBase || typeof Image !== 'function') return p;
+  const im = new Image();
+  im.onload = () => { p.img = im; };
+  im.crossOrigin = 'anonymous';
+  im.src = `${artBase}${name}.webp`;
+  return p;
+}
+
+/**
+ * A painted picture (white paint, its strength in alpha) tinted one colour,
+ * made once per colour; null until the picture has loaded.
+ */
+function art(name, rgb) {
+  const img = loadArt(name).img;
+  if (!img) return null;
+  const key = `art:${name}:${rgb.join(',')}`;
+  if (sprites.has(key)) return sprites.get(key);
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = `rgb(${rgb.join(',')})`;
+  g.fillRect(0, 0, w, h);
+  sprites.set(key, c);
+  return c;
+}
+
+/** A scratch canvas a shape may paint into before enlarging it, one per name and resized as the view is. */
+art.layer = (name, w, h) => {
+  const key = `layer:${name}`;
+  let c = sprites.get(key);
+  if (!c) {
+    c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+    sprites.set(key, c);
+  }
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return c;
+};
 
 /** A soft round blob in one colour, drawn once and stamped for fog banks. */
 function blob(rgb) {
@@ -411,7 +466,7 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
     g.globalAlpha = 1;
   }
 
-  drawShapes(g, P.shapes, t, cssW, cssH, thin, puff);
+  drawShapes(g, P.shapes, t, cssW, cssH, thin, puff, art);
 
   // Frost creeps in from the frame's edge over FROST_S once the cold comes,
   // and thaws as it goes; it never moves, so it is drawn from fixed seeds.
