@@ -25,6 +25,7 @@ const CHARACTER_FIELDS = [
   { key: 'perks_json', type: 'text' },
   { key: 'ancestry_choices_json', type: 'text' },
   { key: 'titles_json', type: 'text' },
+  { key: 'weapons_json', type: 'text' },
   { key: 'abilities_json', type: 'text' },
 ];
 
@@ -1086,7 +1087,7 @@ test('an NPC actor whose page becomes a hero in Chronicle is offered as a hero; 
 function heroPacks(world, docs) {
   world.game.packs = [{
     collection: 'bench.hero-options', documentName: 'Item', metadata: { packageType: 'system' },
-    getIndex: async () => docs.map((d) => ({ _id: d._id, name: d.name, type: d.type })),
+    getIndex: async () => docs.map((d) => ({ _id: d._id, name: d.name, type: d.type, system: d.system })),
     getDocument: async (id) => {
       const d = docs.find((x) => x._id === id);
       return d && { name: d.name, type: d.type, toObject: () => JSON.parse(JSON.stringify(d)) };
@@ -1148,6 +1149,56 @@ test('skills, languages, perks and bought traits picked in Chronicle reach the h
     await settle();
     assert.deepEqual(world.log.writes.slice(again).filter((w) => w.type === 'Item'), [], 'no item churn on a repeat');
     assert.deepEqual(world.log.writes.slice(again).filter((w) => w.type === 'Actor' && (w.change.system?.skills || w.change.system?.biography)), [], 'no set rewrite on a repeat');
+  } finally {
+    delete globalThis.CONFIG;
+  }
+}, { settings: ON }));
+
+test('a weapon picked in Chronicle arrives equipped and of the right edition, and an inventory line of its name does not double it', () => scenario('chr-hero-weapons', async ({ seed, world }) => {
+  globalThis.CONFIG = benchHeroConfig;
+  try {
+    heroPacks(world, [
+      { _id: 'oldSword', name: 'Longsword', type: 'weapon', system: { edition: 'old', equipped: false, quantity: 1 } },
+      { _id: 'newSword', name: 'Longsword', type: 'weapon', system: { edition: 'new', equipped: false, quantity: 1 } },
+    ]);
+    await openWorld(world, { modules: ['journals', 'actors', 'items'] });
+    const e = await chronicleCharacter(seed, 'Ilse', 10);
+    await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+    await settle();
+    const actor = actorFor(world, e.id);
+    const swords = () => actor.items.filter((i) => i.name === 'Longsword');
+
+    const reqs = await recordRequests(async () => {
+      await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { weapons_json: '["Longsword"]' } });
+      await waitFor(() => swords().length, 10000, 'weapon added');
+      await settle();
+    });
+    assert.equal(swords().length, 1);
+    assert.equal(swords()[0].system.edition, 'new');
+    assert.equal(swords()[0].system.equipped, true);
+    assert.deepEqual(writes(reqs).filter((r) => !/^\/sync/.test(r.url)).map((r) => `${r.method} ${r.url}`), [], 'nothing pushed back');
+
+    // The page of the same weapon joins the hero's inventory in Chronicle.
+    const types = await seed.chronicle.entityTypes();
+    const page = await seed.chronicle.post('/entities', { name: 'Longsword', entity_type_id: (types.find((t) => /item/i.test(t.slug)) ?? types[0]).id, is_private: false });
+    const rel = await seed.chronicle.post(`/entities/${e.id}/relations`, {
+      target_entity_id: page.id, relation_type: 'Has Item', reverse_relation_type: 'In Inventory Of', metadata: { quantity: 2 },
+    });
+    await waitFor(() => swords().some((i) => String(i.getFlag(FLAG, 'relationId')) === String(rel.id)), 10000, 'line linked');
+    await settle();
+    assert.equal(swords().length, 1, 'one weapon, not two');
+    assert.equal(swords()[0].getFlag(FLAG, 'entityId'), page.id);
+    assert.equal(swords()[0].system.quantity, 2);
+    assert.equal(swords()[0].system.equipped, true);
+
+    // The player puts it away in Foundry: a later pull leaves that alone.
+    await swords()[0].update({ 'system.equipped': false });
+    await settle();
+    await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { hp: 7 } });
+    await waitFor(() => actor.system.hp === 7, 10000, 'next change applied');
+    await settle();
+    assert.equal(swords().length, 1);
+    assert.equal(swords()[0].system.equipped, false, 'sync does not equip it again');
   } finally {
     delete globalThis.CONFIG;
   }

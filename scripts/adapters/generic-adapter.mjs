@@ -26,6 +26,7 @@ import { clearableGmFields, pageGmOnlyKeys } from '../_gm-field-clear.mjs';
 import { ownerOnlyFieldKeys } from '../_owner-only-guard.mjs';
 import { setFieldDefs } from '../_set-fields.mjs';
 import { listItemFieldDefs, namesForField } from '../_list-items.mjs';
+import { cleanPrefer } from '../_item-declared.mjs';
 
 /**
  * Create a generic adapter instance by fetching field definitions from the API.
@@ -92,6 +93,9 @@ export async function createGenericAdapter(api, chronicleSystemId) {
 
     /** List collection fields Chronicle writes as added items (perks, bought traits). */
     listItemFields: listItemFieldDefs(mappedFields),
+
+    /** What the item wanted holds when several share its name (two editions), or null. */
+    itemPrefer: cleanPrefer(fieldDefs.foundry_item_prefer),
 
     /** Item types a single-item or written list field reads; a change to one is pushed (see ITEMS_CHANGED). */
     itemFieldTypes: singleItemTypes(mappedFields),
