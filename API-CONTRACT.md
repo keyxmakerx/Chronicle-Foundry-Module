@@ -169,9 +169,15 @@ unknown system or one with no character preset.
 | `foundry_item_fields` | What to read off each item: output key to path. Absent: id, name and type |
 | `foundry_item_single` | Read the first matching item's name as plain text (a class, a kit) |
 | `foundry_item_join` | With `foundry_item_single`: every matching name, joined |
+| `foundry_item_added` | On a written list: values an item sync adds starts with, by item path: `{"system.prepared": {"value": 1, "when": "system.level"}}`. `when` names a path that must hold something other than 0, `""` or false. What the list itself says of the item comes first; an item already on the hero is never touched |
 | `foundry_choices`, `foundry_format` | See creature-fields |
 | `gm_only` | The value is the GM's alone. See below |
 | `owner_only` | Only the GM and the page's own player see it; the mapping is kept |
+
+Beside `fields`, `foundry_item_prefer` (`{"system.source.rules": "2024"}`) says which of
+several same-named items to take when a system ships two editions side by side: the first
+compendium item holding those values, else the first of that name. A world's own item of the
+name comes before any compendium.
 
 **GM-only fields.**
 

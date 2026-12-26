@@ -98,7 +98,8 @@ function benchNumbers(system) {
 /**
  * Draw Steel's hero lists, mapped as its package maps them: skills and
  * languages as sets of the system's keys, perks and bought ancestry traits
- * as items. The CONFIG slice is the part of Draw Steel's those sets read.
+ * as items. Weapons stand in for a package that declares how an added item
+ * starts, as D&D's does. The CONFIG slice is the part of Draw Steel's those sets read.
  */
 export const BENCH_SET_FIELDS = [
   { key: 'skills_json', type: 'string', foundry_path: 'system.skills.value', foundry_format: 'set', foundry_choices: 'DRAW_STEEL.skills.list' },
@@ -116,6 +117,10 @@ export const BENCH_LIST_FIELDS = [
   {
     key: 'titles_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['title'], foundry_writable: true,
     foundry_item_fields: { name: 'name', echelon: 'system.echelon', description: 'system.description.value', story: 'system.story' },
+  },
+  {
+    key: 'weapons_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['weapon'], foundry_writable: true,
+    foundry_item_fields: { name: 'name', equipped: 'system.equipped' }, foundry_item_added: { 'system.equipped': { value: true } },
   },
   {
     key: 'abilities_json', type: 'string', foundry_collection: 'items', foundry_item_type: ['ability'], foundry_writable: true,
@@ -159,6 +164,8 @@ export const benchAdapter = {
   ],
   setFields: BENCH_SET_FIELDS,
   listItemFields: BENCH_LIST_FIELDS,
+  // Of two same-named compendium items, the one of this edition.
+  itemPrefer: { 'system.edition': 'new' },
   fromChronicleFields(entity) {
     const out = {};
     if (entity?.name) out.name = entity.name;

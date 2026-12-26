@@ -15,6 +15,8 @@ import { FLAG_SCOPE } from './constants.mjs';
 
 export const HAS_ITEM = 'Has Item';
 
+const norm = (s) => String(s ?? '').trim().toLowerCase();
+
 /**
  * Body of `POST /entities/:id/relations` for an item added in Foundry. The
  * write binding is snake_case; metadata is a raw object, not a JSON string.
@@ -77,13 +79,15 @@ export function dmOnlyHeld(relations, items) {
 
 /**
  * @param {object[]} relations  The character's relations (`GET /entities/:id/relations`).
- * @param {Array<{id: string, relationId: *, entityId: string|null, quantity?: number, equipped?: boolean, equippedPath?: string}>} items
+ * @param {Array<{id: string, relationId: *, entityId: string|null, quantity?: number, equipped?: boolean, equippedPath?: string, name?: string, listed?: boolean}>} items
  *   The actor's items as they stand; `equippedPath` is where an item keeps
- *   equipped (EQUIPPED_FLAG for a treasure, else `system.equipped`).
- * @returns {{create: object[], update: Array<{id: string, change: object}>, adopt: Array<{id: string, relationId: *}>, unlink: string[]}}
+ *   equipped (EQUIPPED_FLAG for a treasure, else `system.equipped`). `listed`
+ *   marks one sync added from the hero's own list, with its `name`.
+ * @returns {{create: object[], update: Array<{id: string, change: object}>, adopt: Array<{id: string, relationId: *, entityId?: string}>, unlink: string[]}}
  *   `create`: relations with no item yet. `adopt`: an item with the same
  *   Chronicle item and no live relation (a Foundry push not recorded yet, or
- *   one just unlinked), linked instead of copied. `update`: quantity or
+ *   one just unlinked), or one sync added from the hero's list under the same
+ *   name (`entityId` then names its page), linked instead of copied. `update`: quantity or
  *   equipped differ. `unlink`: items whose relation is not on this character;
  *   their relation flag is cleared, the item kept.
  * @param {{playerEyes?: boolean}} [opts] - `playerEyes` (the default): a
@@ -104,6 +108,10 @@ export function planInventory(relations, items, { playerEyes = true } = {}) {
   // item (Chronicle replaced the row), so it joins the unlinked pool.
   const unlinked = [...stale, ...(items || []).filter((it) => it.relationId == null)].filter((it) => it.entityId);
 
+  // A picked weapon is one belonging, whether the hero's list or a Has Item
+  // line names it. A listed spell or perk has no quantity and is none.
+  const picked = (items || []).filter((it) => it.listed && it.relationId == null && !it.entityId && it.quantity !== undefined);
+
   const plan = { create: [], update: [], adopt: [], unlink: [] };
   for (const rel of rels) {
     const item = byRelation.get(String(rel.id));
@@ -118,6 +126,14 @@ export function planInventory(relations, items, { playerEyes = true } = {}) {
       const change = metaChange(relationMeta(rel), unlinked[i]);
       if (change) plan.update.push({ id: unlinked[i].id, change });
       unlinked.splice(i, 1);
+      continue;
+    }
+    const p = picked.findIndex((it) => norm(it.name) === norm(rel.targetEntityName));
+    if (p >= 0) {
+      const [mine] = picked.splice(p, 1);
+      plan.adopt.push({ id: mine.id, relationId: rel.id, entityId: rel.targetEntityId });
+      const change = metaChange(relationMeta(rel), mine);
+      if (change) plan.update.push({ id: mine.id, change });
       continue;
     }
     plan.create.push(rel);

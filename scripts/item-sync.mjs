@@ -25,6 +25,7 @@ import { FLAG_SCOPE, APPLY_OPTION } from './constants.mjs';
 import { findLinked, linkFence } from './_link-fence.mjs';
 import { queueRemoteDelete } from './_remote-deletes.mjs';
 import { collapseChanges } from './_change-feed.mjs';
+import { LIST_FIELD_FLAG } from './_list-items.mjs';
 import { HAS_ITEM, EQUIPPED_FLAG, planInventory, itemDataFor, hasItemBody, relationMeta, seenByPlayers, dmOnlyHeld } from './_inventory-plan.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { treasureUpdate, treasureSignature, expandPaths } from './_treasure-item.mjs';
@@ -293,6 +294,8 @@ export class ItemSync {
       relationId: i.getFlag(FLAG_SCOPE, 'relationId') ?? null,
       entityId: i.getFlag(FLAG_SCOPE, 'entityId') ?? null,
       quantity: i.system?.quantity,
+      name: i.name,
+      listed: !!i.getFlag(FLAG_SCOPE, LIST_FIELD_FLAG),
       ...equippedOf(i),
     }));
     // An item on an actor a player can see shows them its name, so a
@@ -333,9 +336,9 @@ export class ItemSync {
     // actor must not lift this one's guard.
     // A fresh options object per write: Foundry writes into the one it gets.
     const opts = () => ({ [APPLY_OPTION]: true });
-    for (const { id, relationId } of plan.adopt) {
+    for (const { id, relationId, entityId: pageId } of plan.adopt) {
       if (!holds()) return;
-      await actor.items.get(id)?.update({ [`flags.${FLAG_SCOPE}.relationId`]: relationId, ...flagRemoval(FLAG_SCOPE, 'unlinkedRelationId') }, opts());
+      await actor.items.get(id)?.update({ [`flags.${FLAG_SCOPE}.relationId`]: relationId, ...(pageId ? { [`flags.${FLAG_SCOPE}.entityId`]: pageId } : {}), ...flagRemoval(FLAG_SCOPE, 'unlinkedRelationId') }, opts());
     }
     for (const { id, change } of plan.update) {
       if (!holds()) return;

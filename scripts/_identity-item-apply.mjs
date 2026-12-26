@@ -7,6 +7,7 @@
 import { FLAG_SCOPE, syncOptions, APPLY_OPTION } from './constants.mjs';
 import { findEntry, entryItemFill, entryTextHeld } from './_campaign-entry-item.mjs';
 import { mentionLookup } from './_entry-text.mjs';
+import { isPreferred } from './_item-declared.mjs';
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
@@ -24,30 +25,45 @@ function itemPacks(game) {
 
 /**
  * Find an Item of this type and name: the world's items first, then
- * compendiums. The pack index is read with only `type` so packs are not loaded
- * whole.
+ * compendiums. The pack index is read with only `type` and the preferred
+ * paths, so packs are not loaded whole.
+ * @param {Record<string, string|number|boolean>|null} [prefer] - what the item
+ *   wanted holds when several share the name (`cleanPrefer`): the first that
+ *   does wins, and with none the first of the name is taken.
  * @returns {Promise<object|null>} an Item document, or null
  */
-export async function findIdentityItem(game, itemType, name) {
+export async function findIdentityItem(game, itemType, name, prefer = null) {
   const want = norm(name);
-  const inWorld = Array.from(game?.items ?? []).find((it) => it.type === itemType && norm(it.name) === want);
-  if (inWorld) return inWorld;
-  for (const pack of itemPacks(game)) {
-    let index;
+  const named = (list) => Array.from(list ?? []).filter((it) => it.type === itemType && norm(it.name) === want);
+  const best = (list) => (prefer ? list.find((it) => isPreferred(it, prefer)) : list[0]);
+  const load = async (pack, row) => {
     try {
-      index = await pack.getIndex({ fields: ['type'] });
+      return await pack.getDocument(row._id);
+    } catch (err) {
+      console.warn(`Chronicle: could not load "${name}" from compendium "${pack.collection}"`, err);
+      return null;
+    }
+  };
+
+  const inWorld = named(game?.items);
+  if (inWorld.length) return best(inWorld) ?? inWorld[0];
+  const others = [];
+  for (const pack of itemPacks(game)) {
+    let rows;
+    try {
+      rows = named(await pack.getIndex({ fields: ['type', ...Object.keys(prefer ?? {})] }));
     } catch (err) {
       console.warn(`Chronicle: could not read compendium "${pack.collection}" for "${name}"`, err);
       continue;
     }
-    const entry = Array.from(index ?? []).find((e) => e.type === itemType && norm(e.name) === want);
-    if (!entry) continue;
-    try {
-      const doc = await pack.getDocument(entry._id);
-      if (doc) return doc;
-    } catch (err) {
-      console.warn(`Chronicle: could not load "${name}" from compendium "${pack.collection}"`, err);
-    }
+    const row = best(rows);
+    const doc = row && await load(pack, row);
+    if (doc) return doc;
+    if (!row && rows.length) others.push([pack, rows[0]]);
+  }
+  for (const [pack, row] of others) {
+    const doc = await load(pack, row);
+    if (doc) return doc;
   }
   return null;
 }
@@ -59,10 +75,11 @@ export async function findIdentityItem(game, itemType, name) {
  * @param {Array<object>} [entries] - the campaign's entries for this field
  * @param {object} [entryFields] - the field's `foundry_entry_fields`
  * @param {object} [entryEffects] - the field's `foundry_entry_effects`
+ * @param {object|null} [prefer] - see findIdentityItem
  * @returns {Promise<'found'|'made'>}
  */
-export async function applyIdentityItem(actor, step, game, entries, entryFields, entryEffects) {
-  const source = await findIdentityItem(game, step.itemType, step.wantName);
+export async function applyIdentityItem(actor, step, game, entries, entryFields, entryEffects, prefer = null) {
+  const source = await findIdentityItem(game, step.itemType, step.wantName, prefer);
   let data;
   if (source) {
     data = typeof source.toObject === 'function' ? source.toObject() : { ...source };
@@ -101,17 +118,18 @@ export function journalMentions(game) {
  * @param {Record<string, Array<object>>} [entriesByField]
  * @param {Record<string, object>} [entryFieldsByField] - each field's `foundry_entry_fields`
  * @param {Record<string, object>} [entryEffectsByField] - each field's `foundry_entry_effects`
+ * @param {object|null} [prefer] - see findIdentityItem
  * @returns {Promise<{done: string[], failed: string[], held: string[]}>} field keys done and
  *   failed, and the names of made items whose entry text was left out for holding GM-only content
  */
-export async function applyIdentityPlan(actor, plan, game, entriesByField, entryFieldsByField, entryEffectsByField) {
+export async function applyIdentityPlan(actor, plan, game, entriesByField, entryFieldsByField, entryEffectsByField, prefer = null) {
   const done = [];
   const failed = [];
   const held = [];
   for (const step of plan) {
     try {
       const entries = entriesByField?.[step.fieldKey];
-      const how = await applyIdentityItem(actor, step, game, entries, entryFieldsByField?.[step.fieldKey], entryEffectsByField?.[step.fieldKey]);
+      const how = await applyIdentityItem(actor, step, game, entries, entryFieldsByField?.[step.fieldKey], entryEffectsByField?.[step.fieldKey], prefer);
       done.push(step.fieldKey);
       if (how === 'made' && entryTextHeld(findEntry(entries, step.wantName))) held.push(step.wantName);
     } catch (err) {

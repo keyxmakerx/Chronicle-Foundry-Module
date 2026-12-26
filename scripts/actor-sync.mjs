@@ -69,6 +69,7 @@ import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
 import { EFFECT_LOOKS_FLAG, pageLooksChange } from './_condition-variants.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
+import { ITEM_PREFER_FLAG, preferFlagChange } from './_item-declared.mjs';
 import { CLASS_PICK_FLAG, classPick, pickToFinish, pickChanged, SUBCLASS_PICK_FLAG, subclassPicks, subclassesToFinish, subclassPickChanged, keepPendingSubclasses, pendingSubclassesToKeep, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, classChangeToFinish, classChangeChanged, withoutPendingClassChange } from './_finish-hero.mjs';
 import { npcActorTypeFor, actorTypeForPage, switchTarget } from './_npc-character.mjs';
 import { followNpcPage } from './npc-stat-block.mjs';
@@ -1498,6 +1499,10 @@ export class ActorSync {
       const pick = classPick(this._adapter?.fieldDefs, entity?.fields_data);
       const next = pickToFinish(items, pick);
       const current = actor.getFlag?.(FLAG_SCOPE, CLASS_PICK_FLAG) ?? null;
+      const subNext = subclassesToFinish(items, subclassPicks(this._adapter?.fieldDefs, entity?.fields_data));
+      // Set before the picks: they are what the owner's client reacts to.
+      const prefer = preferFlagChange(actor.getFlag?.(FLAG_SCOPE, ITEM_PREFER_FLAG), this._adapter?.itemPrefer, next || subNext);
+      if (prefer !== undefined) await this._setActorFlag(actor, ITEM_PREFER_FLAG, prefer);
       if (pickChanged(current, next)) await this._setActorFlag(actor, CLASS_PICK_FLAG, next);
       // A class the campaign wrote itself has no item for the owner to be
       // handed until one is made from its entry.
@@ -1516,7 +1521,6 @@ export class ActorSync {
       if (pickChanged(seen, pick)) await this._setActorFlag(actor, CLASS_SEEN_FLAG, pick);
       // A subclass picked in Chronicle (a conduit's second domain) is noted
       // the same way and added through the system's own drop, never embedded.
-      const subNext = subclassesToFinish(items, subclassPicks(this._adapter?.fieldDefs, entity?.fields_data));
       const subCurrent = actor.getFlag?.(FLAG_SCOPE, SUBCLASS_PICK_FLAG) ?? null;
       if (subclassPickChanged(subCurrent, subNext)) await this._setActorFlag(actor, SUBCLASS_PICK_FLAG, subNext);
     } catch (err) {
@@ -1575,7 +1579,7 @@ export class ActorSync {
       // numbers those items set are pushed once they are on the sheet.
       const swapped = [];
       if (plan.length) {
-        const applied = await applyIdentityPlan(actor, plan, game, entriesByField, entryFieldsByField, entryEffectsByField);
+        const applied = await applyIdentityPlan(actor, plan, game, entriesByField, entryFieldsByField, entryEffectsByField, this._adapter.itemPrefer);
         failed.push(...applied.failed);
         swapped.push(...applied.done);
         this._noticeHeldText(actor, applied.held);
@@ -1797,7 +1801,7 @@ export class ActorSync {
       }
       const { failed } = steps.length
         ? await applyListItems(actor, steps, game, {
-          fieldsByKey: Object.fromEntries(fields.map((f) => [f.key, f])), fieldsData: data, entryByField, mentionId: journalMentions(game), known: this._knownAbilityKeys(),
+          fieldsByKey: Object.fromEntries(fields.map((f) => [f.key, f])), fieldsData: data, entryByField, mentionId: journalMentions(game), known: this._knownAbilityKeys(), prefer: this._adapter.itemPrefer,
         })
         : { failed: [] };
       // A failed field keeps its older record, so the next apply tries again.
@@ -2404,7 +2408,7 @@ export class ActorSync {
    */
   async _unlinkCopy(actor) {
     await actor.update(
-      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, IDENTITY_CLEARED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, STARTED_HIDDEN_FLAG),
+      flagRemoval(FLAG_SCOPE, 'entityId', 'lastSync', 'chronicleUpdatedAt', 'chronicleOwnerUserId', IDENTITY_APPLIED_FLAG, IDENTITY_CLEARED_FLAG, CLASS_PICK_FLAG, SUBCLASS_PICK_FLAG, ITEM_PREFER_FLAG, CLASS_SEEN_FLAG, CLASS_CHANGE_FLAG, STARTED_HIDDEN_FLAG),
       applyOptions(),
     );
     const items = (actor.items?.contents ?? [])
