@@ -29,7 +29,7 @@ export const DICE_CRIT_PICTURES = Object.freeze(['cracks', 'eye', 'pit', 'rays',
 
 /** The pictures the 3D crits build with (static/js/dice/tex/fx3d/). */
 export const DICE_CRIT_3D_PICTURES = Object.freeze([
-  'bark', 'blossoms', 'burst_crack', 'feather', 'flame', 'leaves', 'mist', 'petal', 'starring', 'tentacle', 'void',
+  'bark', 'blossoms', 'burst_crack', 'coin', 'feather', 'flame', 'leaves', 'mist', 'petal', 'starring', 'tentacle', 'void',
 ]);
 
 /** The painted slabs the stones, and the blood in Spellglass, are drawn from (static/js/dice/tex/stone/). */
