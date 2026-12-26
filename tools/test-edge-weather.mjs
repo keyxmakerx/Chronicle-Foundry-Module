@@ -12,9 +12,10 @@ import { fileURLToPath } from 'node:url';
 import {
   CLEAR_INNER, EDGE_MASK, QUALITY, REACH, changeSignal, coveredAt, edgeDistance, edgeMask, edgePlan, effectiveQuality,
   flashLimiter, nextStrike, playersReading, qualityFromPerformance, reachInner, weatherKey, windDrift,
-  frostOf, hasWeather, hexRgb, weatherSource,
+  frostOf, hasWeather, hexRgb, shapesOf, weatherSource,
 } from '../scripts/_edge-weather.mjs';
 import { boltPath, drawEdge, FROST_S, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
+import { drawShapes, funnelCentre, hash, riftPath } from '../scripts/_edge-weather-shapes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor/chronicle');
@@ -161,8 +162,9 @@ function recorder(w, h) {
   const g = {
     canvas: { width: w, height: h }, setTransform() {}, clearRect() {}, beginPath() {}, stroke() {}, fill() {}, fillRect() {},
     moveTo(x, y) { points.push([x, y]); }, rect(x, y) { points.push([x, y]); }, lineTo() {}, arc() {}, drawImage() {},
-    save() {}, restore() {}, translate() {}, rotate() {}, quadraticCurveTo() {},
-    set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set lineCap(_v) {}, set globalAlpha(_v) {}, set globalCompositeOperation(_v) {},
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, quadraticCurveTo() {},
+    createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }),
+    set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set lineCap(_v) {}, set lineJoin(_v) {}, set globalAlpha(_v) {}, set globalCompositeOperation(_v) {},
   };
   return { g, points };
 }
@@ -402,4 +404,66 @@ test('a scene follows the party unless the GM pinned a place or turned it off', 
   assert.equal(hasWeather({}), false, 'Chronicle answers {} when there is no weather');
   assert.equal(hasWeather({ audience: 'players' }), false);
   assert.equal(hasWeather({ preset_id: 'rain' }), true);
+});
+
+test('weathers whose main feature is a shape get it on the map; sky-only shapes stay off', () => {
+  const kinds = (id, q = 'high') => edgePlan(recipe(id), null, q).shapes.map((s) => s.kind);
+  for (const id of ['tornado', 'waterspout', 'dust-devil']) assert.deepEqual(kinds(id), ['funnel'], id);
+  assert.deepEqual(kinds('leviathans'), ['leviathan']);
+  assert.deepEqual(kinds('sky-rift'), ['rift']);
+  assert.deepEqual(kinds('eruption'), ['eruption']);
+  assert.deepEqual(kinds('meteor-shower'), ['meteors']);
+  for (const id of ['luminous-sky', 'fey-lights']) assert.deepEqual(kinds(id), ['aurora'], id);
+  for (const id of ['rainbow', 'sun-halo', 'lenticular', 'bitter-cold', 'rain', 'clear']) assert.deepEqual(kinds(id), [], id);
+  assert.deepEqual(kinds('tornado', 'still'), [], 'Off motion paints the tint alone');
+  assert.equal(edgePlan(recipe('tornado'), null, 'low').shapes[0].lite, true, 'Low keeps the funnel with fewer pieces');
+  assert.equal(edgePlan(recipe('leviathans'), null, 'high').empty, false);
+  assert.deepEqual(shapesOf(null), []);
+  assert.deepEqual(shapesOf({ funnel: { c: 'not a colour' }, shapes: [{ s: 'rift' }] }), [], 'bad colours draw nothing');
+  // Every built-in weather's recipe: any shape the map can show is planned.
+  for (const id of Object.keys(L.PRESET_EFFECT)) {
+    const R = recipe(id);
+    const want = (R.funnel ? 1 : 0) + R.shapes.filter((x) => ['leviathan', 'rift', 'eruption'].includes(x.s)).length + R.fire.length + R.aurora.length;
+    assert.equal(edgePlan(R, null, 'high').shapes.length, want, id);
+  }
+});
+
+test('shapes draw without error, keep off the sidebar, and are gone when the weather is', () => {
+  globalThis.OffscreenCanvas ??= class { constructor() {} getContext() { return { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }; } };
+  const W = 1600;
+  const H = 900;
+  const ids = ['tornado', 'waterspout', 'dust-devil', 'leviathans', 'sky-rift', 'eruption', 'meteor-shower', 'luminous-sky'];
+  for (const id of ids) {
+    const P = preparePlan(edgePlan(recipe(id), null, 'high'), W, H);
+    let calls = 0;
+    const { g } = recorder(W, H);
+    g.fill = () => { calls++; };
+    g.stroke = () => { calls++; };
+    g.drawImage = () => { calls++; };
+    for (const t of [0.4, 3.3, 9.1, 30]) drawShapes(g, P.shapes, t, W, H, 1, null);
+    assert.ok(calls > 0, `${id} draws`);
+    calls = 0;
+    drawShapes(g, P.shapes, 9.1, W, H, 0, null);
+    assert.equal(calls, 0, `${id} draws nothing once gone`);
+  }
+  for (const seed of [7919, 15838, 23757]) {
+    for (const [x] of riftPath(seed, W, H)) assert.ok(x < W * 0.7, 'a rift sits clear of the sidebar');
+  }
+  assert.equal(hash(5, 9), hash(5, 9), 'a moment draws the same twice');
+});
+
+test('a funnel\'s eye stays in the edge band at every reach, clear of the sidebar, over its whole wander', () => {
+  const W = 1920;
+  const H = 1080;
+  for (const id of ['tornado', 'waterspout', 'dust-devil', 'custom-a', 'custom-b']) {
+    const plan = edgePlan(recipe(id.startsWith('custom') ? 'tornado' : id), { preset_id: id }, 'high');
+    const [s] = preparePlan(plan, W, H).shapes;
+    for (let t = 0; t < 150; t += 2.5) {
+      const [x, y] = funnelCentre(s, t, W, H);
+      assert.ok(edgeDistance(x, y, W, H) > REACH.thin + 0.12, `${id} at ${t}s: eye too near the clear middle`);
+      assert.ok(x > 0 && x < W * 0.6 && y > 0 && y < H, `${id} at ${t}s: eye off the open view`);
+    }
+  }
+  const sides = new Set(['tornado', 'waterspout', 'dust-devil', 'sky-rift', 'eruption'].map((id) => preparePlan(edgePlan(recipe(id), { preset_id: id }, 'high'), W, H).shapes[0].seed));
+  assert.equal(sides.size, 5, 'each weather seeds its own place');
 });
