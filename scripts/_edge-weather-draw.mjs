@@ -39,7 +39,7 @@ export function preparePlan(plan, cssW, cssH, inner = CLEAR_INNER) {
     gusts: plan.gusts ? { ...plan.gusts, r: seeds(plan.gusts.n, 71) } : null,
     grit: plan.grit ? { ...plan.grit, n: n(plan.grit.n), r: seeds(n(plan.grit.n), 81) } : null,
     frost: plan.frost ? { ...plan.frost, r: seeds(plan.frost.n, 101) } : null,
-    shapes: (plan.shapes || []).map((sh, i) => ({ ...sh, seed: 7919 * (i + 1) })),
+    shapes: (plan.shapes || []).map((sh, i) => ({ ...sh, seed: 7919 * (i + 1) + (sh.salt | 0) })),
     snow: plan.snow ? { ...plan.snow, n: n(plan.snow.n), r: seeds(n(plan.snow.n), 21) } : null,
     hail: plan.hail ? { ...plan.hail, n: n(plan.hail.n), r: seeds(n(plan.hail.n), 31) } : null,
     fog: plan.fog.map((f, i) => ({ ...f, radius: f.r, r: seeds(f.n, 41 + i) })),

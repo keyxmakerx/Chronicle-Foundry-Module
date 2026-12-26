@@ -123,12 +123,12 @@ export function shapesOf(R, lite = false) {
     const c = hexRgb(sh?.c);
     if (!c) continue;
     if (sh.s === 'leviathan') out.push({ kind: 'leviathan', rgb: c, k: clamp01(sh.k ?? 1), n: lite ? 1 : 2 });
-    else if (sh.s === 'rift') out.push({ kind: 'rift', rgb: c, k: clamp01(sh.k ?? 1) });
+    else if (sh.s === 'rift') out.push({ kind: 'rift', rgb: c, k: clamp01(sh.k ?? 1), lite });
     else if (sh.s === 'eruption') out.push({ kind: 'eruption', rgb: c, k: clamp01(sh.k ?? 1), lite });
   }
   for (const fi of Array.isArray(R.fire) ? R.fire : []) {
     const c = hexRgb(fi?.c);
-    if (c) out.push({ kind: 'meteors', rgb: c, rate: Math.max(0.05, Math.min(1, Number(fi.rate) || 0.2)) });
+    if (c) out.push({ kind: 'meteors', rgb: c, rate: Math.max(0.05, Math.min(1, Number(fi.rate) || 0.2)), lite });
   }
   for (const a of Array.isArray(R.aurora) ? R.aurora : []) {
     const c0 = hexRgb(a?.c0);
@@ -185,6 +185,9 @@ export function edgePlan(R, reading, quality) {
   }
   // A funnel or a leviathan is the weather itself, so Low keeps it, with fewer pieces.
   plan.shapes = shapesOf(R, quality === 'low');
+  // Each weather keeps its shapes in its own place, rather than every one on the same edge.
+  const salt = [...String(reading?.preset_id ?? '')].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7);
+  for (const sh of plan.shapes) sh.salt = salt;
   const rainRgb = hexRgb(R.rainTint?.[0]) || [214, 228, 242];
   if (rain > 0.02) {
     // Three depths, far to near: slower, shorter and fainter far away.

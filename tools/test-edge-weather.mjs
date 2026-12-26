@@ -15,7 +15,7 @@ import {
   frostOf, hasWeather, hexRgb, shapesOf, weatherSource,
 } from '../scripts/_edge-weather.mjs';
 import { boltPath, drawEdge, FROST_S, LIFE_S, lifeDone, lifeProgress, preparePlan } from '../scripts/_edge-weather-draw.mjs';
-import { drawShapes, hash, riftPath } from '../scripts/_edge-weather-shapes.mjs';
+import { drawShapes, funnelCentre, hash, riftPath } from '../scripts/_edge-weather-shapes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(ROOT, 'vendor/chronicle');
@@ -450,4 +450,20 @@ test('shapes draw without error, keep off the sidebar, and are gone when the wea
     for (const [x] of riftPath(seed, W, H)) assert.ok(x < W * 0.7, 'a rift sits clear of the sidebar');
   }
   assert.equal(hash(5, 9), hash(5, 9), 'a moment draws the same twice');
+});
+
+test('a funnel\'s eye stays in the edge band at every reach, clear of the sidebar, over its whole wander', () => {
+  const W = 1920;
+  const H = 1080;
+  for (const id of ['tornado', 'waterspout', 'dust-devil', 'custom-a', 'custom-b']) {
+    const plan = edgePlan(recipe(id.startsWith('custom') ? 'tornado' : id), { preset_id: id }, 'high');
+    const [s] = preparePlan(plan, W, H).shapes;
+    for (let t = 0; t < 150; t += 2.5) {
+      const [x, y] = funnelCentre(s, t, W, H);
+      assert.ok(edgeDistance(x, y, W, H) > REACH.thin + 0.12, `${id} at ${t}s: eye too near the clear middle`);
+      assert.ok(x > 0 && x < W * 0.6 && y > 0 && y < H, `${id} at ${t}s: eye off the open view`);
+    }
+  }
+  const sides = new Set(['tornado', 'waterspout', 'dust-devil', 'sky-rift', 'eruption'].map((id) => preparePlan(edgePlan(recipe(id), { preset_id: id }, 'high'), W, H).shapes[0].seed));
+  assert.equal(sides.size, 5, 'each weather seeds its own place');
 });
