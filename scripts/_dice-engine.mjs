@@ -14,11 +14,23 @@ export const DICE_SET_FILES = Object.freeze([
   'spellglass', 'stones',
 ]);
 
-/** Chronicle's crit effects (static/js/dice/crits/); kit holds what they share. */
-export const DICE_CRIT_FILES = Object.freeze(['dragoneye', 'godlight', 'kit', 'pit', 'rift', 'rot', 'seal']);
+/**
+ * Chronicle's crit effects (static/js/dice/crits/). kit holds what the painted ones share; fx3d and
+ * stage3d what the 3D ones share, which twenties, ones and feybloom register for their key files.
+ */
+export const DICE_CRIT_FILES = Object.freeze([
+  'brokentable', 'candles', 'chains', 'constellation', 'dragoneye', 'feybloom', 'fx3d', 'geode',
+  'godlight', 'goldhoard', 'halo', 'kit', 'ones', 'pit', 'rift', 'rot', 'seal', 'stage3d', 'thunder',
+  'twenties', 'void', 'voidhunger', 'wilt',
+]);
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
 export const DICE_CRIT_PICTURES = Object.freeze(['cracks', 'eye', 'pit', 'rays', 'rot', 'seal', 'smoke']);
+
+/** The pictures the 3D crits build with (static/js/dice/tex/fx3d/). */
+export const DICE_CRIT_3D_PICTURES = Object.freeze([
+  'bark', 'blossoms', 'burst_crack', 'feather', 'flame', 'leaves', 'mist', 'petal', 'starring', 'tentacle', 'void',
+]);
 
 /** The painted slabs the stones, and the blood in Spellglass, are drawn from (static/js/dice/tex/stone/). */
 export const DICE_STONE_PICTURES = Object.freeze([
@@ -44,6 +56,7 @@ export const DICE_ENGINE_SOURCES = Object.freeze([
   ...DICE_SET_FILES.map((f) => [`${ENGINE_DIR}/sets/${f}.js`, `static/js/dice/sets/${f}.js`]),
   ...DICE_CRIT_FILES.map((f) => [`${ENGINE_DIR}/crits/${f}.js`, `static/js/dice/crits/${f}.js`]),
   ...DICE_CRIT_PICTURES.map((f) => [`${ENGINE_DIR}/tex/grim/${f}.webp`, `static/js/dice/tex/grim/${f}.webp`]),
+  ...DICE_CRIT_3D_PICTURES.map((f) => [`${ENGINE_DIR}/tex/fx3d/${f}.webp`, `static/js/dice/tex/fx3d/${f}.webp`]),
   ...DICE_STONE_PICTURES.map((f) => [`${ENGINE_DIR}/tex/stone/${f}.webp`, `static/js/dice/tex/stone/${f}.webp`]),
 ]);
 
