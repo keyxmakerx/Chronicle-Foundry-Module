@@ -31,7 +31,8 @@ const CUT_TEX = [
   'fire_s.webp',
   'iris.webp',
   'milky.webp',
-  'smoke.webp',
+  'paint_char.webp', 'paint_char_s.webp', 'paint_coals.webp', 'paint_coals_s.webp', 'paint_dust.webp', 'paint_dust_s.webp',
+  'paint_fog.webp', 'paint_fog_s.webp', 'paint_ground.webp', 'paint_ground_s.webp', 'paint_stone.webp', 'paint_stone_s.webp',
   'storm.webp',
 ];
 // The filmed cut scenes and their stills, kept in vendor/chronicle/cut_film/.
