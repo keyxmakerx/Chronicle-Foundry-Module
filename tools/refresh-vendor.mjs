@@ -32,6 +32,7 @@ const SKY_TEX = [
   'fx_bolts.webp',
   'fx_comet.webp',
   'fx_corona.webp',
+  'fx_door.webp',
   'fx_funnel.webp',
   'fx_ghosts.webp',
   'fx_lens.webp',
