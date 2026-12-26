@@ -107,6 +107,37 @@ export function frostOf(R, snow = 0) {
   return clamp01(k);
 }
 
+/**
+ * The shapes a recipe's main feature needs on a map, seen from above: a
+ * funnel, leviathans' shadows, a rift, an eruption, meteors or an aurora.
+ * Sky-only shapes (rainbow, halo, lens clouds) have nothing to show on the
+ * ground and stay out. Low draws fewer pieces of each.
+ */
+export function shapesOf(R, lite = false) {
+  const out = [];
+  if (!R) return out;
+  const f = R.funnel;
+  const fc = f && hexRgb(f.c);
+  if (fc) out.push({ kind: 'funnel', rgb: fc, debris: fc.map((v) => Math.round(v * 0.55)), k: clamp01(f.k ?? 1), w: clamp01(f.w ?? 0.5), lite });
+  for (const sh of Array.isArray(R.shapes) ? R.shapes : []) {
+    const c = hexRgb(sh?.c);
+    if (!c) continue;
+    if (sh.s === 'leviathan') out.push({ kind: 'leviathan', rgb: c, k: clamp01(sh.k ?? 1), n: lite ? 1 : 2 });
+    else if (sh.s === 'rift') out.push({ kind: 'rift', rgb: c, k: clamp01(sh.k ?? 1) });
+    else if (sh.s === 'eruption') out.push({ kind: 'eruption', rgb: c, k: clamp01(sh.k ?? 1), lite });
+  }
+  for (const fi of Array.isArray(R.fire) ? R.fire : []) {
+    const c = hexRgb(fi?.c);
+    if (c) out.push({ kind: 'meteors', rgb: c, rate: Math.max(0.05, Math.min(1, Number(fi.rate) || 0.2)) });
+  }
+  for (const a of Array.isArray(R.aurora) ? R.aurora : []) {
+    const c0 = hexRgb(a?.c0);
+    const c1 = hexRgb(a?.c1) || c0;
+    if (c0) out.push({ kind: 'aurora', c0, c1, k: clamp01(a.k ?? 1) });
+  }
+  return out;
+}
+
 /** The frame under a kind marked "darker light": its tint deeper and stronger. */
 function darker(t) {
   const base = t || { rgb: [40, 44, 56], a: 0 };
@@ -123,12 +154,12 @@ const REF = { rain: 900, snow: 520, hail: 200, fog: 8, motesCap: 90, sand: 1500 
  * @param {object|null} R - SkyLooks.resolve recipe
  * @param {object|null} reading - the day's reading (wind)
  * @param {'still'|'low'|'medium'|'high'} quality
- * @returns {{empty:boolean, tint:{rgb:number[], a:number}|null, drift:number, wind:object|null, rain:object[], sand:object[], gusts:object|null, grit:object|null, frost:object|null, snow:object|null,
+ * @returns {{empty:boolean, tint:{rgb:number[], a:number}|null, drift:number, wind:object|null, rain:object[], sand:object[], gusts:object|null, grit:object|null, frost:object|null, shapes:object[], snow:object|null,
  *   hail:object|null, fog:object[], motes:object[], flash:number}}
  */
 export function edgePlan(R, reading, quality) {
   const Q = QUALITY[quality] || QUALITY.low;
-  const plan = { empty: true, tint: null, drift: 0, wind: null, rain: [], sand: [], gusts: null, grit: null, frost: null, snow: null, hail: null, fog: [], motes: [], flash: 0 };
+  const plan = { empty: true, tint: null, drift: 0, wind: null, rain: [], sand: [], gusts: null, grit: null, frost: null, shapes: [], snow: null, hail: null, fog: [], motes: [], flash: 0 };
   if (!R) return plan;
   const rain = Math.max(0, Math.min(1.6, R.rain || 0));
   const snow = Math.max(0, Math.min(1.6, R.snow || 0));
@@ -152,6 +183,8 @@ export function edgePlan(R, reading, quality) {
     plan.empty = !plan.tint;
     return plan;
   }
+  // A funnel or a leviathan is the weather itself, so Low keeps it, with fewer pieces.
+  plan.shapes = shapesOf(R, quality === 'low');
   const rainRgb = hexRgb(R.rainTint?.[0]) || [214, 228, 242];
   if (rain > 0.02) {
     // Three depths, far to near: slower, shorter and fainter far away.
@@ -238,7 +271,7 @@ export function edgePlan(R, reading, quality) {
   if (extras?.dark) plan.tint = darker(plan.tint);
   // Lightning seen through blowing sand is warm, not blue-white.
   if (plan.sand.length) plan.flashRgb = [255, 232, 196];
-  plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length && !plan.flash && !plan.frost;
+  plan.empty = !plan.tint && !plan.rain.length && !plan.sand.length && !plan.snow && !plan.hail && !plan.fog.length && !plan.motes.length && !plan.flash && !plan.frost && !plan.shapes.length;
   return plan;
 }
 

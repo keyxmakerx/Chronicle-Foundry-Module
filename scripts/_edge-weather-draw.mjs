@@ -6,6 +6,7 @@
  * view are skipped, since the element's mask hides them anyway.
  */
 
+import { drawShapes } from './_edge-weather-shapes.mjs';
 import { CLEAR_INNER } from './_edge-weather.mjs';
 
 /** Counts in a plan are for this view; a bigger or smaller view scales them by area, within limits. */
@@ -38,6 +39,7 @@ export function preparePlan(plan, cssW, cssH, inner = CLEAR_INNER) {
     gusts: plan.gusts ? { ...plan.gusts, r: seeds(plan.gusts.n, 71) } : null,
     grit: plan.grit ? { ...plan.grit, n: n(plan.grit.n), r: seeds(n(plan.grit.n), 81) } : null,
     frost: plan.frost ? { ...plan.frost, r: seeds(plan.frost.n, 101) } : null,
+    shapes: (plan.shapes || []).map((sh, i) => ({ ...sh, seed: 7919 * (i + 1) })),
     snow: plan.snow ? { ...plan.snow, n: n(plan.snow.n), r: seeds(n(plan.snow.n), 21) } : null,
     hail: plan.hail ? { ...plan.hail, n: n(plan.hail.n), r: seeds(n(plan.hail.n), 31) } : null,
     fog: plan.fog.map((f, i) => ({ ...f, radius: f.r, r: seeds(f.n, 41 + i) })),
@@ -408,6 +410,8 @@ export function drawEdge(g, P, t, cssW, cssH, scale, flash = 0, holes = [], life
     }
     g.globalAlpha = 1;
   }
+
+  drawShapes(g, P.shapes, t, cssW, cssH, thin, puff);
 
   // Frost creeps in from the frame's edge over FROST_S once the cold comes,
   // and thaws as it goes; it never moves, so it is drawn from fixed seeds.
