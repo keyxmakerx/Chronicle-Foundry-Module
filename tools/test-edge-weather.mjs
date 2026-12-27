@@ -161,8 +161,8 @@ function recorder(w, h) {
   const points = [];
   const g = {
     canvas: { width: w, height: h }, setTransform() {}, clearRect() {}, beginPath() {}, stroke() {}, fill() {}, fillRect() {},
-    moveTo(x, y) { points.push([x, y]); }, rect(x, y) { points.push([x, y]); }, lineTo() {}, arc() {}, drawImage() {},
-    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, quadraticCurveTo() {},
+    moveTo(x, y) { points.push([x, y]); }, rect(x, y) { points.push([x, y]); }, lineTo() {}, arc() {}, ellipse() {}, drawImage() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, quadraticCurveTo() {}, bezierCurveTo() {},
     createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }),
     set strokeStyle(_v) {}, set fillStyle(_v) {}, set lineWidth(_v) {}, set lineCap(_v) {}, set lineJoin(_v) {}, set globalAlpha(_v) {}, set globalCompositeOperation(_v) {},
   };
@@ -406,6 +406,8 @@ test('a scene follows the party unless the GM pinned a place or turned it off', 
   assert.equal(hasWeather({ preset_id: 'rain' }), true);
 });
 
+const WONDERS = { 'storm-giant': 'giant', 'held-rain': 'heldrain', 'blade-rain': 'blades', cloudfall: 'cloudfall', 'drowned-sky': 'drowned', 'page-storm': 'pages' };
+
 test('weathers whose main feature is a shape get it on the map; sky-only shapes stay off', () => {
   const kinds = (id, q = 'high') => edgePlan(recipe(id), null, q).shapes.map((s) => s.kind);
   for (const id of ['tornado', 'waterspout', 'dust-devil']) assert.deepEqual(kinds(id), ['funnel'], id);
@@ -413,6 +415,7 @@ test('weathers whose main feature is a shape get it on the map; sky-only shapes 
   assert.deepEqual(kinds('sky-rift'), ['rift']);
   assert.deepEqual(kinds('eruption'), ['eruption']);
   assert.deepEqual(kinds('meteor-shower'), ['meteors']);
+  for (const [id, kind] of Object.entries(WONDERS)) assert.deepEqual(kinds(id), [kind], id);
   for (const id of ['luminous-sky', 'fey-lights']) assert.deepEqual(kinds(id), ['aurora'], id);
   for (const id of ['rainbow', 'sun-halo', 'lenticular', 'bitter-cold', 'rain', 'clear']) assert.deepEqual(kinds(id), [], id);
   assert.deepEqual(kinds('tornado', 'still'), [], 'Off motion paints the tint alone');
@@ -423,7 +426,7 @@ test('weathers whose main feature is a shape get it on the map; sky-only shapes 
   // Every built-in weather's recipe: any shape the map can show is planned.
   for (const id of Object.keys(L.PRESET_EFFECT)) {
     const R = recipe(id);
-    const want = (R.funnel ? 1 : 0) + R.shapes.filter((x) => ['leviathan', 'rift', 'eruption'].includes(x.s)).length + R.fire.length + R.aurora.length;
+    const want = (R.funnel ? 1 : 0) + R.shapes.filter((x) => ['leviathan', 'rift', 'eruption', ...Object.values(WONDERS)].includes(x.s)).length + R.fire.length + R.aurora.length;
     assert.equal(edgePlan(R, null, 'high').shapes.length, want, id);
   }
 });
@@ -432,12 +435,13 @@ test('shapes draw without error, keep off the sidebar, and are gone when the wea
   globalThis.OffscreenCanvas ??= class { constructor() {} getContext() { return { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }; } };
   const W = 1600;
   const H = 900;
-  const ids = ['tornado', 'waterspout', 'dust-devil', 'leviathans', 'sky-rift', 'eruption', 'meteor-shower', 'luminous-sky'];
+  const ids = ['tornado', 'waterspout', 'dust-devil', 'leviathans', 'sky-rift', 'eruption', 'meteor-shower', 'luminous-sky', ...Object.keys(WONDERS)];
   for (const id of ids) {
     const P = preparePlan(edgePlan(recipe(id), null, 'high'), W, H);
     let calls = 0;
     const { g } = recorder(W, H);
     g.fill = () => { calls++; };
+    g.fillRect = () => { calls++; };
     g.stroke = () => { calls++; };
     g.drawImage = () => { calls++; };
     for (const t of [0.4, 3.3, 9.1, 30]) drawShapes(g, P.shapes, t, W, H, 1, null);

@@ -19,9 +19,10 @@ export const DICE_SET_FILES = Object.freeze([
  * stage3d what the 3D ones share, which twenties, ones and feybloom register for their key files.
  */
 export const DICE_CRIT_FILES = Object.freeze([
-  'brokentable', 'candles', 'chains', 'constellation', 'dragoneye', 'feybloom', 'fx3d', 'geode',
-  'godlight', 'goldhoard', 'halo', 'kit', 'ones', 'pit', 'rift', 'rot', 'seal', 'stage3d', 'thunder',
-  'twenties', 'void', 'voidhunger', 'wilt',
+  'anvil', 'bodies', 'brokentable', 'candles', 'chains', 'constellation', 'dragoneye', 'duel',
+  'feybloom', 'fx3d', 'geode', 'godlight', 'goldhoard', 'halo', 'kit', 'maelstrom', 'ones', 'pit',
+  'rift', 'rot', 'seal', 'silk', 'stage3d', 'thunder', 'twenties', 'void', 'voidhunger', 'wilt',
+  'wyrm',
 ]);
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
