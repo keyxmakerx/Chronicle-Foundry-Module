@@ -484,6 +484,44 @@ export async function hideSecrets(html, placeholderText, keyOf) {
   return { html: inner(tree), pieces };
 }
 
+/**
+ * Chronicle page text with everything GM-only taken out whole, leaving
+ * nothing in its place, not even a comment that could hold a word of it.
+ * @param {string} html
+ * @returns {string}
+ */
+export function withoutSecrets(html) {
+  // Chronicle also counts a GM-only diagram and a table roller as GM text.
+  const isGMTool = (n) => classList(n.open).some((c) => c === 'ce-diagram--gm' || c === 'ce-roll');
+  const keep = (n) => (n.t === 'el' ? !(isSecretSpan(n) || isSecretBlock(n) || isGMPicture(n) || isGMTool(n)) : !n.raw.startsWith('<!--'));
+  const prune = (n) => (n.t === 'el' ? { ...n, children: n.children.filter(keep).map(prune) } : n);
+  return inner(prune(parse(html)));
+}
+
+/** What a letter keeps of a page's shape. */
+export const LETTER_TAGS = Object.freeze([
+  'p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'blockquote',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+]);
+const LETTER_DROPS = new Set(['script', 'style', 'template', 'figure', 'iframe', 'object', 'svg', 'video', 'audio', 'noscript']);
+
+/**
+ * Page text as a letter's bare words: only the tags above and none of their
+ * attributes, so no picture, link or id goes to the reader with them.
+ * @param {string} html
+ * @returns {string}
+ */
+export function letterWords(html) {
+  const out = (n) => {
+    if (n.t !== 'el') return n.raw.startsWith('<!--') ? '' : n.raw === '<' ? '&lt;' : n.raw;
+    if (LETTER_DROPS.has(n.name)) return '';
+    const kids = n.children.map(out).join('');
+    if (!LETTER_TAGS.includes(n.name)) return kids;
+    return VOID.has(n.name) ? `<${n.name}>` : `<${n.name}>${kids}</${n.name}>`;
+  };
+  return parse(html).children.map(out).join('').trim();
+}
+
 const labelBlock = (label, part) => `${part ? `<p ${PART_ATTR}="${part}">` : '<p>'}${label}</p>`;
 
 // Foundry's Reveal button finds its block in the saved page by matching

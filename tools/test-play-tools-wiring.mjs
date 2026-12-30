@@ -99,5 +99,5 @@ test('the stylesheet is loaded after the tokens and uses no literal colours', ()
 
 test('the Satchel\'s Trackers and Cards tabs come last, named, and are never shown to a GM', () => {
   const src = read('scripts/_satchel.mjs');
-  assert.match(src, /SATCHEL_TABS = \['notebook', 'quests', 'stash', 'crafting', 'cutscenes', 'trackers', 'cards'\]/);
+  assert.match(src, /SATCHEL_TABS = \['notebook', 'quests', 'stash', 'letters', 'crafting', 'cutscenes', 'trackers', 'cards'\]/);
 });
