@@ -457,8 +457,8 @@ function decode(text) {
 /**
  * A Chronicle page's text split into what players may read and the
  * Director's secrets, as plain text: paragraphs of open text, and each
- * secret span (`data-secret`) or GM-only picture caption on its own. Plain
- * text, so nothing from the page runs as markup on the sheet.
+ * secret span (`data-secret`), GM-only picture caption or GM-only diagram on
+ * its own. Plain text, so nothing from the page runs as markup on the sheet.
  * @param {unknown} html  the page's entry_html
  * @param {{maxParagraphs?: number}} [opts]
  * @returns {{open: string[], secrets: string[]}}
@@ -502,7 +502,7 @@ export function pageText(html, { maxParagraphs = 12 } = {}) {
       if (BLOCK.has(tag) && secret === null) flush();
       if (VOID.has(tag) || tok.endsWith('/>')) continue;
       stack.push(tag);
-      const isSecret = /\bdata-secret\s*=\s*["']?true/i.test(attrs) || /\bclass\s*=\s*["'][^"']*\b(?:secret|ce-img--gm)\b/i.test(attrs);
+      const isSecret = /\bdata-secret\s*=\s*["']?true/i.test(attrs) || /\bclass\s*=\s*["'][^"']*\b(?:secret|ce-img--gm|ce-diagram--gm)\b/i.test(attrs);
       if (isSecret && secret === null) {
         secret = '';
         secretDepth = stack.length;

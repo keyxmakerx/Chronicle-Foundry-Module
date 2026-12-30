@@ -241,6 +241,59 @@ test('a GM-only picture caption is not in the saved page', async () => {
   assert.equal(push(saved, pieces).html, '<p>x</p><figure class="ce-img ce-img--gm"><img src="/media/a"><figcaption>the lair</figcaption></figure>');
 });
 
+for (const [name, wrap] of [['on its own', (d) => `<p>x</p>${d}<p>y</p>`], ['in a quote', (d) => `<blockquote><p>x</p>${d}</blockquote>`], ['beside a secret', (d) => `<p>a ${S('b')}</p>${d}`]]) {
+  test(`a GM-only diagram stays out of the saved page and comes back unchanged: ${name}`, async () => {
+    const html = wrap('<pre class="ce-diagram ce-diagram--gm">graph TD; Baron--&gt;Murderer</pre>');
+    assert.doesNotMatch(playerView(toFoundrySecrets(html)), /Baron|ce-diagram/);
+    assert.equal(toChronicleSecrets(toFoundrySecrets(html)), html);
+    const { html: saved, pieces } = await pull(html);
+    assert.doesNotMatch(saved, /Baron|ce-diagram/);
+    assert.equal(push(saved, pieces).html, html);
+  });
+}
+
+test('a GM-only diagram an older version saved in the clear is found, a revealed one is not', () => {
+  const d = '<pre class="ce-diagram ce-diagram--gm">graph TD; A--&gt;B</pre>';
+  assert.equal(hasClearSecrets(`<p>x</p>${d}`, { chronicleOnly: true }), true);
+  assert.equal(hasClearSecrets(toFoundrySecrets(d).replace('secret-chrtxt1', 'secret-chrk00'), { chronicleOnly: true }), false);
+});
+
+const PIC = '<figure class="ce-img ce-img--gm"><img src="/media/a"><figcaption>Heist</figcaption></figure>';
+const DIA = '<pre class="ce-diagram ce-diagram--gm">graph TD; Heist</pre>';
+for (const [kind, gm] of [['picture', PIC], ['diagram', DIA]]) {
+  for (const [name, html] of [
+    ['in a link', `<p>x <a href="/e">${gm}</a> y</p>`],
+    ['in bold', `<p><strong>${gm}</strong></p>`],
+    ['in nested inline tags in a list', `<ul><li><em><span>${gm}</span></em></li></ul>`],
+    ['in bold beside a secret', `<p>a ${S('b')} <strong>${gm}</strong> c</p>`],
+    ['in bold with a secret', `<p><strong>${S('b')}${gm}</strong></p>`],
+  ]) {
+    test(`a GM-only ${kind} ${name} stays out of the saved page and survives repeated syncs`, async () => {
+      const playerSees = (h) => assert.doesNotMatch(playerView(h), /Heist|--gm|>b</);
+      playerSees(toFoundrySecrets(html));
+      const first = await pull(html);
+      assert.doesNotMatch(first.html, /Heist|--gm|>b</);
+      assert.equal(hasClearSecrets(first.html, { chronicleOnly: true }), false);
+      const back = push(first.html, first.pieces).html;
+      assert.match(back, /Heist/);
+      assert.match(back, /--gm/);
+      const second = await pull(back);
+      assert.equal(push(second.html, second.pieces).html, back);
+      playerSees(toFoundrySecrets(back));
+      if (name !== 'in bold with a secret') assert.equal(back, html);
+    });
+
+    test(`a GM-only ${kind} ${name} saved in the clear is found`, () => {
+      assert.equal(hasClearSecrets(html, { chronicleOnly: true }), true);
+    });
+  }
+}
+
+test('an ordinary diagram is left as it is', () => {
+  const html = '<p>x</p><pre class="ce-diagram">graph TD; A--&gt;B</pre>';
+  assert.equal(toFoundrySecrets(html), html);
+});
+
 test('placeholder ids are keyed: they differ by API key and page, and are stable', async () => {
   const html = `<p>a ${S('vampire')}</p>`;
   const a = (await pull(html)).html;

@@ -176,6 +176,11 @@ test('hasStatBlock: Draw Steel\'s empty defaults are no stat block', () => {
   assert.equal(hasStatBlock({}), false);
 });
 
+test('pageText: a GM-only diagram is never in the open text', () => {
+  const html = '<p>a</p><pre class="ce-diagram ce-diagram--gm"><code>Heist</code></pre>';
+  assert.deepEqual(pageText(html), { open: ['a'], secrets: ['Heist'] });
+});
+
 test('pageText: open paragraphs and secrets apart, never a secret in the open text', () => {
   const html = '<p>Owns most of the <b>salt</b> caravans.<span data-secret="true"> Holds half the debts.</span> Smiles a lot.</p>'
     + '<h2>Wants</h2><p>The salt to keep moving &amp; more.</p>'

@@ -444,6 +444,30 @@ test('a journal an older version left with GM-only text in the clear is hidden o
   assert.equal(j.getFlag(FLAG, 'fields'), undefined);
 }));
 
+test('a GM-only diagram is hidden in Foundry, also one an older version saved in the clear', () => scenario('gm-diagram', async ({ seed, world }) => {
+  const e = await chroniclePage(seed, 'Ledger');
+  await seed.chronicle.put(`/entities/${e.id}`, { entry: '<p>Open.</p><pre class="ce-diagram ce-diagram--gm"><code>graph TD; Baron--&gt;Heist</code></pre>' });
+  const stored = (await seed.chronicle.get(`/entities/${e.id}`)).entry_html;
+  assert.match(stored, /ce-diagram--gm/);
+  await openWorld(world);
+  await JournalSync_resync(world);
+  const j = byEntity(world, e.id);
+  const page = j.pages.contents.find((p) => p.type === 'text');
+  assert.doesNotMatch(page.text.content, /Heist|ce-diagram/);
+  await closeWorld(world);
+  await page.update({ 'text.content': stored }, { chronicleSync: true });
+  await openWorld(world);
+  await settle();
+  assert.doesNotMatch(pageText(j), /Heist|ce-diagram/);
+  assert.equal((await seed.chronicle.get(`/entities/${e.id}`)).entry_html, stored);
+
+  // The same inside a link and inside bold.
+  await seed.chronicle.put(`/entities/${e.id}`, { entry: '<p>Now <a href="https://example.com/"><pre class="ce-diagram ce-diagram--gm"><code>Heist</code></pre></a> and <strong><figure class="ce-img ce-img--gm"><img src="https://example.com/a.png"><figcaption>Vault</figcaption></figure></strong></p>' });
+  await waitFor(() => /Now/.test(pageText(j)), 15000, 'Chronicle edit to arrive');
+  await settle();
+  assert.doesNotMatch(pageText(j), /Heist|Vault|--gm/);
+}));
+
 test('changes made while the connection was down arrive when it comes back', () => scenario('ws-drop', async ({ seed, world }) => {
   const e = await chroniclePage(seed, 'Watchtower');
   await openWorld(world);
