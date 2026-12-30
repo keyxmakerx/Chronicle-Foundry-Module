@@ -176,6 +176,8 @@ button#cs-letter-note { cursor: pointer; }
 .cs-nt-heroes li.off > span:not(.cs-mo-sr) { color: rgb(255 255 255 / .7); }
 /* When the Director begins, the picture opens out into the map behind it. */
 #cs-night.cs-mo-out .cs-nt-map { transform: scale(1.25); transition: transform 420ms ease-out; }
+/* A letter's note moves to the corner, clear of the picture's words. */
+body.cs-night-on #cs-letter-note { bottom: auto; top: 10px; left: 104px; transform: none; }
 body.cs-night-on :is(#hotbar, #pause, #scene-navigation, #navigation) { display: none; }
 
 /* The Director's forms: a big party's rows scroll, so the buttons stay in reach. */
