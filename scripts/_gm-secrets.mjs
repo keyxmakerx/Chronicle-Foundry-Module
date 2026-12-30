@@ -110,6 +110,10 @@ const isSecretSpan = (n) => n.t === 'el' && n.name === 'span' && /\bdata-secret\
 const isSecretBlock = (n) => n.t === 'el' && n.name === 'section' && classList(n.open).includes('secret');
 const isPicture = (n) => n.t === 'el' && n.name === 'figure' && classList(n.open).includes('ce-img');
 const isGMPicture = (n) => isPicture(n) && classList(n.open).includes('ce-img--gm');
+// Chronicle hides a <pre> marked this way from players; old and hand-written pages still hold them.
+const isGMDiagram = (n) => n.t === 'el' && n.name === 'pre' && classList(n.open).includes('ce-diagram--gm');
+/** GM-only as a whole and marked so on its own tag, so it moves in and out of a secret block unchanged. */
+const isGMWhole = (n) => isGMPicture(n) || isGMDiagram(n);
 
 function markGMPicture(n) {
   if (isGMPicture(n)) return n;
@@ -169,11 +173,11 @@ function splitBlock(open, close, nodes, ids) {
   }).join(''));
 }
 
-const containsGMPicture = (n) => n.t === 'el' && !isSecretBlock(n) && (isGMPicture(n) || n.children.some(containsGMPicture));
+const containsGMWhole = (n) => n.t === 'el' && !isSecretBlock(n) && (isGMWhole(n) || n.children.some(containsGMWhole));
 
 function pullNode(n, ids) {
-  if (isGMPicture(n)) return [raw(`<section class="secret" id="secret-chrtxt${++ids.secret}">${serialize(n)}</section>`)];
-  if (!(containsSecret(n) || containsGMPicture(n)) || isSecretBlock(n)) return [n];
+  if (isGMWhole(n)) return [raw(`<section class="secret" id="secret-chrtxt${++ids.secret}">${serialize(n)}</section>`)];
+  if (!(containsSecret(n) || containsGMWhole(n)) || isSecretBlock(n)) return [n];
   if (TEXT_BLOCKS.has(n.name) && n.children.every(isInline)) {
     return [splitBlock(n.open, n.close || `</${n.name}>`, n.children, ids)];
   }
@@ -201,7 +205,7 @@ function pullNode(n, ids) {
  */
 export function toFoundrySecrets(html) {
   const input = String(html || '');
-  if (!/\bdata-secret\b|\bce-img--gm\b/i.test(input)) return input;
+  if (!/\bdata-secret\b|\bce-(?:img|diagram)--gm\b/i.test(input)) return input;
   const ids = { part: 0, secret: 0 };
   return inner(pullNode(parse(input), ids)[0]);
 }
@@ -221,6 +225,7 @@ function markSecret(n) {
   n.children = n.children.map((c) => {
     if (c.t === 'text') return c.raw.trim() ? secretText(c.raw) : c;
     if (isPicture(c)) return markGMPicture(c);
+    if (isGMDiagram(c)) return c;
     if (c.t !== 'el' || isSecretSpan(c) || c.name === 'br') return c;
     if (INLINE.has(c.name) && !/<\/?span\b/i.test(serialize(c))) return secretSpan(serialize(c));
     markSecret(c);
@@ -669,12 +674,16 @@ export function restoreSecrets(html, pieces, placeholderText, clean = (h) => h) 
   return { html: inner(tree), missing, gmMade };
 }
 
+// A GM-only diagram with no secret block round it. One inside a block is a
+// reveal the GM made, or is covered by the block checks below.
+const hasLooseDiagram = (n) => n.t === 'el' && !isSecretBlock(n) && (isGMDiagram(n) || n.children.some(hasLooseDiagram));
+
 /**
  * True when page HTML holds GM-only content in the clear: a secret block
  * that isn't a placeholder, or a placeholder holding anything but its
  * label (text the GM typed into it). With `chronicleOnly`, only what an
- * older sync wrote (Chronicle secret spans, or sync's own non-placeholder
- * secret blocks), leaving the GM's own edits to their next push.
+ * older sync wrote (Chronicle secret spans, loose GM-only diagrams, or sync's
+ * own non-placeholder secret blocks), leaving the GM's own edits to their next push.
  * @param {string} html
  * @param {{chronicleOnly?: boolean, placeholderText?: string}} [opts]
  * @returns {boolean}
@@ -682,6 +691,7 @@ export function restoreSecrets(html, pieces, placeholderText, clean = (h) => h) 
 export function hasClearSecrets(html, { chronicleOnly = false, placeholderText } = {}) {
   const input = String(html || '');
   if (/\bdata-secret\b/i.test(input)) return true;
+  if (/\bce-diagram--gm\b/i.test(input) && hasLooseDiagram(parse(input))) return true;
   if (!/<section\b/i.test(input)) return false;
   const labels = placeholderLabels(placeholderText);
   return secretBlocks(parse(input)).some((sec) => {
