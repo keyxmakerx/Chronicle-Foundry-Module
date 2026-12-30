@@ -208,6 +208,7 @@ body.cs-night-on :is(#hotbar, #pause, #scene-navigation, #navigation) { display:
   #cs-respite { overflow: auto; }
   #cs-night { padding-left: 16px; padding-right: 16px; }
   #cs-night .cs-mo-back { right: 10px; }
+  body.cs-night-on #cs-letter-note { top: 62px; left: 12px; }
 }
 
 /* Calm keeps the fades and drops what travels; Off stills everything. */
