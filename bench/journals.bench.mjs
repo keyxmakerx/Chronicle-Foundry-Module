@@ -460,6 +460,12 @@ test('a GM-only diagram is hidden in Foundry, also one an older version saved in
   await settle();
   assert.doesNotMatch(pageText(j), /Heist|ce-diagram/);
   assert.equal((await seed.chronicle.get(`/entities/${e.id}`)).entry_html, stored);
+
+  // The same inside a link and inside bold.
+  await seed.chronicle.put(`/entities/${e.id}`, { entry: '<p>Now <a href="https://example.com/"><pre class="ce-diagram ce-diagram--gm"><code>Heist</code></pre></a> and <strong><figure class="ce-img ce-img--gm"><img src="https://example.com/a.png"><figcaption>Vault</figcaption></figure></strong></p>' });
+  await waitFor(() => /Now/.test(pageText(j)), 15000, 'Chronicle edit to arrive');
+  await settle();
+  assert.doesNotMatch(pageText(j), /Heist|Vault|--gm/);
 }));
 
 test('changes made while the connection was down arrive when it comes back', () => scenario('ws-drop', async ({ seed, world }) => {

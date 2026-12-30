@@ -138,7 +138,8 @@ function splitInline(nodes) {
   };
   for (const n of nodes) {
     if (isSecretSpan(n)) add(true, inner(n));
-    else if (containsSecret(n)) {
+    else if (isGMWhole(n)) add(true, serialize(n));
+    else if (containsSecret(n) || containsGMWhole(n)) {
       for (const s of splitInline(n.children)) add(s.secret, n.open + s.html + n.close);
     } else add(false, serialize(n));
   }
@@ -178,7 +179,7 @@ const containsGMWhole = (n) => n.t === 'el' && !isSecretBlock(n) && (isGMWhole(n
 function pullNode(n, ids) {
   if (isGMWhole(n)) return [raw(`<section class="secret" id="secret-chrtxt${++ids.secret}">${serialize(n)}</section>`)];
   if (!(containsSecret(n) || containsGMWhole(n)) || isSecretBlock(n)) return [n];
-  if (TEXT_BLOCKS.has(n.name) && n.children.every(isInline)) {
+  if (TEXT_BLOCKS.has(n.name) && n.children.every(isInline) && containsSecret(n)) {
     return [splitBlock(n.open, n.close || `</${n.name}>`, n.children, ids)];
   }
   const children = [];
@@ -189,7 +190,9 @@ function pullNode(n, ids) {
     run = [];
   };
   for (const c of n.children) {
-    if (isInline(c)) { run.push(c); continue; }
+    // A link or bold holding something GM-only is opened up to reach it; with
+    // a secret span in it too, the split above handles both.
+    if (isInline(c) && (containsSecret(c) || !containsGMWhole(c))) { run.push(c); continue; }
     flush();
     children.push(...pullNode(c, ids));
   }
@@ -227,6 +230,8 @@ function markSecret(n) {
     if (isPicture(c)) return markGMPicture(c);
     if (isGMDiagram(c)) return c;
     if (c.t !== 'el' || isSecretSpan(c) || c.name === 'br') return c;
+    // A span round a GM-only block would not be what Chronicle stored.
+    if (containsGMWhole(c)) { markSecret(c); return c; }
     if (INLINE.has(c.name) && !/<\/?span\b/i.test(serialize(c))) return secretSpan(serialize(c));
     markSecret(c);
     return c;
@@ -674,15 +679,11 @@ export function restoreSecrets(html, pieces, placeholderText, clean = (h) => h) 
   return { html: inner(tree), missing, gmMade };
 }
 
-// A GM-only diagram with no secret block round it. One inside a block is a
-// reveal the GM made, or is covered by the block checks below.
-const hasLooseDiagram = (n) => n.t === 'el' && !isSecretBlock(n) && (isGMDiagram(n) || n.children.some(hasLooseDiagram));
-
 /**
  * True when page HTML holds GM-only content in the clear: a secret block
  * that isn't a placeholder, or a placeholder holding anything but its
  * label (text the GM typed into it). With `chronicleOnly`, only what an
- * older sync wrote (Chronicle secret spans, loose GM-only diagrams, or sync's
+ * older sync wrote (Chronicle secret spans, loose GM-only pictures and diagrams, or sync's
  * own non-placeholder secret blocks), leaving the GM's own edits to their next push.
  * @param {string} html
  * @param {{chronicleOnly?: boolean, placeholderText?: string}} [opts]
@@ -691,7 +692,8 @@ const hasLooseDiagram = (n) => n.t === 'el' && !isSecretBlock(n) && (isGMDiagram
 export function hasClearSecrets(html, { chronicleOnly = false, placeholderText } = {}) {
   const input = String(html || '');
   if (/\bdata-secret\b/i.test(input)) return true;
-  if (/\bce-diagram--gm\b/i.test(input) && hasLooseDiagram(parse(input))) return true;
+  // Loose ones only: inside a secret block it is a reveal, or checked below.
+  if (/\bce-(?:img|diagram)--gm\b/i.test(input) && containsGMWhole(parse(input))) return true;
   if (!/<section\b/i.test(input)) return false;
   const labels = placeholderLabels(placeholderText);
   return secretBlocks(parse(input)).some((sec) => {
