@@ -23,6 +23,7 @@
 .cs-mo button, #cs-respite-chip, #cs-letter-note, .cs-lt-list button { all: unset; box-sizing: border-box; cursor: pointer; }
 .cs-mo button:focus-visible, #cs-respite-chip:focus-visible, button#cs-letter-note:focus-visible, .cs-lt-list button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
 .cs-mo img { border: 0; }
+.cs-mo, .cs-mo * { box-sizing: border-box; }
 .cs-mo-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .cs-mo-cap { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cs-accent); }
 
@@ -49,6 +50,8 @@
 #cs-respite::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .4), transparent 25%, transparent 50%, rgb(0 0 0 / .85)); }
 #cs-respite[data-phase="dawn"]::before { background-image: url("../assets/moments/dawn.webp"); }
 #cs-respite[data-phase="dawn"]::after { background: linear-gradient(rgb(0 0 0 / .45), transparent 25%, transparent 55%, rgb(0 0 0 / .7)); }
+/* The dawn sky is light, so the way out goes dark, as in the cut scenes' light scenes. */
+#cs-respite[data-phase="dawn"] .cs-mo-back button { background: rgb(20 18 26 / .72); color: #fff; }
 /* Lands other than the desert: only the fire, over the map. */
 #cs-respite[data-look="map"] { background: rgb(8 9 14 / .78); }
 #cs-respite[data-look="map"]::before { -webkit-mask-image: radial-gradient(ellipse 24% 26% at 50% 62%, #000 40%, transparent); mask-image: radial-gradient(ellipse 24% 26% at 50% 62%, #000 40%, transparent); }
@@ -104,9 +107,9 @@
   color: #1a0f06; font: 600 20px/1.45 "Chronicle Garamond", Georgia, serif; animation: cs-lt-rise 520ms var(--cs-mo-ease);
 }
 @keyframes cs-lt-rise { from { opacity: 0; transform: translateY(36px) rotate(-3deg); } }
-.cs-lt-words { position: absolute; inset: 9% 11% 47%; display: flex; flex-direction: column; justify-content: safe center; padding: 12px 28px; overflow: auto; border-radius: 8px; background: radial-gradient(closest-side, #e2d2b0 86%, rgb(226 210 176 / 0)); scrollbar-width: thin; }
+.cs-lt-words { position: absolute; inset: 13% 17% auto; max-height: 66%; padding: 0; overflow: auto; background: rgb(226 210 176 / .72); box-shadow: 0 0 26px 22px rgb(226 210 176 / .72); scrollbar-width: thin; }
 .cs-lt-sheet.long { font-size: 17px; }
-.cs-lt-sheet.long .cs-lt-words { inset: 9% 12% 22%; display: block; padding: 12px 8px; background: rgb(226 210 176 / .92); box-shadow: 0 0 14px 10px rgb(226 210 176 / .92); }
+.cs-lt-sheet.long .cs-lt-words { inset: 11% 15% 24%; max-height: none; }
 #cs-letter:focus { outline: none; }
 .cs-lt-words:focus-visible { outline: 2px solid #5b3a1a; outline-offset: -2px; }
 .cs-mo .cs-lt-words > * { flex: none; margin: 0 0 .6em; color: inherit; font-family: inherit; }
@@ -114,7 +117,7 @@
 .cs-lt-words blockquote { padding-left: 1em; border: 0; background: none; color: inherit; font-style: italic; }
 .cs-lt-words table { background: none; border: 0; color: inherit; }
 .cs-lt-sheet.plain { aspect-ratio: auto; width: 100%; background: var(--cs-surface); border: 1px solid var(--cs-line); border-radius: 8px; box-shadow: var(--cs-page-shadow-raised); color: var(--cs-text); font: 400 16px/1.55 var(--font-primary, "Signika", sans-serif); }
-.cs-lt-sheet.plain .cs-lt-words { position: static; display: block; max-height: calc(100vh - 80px); padding: 20px 22px; background: none; box-shadow: none; }
+.cs-lt-sheet.plain .cs-lt-words { position: static; max-height: calc(100vh - 80px); padding: 20px 22px; background: none; box-shadow: none; }
 .cs-lt-sheet.plain .cs-lt-words:focus-visible { outline-color: var(--cs-accent); }
 .cs-mo-panel { flex: 0 1 360px; min-width: 260px; max-height: 100%; overflow: auto; padding: 18px 20px 20px; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-page-shadow-raised); }
 .cs-lt-head { display: flex; justify-content: space-between; align-items: flex-start; }
@@ -122,7 +125,7 @@
 #cs-letter .cs-mo-panel h3 { margin: 14px 0 6px; font-size: 14px; font-weight: 600; color: var(--cs-text); }
 .cs-mo .cs-lt-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px 0 0; border-radius: 50%; color: var(--cs-text-2); font-size: 16px; }
 .cs-mo .cs-lt-x:hover { background: var(--cs-accent-soft); color: var(--cs-text); }
-.cs-lt-faces { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.cs-lt-faces { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-bottom: 12px; }
 .cs-mo .cs-lt-faces button { width: 84px; padding: 6px 4px; border-radius: 8px; text-align: center; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
 .cs-mo .cs-lt-faces button:hover { background: var(--cs-accent-soft); }
 .cs-lt-faces img { display: block; width: 52px; height: 52px; margin: 0 auto 4px; border-radius: 50%; object-fit: cover; }
@@ -198,6 +201,8 @@ body.cs-night-on :is(#hotbar, #pause, #scene-navigation, #navigation) { display:
   .cs-lt-sheet { margin: 0 auto; }
   .cs-rs-seats { flex-wrap: wrap; }
   .cs-rs-seat { margin-top: 0; }
+  #cs-respite > .cs-mo-when { top: 62px; left: 16px; right: 16px; }
+  #cs-respite { padding-top: 90px; }
   #cs-respite { overflow: auto; }
   #cs-night { padding-left: 16px; padding-right: 16px; }
   #cs-night .cs-mo-back { right: 10px; }
