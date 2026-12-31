@@ -11,7 +11,7 @@ export const DICE_SET_FILES = Object.freeze([
   'agate', 'amber', 'arcana', 'bone', 'botanical', 'cage', 'clockwork', 'cloisonne', 'damascus',
   'dichroic', 'gem', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
   'nebula', 'neon', 'oak', 'obsidian', 'opal', 'relic', 'runestone', 'rutile', 'scale',
-  'singularity', 'spellglass', 'stones', 'vampire',
+  'singularity', 'spellglass', 'stones',
 ]);
 
 /**
