@@ -92,6 +92,8 @@ const CUT_FILM = [
   'book.webp',
   'deep.webm',
   'deep.webp',
+  'demon.webm',
+  'demon.webp',
   'doors.webm',
   'doors.webp',
   'fallen.webm',
@@ -123,6 +125,8 @@ const CUT_FILM = [
   'treasure.webp',
   'window.webm',
   'window.webp',
+  'wolf.webm',
+  'wolf.webp',
 ];
 
 /** The painted shops' pictures (Chronicle's static/img/shop/), kept in shop_art/ with their folders. */

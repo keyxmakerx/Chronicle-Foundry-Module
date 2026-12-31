@@ -5,7 +5,7 @@
  * checks it against the files.
  */
 export const VENDOR_MANIFEST = Object.freeze({
-  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "a4af8c3fa5b6" },
+  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "8d6bd7feb23a" },
   "core.js": { engine: "effects", source: "static/js/fx/core.js", digest: "b6e5f49aa96d" },
   "score.js": { engine: "effects", source: "static/js/fx/score.js", digest: "d6284dbe8687" },
   "bodies.js": { engine: "effects", source: "static/js/fx/bodies.js", digest: "7b46f9e94401" },
@@ -38,6 +38,8 @@ export const VENDOR_MANIFEST = Object.freeze({
   "cut_film/book.webp": { engine: "effects", source: "static/js/cut_film/book.webp", digest: "72c7e69d8033" },
   "cut_film/deep.webm": { engine: "effects", source: "static/js/cut_film/deep.webm", digest: "d902d04d03d0" },
   "cut_film/deep.webp": { engine: "effects", source: "static/js/cut_film/deep.webp", digest: "3dedce14ab3f" },
+  "cut_film/demon.webm": { engine: "effects", source: "static/js/cut_film/demon.webm", digest: "61a57ef0c505" },
+  "cut_film/demon.webp": { engine: "effects", source: "static/js/cut_film/demon.webp", digest: "f2aeb7472732" },
   "cut_film/doors.webm": { engine: "effects", source: "static/js/cut_film/doors.webm", digest: "00c698c17c49" },
   "cut_film/doors.webp": { engine: "effects", source: "static/js/cut_film/doors.webp", digest: "dc447f65fbc4" },
   "cut_film/fallen.webm": { engine: "effects", source: "static/js/cut_film/fallen.webm", digest: "089ea60f6b70" },
@@ -69,6 +71,8 @@ export const VENDOR_MANIFEST = Object.freeze({
   "cut_film/treasure.webp": { engine: "effects", source: "static/js/cut_film/treasure.webp", digest: "036958e079ea" },
   "cut_film/window.webm": { engine: "effects", source: "static/js/cut_film/window.webm", digest: "4a08036b3896" },
   "cut_film/window.webp": { engine: "effects", source: "static/js/cut_film/window.webp", digest: "56ff86cebfaf" },
+  "cut_film/wolf.webm": { engine: "effects", source: "static/js/cut_film/wolf.webm", digest: "420deda17935" },
+  "cut_film/wolf.webp": { engine: "effects", source: "static/js/cut_film/wolf.webp", digest: "c1b498abc4d1" },
   "gl_shared.js": { engine: "sky", source: "static/js/widgets/gl_shared.js", digest: "58b87bf38ac1" },
   "shop_room.js": { engine: "shop", source: "static/js/widgets/shop_room.js", digest: "ee5220b9924c" },
   "shop_room_counter.js": { engine: "shop", source: "static/js/widgets/shop_room_counter.js", digest: "308f3aae58de" },
