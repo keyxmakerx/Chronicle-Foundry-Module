@@ -259,11 +259,12 @@ function warnOnce(err) {
   ui.notifications?.warn(game.i18n.localize('CHRONICLE.ThrownDice.Failed'));
 }
 
-async function throwMessage(message) {
+/** Throw one message here; `load` is how Chronicle.dice is got. */
+export async function throwMessage(message, load = loadChronicleDice) {
   const waiting = awaitedRolls(message);
   if (waiting.length) await waitForPicks(message, waiting);
   const { groups, table } = throwPlan(message);
-  const dice = await loadChronicleDice();
+  const dice = await load();
   const opts = { table, results: groups.map((g) => g.dice.map((d) => d.value)), describe: () => '' };
   await dice.roll(groups, opts);
 }
