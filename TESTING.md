@@ -60,6 +60,7 @@ again.
 - [ ] Roll `/r 2d10` as GM and as a player -> Chronicle's dice fly across the screen in your Chronicle set, and Dice So Nice throws nothing for that roll
 - [ ] In a Draw Steel world, roll until the two d10 show a natural 19 or 20 -> the crit effect plays. Turn "Crit animations" off -> it doesn't
 - [ ] Roll from Chronicle's Table -> Foundry throws it in the roller's set, with the crit Chronicle showed
+- [ ] As a matched player, pick your own dice in Chronicle (My dice), reload Foundry as the GM, then roll as that player -> their own set and colour. A player with no pick gets the campaign's
 - [ ] Set the campaign's dice to Vampire and roll in Foundry until an ability crits -> the crit plays after a short pause at most, and it is the same one Chronicle's open Table plays as the roll arrives there. With Chronicle stopped, the dice still fly within about 3 seconds
 - [ ] Whisper a roll to the GM -> the GM sees dice, another player sees none. Pick "No 3D dice" -> only the chat card, and Dice So Nice throws nothing either
 - [ ] In Chronicle pick Polished stones, then Spellglass, and roll in Foundry -> painted stone, then a flame inside, never a plain colour. The Dice mat on Detailed throws 3D dice too

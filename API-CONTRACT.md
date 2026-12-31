@@ -651,14 +651,22 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `L
 ### Shared rolls
 
 #### GET /rolls/settings
-The campaign's dice pick: `{"diceSet":"<slug>","diceColour":"<colour id>"}`.
-
-The module also reads `critSucc` and `critFail` (crit ids) when the answer carries
-them. The sync API does not send them yet, so a Foundry roll Chronicle never
-answers for plays the engine's default crit unless its player's own is known.
+The campaign's dice:
+`{"diceSet":"<slug>","diceColour":"<colour id>","critSucc":"<crit id>","critFail":"<crit id>"}`.
+A crit kept to another set's theme reads empty. An older Chronicle answers only the
+first two.
 
 **Used by:** `dice-look-sync.mjs`, active GM only: the look for a roller with none
 of their own
+
+#### GET /rolls/dice
+The members who picked their own dice, a bare array (`{"data":[…]}` is read too):
+`[{"userId":"<Chronicle user id>","set":"","colour":"","critSucc":"","critFail":""}]`.
+A member not listed throws the campaign's. A 404 (older Chronicle) leaves the module
+using the look learned from each player's rolls.
+
+**Used by:** `dice-look-sync.mjs`, active GM only, on connect and every 5 minutes;
+`userId` is matched to a Foundry user through `userMappings`
 
 #### POST /rolls
 Records a roll made in Foundry chat so Chronicle shows it. One request per roll,
@@ -734,7 +742,7 @@ and `rollerDice`: the GM's client writes the look on that chat message, and ever
 client throws a crit roll in it, waiting up to 2.5 seconds. The GM's socket must get
 the `roll.made` for every roll the module posts.
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`, `CampaignDice`, `MembersDice`)
 
 ### Fight records
 

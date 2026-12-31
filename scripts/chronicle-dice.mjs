@@ -10,8 +10,9 @@
  *
  * A Chronicle roll is thrown in the dice Chronicle threw it in, with
  * Chronicle's verdict on which dice crit (the GM's relay writes both on the
- * message). A Foundry roll is thrown in its player's Chronicle dice, learned
- * from the rolls they make in Chronicle, else the campaign's; in a Draw
+ * message). A Foundry roll is thrown in the own look of its player's member,
+ * else the campaign's (an older Chronicle that can't list members' looks:
+ * the one learned from their rolls, else the campaign's); in a Draw
  * Steel world the two d10 crit only on a main action's natural 19 or 20
  * (crit-rule.mjs). A Foundry roll that crits and is shared waits briefly for
  * Chronicle's answer, and is thrown in the dice and crit Chronicle settled.
@@ -22,7 +23,7 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
-import { readLook } from './_dice-look.mjs';
+import { memberLookFor, readLook } from './_dice-look.mjs';
 import { picksOf, rollFlag, sharedRolls } from './_roll-relay.mjs';
 import { messageDieVerdicts } from './crit-rule.mjs';
 import {
@@ -33,6 +34,8 @@ import {
 export const MODE_SETTING = 'diceMode';
 export const CRITS_SETTING = 'diceCrits';
 export const LOOKS_SETTING = 'diceLooks';
+/** World setting: members' own looks by Chronicle user id, '' until Chronicle lists them. */
+export const MEMBER_LOOKS_SETTING = 'diceMemberLooks';
 /** Called when this client's Thrown dice choice changes, so the Dice mat redraws. */
 export const DICE_MODE_HOOK = 'chronicleSyncDiceMode';
 /** Longest a crit waits for Chronicle's pick before it is thrown without it. */
@@ -140,6 +143,13 @@ export function registerChronicleDiceSettings() {
     type: String,
     default: '{}',
   });
+  // Members' own picks, as every screen at the table already shows them.
+  game.settings.register(MODULE_ID, MEMBER_LOOKS_SETTING, {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+  });
   // The campaign's own pick, the fallback for a roller with no look of theirs.
   // Not secret: every player's Chronicle table already shows it.
   game.settings.register(MODULE_ID, LOOK_SETTING, {
@@ -190,9 +200,14 @@ function throwPlan(message) {
   const groups = groupsFromRolls(rolls, verdictsOf(rolls), picks);
   // Chronicle's own answer for this roll beats anything remembered here.
   const picked = critRolls(rolls, verdictsOf(rolls)).map((i) => picks[i]).find(Boolean) ?? Object.values(picks)[0];
-  const own = readLooks(setting(LOOKS_SETTING, '{}'))[message.author?.id];
-  const look = picked ?? own ?? readLook(setting(LOOK_SETTING, ''));
+  const look = picked ?? ownLook(message.author?.id) ?? readLook(setting(LOOK_SETTING, ''));
   return { groups, table: tableFor(look, { crits }) };
+}
+
+/** A Foundry user's own dice, or nothing when the campaign's apply. */
+function ownLook(userId) {
+  const member = memberLookFor(setting(MEMBER_LOOKS_SETTING, ''), setting('userMappings', '{}'), userId);
+  return member === undefined ? readLooks(setting(LOOKS_SETTING, '{}'))[userId] : member;
 }
 
 /** In Draw Steel the ability decides which roll crits (a main action's natural 19 or 20), not the dice alone. */
