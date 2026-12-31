@@ -26,6 +26,14 @@ test('the stored pick reads defensively', () => {
   assert.deepEqual(lookFromSettings(null), { set: '', colour: '' });
 });
 
+test('the campaign\'s crits are kept when the settings name them', () => {
+  assert.deepEqual(lookFromSettings({ diceSet: 'oak', diceColour: '', critSucc: 'seal', critFail: 'pit' }),
+    { set: 'oak', colour: '', succ: 'seal', fail: 'pit' });
+  assert.deepEqual(lookFromSettings({ diceSet: 'vampire', critSucc: 'bloodcrown' }), { set: 'vampire', colour: '', succ: 'bloodcrown' });
+  // A Vampire crit never plays on another set.
+  assert.deepEqual(lookFromSettings({ diceSet: 'oak', critSucc: 'bloodcrown', critFail: 'coffin' }), { set: 'oak', colour: '' });
+});
+
 test('wiring: the GM reads the pick while connected, every client reads the world setting', () => {
   const gm = read('scripts/dice-look-sync.mjs');
   assert.match(gm, /'\/rolls\/settings'/);

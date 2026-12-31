@@ -10,7 +10,7 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { LOOK_SETTING } from './chronicle-dice.mjs';
-import { lookFromSettings, readLook } from './_dice-look.mjs';
+import { lookFromSettings } from './_dice-look.mjs';
 import { isRouteMissing } from './_roll-relay.mjs';
 
 const LOOK_REFRESH_MS = 5 * 60 * 1000;
@@ -36,7 +36,9 @@ export const diceLookSync = {
     try {
       const look = lookFromSettings(await this._api.get('/rolls/settings'));
       const next = JSON.stringify(look);
-      if (JSON.stringify(readLook(game.settings.get(MODULE_ID, LOOK_SETTING))) === next) return;
+      // The first read is written even when it is all defaults: a stored value
+      // tells every client this Chronicle shares rolls.
+      if (game.settings.get(MODULE_ID, LOOK_SETTING) === next) return;
       await game.settings.set(MODULE_ID, LOOK_SETTING, next);
     } catch (err) {
       if (isRouteMissing(err)) {

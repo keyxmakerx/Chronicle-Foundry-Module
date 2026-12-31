@@ -123,11 +123,13 @@ export function hasLook(l) {
  * Terms Chronicle has no die for are left out; null when nothing is left.
  * With `crits` (one verdict per die result, in order, as chronicleThrowFlag
  * gives), each die carries its own, so a die left out never shifts the rest;
- * without, dice carry none and dice.js applies its rule.
+ * without, dice carry none and dice.js applies its rule. With `picks` (looks
+ * by roll index), a roll's dice carry that roll's own crit effects.
  * @param {object[]} rolls
  * @param {string[]} [crits]
+ * @param {object} [picks]
  */
-export function groupsFromRolls(rolls, crits) {
+export function groupsFromRolls(rolls, crits, picks) {
   const groups = [];
   let n = 0;
   let k = 0;
@@ -136,7 +138,9 @@ export function groupsFromRolls(rolls, crits) {
     const c = crits[i];
     return { crit: c === 'succ' || c === 'fail' ? c : 'none' };
   };
-  for (const roll of Array.isArray(rolls) ? rolls : []) {
+  for (const [ri, roll] of (Array.isArray(rolls) ? rolls : []).entries()) {
+    const own = cleanLook(picks?.[ri]);
+    const fx = { ...(own.succ && { succ: own.succ }), ...(own.fail && { fail: own.fail }) };
     for (const term of Array.isArray(roll?.terms) ? roll.terms : []) {
       if (groups.length >= MAX_GROUPS) break;
       const faces = Number(term?.faces);
@@ -146,7 +150,7 @@ export function groupsFromRolls(rolls, crits) {
       if (!results.length || (!SIDES.includes(faces) && faces !== 100)) continue;
       const dice = [];
       for (const [j, r] of results.entries()) {
-        const c = critOf(at + j);
+        const c = { ...critOf(at + j), ...fx };
         const v = Number(r?.result);
         if (n >= MAX_DICE || !Number.isInteger(v) || v < 1 || v > faces) continue;
         const counts = r.active !== false && !r.discarded;
@@ -165,6 +169,30 @@ export function groupsFromRolls(rolls, crits) {
     }
   }
   return groups.length ? groups : null;
+}
+
+/**
+ * Which of a message's rolls play a crit effect. `verdicts` is one per die
+ * result, as for groupsFromRolls; without it, a kept d20's natural 20 or 1.
+ * @returns {number[]} roll indexes
+ */
+export function critRolls(rolls, verdicts) {
+  const out = [];
+  let k = 0;
+  for (const [ri, roll] of (Array.isArray(rolls) ? rolls : []).entries()) {
+    let crit = false;
+    for (const term of Array.isArray(roll?.terms) ? roll.terms : []) {
+      for (const r of Array.isArray(term?.results) ? term.results : []) {
+        const v = Array.isArray(verdicts)
+          ? verdicts[k]
+          : Number(term.faces) === 20 && r.active !== false && !r.discarded && (r.result === 20 || r.result === 1) && 'succ';
+        crit ||= v === 'succ' || v === 'fail';
+        k++;
+      }
+    }
+    if (crit) out.push(ri);
+  }
+  return out;
 }
 
 /** The table look dice.js takes (`opts.table`) from a cleaned look, crits off when asked. */
