@@ -20,7 +20,7 @@ export const DICE_SET_FILES = Object.freeze([
  */
 export const DICE_CRIT_FILES = Object.freeze([
   'blackhole', 'brokentable', 'candles', 'chains', 'constellation', 'dragoneye', 'feybloom', 'fx3d', 'geode',
-  'godlight', 'goldhoard', 'halo', 'hawking', 'holeout', 'kit', 'medusa', 'ones', 'pit', 'rift', 'rot', 'seal',
+  'godlight', 'goldhoard', 'halo', 'hawking', 'holeout', 'kit', 'ones', 'pit', 'rift', 'rot', 'seal',
   'stage3d', 'thunder', 'twenties', 'void', 'voidhunger', 'whitehole', 'wilt',
 ]);
 
