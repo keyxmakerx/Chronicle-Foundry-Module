@@ -331,7 +331,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "dice/sets/arcana.js": { engine: "dice", source: "static/js/dice/sets/arcana.js", digest: "b2bad0d7a5b4" },
   "dice/sets/bone.js": { engine: "dice", source: "static/js/dice/sets/bone.js", digest: "dbbc0b424880" },
   "dice/sets/botanical.js": { engine: "dice", source: "static/js/dice/sets/botanical.js", digest: "56dc821b9ac7" },
-  "dice/sets/cage.js": { engine: "dice", source: "static/js/dice/sets/cage.js", digest: "8eb44de84362" },
+  "dice/sets/cage.js": { engine: "dice", source: "static/js/dice/sets/cage.js", digest: "7a336e2245b1" },
   "dice/sets/clockwork.js": { engine: "dice", source: "static/js/dice/sets/clockwork.js", digest: "6db0a9200d5c" },
   "dice/sets/cloisonne.js": { engine: "dice", source: "static/js/dice/sets/cloisonne.js", digest: "ae9bfee8a4e8" },
   "dice/sets/damascus.js": { engine: "dice", source: "static/js/dice/sets/damascus.js", digest: "aaf478b876c3" },
