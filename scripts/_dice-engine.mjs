@@ -16,14 +16,14 @@ export const DICE_SET_FILES = Object.freeze([
 
 /**
  * Chronicle's crit effects (static/js/dice/crits/). kit holds what the painted ones share; fx3d and
- * stage3d what the 3D ones share, which twenties, ones, feybloom, blackhole and vampcrits register for their key
- * files. bat is the bat the vampire set and its crits share.
+ * stage3d what the 3D ones share, which twenties, ones, feybloom, blackhole, vampcrits and eyes register for
+ * their key files. bat is the bat the vampire set and its crits share.
  */
 export const DICE_CRIT_FILES = Object.freeze([
-  'bat', 'blackhole', 'bloodcrown', 'brokentable', 'candles', 'chains', 'coffin', 'constellation', 'dragoneye',
-  'feybloom', 'fx3d', 'geode', 'godlight', 'goldhoard', 'halo', 'hawking', 'holeout', 'kit', 'nightcloak', 'ones',
-  'pit', 'rift', 'rot', 'seal', 'stage3d', 'thunder', 'twenties', 'vampcrits', 'void', 'voidhunger', 'whitehole',
-  'wilt',
+  'bat', 'blackhole', 'bleeding', 'bloodcrown', 'bloodeyes', 'brokentable', 'candles', 'chains', 'coffin',
+  'constellation', 'dragoneye', 'eyes', 'feybloom', 'fx3d', 'geode', 'godlight', 'goldhoard', 'gorgon', 'halo',
+  'hawking', 'holeout', 'kit', 'nightcloak', 'ones', 'pit', 'rift', 'rot', 'seal', 'stage3d', 'thunder',
+  'twenties', 'vampcrits', 'void', 'voidhunger', 'whitehole', 'wilt',
 ]);
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
