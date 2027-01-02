@@ -362,6 +362,9 @@
         "Name": "DM Screen",
         "NamePlayer": "My screen",
         "Failed": "That didn't work. Try it once more.",
+        "Switch": {
+          "Broke": "The new screen stopped working, so your old one is back. Nothing was lost."
+        },
         "Winded": "Winded",
         "OwnWindow": "Open in a window",
         "Connect": {
@@ -436,7 +439,7 @@
           "leather": "Leather"
         },
         "Tray": {
-          "auto": "The bar fills itself. What you add always shows, and what you take off stays off.",
+          "auto": "The bar fills itself. What you add stays on it, what you take off stays off, and what doesn't fit waits under the +.",
           "all": "Everything there is, is here already.",
           "list": "Everything is in the list.",
           "full": "Nothing is taken off."
@@ -863,8 +866,8 @@
         "Hint": "Show your cards from Chronicle's card decks fanned above the hotbar, with the decks you may draw from beside them. It shows only when you hold a card or may draw. Card pictures show in Chronicle only, not here."
       },
       "ScreenOn": {
-        "Name": "One screen in three sizes",
-        "Hint": "The DM Screen, or your own screen as a player, as a bar over the map, at the side or filling the window. Off brings back the separate strips and the Chronicle tab. For you only."
+        "Name": "Use the new screen",
+        "Hint": "The new DM Screen, or your own screen as a player: a bar over the map, a panel at the side or the whole window. Off keeps the strips and the Chronicle tab you know. For you only."
       },
       "TrackerRibbon": {
         "Name": "Show the tracker ribbon",
@@ -2602,7 +2605,9 @@
       "PopOut": "Pop out to a window",
       "Pull": "Drag onto the table for a window of its own",
       "Close": "Close",
-      "Dock": "Put back in the sidebar"
+      "Dock": "Put back in the sidebar",
+      "TryNew": "Try the new screen",
+      "TryNewHint": "A bar over the map, a panel at the side or the whole window. Only yours changes, and you can go back at any time."
     },
     "Notebook": {
       "Title": "Notebook",

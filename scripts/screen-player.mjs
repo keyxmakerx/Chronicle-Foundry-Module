@@ -39,8 +39,8 @@ export const playerPanels = [turnPanel, asksPanel, ...panels];
 
 export { askRollPanel, dicePanel, mountPlayerFront };
 
-/** Wire the notes and offers behind the panels. Every client calls this at ready. */
-export function registerPlayerScreen() {
-  registerPlayerTurn();
-  registerPlayerAskStrip();
+/** Wire the notes and offers behind the panels, for as long as the new screen is on. */
+export function registerPlayerScreen(life) {
+  registerPlayerTurn(life);
+  registerPlayerAskStrip(life);
 }

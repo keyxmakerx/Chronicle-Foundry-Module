@@ -72,7 +72,7 @@ button.scr, .scr :where(button:is(.scr-ib, .scr-w, .scr-go, .scr-pc, .scr-row, .
 .scr-nums b { display: block; font-size: 16px; color: var(--scr-hi); font-variant-numeric: tabular-nums; }
 .scr input.scr-in { box-sizing: border-box; width: 100%; height: auto; padding: 3px 0 6px; border: 0; border-bottom: 1px solid var(--scr-line); border-radius: 0; background: none; box-shadow: none; outline: 0; color: var(--scr-hi); font: inherit; }
 .scr input.scr-in:focus { border-bottom-color: var(--scr-acc); }
-.scr input.scr-in::placeholder { color: var(--scr-ink2); opacity: 1; }
+.scr input::placeholder, .scr textarea::placeholder { color: var(--scr-ink2) !important; opacity: 1; }
 .scr-sky { background: var(--scr-sky, none) 50% 80% / cover no-repeat #1b2030; }
 .scr-frame { display: flex; flex-direction: column; }
 .scr-frame .chronicle-notes-host { flex: 1; min-height: 0; border-radius: 6px; overflow: hidden; }
@@ -81,8 +81,8 @@ button.scr, .scr :where(button:is(.scr-ib, .scr-w, .scr-go, .scr-pc, .scr-row, .
 /* ---- The bar ---- */
 .scr-bar { position: fixed; z-index: 62; display: flex; align-items: stretch; height: 46px; background: var(--scr-bg); border: 1px solid var(--scr-line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); transition: height 320ms cubic-bezier(.2, 0, 0, 1); }
 .scr-bar.is-turned { height: 94px; }
-.scr-grip { display: grid; place-items: center; width: 16px; flex: none; color: var(--scr-ink2); opacity: .6; cursor: grab; touch-action: none; }
-.scr-grip:hover { opacity: 1; }
+.scr-grip { display: grid; place-items: center; width: 16px; flex: none; color: var(--scr-ink2); cursor: grab; touch-action: none; }
+.scr-grip:hover { color: var(--scr-hi); }
 .scr-grip:active { cursor: grabbing; }
 .scr-grip .scr-i { width: 12px; }
 .scr-faces { position: relative; overflow: hidden; flex: none; transition: width 320ms cubic-bezier(.2, 0, 0, 1); }
@@ -297,7 +297,7 @@ button.scr.scr-pill { position: fixed; z-index: 62; display: flex; align-items: 
 .scr-setup .cs-fbtn.wide:not(.go) { padding-left: 0; border: 0; background: none; color: var(--scr-acc); font-weight: 400; }
 .scr-setup .cs-ftab { display: none; }
 /* One line of what each start does; the rest on a look at it. */
-.scr-setup .cs-fidle > .cs-fmuted { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.scr-setup .cs-fidle > .cs-fmuted { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .scr-setup .cs-fidle > :is(.cs-fbtn:is(:hover, :focus-visible) + .cs-fmuted, .cs-fmuted:hover) { -webkit-line-clamp: none; }
 .scr .cs-fight { min-height: 0; }
 
@@ -357,6 +357,9 @@ button.scr.scr-pill { position: fixed; z-index: 62; display: flex; align-items: 
 .is-dial > .scr-col { position: absolute; z-index: 4; top: 70px; bottom: 20px; width: min(calc(var(--u) * 330), calc(50vw - var(--u) * 340)); min-width: 250px; }
 .is-dial > .is-left { left: calc(var(--u) * 36); }
 .is-dial > .is-right { right: calc(var(--u) * 36); }
+/* Words over the dial's sky: light enough to read on a clear noon. */
+.scr-full.is-dial .scr-col { --scr-ink2: #dcd7cb; --cs-text-2: #dcd7cb; --cs-text-muted: #dcd7cb; --dms-ink-muted: #dcd7cb; }
+.scr-full.is-dial:not(.look-leather) .scr-col :is(.scr-q, .cs-fq, a) { --scr-acc: #c3c2ff; }
 .look-glass.is-dial > .scr-col { box-sizing: content-box; background: rgba(16, 17, 23, .5); border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; padding: 16px 18px; margin: 0 -18px; bottom: auto; max-height: calc(100vh - 130px); }
 
 /* Horizon: everyone stands before the sky, with the columns below. */

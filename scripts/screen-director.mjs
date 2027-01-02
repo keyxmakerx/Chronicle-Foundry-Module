@@ -448,7 +448,7 @@ const plain = (id, icon, width, lineKey, mount, has = () => true) => ({
  * The trackers: one piece with the pinned or first two, and a piece for each
  * one on its own. Read from Chronicle once and again when one changes.
  */
-function trackerPanels(getApi, redraw) {
+function trackerPanels(getApi, redraw, life) {
   let board = null;
   let timer = null;
   let seq = 0;
@@ -460,9 +460,10 @@ function trackerPanels(getApi, redraw) {
     redraw();
   };
   const soon = () => { clearTimeout(timer); timer = setTimeout(load, REFETCH_MS); };
-  Hooks.on(TRACKERS_CHANGED_HOOK, soon);
+  life.hook(TRACKERS_CHANGED_HOOK, soon);
   // The API key is not ready at ready; the asks loading is the first sign it is.
-  Hooks.on(ASKS_HOOK, () => { if (!board?.ok) soon(); });
+  life.hook(ASKS_HOOK, () => { if (!board?.ok) soon(); });
+  life.atEnd(() => { seq += 1; clearTimeout(timer); });
   load();
   const all = () => (board?.ok ? board.groups.flatMap((g) => g.trackers) : []);
   const chipOf = (c) => `${c.ring ? ringSvg(c.ring) : ''}<span>${esc(c.name)} <b>${esc(c.short)}</b></span>`;
@@ -491,11 +492,11 @@ function trackerPanels(getApi, redraw) {
 
 /**
  * Every panel the Director can have, in the order they are offered.
- * @param {{getApi: () => import('./api-client.mjs').ChronicleAPI|null, redraw: (id?: string) => void}} api
+ * @param {{getApi: () => import('./api-client.mjs').ChronicleAPI|null, redraw: (id?: string) => void, life: import('./_screen-life.mjs').Life}} api
  * @returns {{panels: object[], extra: () => object[]}} the fixed ones, and a piece for each tracker
  */
-export function directorPanels({ getApi, redraw }) {
-  const trackers = trackerPanels(getApi, redraw);
+export function directorPanels({ getApi, redraw, life }) {
+  const trackers = trackerPanels(getApi, redraw, life);
   return {
     panels: [
       world, party, hurt, fightPanel(getApi), trackers.main, rules,

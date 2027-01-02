@@ -8,8 +8,8 @@
  * screen-player.mjs, screen-cards.mjs), one pencil that changes what is there
  * and one palette for how it fills and looks. What each person keeps is their
  * own, in this browser (`screenState`); nothing here is written to a Foundry
- * document. With `screenOn` off the older strips and the Chronicle tab are
- * back as they were.
+ * document. screen-switch.mjs starts it for whoever turned it on and ends it
+ * again; a panel that throws ends it too, and the older screen comes back.
  *
  * A panel is an object: { id, who, name (a lang key) or title(), icon, width,
  * hooks, has(ctx), chip(ctx) -> safe HTML, line(ctx) -> plain text,
@@ -34,11 +34,12 @@ import { dateParts, directorPanels, fightPanel, onStep, partyActors, personOf, p
 import { dicePanel, mountPlayerFront, playerPanels } from './screen-player.mjs';
 import { turnOf } from './screen-player-turn.mjs';
 import { cardsPanel } from './screen-cards.mjs';
-import { HANDS_HOOK, answerHand, heroOf, myHandUp, raiseMyHand, raisedHands } from './screen-hands.mjs';
+import { HANDS_HOOK, answerHand, heroOf, myHandUp, handIsSeen, raiseMyHand, raisedHands } from './screen-hands.mjs';
 import { closeDrops, hostTurnOrder, renderTurnRibbon, screenFight, turnOrder, whenScreenAway } from './turn-ribbon.mjs';
 import { CALENDAR_HOOK, calendarView } from './calendar-bar.mjs';
 import { refreshSky, skyBackground } from './screen-sky.mjs';
-import { closeScreenTab, openScreenWindow, setSideScreen, screenTabInSight, showSideTab, sideScreenBox } from './chronicle-screen.mjs';
+import { switchScreen } from './screen-switch.mjs';
+import { closeScreenTab, openScreenTab, openScreenWindow, setSideScreen, screenTabInSight, showSideTab, sideScreenBox } from './chronicle-screen.mjs';
 
 const LOOSE = Object.freeze({ width: 312, height: 620 });
 const SAVE_MS = 400;
@@ -76,6 +77,8 @@ const grewHung = new ResizeObserver(() => seatHung());
 /** What hangs follows the bar when it grows, as its faces arrive. */
 const grewRoot = new ResizeObserver(() => { seat(); seatHung(); if (shown === 'side' && !!hung !== asking()) drawHung(); });
 let ready = false;
+/** Told once when a part of the screen throws; the older screen takes over. */
+let broke = () => {};
 
 // ---- Panels ------------------------------------------------------------------------
 
@@ -100,7 +103,7 @@ function panelOf(id) {
 }
 
 function has(p) {
-  try { return p.has ? !!p.has(ctx()) : true; } catch (err) { console.debug('Chronicle Sync | a screen panel could not say if it has anything', p.id, err?.message); return false; }
+  try { return p.has ? !!p.has(ctx()) : true; } catch (err) { broke(err, p.id); return false; }
 }
 
 /** Every panel there is something for, in the order offered. */
@@ -112,7 +115,7 @@ const fullIds = () => [...everything().filter((p) => !p.barOnly), ...[panels.get
 
 const nameOf = (p) => (p ? (p.title?.() ?? game.i18n.localize(p.name)) : '');
 function saidBy(p, what) {
-  try { return String(p[what]?.(ctx()) ?? ''); } catch (err) { console.debug(`Chronicle Sync | a screen panel's ${what} failed`, p.id, err?.message); return ''; }
+  try { return String(p[what]?.(ctx()) ?? ''); } catch (err) { broke(err, p.id); return ''; }
 }
 /** A piece's own words or picture, with the panel's icon in front where it has neither picture nor icon. */
 function chipOf(p) {
@@ -146,7 +149,7 @@ function mount(place, id, el) {
   el.dataset.panel = id;
   let off = null;
   try { off = p?.mount(el, ctx()) ?? null; } catch (err) {
-    console.warn('Chronicle Sync | a screen panel could not open', id, err);
+    broke(err, id);
     el.innerHTML = muted(t('Failed'));
   }
   mounts.set(place, { id, el, off });
@@ -215,7 +218,7 @@ const handBadge = (up, risen) => (up ? `<span class="scr-hnd${risen ? ' is-risin
 
 /** The heads of whoever has a hand up, which open who and what to say. */
 function handsChip() {
-  if (role === 'player') return ib('hand', 'hand', t(myHandUp() ? 'Hand.Lower' : 'Hand.Raise'), `aria-pressed="${myHandUp()}"`);
+  if (role === 'player') return !myHandUp() && !handIsSeen() ? '' : ib('hand', 'hand', t(myHandUp() ? 'Hand.Lower' : 'Hand.Raise'), `aria-pressed="${myHandUp()}"`);
   const up = raisedHands();
   if (!up.length || shown === 'side' || shown === 'loose') return '';
   return `<button type="button" class="scr-hnp${live.risen ? ' is-in' : ''}" data-open="hands" aria-expanded="${live.pop === 'hands'}" aria-label="${esc(t('Hand.Up', { names: up.map((h) => h.name).join(', ') }))}" data-tooltip="${esc(t('Hand.Up', { names: up.map((h) => h.name).join(', ') }))}">`
@@ -800,7 +803,7 @@ function draw() {
     if (want !== 'pill') drawHang();
     drawHung();
   } catch (err) {
-    console.error('Chronicle Sync | the screen could not be drawn', err);
+    broke(err, 'drawing');
   }
   live.risen = '';
 }
@@ -893,7 +896,10 @@ const ACT = {
   tab(k) { live.tab = k; draw(); },
   swap(id) { live.swap = id; live.more = false; drawSwap(); },
   swapmore() { live.more = true; drawSwap(); },
-  off: () => setSetting('screenOn', false),
+  async off() {
+    await switchScreen(false);
+    await openScreenTab();
+  },
 };
 
 const ours = (el) => !!el?.closest?.('.scr');
@@ -1046,13 +1052,6 @@ function onUp(ev) {
 
 // ---- Starting up ---------------------------------------------------------------------------------
 
-/** Turn the screen on or off for this person; the older strips follow. */
-function onSwitch() {
-  setSideScreen(on() ? { shown: onSideShown, open: onAsked, loose: () => go('loose') } : null);
-  draw();
-  renderTurnRibbon();
-}
-
 /** Something else in the module asked for the screen, or for one card on it. */
 function onAsked(card) {
   const id = card?.section ?? '';
@@ -1070,37 +1069,54 @@ function onSideShown() {
   draw();
 }
 
-/** Every user calls this at ready. */
-export function registerScreen(apiGetter) {
+/** An uncaught error from one of the screen's own files, as one in a panel's own redraw is. */
+const oursThrew = (err) => /\/scripts\/(?:_?screen-|roll-ask|worked-out)/.test(String(err?.stack ?? '').split('\n').slice(0, 3).join('\n'));
+
+/**
+ * Start the screen for this person. screen-run.mjs calls it.
+ * @param {() => object|null} apiGetter
+ * @param {{life: import('./_screen-life.mjs').Life, broke: (err: Error, what: string) => void}} owner
+ */
+export function registerScreen(apiGetter, { life, broke: onBroke }) {
   getApi = apiGetter;
+  broke = onBroke;
   role = roleOf(game.user.isGM);
   screen = cleanScreen(getSetting('screenState')?.[role], role);
-  const api = { getApi, redraw: () => soon() };
+  const api = { getApi, redraw: () => soon(), life };
   const mine = role === 'gm' ? directorPanels(api) : { panels: [fightPanel(getApi), ...playerPanels], extra: () => [] };
   panels = new Map([...mine.panels, cardsPanel(getApi), dicePanel].filter((p) => p.who === 'both' || p.who === role).map((p) => [p.id, p]));
   extraPanels = mine.extra;
 
   const hooks = new Set([...panels.values()].flatMap((p) => p.hooks ?? []));
-  for (const h of ['createCombat', 'updateCombat', 'deleteCombat', 'updateCombatant', 'canvasReady', CALENDAR_HOOK, 'userConnected', 'chronicleTurnRibbonChanged']) hooks.add(h);
-  for (const h of hooks) Hooks.on(h, () => soon());
-  Hooks.on(CALENDAR_HOOK, () => { refreshSky(() => soon()); });
+  for (const h of ['createCombat', 'updateCombat', 'deleteCombat', 'updateCombatant', 'canvasReady', CALENDAR_HOOK, 'userConnected', 'updateUser', 'chronicleTurnRibbonChanged']) hooks.add(h);
+  for (const h of hooks) life.hook(h, () => soon());
+  life.hook(CALENDAR_HOOK, () => { refreshSky(() => soon()); });
   // At the side behind the chat, the turn order floats as it used to.
   whenScreenAway(() => shown === 'side' && !screenTabInSight());
-  for (const hook of ['changeSidebarTab', 'collapseSidebar']) Hooks.on(hook, () => setTimeout(renderTurnRibbon));
-  ready = true;
-  Hooks.on(HANDS_HOOK, ({ risen } = {}) => { live.risen = risen ?? ''; if (live.pop === 'hands' && !raisedHands().length) live.pop = ''; if (ready) draw(); });
-  Hooks.on('collapseSidebar', () => setTimeout(() => draw(), 320));
-  Hooks.on('chronicleScreenChanged', onSwitch);
-  document.addEventListener('click', onClick);
-  document.addEventListener('pointerdown', onPressAway);
-  document.addEventListener('pointerdown', onDown);
+  for (const hook of ['changeSidebarTab', 'collapseSidebar']) life.hook(hook, () => setTimeout(renderTurnRibbon));
+  life.hook(HANDS_HOOK, ({ risen } = {}) => { live.risen = risen ?? ''; if (live.pop === 'hands' && !raisedHands().length) live.pop = ''; draw(); });
+  life.hook('collapseSidebar', () => setTimeout(() => draw(), 320));
+  life.listen(document, 'click', onClick);
+  life.listen(document, 'pointerdown', onPressAway);
+  life.listen(document, 'pointerdown', onDown);
   // A browser drag of selected words or a picture would cancel ours halfway.
-  for (const name of ['dragstart', 'selectstart']) document.addEventListener(name, (ev) => { if (drag) ev.preventDefault(); });
-  document.addEventListener('keydown', onKey, true);
-  window.addEventListener('resize', () => { if (shown === 'loose') placeLoose(); soon(); });
+  for (const name of ['dragstart', 'selectstart']) life.listen(document, name, (ev) => { if (drag) ev.preventDefault(); });
+  life.listen(document, 'keydown', onKey, true);
+  life.listen(window, 'resize', () => { if (shown === 'loose') placeLoose(); soon(); });
+  life.listen(window, 'error', (ev) => { if (oursThrew(ev.error)) broke(ev.error, 'a panel'); });
+  life.atEnd(() => {
+    ready = false;
+    teardown();
+    Object.assign(live, { pop: '', anchor: null, edit: false, palette: false, face: 'pieces', shut: false });
+    whenScreenAway(() => false);
+    setSideScreen(null);
+  });
 
   ready = true;
-  onSwitch();
+  setSideScreen({ shown: onSideShown, open: onAsked, loose: () => go('loose') });
+  draw();
+  renderTurnRibbon();
   refreshSky(() => soon());
-  if (on() && screen.size === 'side' && !screen.folded && showSideTab()) draw();
+  // Turned on from the old screen's tab: that tab is the new one's side now, empty at any other size.
+  if (screen.size === 'side' && !screen.folded) { if (showSideTab()) draw(); } else if (screenTabInSight()) closeScreenTab();
 }

@@ -29,8 +29,6 @@ const askLimit = makeAskLimiter();
 const pending = new PendingRequests({ timeoutMs: 10000 });
 /** Each waiting request's private key, by request id. */
 const keys = new Map();
-/** @type {WorkedOutRelay|null} */
-let instance = null;
 /** What Chronicle shows this player, as last told. */
 let held = [];
 let asking = false;
@@ -91,84 +89,76 @@ function settleSealed(data) {
   );
 }
 
-/** The GM side, a SyncManager module. */
-export class WorkedOutRelay {
-  constructor() {
-    this._api = null;
-    this._timer = null;
-    instance = this;
-  }
+/** Tell the players' clients to ask again. */
+function knock() {
+  if (isActiveGM()) game.socket.emit(CHANNEL, { type: WORKED_OUT_MSG.CHANGED });
+}
 
-  /** @param {import('./api-client.mjs').ChronicleAPI} api */
-  async init(api) {
-    this._api = api;
-    // Players who asked before this client could answer ask once more.
-    this._knock();
-  }
-
-  destroy() {
-    clearTimeout(this._timer);
-    if (instance === this) instance = null;
-  }
-
-  _knock() {
-    clearTimeout(this._timer);
-    this._timer = null;
-    if (isActiveGM()) game.socket.emit(CHANNEL, { type: WORKED_OUT_MSG.CHANGED });
-  }
-
-  /** @param {object} msg - a Chronicle WebSocket message */
-  onMessage(msg) {
-    const when = askAgainAfter(msg?.type);
-    if (when === 'now') this._knock();
-    else if (when === 'soon') this._timer ??= setTimeout(() => this._knock(), SOON_MS);
-  }
-
-  /**
-   * A player's client asks.
-   * @param {object} data
-   * @param {string} senderId - Foundry user id from the socket layer
-   */
-  async handleList(data, senderId) {
-    if (!isActiveGM() || !askLimit(senderId)) return;
-    const plan = planWorkedOutAsk(data, {
-      senderId, senderIsGM: game.users.get(senderId)?.isGM === true, mappings: getUserMappings(),
-    });
-    if (!plan.ok && plan.code === 'bad_request') return;
-    let body;
-    if (!plan.ok) body = { ok: false, gone: true };
-    else if (!this._api) body = { ok: false, gone: false };
-    else {
-      let read;
-      try {
-        read = { body: await this._api.get(plan.path) };
-      } catch (err) {
-        // Off, or a Chronicle without the route: an ordinary answer, not a fault to list.
-        if (err?.status === 404 || err?.status === 403) this._api.dropLastErrorLogEntry?.({ path: plan.path, status: err.status });
-        read = { error: err };
-      }
-      body = workedOutReply(read);
-    }
+/**
+ * The GM's side: a player's client asks for its own lines.
+ * @param {import('./api-client.mjs').ChronicleAPI|null} api
+ * @param {object} data
+ * @param {string} senderId - Foundry user id from the socket layer
+ */
+async function handleList(api, data, senderId) {
+  if (!isActiveGM() || !askLimit(senderId)) return;
+  const plan = planWorkedOutAsk(data, {
+    senderId, senderIsGM: game.users.get(senderId)?.isGM === true, mappings: getUserMappings(),
+  });
+  if (!plan.ok && plan.code === 'bad_request') return;
+  let body;
+  if (!plan.ok) body = { ok: false, gone: true };
+  else if (!api) body = { ok: false, gone: false };
+  else {
+    let read;
     try {
-      const envelope = await encryptReply(data.publicKey, body);
-      game.socket.emit(CHANNEL, { type: WORKED_OUT_MSG.LIST_REPLY, requestId: data.requestId, toUserId: senderId, envelope }, { recipients: [senderId] });
+      read = { body: await api.get(plan.path) };
     } catch (err) {
-      console.warn('Chronicle: could not seal what a player has worked out', err?.message);
+      // Off, or a Chronicle without the route: an ordinary answer, not a fault to list.
+      if (err?.status === 404 || err?.status === 403) api.dropLastErrorLogEntry?.({ path: plan.path, status: err.status });
+      read = { error: err };
     }
+    body = workedOutReply(read);
+  }
+  try {
+    const envelope = await encryptReply(data.publicKey, body);
+    game.socket.emit(CHANNEL, { type: WORKED_OUT_MSG.LIST_REPLY, requestId: data.requestId, toUserId: senderId, envelope }, { recipients: [senderId] });
+  } catch (err) {
+    console.warn('Chronicle: could not seal what a player has worked out', err?.message);
   }
 }
 
-/** Listen on the module socket and read once. Called once at ready on every client. */
-export function registerWorkedOut() {
-  game.socket.on(CHANNEL, (data, senderId) => {
+/**
+ * Listen and read once, for as long as the new screen is on.
+ * @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi
+ * @param {import('./_screen-life.mjs').Life} life
+ */
+export function registerWorkedOut(getApi, life) {
+  const onSocket = (data, senderId) => {
     if (!isWorkedOutMessage(data)) return;
     // Notices and answers count only from a GM, so a player cannot forge one.
     const fromGM = game.users.get(senderId)?.isGM === true;
-    if (data.type === WORKED_OUT_MSG.LIST) instance?.handleList(data, senderId);
+    if (data.type === WORKED_OUT_MSG.LIST) handleList(getApi(), data, senderId);
     else if (!fromGM) return;
     else if (data.type === WORKED_OUT_MSG.CHANGED) refresh();
     else if (data.toUserId === game.user.id) settleSealed(data);
-  });
-  Hooks.on('userConnected', (user, connected) => { if (connected && user?.isGM) refresh(); });
+  };
+  game.socket.on(CHANNEL, onSocket);
+  life.atEnd(() => game.socket.off?.(CHANNEL, onSocket));
+  life.hook('userConnected', (user, connected) => { if (connected && user?.isGM) refresh(); });
+
+  const api = game.user.isGM ? getApi() : null;
+  if (api) {
+    let timer = null;
+    const onMessage = (msg) => {
+      const when = askAgainAfter(msg?.type);
+      if (when === 'now') knock();
+      else if (when === 'soon') timer ??= setTimeout(() => { timer = null; knock(); }, SOON_MS);
+    };
+    api.on('*', onMessage);
+    life.atEnd(() => { clearTimeout(timer); api.off('*', onMessage); });
+    // Players who asked before this client could answer ask once more.
+    knock();
+  }
   refresh();
 }

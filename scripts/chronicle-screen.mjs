@@ -20,6 +20,7 @@
  */
 
 import { setSetting, getSetting } from './settings.mjs';
+import { switchScreen } from './screen-switch.mjs';
 import { chronicle, connect, FrameHost, storedGrant } from './player-notebook.mjs';
 import { calendarWindowSize, windowPlace } from './_calendar-window.mjs';
 import { PULL_START, dropPlace, sidebarBefore, tabsWithScreen } from './_screen-tab.mjs';
@@ -101,7 +102,7 @@ class ScreenWindow extends ApplicationV2 {
     classes: ['chronicle-notebook', 'chronicle-screen-window', 'cs-borderless'],
     window: { title: 'CHRONICLE.Screen.Title', icon: 'fa-solid fa-dice-d20', resizable: true },
     position: { width: 760, height: 640 },
-    actions: { screenDock: ScreenWindow._onDock },
+    actions: { screenDock: ScreenWindow._onDock, screenTryNew: ScreenWindow._onTryNew },
   };
 
   constructor(options = {}) {
@@ -115,6 +116,15 @@ class ScreenWindow extends ApplicationV2 {
   async _renderFrame(options) {
     const frame = await super._renderFrame(options);
     const close = frame.querySelector('[data-action="close"]');
+    if (close) {
+      const tryNew = document.createElement('button');
+      tryNew.type = 'button';
+      tryNew.className = 'header-control chronicle-screen-try';
+      tryNew.textContent = t('TryNew');
+      tryNew.dataset.action = 'screenTryNew';
+      tryNew.dataset.tooltip = t('TryNewHint');
+      close.before(tryNew);
+    }
     if (close && hasSidebarTab()) {
       const dock = document.createElement('button');
       dock.type = 'button';
@@ -125,6 +135,11 @@ class ScreenWindow extends ApplicationV2 {
       close.before(dock);
     }
     return frame;
+  }
+
+  static async _onTryNew() {
+    await this.close();
+    await switchScreen(true);
   }
 
   static async _onDock() {
@@ -345,8 +360,15 @@ function makeScreenTab(Base) {
         b.addEventListener('click', run);
         return b;
       };
+      const tryNew = document.createElement('button');
+      tryNew.type = 'button';
+      tryNew.className = 'chronicle-screen-try';
+      tryNew.textContent = t('TryNew');
+      tryNew.dataset.tooltip = t('TryNewHint');
+      tryNew.addEventListener('click', () => { switchScreen(true); });
       head.append(
         title,
+        tryNew,
         button('fa-arrow-up-right-from-square', t('PopOut'), () => { popOut(); }),
         button('fa-xmark', t('Close'), () => { closeScreenTab(); }),
       );

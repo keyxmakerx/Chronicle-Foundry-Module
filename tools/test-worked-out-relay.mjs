@@ -53,9 +53,9 @@ test('nothing is written to Foundry, and only a GM\'s notice or answer counts', 
   assert.match(src, /else if \(!fromGM\) return;/);
 });
 
-test('the live message is let through, and both ends are registered', () => {
+test('the live message is let through, and it runs only with the new screen', () => {
   const read = (f) => readFileSync(new URL(`../scripts/${f}`, import.meta.url), 'utf8');
   assert.match(read('api-client.mjs'), /'worked_out\.',/);
-  assert.match(read('module.mjs'), /registerModule\(new WorkedOutRelay\(\)\);/);
-  assert.match(read('module.mjs'), /registerWorkedOut\(\);/);
+  assert.doesNotMatch(read('module.mjs'), /worked-out/);
+  assert.match(read('screen-run.mjs'), /registerWorkedOut\(getApi, life\);/);
 });

@@ -293,10 +293,10 @@ export const turnPanel = {
   },
 };
 
-/** Note each ability this player's hero uses. Every client calls this at ready. */
-export function registerPlayerTurn() {
+/** Note each ability this player's hero uses. Runs while the new screen is on. */
+export function registerPlayerTurn(life) {
   recall();
-  Hooks.on('ds.useAbility', (item, message) => {
+  life.hook('ds.useAbility', (item, message) => {
     const actor = item?.actor;
     if (game.user.isGM || actor?.type !== 'hero' || !actor.isOwner) return;
     const combat = game.combats?.find((c) => c.started && !isPractice(c, FLAG_SCOPE) && c.combatants.some((x) => x.actor === actor));

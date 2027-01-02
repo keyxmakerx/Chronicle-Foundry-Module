@@ -136,18 +136,18 @@ function onHurt(actor, change, options) {
   changed();
 }
 
-/** Every player calls this at ready. */
-export function registerPlayerAskStrip() {
-  registerRollAsks();
+/** Wire the offers, for as long as the new screen is on. */
+export function registerPlayerAskStrip(life) {
+  registerRollAsks(life);
   if (game.user.isGM || !fightTabOn()) return;
-  Hooks.on('updateActor', (actor, change, options) => {
+  life.hook('updateActor', (actor, change, options) => {
     try { onHurt(actor, change, options); } catch (err) { log.debug('A triggered ability could not be offered', err); }
   });
   const drop = () => { if (hurt) { hurt = null; changed(); } };
-  Hooks.on('updateCombat', (_combat, change) => { if ('turn' in change || 'round' in change) drop(); });
-  Hooks.on('deleteCombat', drop);
+  life.hook('updateCombat', (_combat, change) => { if ('turn' in change || 'round' in change) drop(); });
+  life.hook('deleteCombat', drop);
   // Used from the sheet, or the round's one triggered action went on something else.
-  Hooks.on('ds.useAbility', (item) => {
+  life.hook('ds.useAbility', (item) => {
     if (hurt && item?.actor?.id === hurt.actorId && (item.id === hurt.itemId || (!hurt.free && item.system?.type === 'triggered'))) drop();
   });
 }

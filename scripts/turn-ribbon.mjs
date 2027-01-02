@@ -380,8 +380,11 @@ function keepInView(root, scroll) {
   const track = root.querySelector('.cs-trtrack');
   const nowFace = track?.querySelector('.is-now') ?? track?.querySelector('.is-next');
   const now = nowFace?.closest('.cs-trcol') ?? nowFace;
-  if (track && now) track.scrollLeft = Math.max(0, now.offsetLeft - 70);
-  else if (track && scroll != null) track.scrollLeft = scroll;
+  if (track && now) {
+    // The face before stays whole beside it, never half a face at the edge.
+    const before = now.previousElementSibling ?? now;
+    track.scrollLeft = Math.max(0, before.offsetLeft - (track.firstElementChild?.offsetLeft ?? 0));
+  } else if (track && scroll != null) track.scrollLeft = scroll;
 }
 
 /** Draw (or remove) the ribbon from the fight as it stands. */

@@ -178,11 +178,11 @@ export const askRollPanel = {
   },
 };
 
-/** Tell this client's screens when an ask or an answer lands. Every client calls this at ready. */
-export function registerRollAsks() {
+/** Tell this client's screens when an ask or an answer lands. Runs while the new screen is on. */
+export function registerRollAsks(life) {
   const tell = (message) => {
     const f = message?.flags?.[MODULE_ID];
     if (f?.rollAsk || f?.rollAnswer) Hooks.callAll(ROLL_ASK_HOOK);
   };
-  for (const h of ['createChatMessage', 'updateChatMessage', 'deleteChatMessage']) Hooks.on(h, tell);
+  for (const h of ['createChatMessage', 'updateChatMessage', 'deleteChatMessage']) life.hook(h, tell);
 }

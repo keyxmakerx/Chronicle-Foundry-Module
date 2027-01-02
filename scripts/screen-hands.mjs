@@ -18,6 +18,7 @@ import { getSetting } from './settings.mjs';
 import { ask, fightOf, ownsUnit, unitsOf } from './fight-tab.mjs';
 import { screenFight } from './turn-ribbon.mjs';
 import { screenTabInSight } from './chronicle-screen.mjs';
+import { SCREEN_FLAG } from './screen-switch.mjs';
 
 /** Fired on every client when a hand goes up or down: ({risen: actorId|''}). */
 export const HANDS_HOOK = 'chronicleHandsChanged';
@@ -60,6 +61,9 @@ export function raisedHands() {
 
 /** Whether this person's own hand is up. */
 export const myHandUp = () => !!flagOf(game.user)?.at;
+
+/** Whether a Director here would see a hand go up: one with the new screen, or the turn order in a fight. */
+export const handIsSeen = () => !!myUnit() || [...(game.users ?? [])].some((u) => u.isGM && u.active && u.getFlag?.(FLAG_SCOPE, SCREEN_FLAG));
 
 /** This person's hero in the running fight, when it still has a turn to wait for. */
 function myUnit(user = game.user) {
@@ -203,8 +207,8 @@ function screenInSight() {
   return !!el && (!el.closest('.chronicle-screen-side') || screenTabInSight());
 }
 
-/** Wire the raised hands. Called once at ready on every client. */
-export function registerHands() {
+/** Wire the raised hands while this person has the new screen. */
+export function registerHands(life) {
   let was = new Set(raisedHands().map((h) => h.key));
   let wasActors = new Set(raisedHands().map((h) => h.actorId));
   const look = () => safely(() => {
@@ -222,13 +226,13 @@ export function registerHands() {
   // A hand left up when this player last closed Foundry is long answered.
   if (!game.user.isGM && myHandUp()) game.user.setFlag(FLAG_SCOPE, FLAG, { at: 0 }).catch(() => {});
 
-  Hooks.on('updateUser', (user, change) => {
+  life.hook('updateUser', (user, change) => {
     const flag = change?.flags?.[FLAG_SCOPE]?.[FLAG];
     if (!flag) return;
     if (flag.go && user.id === game.user.id) ui.notifications?.info(t('GoAheadToYou'));
     look();
   });
-  Hooks.on('userConnected', look);
+  life.hook('userConnected', look);
   // The turn starting takes the hand down in the fight; this player's own follows it.
   let myFightHand = !!myUnit()?.up;
   const onFight = () => {
@@ -240,11 +244,15 @@ export function registerHands() {
     }
     look();
   };
-  for (const hook of ['updateCombat', 'deleteCombat', 'updateCombatant']) Hooks.on(hook, () => safely(onFight));
-  Hooks.on('canvasReady', () => safely(() => { teardown(); drawBadges(); }));
-  Hooks.on('canvasTearDown', () => safely(teardown));
-  Hooks.on('createToken', () => safely(() => drawBadges()));
-  Hooks.on('deleteToken', () => safely(() => drawBadges()));
-  Hooks.on('refreshToken', (token) => safely(() => { if (badges.has(token.id)) place(token.id); }));
+  for (const hook of ['updateCombat', 'deleteCombat', 'updateCombatant']) life.hook(hook, () => safely(onFight));
+  life.hook('canvasReady', () => safely(() => { teardown(); drawBadges(); }));
+  life.hook('canvasTearDown', () => safely(teardown));
+  life.hook('createToken', () => safely(() => drawBadges()));
+  life.hook('deleteToken', () => safely(() => drawBadges()));
+  life.hook('refreshToken', (token) => safely(() => { if (badges.has(token.id)) place(token.id); }));
   safely(() => drawBadges());
+  life.atEnd(() => {
+    teardown();
+    if (!game.user.isGM && myHandUp()) raiseMyHand(false).catch(() => {});
+  });
 }

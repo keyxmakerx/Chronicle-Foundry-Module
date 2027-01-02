@@ -46,9 +46,7 @@ import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.m
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
 import { registerAim } from './aim.mjs';
-import { registerPlayerScreen } from './screen-player.mjs';
-import { registerHands } from './screen-hands.mjs';
-import { registerScreen, toggleScreen } from './screen-shell.mjs';
+import { registerScreenSwitch, toggleNewScreen } from './screen-switch.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -97,7 +95,6 @@ import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
-import { WorkedOutRelay, registerWorkedOut } from './worked-out-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
 import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
 import { openRespite, registerRespite } from './respite.mjs';
@@ -326,7 +323,6 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
   syncManager.registerModule(new TrackersRelay());
-  syncManager.registerModule(new WorkedOutRelay());
   syncManager.registerModule(new DecksRelay());
   syncManager.registerModule(new HomebrewAsks());
 
@@ -369,7 +365,6 @@ Hooks.once('ready', async () => {
     registerPlayerApply(fightTabOn());
     registerAim(fightTabOn());
     registerTurnRibbon();
-    registerPlayerScreen();
     registerSummonCleanup();
     registerMinionMarks();
     // With Chronicle's Combat tab off, the world carries none of its listeners.
@@ -446,7 +441,6 @@ Hooks.once('ready', async () => {
     registerTrackers();
     registerDecks();
     registerHomebrewAsksChat();
-    registerWorkedOut();
   } catch (err) {
     console.warn('Chronicle Sync | Trackers and asks unavailable', err);
   }
@@ -457,9 +451,8 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
   }
   try {
-    // Raised hands, and the one screen with its bar, side and full size.
-    registerHands();
-    registerScreen(() => syncManager?.api ?? null);
+    // The new screen, for whoever has turned it on; off, only its switch is here.
+    registerScreenSwitch(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | The screen is unavailable', err);
   }
@@ -684,9 +677,9 @@ async function _runtimeValidateDescriptor() {
   }
 }
 
-/** The screen's button and key: show it, or fold it away when it is out. */
+/** The screen's button and key: the new screen, shown or folded away, or the old one. */
 function screenButton() {
-  if (getSetting('screenOn')) toggleScreen(); else openScreenTab();
+  if (!toggleNewScreen()) openScreenTab();
 }
 
 /** Find a rule: the screen on its Rules card, with the cursor in the search. */
