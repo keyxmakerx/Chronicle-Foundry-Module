@@ -58,6 +58,7 @@ import { fightRecorder } from './fight-record.mjs';
 import { registerMapSheetItems } from './map-sheet-items.mjs';
 import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './hover-art.mjs';
 import { registerCreatureForms } from './creature-forms.mjs';
+import { publishHeroMaking, refreshBuildButtons, registerBuildButtons } from './build-buttons.mjs';
 import { surfaceManifestRecoveryIfNeeded } from './update-info.mjs';
 import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-window.mjs';
 import { openShopStreet } from './shop-street-window.mjs';
@@ -301,7 +302,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(calendarSync);
   const sceneWeather = new SceneWeather();
   syncManager.registerModule(sceneWeather);
-  syncManager.registerModule(new ActorSync());
+  const actorSync = new ActorSync();
+  syncManager.registerModule(actorSync);
   const creatureSync = new CreatureSync();
   // An NPC fighting as a creature page follows that page's edits.
   creatureSync.onPageChanged = (id) => refollowBorrowers(id, syncManager?.api ?? null);
@@ -523,6 +525,12 @@ Hooks.once('ready', async () => {
   } catch (err) {
     console.warn('Chronicle Sync | Creature forms unavailable', err);
   }
+  try {
+    registerBuildButtons({ creatureTypeId: () => creatureSync.pageTypeId });
+    refreshBuildButtons();
+  } catch (err) {
+    console.warn('Chronicle Sync | Build buttons unavailable', err);
+  }
 
   // Move a legacy world-scoped API key into this GM's client scope and
   // delete the world copy before start() reads the setting. GM only —
@@ -549,6 +557,15 @@ Hooks.once('ready', async () => {
   // Failure is non-fatal; the dashboard remains accessible for diagnostics.
   try {
     await syncManager.start();
+    if (game.user.isGM) {
+      // The creature category is known only now.
+      refreshBuildButtons();
+      if (isAnsweringGM(game.user, game.users?.activeGM)) {
+        publishHeroMaking({ syncManager, actorSync }).catch((err) => {
+          console.warn('Chronicle Sync | Could not tell players whether they can build a hero', err);
+        });
+      }
+    }
 
     // Surface a positive confirmation when maps materialized so the
     // operator isn't left wondering whether anything happened. Silent

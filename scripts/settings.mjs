@@ -653,6 +653,16 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleUserMappingsChanged'),
   });
 
+  // Internal: the actor type of a hero players may make in Chronicle, '' when
+  // they can't. Players' clients read it to offer "Build your hero".
+  game.settings.register(MODULE_ID, 'heroMaking', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+    onChange: () => ui.actors?.render?.(),
+  });
+
   // Internal: per creature page, the highest "Add to Foundry" request seq
   // already acted on, so a replayed request never brings back a deleted actor.
   game.settings.register(MODULE_ID, 'creatureAddsHandled', {

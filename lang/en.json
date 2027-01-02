@@ -695,6 +695,17 @@
       "CreateFailed": "Chronicle: Create failed: {message}",
       "ResyncFailed": "Chronicle: Sync again failed: {message}"
     },
+    "Build": {
+      "Monster": "Build a monster",
+      "Hero": "Build your hero",
+      "Where": "Opens Chronicle in its own window",
+      "MonsterNext": "Build your monster in the Chronicle window. Once it's saved there, it appears in the Chronicle: Creatures folder here.",
+      "MonsterNextUsed": "Build your monster in the Chronicle window. This world brings in only the monsters you use, so press \u201cAdd to Foundry\u201d on its page when you're done.",
+      "HeroNext": "Build your hero in the Chronicle window. Once it's made, it appears in this tab while your GM is connected.",
+      "Blocked": "Your browser stopped the Chronicle window from opening. Open it here instead:",
+      "BlockedLink": "Open Chronicle's builder",
+      "Close": "Close"
+    },
     "Creatures": {
       "Folder": "Chronicle: Creatures",
       "TurnGroup": "{hero} and {pets}",

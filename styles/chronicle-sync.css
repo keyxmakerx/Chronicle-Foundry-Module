@@ -2835,5 +2835,10 @@ li:has(> [data-tool="chronicle-idle"]) {
   background: var(--cs-ok); color: var(--cs-on-status);
 }
 
+/* "Build a monster" / "Build your hero" under the Actors tab's own buttons. */
+.cs-build { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.cs-build button { width: 100%; }
+.cs-build small { text-align: center; opacity: 0.8; }
+
 /* The note under a critical roll in chat. */
 .chat-message .cs-crit-note { margin: 6px 0 0; padding: 4px 8px; border-left: 3px solid var(--cs-warn); background: var(--cs-surface-2); color: var(--cs-text); font-size: 12px; line-height: 1.35; }
