@@ -16,6 +16,10 @@ import { escapeHtml as esc } from './_escape-html.mjs';
 
 const t = (key, data) => (data ? game.i18n.format(`CHRONICLE.Table.Screen.${key}`, data) : game.i18n.localize(`CHRONICLE.Table.Screen.${key}`));
 
+/** A hero the Director can press for their panel; a player only sees who is there. */
+const heroTag = (cls, p, style, inner) => (game.user.isGM
+  ? `<button type="button" class="${cls}" data-person="${esc(p.id)}"${style}>${inner}</button>` : `<div class="${cls}"${style}>${inner}</div>`);
+
 const SLOTS = (n, cls) => Array.from({ length: n }, (_, i) => `<div class="scr-col ${cls}" data-slot="${i}"></div>`).join('');
 
 /** Date, time and weather, with the words that move them on. */
@@ -47,8 +51,8 @@ export const LAYOUTS = {
     when: (model, d, steps) => (model ? roundHtml(model) : whenHtml(d, steps)),
     heroes(list, hand) {
       const at = dialSpots(list.length);
-      return list.map((p, i) => `<button type="button" class="scr-orb" data-person="${esc(p.id)}" style="--x:${at[i].x.toFixed(4)};--y:${at[i].y.toFixed(4)}">`
-        + `${heroHtml(p, { hand: hand(p.id) })}${p.stamina ? `<span class="r${p.stamina.value * 2 <= p.stamina.max ? ' is-low' : ''}">${esc(p.stamina.value)}/${esc(p.stamina.max)}</span>` : ''}</button>`).join('');
+      return list.map((p, i) => heroTag('scr-orb', p, ` style="--x:${at[i].x.toFixed(4)};--y:${at[i].y.toFixed(4)}"`,
+        `${heroHtml(p, { hand: hand(p.id) })}${p.stamina ? `<span class="r${p.stamina.value * 2 <= p.stamina.max ? ' is-low' : ''}">${esc(p.stamina.value)}/${esc(p.stamina.max)}</span>` : ''}`)).join('');
     },
     turns(model) {
       const { faces } = model;
@@ -63,8 +67,8 @@ export const LAYOUTS = {
     html: (cols) => '<div class="scr-sky scr-wide"></div><div class="scr-when" data-when></div><div class="scr-stand" data-people></div>'
       + `<div class="scr-tabs scr-ftabs" role="tablist" data-tabs></div><div class="scr-cols" style="--n:${cols.length}">${SLOTS(cols.length, '')}</div>`,
     when: (model, d, steps) => (model ? roundHtml(model) : whenHtml(d, steps)),
-    heroes: (list, hand) => list.map((p) => `<button type="button" class="scr-figure" data-person="${esc(p.id)}">${heroHtml(p, { hand: hand(p.id) })}`
-      + `${p.tag ? `<em>${esc(p.tag)}</em>` : ''}${staminaLine(p.stamina)}<span class="r">${[p.stamina ? `${p.stamina.value}/${p.stamina.max}` : '', p.right].filter(Boolean).map(esc).join(' · ')}</span></button>`).join(''),
+    heroes: (list, hand) => list.map((p) => heroTag('scr-figure', p, '', `${heroHtml(p, { hand: hand(p.id) })}`
+      + `${p.tag ? `<em>${esc(p.tag)}</em>` : ''}${staminaLine(p.stamina)}<span class="r">${[p.stamina ? `${p.stamina.value}/${p.stamina.max}` : '', p.right].filter(Boolean).map(esc).join(' · ')}</span>`)).join(''),
     turns: (model) => model.faces.map((f) => `<div class="scr-figure is-turn${f.when === 'now' ? ' is-now' : ''}" data-orb="${esc(f.key)}">${faceHtml(f)}</div>`).join(''),
   },
   /** A folding screen: three leaves, the outer two turned a little inward. */

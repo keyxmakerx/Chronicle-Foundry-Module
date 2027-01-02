@@ -66,6 +66,12 @@ export function sideScreenBox() {
   return side && hasSidebarTab() ? globalThis.ui[SCREEN_TAB]._side ?? null : null;
 }
 
+/** Whether the Chronicle tab is the one being looked at, with the sidebar open. */
+export function screenTabInSight() {
+  const { sidebar } = globalThis.ui ?? {};
+  return sidebar?.expanded !== false && sidebar?.tabGroups?.primary === SCREEN_TAB;
+}
+
 /** Bring the tab forward for the one screen; false where there is none. */
 export function showSideTab() {
   if (!sideScreenBox()) return false;

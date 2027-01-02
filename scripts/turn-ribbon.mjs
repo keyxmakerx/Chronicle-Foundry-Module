@@ -267,8 +267,8 @@ const trackHtml = (faces) => `<button type="button" class="cs-trnav" data-tr="sc
   + `<div class="cs-trtrack" role="list">${faces.map(faceHtml).join('')}</div>`
   + `<button type="button" class="cs-trnav" data-tr="scroll" data-d="1" aria-label="${esc(t('Forward'))}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>`;
 
-const toolsHtml = () => `<button type="button" class="cs-trq${explaining() ? ' is-on' : ''}" data-tr="explain" aria-pressed="${explaining() ? 'true' : 'false'}" title="${esc(t('Explain'))}" aria-label="${esc(t('Explain'))}">?</button>`
-  + `<button type="button" class="cs-trq" data-tr="bar" aria-expanded="${barOpen ? 'true' : 'false'}" title="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}" aria-label="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}"><i class="fa-solid fa-arrow-${barOpen ? 'up' : 'down'}" aria-hidden="true"></i></button>`;
+const toolsHtml = (shape = 'arrow') => `<button type="button" class="cs-trq${explaining() ? ' is-on' : ''}" data-tr="explain" aria-pressed="${explaining() ? 'true' : 'false'}" title="${esc(t('Explain'))}" aria-label="${esc(t('Explain'))}">?</button>`
+  + `<button type="button" class="cs-trq" data-tr="bar" aria-expanded="${barOpen ? 'true' : 'false'}" title="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}" aria-label="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}"><i class="fa-solid fa-${shape}-${barOpen ? 'up' : 'down'}" aria-hidden="true"></i></button>`;
 
 const headHtml = ({ v, pick }) => `<div class="cs-trhead"><b>${esc(t('Round', { n: v.round }))}</b><span>${esc(pick)}</span></div>`;
 
@@ -289,11 +289,11 @@ export function nextStepHtml({ v }) {
 
 /** The whole turn order as one row, for the one screen's bar and side. */
 export function turnStripHtml(model) {
-  return `${headHtml(model)}${trackHtml(model.faces)}<div class="cs-trres">${countsHtml(model.v)}</div>${nextStepHtml(model)}${toolsHtml()}`;
+  return `${headHtml(model)}${trackHtml(model.faces)}<div class="cs-trres">${countsHtml(model.v).replace(/(\d+)(?=<)/g, '<b>$1</b>')}</div>${nextStepHtml(model)}${toolsHtml('chevron')}`;
 }
 
 /** Hero tokens and Malice in words, and the tools at the end of the row, for a layout that places them itself. */
-export const turnExtras = ({ v }) => ({ counts: countsHtml(v), tools: toolsHtml() });
+export const turnExtras = ({ v }) => ({ counts: countsHtml(v), tools: toolsHtml('chevron') });
 
 function ribbonHtml(combat, place) {
   const model = turnModel(combat);
@@ -340,15 +340,22 @@ export function turnOrder() {
   return combat ? turnModel(combat) : null;
 }
 
+/** Whether the one screen is out of sight, at the side behind another tab; the ribbon floats meanwhile. */
+let screenAway = () => false;
+export function whenScreenAway(fn) { screenAway = fn; }
+
+/** Everything of a host's that is pressed: the faces, what hangs from them, and the next step where it stands apart. */
+const hostParts = () => [host.strip, host.drop, host.step].filter(Boolean);
+
 /** Draw the turn order inside the one screen; null takes it out again. */
 export function hostTurnOrder(next) {
   if (host) {
-    for (const el of [host.strip, host.drop]) { el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); }
+    for (const el of hostParts()) { el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); }
   }
   if (!next || next.strip !== host?.strip) closeDrops();
   host = next;
   if (!host) return;
-  for (const el of [host.strip, host.drop]) { el.addEventListener('click', onClick); el.addEventListener('change', onChange); }
+  for (const el of hostParts()) { el.addEventListener('click', onClick); el.addEventListener('change', onChange); }
   renderTurnRibbon();
 }
 
@@ -379,8 +386,9 @@ function keepInView(root, scroll) {
 
 /** Draw (or remove) the ribbon from the fight as it stands. */
 export function renderTurnRibbon() {
-  if (host) { wid?.remove(); wid = null; drawHosted(); return; }
-  const combat = fightTabOn() && getSetting('turnRibbon') && !getSetting('screenOn') ? shownCombat() : null;
+  const away = getSetting('screenOn') && screenAway();
+  if (host && !away) { wid?.remove(); wid = null; drawHosted(); return; }
+  const combat = fightTabOn() && getSetting('turnRibbon') && (away || !getSetting('screenOn')) ? shownCombat() : null;
   if (!combat) {
     wid?.remove(); wid = null; openFace = null; openFx = null; barOpen = false;
     return;

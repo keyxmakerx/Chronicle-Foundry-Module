@@ -9,6 +9,7 @@
 import { CardsPane } from './dm-cards.mjs';
 import { mountCardsTab } from './cards-tab.mjs';
 import { DECKS_CHANGED_HOOK } from './decks-relay.mjs';
+import { DECK_ASKS_HOOK, openDeckAsks } from './card-hand.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 
 const NAME = 'CHRONICLE.Table.Screen.Panel.cards';
@@ -20,8 +21,10 @@ export const cardsPanel = (getApi) => ({
   name: NAME,
   icon: 'fa-clone',
   width: 480,
-  hooks: [DECKS_CHANGED_HOOK],
+  hooks: [DECKS_CHANGED_HOOK, DECK_ASKS_HOOK],
   has: () => true,
+  // A bar that fills itself brings the cards up while the Director waits on this player's draw.
+  busy: () => !game.user.isGM && openDeckAsks().length > 0,
   chip: () => `<span>${esc(game.i18n.localize(NAME))}</span>`,
   line: () => game.i18n.localize('CHRONICLE.Table.Screen.Line.cards'),
   mount(el) {

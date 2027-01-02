@@ -17,6 +17,7 @@ import { HAND_STROKES } from './_screen-icons.mjs';
 import { getSetting } from './settings.mjs';
 import { ask, fightOf, ownsUnit, unitsOf } from './fight-tab.mjs';
 import { screenFight } from './turn-ribbon.mjs';
+import { screenTabInSight } from './chronicle-screen.mjs';
 
 /** Fired on every client when a hand goes up or down: ({risen: actorId|''}). */
 export const HANDS_HOOK = 'chronicleHandsChanged';
@@ -198,8 +199,8 @@ function safely(fn) {
 /** Whether this person can see the one screen right now, whatever its size. */
 function screenInSight() {
   if (!getSetting('screenOn')) return false;
-  return [...document.querySelectorAll('.scr-bar, .scr-pill, .scr-side, .scr-full')]
-    .some((el) => el.getBoundingClientRect().width > 0 && (el.checkVisibility?.() ?? true));
+  const el = document.querySelector('.scr-bar, .scr-pill, .scr-side, .scr-full');
+  return !!el && (!el.closest('.chronicle-screen-side') || screenTabInSight());
 }
 
 /** Wire the raised hands. Called once at ready on every client. */

@@ -141,6 +141,7 @@ function framePanel(id, icon) {
         el.innerHTML = `<div class="chronicle-notes-host"></div>${words(word(t('OwnWindow'), { own: id }))}`;
         host = new FrameHost('screen', el.firstElementChild);
         host.start();
+        host.home = id;
         host.openSection(id);
       };
       const click = async (ev) => {

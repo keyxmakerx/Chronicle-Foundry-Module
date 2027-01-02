@@ -63,7 +63,8 @@ export function cleanScreen(raw, role = 'gm') {
     bar: ids(r.bar),
     list: Array.isArray(r.list) ? ids(r.list) : [...LISTS[role]],
     off: ids(r.off),
-    open: ids(r.open),
+    // What stands open at the side from the start: who the screen is about.
+    open: r.open ? ids(r.open) : role === 'player' ? ['me', 'party'] : ['party'],
     barAt: spot(r.barAt),
     looseAt: spot(r.looseAt),
   };

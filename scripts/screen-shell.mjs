@@ -35,10 +35,10 @@ import { dicePanel, mountPlayerFront, playerPanels } from './screen-player.mjs';
 import { turnOf } from './screen-player-turn.mjs';
 import { cardsPanel } from './screen-cards.mjs';
 import { HANDS_HOOK, answerHand, heroOf, myHandUp, raiseMyHand, raisedHands } from './screen-hands.mjs';
-import { closeDrops, hostTurnOrder, renderTurnRibbon, screenFight, turnOrder } from './turn-ribbon.mjs';
+import { closeDrops, hostTurnOrder, renderTurnRibbon, screenFight, turnOrder, whenScreenAway } from './turn-ribbon.mjs';
 import { CALENDAR_HOOK, calendarView } from './calendar-bar.mjs';
 import { refreshSky, skyBackground } from './screen-sky.mjs';
-import { closeScreenTab, openScreenWindow, setSideScreen, showSideTab, sideScreenBox } from './chronicle-screen.mjs';
+import { closeScreenTab, openScreenWindow, setSideScreen, screenTabInSight, showSideTab, sideScreenBox } from './chronicle-screen.mjs';
 
 const LOOSE = Object.freeze({ width: 312, height: 620 });
 const SAVE_MS = 400;
@@ -57,7 +57,7 @@ let panels = new Map();
 let extraPanels = () => [];
 /** What is open right now; none of it is kept. */
 const live = {
-  pop: '', anchor: null, edit: false, palette: false, face: 'pieces', tab: 'now', swap: 'rules', more: false, risen: '', spare: [], fight: false,
+  pop: '', anchor: null, edit: false, palette: false, face: 'pieces', tab: 'now', swap: 'rules', more: false, risen: '', spare: [], fight: false, shut: false,
 };
 /** The size on show: '', 'bar', 'pill', 'side', 'loose' or 'full'. */
 let shown = '';
@@ -114,7 +114,12 @@ const nameOf = (p) => (p ? (p.title?.() ?? game.i18n.localize(p.name)) : '');
 function saidBy(p, what) {
   try { return String(p[what]?.(ctx()) ?? ''); } catch (err) { console.debug(`Chronicle Sync | a screen panel's ${what} failed`, p.id, err?.message); return ''; }
 }
-const chipOf = (p) => saidBy(p, 'chip') || `<span>${esc(nameOf(p))}</span>`;
+/** A piece's own words or picture, with the panel's icon in front where it has neither picture nor icon. */
+function chipOf(p) {
+  const chip = saidBy(p, 'chip') || `<span>${esc(nameOf(p))}</span>`;
+  if (/<(?:img|i|svg)\b|scr-sky/.test(chip) || !p.icon) return chip;
+  return `<i class="${esc(p.icon.includes(' ') ? p.icon : `fa-solid ${p.icon}`)}" aria-hidden="true"></i>${chip}`;
+}
 const lineOf = (p) => esc(saidBy(p, 'line'));
 
 /** What a bar that fills itself goes by. */
@@ -126,6 +131,9 @@ function rightNowFacts() {
     waiting: role === 'gm' && waitingCount() > 0,
   };
 }
+
+/** At the side a fight stands open by itself, until this person folds it. */
+const isOpen = (id) => screen.open.includes(id) || (id === 'fight' && !live.shut && !!screenFight());
 
 const barNow = () => onBar(screen, role, rightNowFacts(), barIds());
 
@@ -155,6 +163,34 @@ function drop(place) {
 /** Drop every mounted panel under `prefix` that `keep` does not name. */
 function sweep(prefix, keep = new Set()) {
   for (const place of [...mounts.keys()]) if (place.startsWith(prefix) && !keep.has(place)) drop(place);
+}
+
+// ---- Lists that keep what is open ---------------------------------------------------
+
+/** Move a node without starting its page again, where the browser can. */
+function put(parent, node, before) {
+  if (node.isConnected && parent.moveBefore) parent.moveBefore(node, before); else parent.insertBefore(node, before);
+}
+
+/**
+ * Make `parent` hold `wanted` ({key, html}) in order, keeping the nodes that
+ * are still wanted where they stand: a Chronicle page taken out and put back
+ * would load again and lose its place.
+ */
+function arrange(parent, wanted) {
+  const old = new Map([...parent.children].map((el) => [el._key, el]));
+  const nodes = wanted.map(({ key, html }) => {
+    const was = old.get(key);
+    if (was?._html === html) { old.delete(key); return was; }
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    return Object.assign(tpl.content.firstElementChild, { _key: key, _html: html });
+  });
+  for (const el of old.values()) el.remove();
+  let at = parent.firstElementChild;
+  for (const node of nodes) {
+    if (node === at) at = at.nextElementSibling; else put(parent, node, at);
+  }
 }
 
 // ---- Choices -----------------------------------------------------------------------
@@ -424,6 +460,7 @@ function drawHang() {
 /** Open one panel where this size opens them; the same one again closes it. */
 export function openPanel(id, anchor = null) {
   if (live.pop === id) { closePanel(); return; }
+  if (id === 'fight') live.shut = false;
   closeDrops();
   live.pop = id;
   live.anchor = anchor ?? live.anchor;
@@ -514,34 +551,31 @@ function drawSide() {
 
   const ids = sideList(screen, { fight: !!screenFight(), edit: live.edit, available: sideIds() });
   const rest = restOf(screen, sideIds());
-  const open = live.edit ? [] : ids.filter((id) => screen.open.includes(id));
+  const open = live.edit ? [] : ids.filter(isOpen);
   const hands = live.edit || role !== 'gm' ? [] : raisedHands();
   const list = root.querySelector('.scr-list');
   const asked = hungIds();
-  const key = JSON.stringify([ids, open, rest, live.edit, hands.map((h) => h.key), live.risen, asked]);
-  if (list.dataset.key === key) {
+  sweep('sec:', new Set([...asked, ...open].map((id) => `sec:${id}`)));
+  const row = (id) => {
+    const name = esc(nameOf(panelOf(id)));
+    if (live.edit) return { key: `edit:${id}`, html: `<div class="scr-sec is-edit" data-sec="${esc(id)}"><span class="scr-grip">${icon('dots')}</span><b>${name}</b>${ib(`unlist:${esc(id)}`, 'close', t('TakeOff', { name: nameOf(panelOf(id)) }))}</div>` };
+    const out = open.includes(id);
+    return { key: `${out ? 'open' : 'row'}:${id}`, html: `<div class="scr-sec"><button type="button" class="scr-row" data-row="${esc(id)}" aria-expanded="${out}"><b>${name}</b><span></span>${icon(out ? 'up' : 'left')}</button>${out ? `<div class="scr-bd" data-body="${esc(id)}"></div>` : ''}</div>` };
+  };
+  arrange(list, [
+    ...hands.map((h) => ({ key: `hand:${h.key}`, html: `<div class="scr-sec is-hand">${handRow(h)}</div>` })),
+    ...asked.map((id) => ({ key: `hung:${id}`, html: `<div class="scr-sec is-hung"><div class="scr-bd" data-body="${esc(id)}"></div></div>` })),
+    ...ids.map(row),
+    ...(live.edit ? [{ key: 'add', html: `<div class="scr-add"><h3>${esc(t('Add'))}</h3>${rest.length ? wordsOf(rest.map((id) => word(nameOf(panelOf(id)), { act: `list:${id}` }))) : muted(t('Tray.list'))}</div>` }]
+      : rest.length ? [{ key: 'rest', html: `<div class="scr-sec"><button type="button" class="scr-row" data-row="rest" aria-expanded="false"><b>${esc(t('More'))}</b><span>${esc(t('NotInList', { n: rest.length }))}</span>${icon('left')}</button></div>` }] : []),
+  ]);
+  for (const id of [...asked, ...open]) mount(`sec:${id}`, id, list.querySelector(`[data-body="${CSS.escape(id)}"]`));
+  if (!live.edit) {
     for (const id of ids) {
-      const s = list.querySelector(`[data-row="${CSS.escape(id)}"] span`);
-      const html = live.edit || !s ? null : lineOf(panelOf(id));
-      if (html !== null && s.innerHTML !== html) s.innerHTML = html;
+      const said = list.querySelector(`[data-row="${CSS.escape(id)}"] span`);
+      const html = open.includes(id) ? '' : lineOf(panelOf(id));
+      if (said && said._html !== html) { said.innerHTML = html; said._html = html; }
     }
-  } else {
-    const top = list.scrollTop;
-    // Kept panels are lifted out first, so redrawing the list doesn't start them again.
-    sweep('sec:', new Set([...asked, ...open].map((id) => `sec:${id}`)));
-    list.dataset.key = key;
-    const row = (id) => {
-      const p = panelOf(id);
-      if (live.edit) return `<div class="scr-sec is-edit" data-sec="${esc(id)}"><span class="scr-grip">${icon('dots')}</span><b>${esc(nameOf(p))}</b>${ib(`unlist:${esc(id)}`, 'close', t('TakeOff', { name: nameOf(p) }))}</div>`;
-      const isOpen = open.includes(id);
-      return `<div class="scr-sec"><button type="button" class="scr-row" data-row="${esc(id)}" aria-expanded="${isOpen}"><b>${esc(nameOf(p))}</b><span>${isOpen ? '' : lineOf(p)}</span>${isOpen ? icon('up') : icon('left')}</button>${isOpen ? `<div class="scr-bd" data-body="${esc(id)}"></div>` : ''}</div>`;
-    };
-    list.innerHTML = hands.map((h) => `<div class="scr-sec is-hand">${handRow(h)}</div>`).join('')
-      + asked.map((id) => `<div class="scr-sec is-hung"><div class="scr-bd" data-body="${esc(id)}"></div></div>`).join('') + ids.map(row).join('')
-      + (live.edit ? `<div class="scr-add"><h3>${esc(t('Add'))}</h3>${rest.length ? wordsOf(rest.map((id) => word(nameOf(panelOf(id)), { act: `list:${id}` }))) : muted(t('Tray.list'))}</div>`
-        : rest.length ? `<div class="scr-sec"><button type="button" class="scr-row" data-row="rest" aria-expanded="false"><b>${esc(t('More'))}</b><span>${esc(t('NotInList', { n: rest.length }))}</span>${icon('left')}</button></div>` : '');
-    for (const id of [...asked, ...open]) mount(`sec:${id}`, id, list.querySelector(`[data-body="${CSS.escape(id)}"]`));
-    list.scrollTop = top;
   }
   for (const r of root.querySelectorAll('[data-row]')) r.classList.toggle('is-out', r.dataset.row === live.pop);
 }
@@ -567,26 +601,44 @@ function drawFull() {
   const model = turnOrder();
   const available = fullIds();
   const cols = fullColumns(screen, role, { fight: !!model, tab: live.tab, available });
-  const key = JSON.stringify([screen.full, !!model, cols, live.edit, live.tab, screen.off]);
+  const key = JSON.stringify([screen.full, !!model, cols, live.edit, live.tab, screen.off, role === 'player' && heroOf(game.user)?.id]);
   if (key !== builtFull) {
     builtFull = key;
     hostTurnOrder(null);
     live.fight = false;
+    drop('front');
+    sweep('full:', new Set(cols.flat().map((id) => `full:${id}`)));
+    const frame = `${screen.full}:${cols.length}`;
+    if (root.dataset.frame !== frame) {
+      // Another layout is another page: everything in it starts again.
+      sweep('full:');
+      root.dataset.frame = frame;
+      root.innerHTML = `${layout.html(cols)}<div class="scr-corner scr-ends"></div><div class="scr-fadd"></div>`;
+    }
     root.className = `scr scr-full is-${screen.full}${model ? ' is-fight' : ''}${live.edit ? ' is-edit' : ''}`;
     wear(root);
-    const keepPlaces = new Set(cols.flat().map((id) => `full:${id}`));
-    sweep('full:', keepPlaces);
-    drop('front');
-    root.innerHTML = `${layout.html(cols)}<div class="scr-corner scr-ends"></div>`
-      + (live.edit ? `<div class="scr-fadd"><b>${esc(t('Add'))}</b>${screen.off.length ? wordsOf(screen.off.filter((id) => panelOf(id)).map((id) => word(nameOf(panelOf(id)), { act: `bring:${id}` }))) : muted(t('Tray.full'))}</div>` : '');
-    root.querySelectorAll('[data-slot]').forEach((el, i) => {
-      el.innerHTML = (cols[i] ?? []).map((id) => (id === 'swap' ? '<section class="scr-sect is-swap" data-sect="swap"><div class="scr-tabs" role="tablist"></div><div class="scr-body"></div></section>'
-        : `<section class="scr-sect" data-sect="${esc(id)}"><h3>${esc(nameOf(panelOf(id)))}${live.edit ? ib(`away:${esc(id)}`, 'close', t('TakeOff', { name: nameOf(panelOf(id)) })) : ''}</h3><div class="scr-body${panelOf(id)?.tall ? ' is-tall' : ''}"></div></section>`)).join('');
-    });
-    for (const id of cols.flat()) if (id !== 'swap') mount(`full:${id}`, id, root.querySelector(`[data-sect="${CSS.escape(id)}"] .scr-body`));
+    const people = root.querySelector('[data-people]');
+    people.classList.remove('is-front');
+    people.replaceChildren();
+    people._html = '';
+    const add = root.querySelector('.scr-fadd');
+    add.hidden = !live.edit;
+    add.innerHTML = live.edit ? `<b>${esc(t('Add'))}</b>${screen.off.length ? wordsOf(screen.off.filter((id) => panelOf(id)).map((id) => word(nameOf(panelOf(id)), { act: `bring:${id}` }))) : muted(t('Tray.full'))}` : '';
+    root.querySelectorAll('[data-slot]').forEach((el, i) => arrange(el, (cols[i] ?? []).map((id) => ({
+      key: id,
+      html: id === 'swap' ? '<section class="scr-sect is-swap" data-sect="swap"><div class="scr-tabs" role="tablist"></div><div class="scr-body"></div></section>'
+        : `<section class="scr-sect" data-sect="${esc(id)}"><h3></h3><div class="scr-body${panelOf(id)?.tall ? ' is-tall' : ''}"></div></section>`,
+    }))));
+    for (const id of cols.flat()) {
+      if (id === 'swap') continue;
+      const sect = root.querySelector(`[data-sect="${CSS.escape(id)}"]`);
+      const name = nameOf(panelOf(id));
+      sect.querySelector('h3').innerHTML = `${esc(name)}${live.edit ? ib(`away:${esc(id)}`, 'close', t('TakeOff', { name })) : ''}`;
+      mount(`full:${id}`, id, sect.querySelector('.scr-body'));
+    }
     if (model) {
       live.fight = true;
-      hostTurnOrder({ strip: root.querySelector('[data-people]'), drop: drops, draw: layout.turns, onDraw: onTurnDrawn });
+      hostTurnOrder({ strip: root.querySelector('[data-people]'), drop: drops, step: root.querySelector('[data-when]'), draw: layout.turns, onDraw: onTurnDrawn });
     }
     drawSwap(available);
   }
@@ -713,6 +765,7 @@ function teardown() {
 
 /** Show the size this person wants, as things stand now. */
 function draw() {
+  if (!screenFight()) live.shut = false;
   const want = !on() ? '' : screen.folded ? 'pill' : screen.size === 'side' && !sideScreenBox() ? 'loose' : screen.size;
   try {
     if (want !== shown) {
@@ -773,7 +826,7 @@ export async function showScreen(id = '', { focus = '' } = {}) {
   if (screen.folded || (!shown && screen.size !== 'side')) await go(screen.size);
   else if (screen.size === 'side' && canDock()) { showSideTab(); draw(); }
   if (id && panelOf(id) && live.pop !== id) {
-    const there = shown === 'full' ? root.querySelector(`[data-sect="${CSS.escape(id)}"]`) : null;
+    const there = shown === 'full' ? root.querySelector(`[data-sect="${CSS.escape(id)}"]`) : mounts.get(`sec:${id}`)?.el;
     if (there) there.scrollIntoView({ block: 'nearest' });
     else if (shown === 'full' && root.querySelector('[data-sect="swap"]')) { live.swap = id; live.more = false; drawSwap(); } else openPanel(id);
   }
@@ -851,11 +904,14 @@ async function onClick(ev) {
   const row = ev.target.closest('.scr [data-row]');
   if (row) {
     const id = row.dataset.row;
-    if (screen.open.includes(id) && id !== 'world') { keep({ ...screen, open: screen.open.filter((x) => x !== id) }); draw(); } else openPanel(id, row);
+    if (!isOpen(id) || id === 'world') { openPanel(id, row); return; }
+    if (id === 'fight') live.shut = true;
+    keep({ ...screen, open: screen.open.filter((x) => x !== id) });
+    draw();
     return;
   }
   // The full screen's own faces; inside a panel the panel answers for itself.
-  const who = ev.target.closest('.scr-full [data-people] [data-person]');
+  const who = role === 'gm' ? ev.target.closest('.scr-full [data-people] [data-person]') : null;
   if (who) openPanel(`person:${who.dataset.person}`, who);
 }
 
@@ -987,6 +1043,8 @@ function onAsked(card) {
 
 /** The Chronicle tab was opened in the sidebar: the screen is at the side now. */
 function onSideShown() {
+  // Back in sight, the faces come back from the ribbon that floated meanwhile.
+  setTimeout(renderTurnRibbon);
   if (!on() || (shown === 'side' && !screen.folded)) return;
   Object.assign(live, { pop: '', anchor: null, edit: false, palette: false });
   keep({ ...screen, size: 'side', back: screen.size === 'full' ? screen.back : screen.size, folded: false });
@@ -1007,6 +1065,10 @@ export function registerScreen(apiGetter) {
   for (const h of ['createCombat', 'updateCombat', 'deleteCombat', 'updateCombatant', 'canvasReady', CALENDAR_HOOK, 'userConnected', 'chronicleTurnRibbonChanged']) hooks.add(h);
   for (const h of hooks) Hooks.on(h, () => soon());
   Hooks.on(CALENDAR_HOOK, () => { refreshSky(() => soon()); });
+  // At the side behind the chat, the turn order floats as it used to.
+  whenScreenAway(() => shown === 'side' && !screenTabInSight());
+  for (const hook of ['changeSidebarTab', 'collapseSidebar']) Hooks.on(hook, () => setTimeout(renderTurnRibbon));
+  ready = true;
   Hooks.on(HANDS_HOOK, ({ risen } = {}) => { live.risen = risen ?? ''; if (live.pop === 'hands' && !raisedHands().length) live.pop = ''; if (ready) draw(); });
   Hooks.on('collapseSidebar', () => setTimeout(() => draw(), 320));
   Hooks.on('chronicleScreenChanged', onSwitch);
