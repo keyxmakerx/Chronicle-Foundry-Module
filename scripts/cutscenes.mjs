@@ -55,6 +55,7 @@ import {
   cleanShowing,
   cleanShowingList,
   cutscenesVerdict,
+  fromTheStart,
   isCutsceneMessage,
   isHolding,
   isRequestId,
@@ -131,7 +132,8 @@ export function rememberedShowings() {
 function remember(showing) {
   const now = Date.now();
   for (const [id, s] of remembered) if (!(s.rewatchUntil > now)) remembered.delete(id);
-  if (showing.rewatchUntil > now) remembered.set(showing.showingId, showing);
+  if (showing.replaces) remembered.delete(showing.replaces);
+  if (showing.rewatchUntil > now) remembered.set(showing.showingId, fromTheStart(showing));
   Hooks.callAll(CHANGED_HOOK);
 }
 
@@ -503,7 +505,7 @@ function settleSealed(data) {
 
 /** What a player's client gets of a showing: never who else saw it. */
 function forPlayer(s) {
-  return { showingId: s.showingId, name: s.name, shownAt: s.shownAt, rewatchUntil: s.rewatchUntil, scene: s.scene };
+  return { showingId: s.showingId, name: s.name, shownAt: s.shownAt, rewatchUntil: s.rewatchUntil, scene: s.scene, ...(s.replaces ? { replaces: s.replaces } : {}) };
 }
 
 async function sendSealed(userId, type, requestId, publicKey, body) {
@@ -734,6 +736,10 @@ export class CutsceneRelay {
     for (const [id, s] of this._showings) if (!(s.rewatchUntil > now)) this._showings.delete(id);
     const entry = { ...showing, stopped: false, delivered: new Set(), released: new Set(), answers: new Map() };
     this._showings.set(entry.showingId, entry);
+    // A split timeline carries on as a new showing. The one before is over,
+    // but its screens are left alone: the new scene takes them over.
+    const before = entry.replaces ? this._showings.get(entry.replaces) : null;
+    if (before) before.stopped = true;
     // A showing proves the add-on is on.
     this._store(true);
 
