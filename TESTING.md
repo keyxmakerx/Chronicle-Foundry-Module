@@ -582,6 +582,19 @@ Needs a GM and a player client on the same scene, and an NPC page synced as a jo
 - [ ] Draw Steel: on the NPC's Chronicle page add a motivation and a pitfall without marking them found -> the actor's sheet does not list them, so a player with Limited can't read them. Mark one found -> it appears. Interest and patience arrive only after **Show to players**. Edits on the Foundry sheet are not sent back
 - [ ] On the NPC's Chronicle page press **Show in Foundry** -> both clients play the same spotlight. With no token on the GM's scene, or only a hidden one -> only the GM gets a notice
 
+## Things characters say in passing
+
+Needs a Chronicle whose NPC page has the "Things they may say" block with a few lines, that NPC's
+token on the scene, and two player clients, each with a hero token.
+
+- [ ] Page set to **When someone walks past**: move a hero beside the NPC -> a speech bubble on every screen within a second or two. Walk away and back at once -> nothing; after 40 seconds -> another line, not the same one
+- [ ] Leave a hero within about eight squares for two minutes -> the NPC says something by themselves. Pause the game -> silence
+- [ ] Page set to **Overheard from nearby**, one hero beside the NPC and the other six squares off -> the near player reads the whole line, the far one only some words with … between. Walk the far hero closer while the bubble is up -> more words appear. Broken: the far player's browser (F12, Network, WS) holds the whole line. Needs Foundry on https (or localhost): over plain http the players get no overheard words
+- [ ] Page set to **Only when you press a line** -> no bubble by itself. Right-click the token -> the speech mark opens "… may say" with the lines; press one -> the bubble shows. The **Cast** list has **Say a line** with the same menu. A player has neither
+- [ ] **Say it** on the Chronicle page -> the same bubble; a moment later the page counts it
+- [ ] Hide the token -> no bubble, and pressing a line only tells the GM. In a fight -> only lines marked **In a fight**
+- [ ] **Keep everyone quiet**, at the foot of the menu or in Settings -> nobody speaks by themselves on any scene; pressing a line still works
+
 ## A talk with an NPC (Draw Steel)
 
 Needs a Chronicle that has talks, and a player signed in on a second computer or browser whose

@@ -1812,12 +1812,14 @@ older Chronicle answers 404 and the module then offers nothing.
 
 | Route | Answer |
 |---|---|
-| `GET /sayings?pages=<id>,<id>` | `{"pages":[{entityId, byHand, sayings:[{id, line, moment, once, said, lastSaid?}]}]}`; at most 100 pages a call (400), and a page with nothing is left out |
+| `GET /sayings?pages=<id>,<id>` | `{"pages":[{entityId, way, sayings:[{id, line, moment, once, said, lastSaid?}]}]}`; at most 100 pages a call (400), and a page with nothing is left out |
 | `POST /sayings/:id/said` | 204, one more time said; 404 when the line is gone |
 
 - `line` is plain text. Foundry draws a bubble as HTML, so the module escapes it.
-- `moment` is `any`, `near` or `fight`. `once` with `said` above 0 is used up. `byHand` means the
-  character speaks only when a Director presses.
+- `moment` is `any`, `near` or `fight`. `once` with `said` above 0 is used up. `way` is how the
+  character speaks: `near` (a hero walks past, and now and then), `overheard` (the same, and the GM's
+  client sends each player only the words their heroes are close enough to catch) or `press` (only
+  when a Director presses a line). Anything else reads as `near`.
 - The list is the Directors'. Players' clients are sent one line at a time, as it is said.
 
 Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/sayings_api_handler.go`, `internal/plugins/sayings/model.go`)

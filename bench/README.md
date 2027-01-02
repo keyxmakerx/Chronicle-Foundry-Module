@@ -9,7 +9,7 @@ Runs the module's real sync code against a real Chronicle and checks that both s
 - `world.mjs`: opens and closes the world (a new `SyncManager` with the real sync modules), records the module's requests and waits until it is quiet.
 - `scenario.mjs`: the wrapper every scenario uses and the checks each one ends with: no duplicate pages, journals or actors, no character turned into a journal, both sides agree on names, no failed requests, no hook errors, no error pop-ups.
 - `talk-system.mjs`: a small game system with negotiation rules, uploaded to a campaign as its own, because a talk needs one.
-- `*.bench.mjs`: the scenarios, one file per area: `actors`, `builders`, `creatures`, `cutscenes`, `items`, `journals`, `kept-parts`, `maps`, `notes`, `player-asks`, `recovery`, `rolls`, `sharing`, `talks`.
+- `*.bench.mjs`: the scenarios, one file per area: `actors`, `builders`, `creatures`, `cutscenes`, `items`, `journals`, `kept-parts`, `maps`, `notes`, `player-asks`, `recovery`, `rolls`, `sayings`, `sharing`, `talks`.
 
 A fresh Chronicle has no game system installed, so `world.mjs` stands in for one:
 

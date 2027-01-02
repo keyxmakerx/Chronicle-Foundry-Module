@@ -102,6 +102,16 @@ export function registerSettings() {
     default: true,
   });
 
+  // Read each time a character would speak by themselves, so it needs no reload.
+  game.settings.register(MODULE_ID, 'npcChatter', {
+    name: 'CHRONICLE.SettingsWindow.NpcChatter.Name',
+    hint: 'CHRONICLE.SettingsWindow.NpcChatter.Hint',
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: true,
+  });
+
   // The GM's own in-progress fight records, so a reload mid-fight continues them.
   game.settings.register(MODULE_ID, 'fightRecordDrafts', {
     scope: 'client',

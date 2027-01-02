@@ -108,6 +108,8 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   'worked_out.',
   // A talk with an NPC looks different to someone (no payload): each screen reads its own side.
   'talk.',
+  // What a character may say changed (the page id only): their lines are read again.
+  'sayings.',
   // A player's hand went up or came down (member id, up, go).
   'hand.',
   'homebrew.',

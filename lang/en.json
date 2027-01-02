@@ -2141,6 +2141,7 @@
         "Spotlight": "Spotlight",
         "Talk": "Talk as",
         "TalkStop": "Stop talking",
+        "Say": "Say a line",
         "Page": "Page"
       },
       "Party": {
@@ -3073,7 +3074,17 @@
     },
     "Sayings": {
       "Hidden": "{name} is hidden, so nothing was said. Reveal the token first.",
-      "NotHere": "Chronicle asked someone to speak, but no token for them is on the scene you're viewing."
+      "NotHere": "Chronicle asked someone to speak, but no token for them is on the scene you're viewing.",
+      "NobodyNear": "No player's hero is close enough to hear that.",
+      "HudButton": "Say a line",
+      "MenuTitle": "{name} may say",
+      "Used": "already said",
+      "Moment": {
+        "near": "someone comes near",
+        "fight": "in a fight"
+      },
+      "Quiet": "Keep everyone quiet",
+      "Unquiet": "Let characters speak by themselves again"
     },
     "ConnectionTest": {
       "Missing": "Fill in the Chronicle address, API key and campaign first, or paste a connect line.",
@@ -3149,6 +3160,10 @@
           "Name": "Shops",
           "Hint": "Shop rooms and stock"
         }
+      },
+      "NpcChatter": {
+        "Name": "Characters speak by themselves",
+        "Hint": "A character with lines in Chronicle may say one when a hero walks past or stands in earshot. Off, they speak only when you press a line"
       },
       "FightRecords": {
         "Name": "Fight records",

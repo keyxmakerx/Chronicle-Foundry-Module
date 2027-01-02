@@ -55,6 +55,7 @@ import { registerFinishHero } from './finish-hero.mjs';
 import { registerPlayerLink, openLinkWindow, linkToolWanted } from './player-link.mjs';
 import { registerNpcPresence, npcSpotlightRelay } from './npc-presence.mjs';
 import { npcSay, npcSayings, registerNpcSayings } from './npc-sayings.mjs';
+import { registerSayMenu } from './npc-say-menu.mjs';
 import { negotiationMirror } from './negotiation-mirror.mjs';
 import { rollRelay } from './roll-relay.mjs';
 import { fightRecorder } from './fight-record.mjs';
@@ -557,6 +558,7 @@ Hooks.once('ready', async () => {
   }
   try {
     registerNpcSayings();
+    registerSayMenu();
   } catch (err) {
     console.warn('Chronicle Sync | Things characters say unavailable', err);
   }

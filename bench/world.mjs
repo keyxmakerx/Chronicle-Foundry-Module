@@ -328,6 +328,7 @@ export async function openWorld(world, { modules = ['journals'], itemFields = nu
     m.registerTalks();
     sm.registerModule(new m.TalkRelay());
   }
+  if (modules.includes('sayings')) sm.registerModule((await import('../scripts/npc-sayings.mjs')).npcSayings);
   if (modules.includes('rolls')) {
     sm.registerModule(m.rollRelay);
     sm.registerModule(m.diceLookSync);
