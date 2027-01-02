@@ -45,6 +45,7 @@
   border-radius: 22px; background: color-mix(in srgb, var(--cs-surface) 92%, transparent); color: var(--cs-text); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised); backdrop-filter: blur(6px); font-size: 13px; }
 #chronicle-tracker-ribbon.is-mini { padding: 2px; }
 #chronicle-tracker-ribbon button { margin: 0; width: auto; height: 32px; line-height: 1; box-shadow: none; }
+#chronicle-tracker-ribbon :is(.cs-rib-pill, .is-ico) { width: 32px; }
 .cs-rib-grip { cursor: grab; padding: 0 2px 0 6px; letter-spacing: -2px; font-size: 12px; color: var(--cs-text-muted); user-select: none; }
 .cs-rib-grip:active { cursor: grabbing; }
 .cs-rib-chip { display: flex; align-items: center; gap: 7px; padding: 0 12px 0 8px; border: 0; border-radius: 16px; background: var(--cs-accent-soft); color: var(--cs-text); white-space: nowrap; cursor: pointer; }
@@ -52,7 +53,7 @@
 .cs-rib-chip:focus-visible, .cs-rib-pill:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
 .cs-rib-chip.is-dm { box-shadow: inset 3px 0 0 var(--cs-warn); }
 .cs-rib-chip.is-more { padding: 0 10px; font-weight: 700; }
-.cs-rib-chip.is-ico { width: 32px; padding: 0; justify-content: center; background: none; color: var(--cs-text-muted); }
+.cs-rib-chip.is-ico { padding: 0; justify-content: center; background: none; color: var(--cs-text-muted); }
 .cs-rib-chip.is-ico:hover { background: var(--cs-surface-2); color: var(--cs-text); }
 .cs-rib-chip.is-ask { background: color-mix(in srgb, var(--cs-attention) 22%, transparent); }
 .cs-rib-chip .cs-trk-ring { width: 22px; height: 22px; }
@@ -62,7 +63,7 @@
 .cs-rib-sep { width: 1px; height: 20px; background: var(--cs-line); }
 .cs-rib-note { padding: 0 10px; color: var(--cs-text-muted); }
 .cs-rib-badge { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--cs-attention); color: var(--cs-on-status); font-size: 11px; font-weight: 700; text-align: center; }
-.cs-rib-pill { position: relative; display: grid; place-items: center; width: 32px; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--cs-text); cursor: pointer; }
+.cs-rib-pill { position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--cs-text); cursor: pointer; }
 .cs-rib-pill .cs-rib-badge { position: absolute; top: -4px; right: -4px; }
 .cs-rib-dot { position: absolute; bottom: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--cs-attention); }
 

@@ -651,6 +651,16 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleCutscenesChanged'),
   });
 
+  // Internal: the running respite, who holds which letter, and the last
+  // night's words, each as JSON that only the active GM's client writes. Every
+  // player's client can read them, so nothing hidden may go in: a letter's
+  // words and a night's picture never do.
+  for (const [key, hook] of [['respiteState', 'chronicleRespiteChanged'], ['heldLetters', 'chronicleHeldLettersChanged'], ['nightState', 'chronicleNightChanged']]) {
+    game.settings.register(MODULE_ID, key, {
+      scope: 'world', config: false, type: String, default: '', onChange: () => Hooks.callAll(hook),
+    });
+  }
+
   // Internal: Chronicle user → Foundry user ID mapping (not shown in settings UI).
   // Stored as JSON: { "chronicle-user-uuid": "foundry-user-id", ... }
   game.settings.register(MODULE_ID, 'userMappings', {
@@ -660,6 +670,16 @@ export function registerSettings() {
     default: '{}',
     // The player report to Chronicle carries each user's linked member.
     onChange: () => Hooks.callAll('chronicleUserMappingsChanged'),
+  });
+
+  // Internal: the actor type of a hero players may make in Chronicle, '' when
+  // they can't. Players' clients read it to offer "Build your hero".
+  game.settings.register(MODULE_ID, 'heroMaking', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+    onChange: () => ui.actors?.render?.(),
   });
 
   // Internal: per creature page, the highest "Add to Foundry" request seq

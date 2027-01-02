@@ -704,6 +704,17 @@
       "CreateFailed": "Chronicle: Create failed: {message}",
       "ResyncFailed": "Chronicle: Sync again failed: {message}"
     },
+    "Build": {
+      "Monster": "Build a monster",
+      "Hero": "Build your hero",
+      "Where": "Opens Chronicle in its own window",
+      "MonsterNext": "Build your monster in the Chronicle window. Once it's saved there, it appears in the Chronicle: Creatures folder here.",
+      "MonsterNextUsed": "Build your monster in the Chronicle window. This world brings in only the monsters you use, so press \u201cAdd to Foundry\u201d on its page when you're done.",
+      "HeroNext": "Build your hero in the Chronicle window. Once it's made, it appears in this tab while your GM is connected.",
+      "Blocked": "Your browser stopped the Chronicle window from opening. Open it here instead:",
+      "BlockedLink": "Open Chronicle's builder",
+      "Close": "Close"
+    },
     "Creatures": {
       "Folder": "Chronicle: Creatures",
       "TurnGroup": "{hero} and {pets}",
@@ -1427,6 +1438,8 @@
     },
     "SceneControl": {
       "Montage": "Run a montage",
+      "Respite": "Take a respite round the fire",
+      "Night": "End the night, or go back to its picture",
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
@@ -1489,6 +1502,7 @@
         "notebook": "Notebook",
         "quests": "Quests",
         "stash": "Stash",
+        "letters": "Letters",
         "crafting": "Crafting",
         "cutscenes": "Cut scenes",
         "trackers": "Trackers",
@@ -2316,7 +2330,10 @@
       "TabTooltip": "Chronicle",
       "TabTitleGM": "DM Screen",
       "TabTitlePlayer": "Players' screen",
-      "PopOut": "Pop out to a window"
+      "PopOut": "Pop out to a window",
+      "Pull": "Drag onto the table for a window of its own",
+      "Close": "Close",
+      "Dock": "Put back in the sidebar"
     },
     "Notebook": {
       "Title": "Notebook",
@@ -2813,6 +2830,184 @@
       "Crits": {
         "Name": "Crit animations",
         "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Only with Chronicle's dice."
+      }
+    },
+    "Moments": {
+      "DayAnd": "{day}, {part}",
+      "Part": {
+        "BeforeDawn": "before dawn",
+        "Morning": "morning",
+        "Afternoon": "afternoon",
+        "Evening": "evening",
+        "Night": "night"
+      }
+    },
+    "Respite": {
+      "Label": "Respite",
+      "What": "What does {hero} do with the day?",
+      "Work": "Work on {name}",
+      "Progress": "{n} of {of}",
+      "Offered": "Offered by the Director",
+      "Own": "Something else",
+      "OwnSub": "Say it in a line",
+      "OwnEg": "Walk the ridge, looking for tracks",
+      "OwnLabel": "What {hero} does",
+      "OwnGo": "Say it",
+      "Back": "Back",
+      "JustRest": "Just rest",
+      "Did": {
+        "rest": "Rests",
+        "project": "Works on {name}"
+      },
+      "Choosing": "Choosing…",
+      "Away": "Away",
+      "Resting": "Resting",
+      "Rested": "Rested",
+      "ChooseFor": "{hero}: {now}. Choose what they do",
+      "SomeChosen": "{n} of {of} have chosen",
+      "AllChosen": "Everyone has chosen",
+      "GMHint": "Press a hero to choose for them.",
+      "Quiet": "The party rests by the fire",
+      "BackToMap": "Back to the map",
+      "BackToFire": "Back to the fire",
+      "PartyRested": "The party is rested",
+      "Full": "{what} are full.",
+      "Bank": "{n} {from} became {into}.",
+      "BankSome": "{from} became {into}.",
+      "CarryOn": "End the respite",
+      "Undo": "Undo the rest",
+      "Undone": "Put the heroes' numbers back.",
+      "Look": {
+        "camp": "The desert camp",
+        "map": "The fire, over the map"
+      },
+      "Form": {
+        "Title": "Take a respite",
+        "When": "When it is",
+        "Look": "Where the party camps",
+        "Activities": "Let each hero choose something to do",
+        "Offers": "Things you offer them, one on each line (up to four)",
+        "OffersEg": "Keep watch",
+        "Hint": "Everyone's screen becomes the camp. No numbers change until you press Dawn breaks.",
+        "Go": "Light the fire"
+      },
+      "Dawn": {
+        "Button": "Dawn breaks",
+        "Title": "Dawn breaks",
+        "Heroes": "Who rests, and what came of their day",
+        "Nothing": "Nothing to refill",
+        "Did": "What {hero} got done",
+        "Line": "What the party wakes to, if anything",
+        "When": "When it is now",
+        "MoveOne": "Move the calendar on a day",
+        "Move": "Move the calendar on {n} days",
+        "Hint": "Everyone sees what you write. The numbers change in Chronicle and reach Foundry with the next sync.",
+        "HintProjects": "Everyone sees what you write. The numbers change in Chronicle and reach Foundry with the next sync. Crafting projects in progress that get a roll: {n}. Players make it in their Satchel, under Crafting.",
+        "Again": "The rest was already sent once and Chronicle didn't answer clearly. Look at a hero's page in Chronicle first: if they are rested, call off the respite here instead. Take the rest anyway?",
+        "Go": "Take the rest"
+      },
+      "Stop": {
+        "Button": "Call it off",
+        "Title": "Call off the respite?",
+        "Text": "The camp closes for everyone and nobody rests. No numbers change."
+      },
+      "Errors": {
+        "Change": "The respite couldn't be updated. Try again.",
+        "NoGM": "The Director isn't connected, so this can't be sent.",
+        "NotActiveGM": "Only the active GM runs the respite.",
+        "NotConnected": "Connect to Chronicle first. The rest is taken there.",
+        "Needs": "Chronicle has no respite to take here. It needs a newer Chronicle, a game system that has one, and a hero in the party.",
+        "Read": "Chronicle couldn't be read. Try again in a moment.",
+        "NoHeroes": "There are no heroes in Chronicle's party.",
+        "Over": "This respite is over, so nobody rests.",
+        "NobodyRests": "Tick at least one hero.",
+        "Take": "Chronicle didn't take the respite, so no numbers changed. Try again.",
+        "Unsure": "Chronicle didn't answer, so the rest may or may not have been taken. Look at a hero's page in Chronicle before you press Dawn breaks again.",
+        "Undo": "The rest couldn't be undone. Try again."
+      }
+    },
+    "Letter": {
+      "ALetter": "A letter",
+      "OnlyYou": "Only you can read this",
+      "Everyone": "Everyone can read this",
+      "Held": "{hero} has it",
+      "YouHold": "You are holding a letter",
+      "YouHaveIt": "Your hero has it",
+      "PassTo": "Pass it to",
+      "ShowAll": "Show everyone",
+      "ShowSure": "Everyone will see the words. Show it?",
+      "ShowGo": "Show it",
+      "ShowNot": "Not now",
+      "Plain": "Read as plain text",
+      "OnPaper": "Read it on paper",
+      "Keep": "Keep it in your Satchel",
+      "Close": "Close",
+      "Opening": "Opening…",
+      "Someone": "Someone",
+      "IsReading": "{hero} is reading a letter",
+      "HasNow": "{hero} has the letter now",
+      "InSatchel": "It's in your Satchel",
+      "Waiting": "Your hero has a letter",
+      "WaitingMany": "Your hero has {n} letters",
+      "Read": "Read",
+      "TakeBack": "Take back",
+      "NoneTitle": "No letters",
+      "None": "A letter your hero is handed is kept here.",
+      "NoneGM": "To hand one out, right-click a synced page in the Journal tab and pick Hand to a hero.",
+      "Hand": {
+        "Menu": "Hand to a hero as a letter",
+        "Title": "Hand over {name}",
+        "To": "To",
+        "Outside": "What everyone sees of it",
+        "OutsideDefault": "Folded, with a broken red seal",
+        "Hint": "It opens on this hero's player's screen only. They see the page's words, without its name, its pictures or your GM-only text.",
+        "Go": "Hand it over"
+      },
+      "Errors": {
+        "Change": "The letter couldn't be handed on. Try again.",
+        "NotActiveGM": "Only the active GM hands out letters.",
+        "NoHeroes": "No player owns a hero in this world yet.",
+        "TooMany": "That letter couldn't be handed over. Take back some old ones in the Satchel's Letters tab first.",
+        "Empty": "That page has no words a player could read.",
+        "TooLong": "That page is too long for a letter. Share it as a journal instead.",
+        "Read": "The letter couldn't be read from Chronicle. Try again in a moment.",
+        "NoGM": "The Director isn't here, so the letter can't be opened yet.",
+        "NoAnswer": "The Director's Foundry didn't answer. Try again in a moment.",
+        "Gone": "The page this letter was made from isn't in this world any more. Ask the Director to hand it out again.",
+        "NotYours": "This letter isn't in your hands any more.",
+        "NotSecure": "Letters open only when Foundry's address starts with https, so nobody else can read them. Ask your Director."
+      }
+    },
+    "Night": {
+      "Label": "The night's picture",
+      "EndsN": "Night {n} ends here",
+      "Ends": "The night ends here",
+      "LeftOff": "Where you left off",
+      "Stops": "The map stops as you last saw it. Good night.",
+      "GoodNight": "Good night.",
+      "LogOut": "Log out of Foundry",
+      "BackToMap": "Back to the map",
+      "GoToMap": "Go to the map",
+      "KeepPlaying": "Keep playing after all",
+      "Begin": "Begin the night",
+      "MapAlt": "The map as you last saw it",
+      "NotHere": "not here yet",
+      "End": {
+        "Title": "End the night",
+        "Number": "Night",
+        "When": "When it is",
+        "Where": "Where the party is",
+        "WhereEg": "The ridge above Lastwell",
+        "Line": "One line for next time",
+        "LineEg": "The well was dry, and something under it knew Peistos by name.",
+        "Opens": "Open the next session from the picture, until I press Begin the night",
+        "Hint": "Everyone's map freezes into a picture, kept only on their own computer. Everyone sees what you write here.",
+        "Go": "End the night"
+      },
+      "Errors": {
+        "Change": "The night couldn't be saved. Try again.",
+        "NotActiveGM": "Only the active GM ends or begins the night.",
+        "NoTitle": "Say where the party is first."
       }
     },
     "Montage": {

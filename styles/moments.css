@@ -1,0 +1,224 @@
+/* The respite round the fire, a letter in one hero's hands and the night's
+   picture. Panels take their colours from tokens.css, so they follow
+   Foundry's light and dark; anything over a painting or the map's picture
+   carries .theme-dark and stays dark in both, as the cut scenes do. The
+   choice cards and the way out use the cut scenes' own values. */
+
+.cs-mo {
+  --cs-mo-ease: cubic-bezier(.2, .8, .2, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  overflow: hidden;
+  font-family: var(--font-primary, "Signika", sans-serif);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--cs-text);
+  animation: cs-mo-in 420ms ease-out;
+}
+.cs-mo.cs-mo-out, #cs-letter-note.cs-mo-out { opacity: 0; transition: opacity 400ms ease-out; pointer-events: none; }
+@keyframes cs-mo-in { from { opacity: 0; } }
+.cs-mo h2, .cs-mo h3, .cs-mo p { margin: 0; border: 0; text-shadow: none; font-family: inherit; }
+.cs-mo button, #cs-respite-chip, #cs-letter-note, .cs-lt-list button { all: unset; box-sizing: border-box; cursor: pointer; }
+.cs-mo button:focus-visible, #cs-respite-chip:focus-visible, button#cs-letter-note:focus-visible, .cs-lt-list button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
+.cs-mo img { border: 0; }
+.cs-mo, .cs-mo * { box-sizing: border-box; }
+.cs-mo-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cs-mo-cap { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cs-accent); }
+
+.cs-mo .cs-mo-go {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 8px;
+  background: var(--cs-accent); color: var(--cs-on-accent); font-size: 15px; font-weight: 600; transition: filter 120ms;
+}
+.cs-mo .cs-mo-go:hover { filter: brightness(1.08); }
+.cs-mo .cs-mo-go:active { transform: scale(.98); }
+.cs-mo .cs-mo-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 8px; font-size: 15px; }
+.cs-mo .cs-mo-quiet:hover { text-decoration: underline; }
+
+/* The way back to the map, in the cut scenes' corner. */
+.cs-mo-back { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 2; }
+.cs-mo .cs-mo-back button {
+  display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 14px; border-radius: 22px;
+  background: rgb(255 255 255 / .07); color: rgb(255 255 255 / .86); font-size: 14px; text-shadow: 0 1px 4px #000; transition: background-color 120ms, color 120ms;
+}
+.cs-mo .cs-mo-back button:hover { background: rgb(255 255 255 / .16); color: #fff; }
+
+/* ------------------------------------------------------------ The respite */
+#cs-respite { flex-direction: column; align-items: center; justify-content: flex-end; padding: 56px 16px 22px; background: #0d0d12; color: #fff; }
+#cs-respite::before { content: ""; position: absolute; inset: 0; background: url("../assets/moments/camp.webp") center / cover; }
+#cs-respite::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .4), transparent 25%, transparent 50%, rgb(0 0 0 / .85)); }
+#cs-respite[data-phase="dawn"]::before { background-image: url("../assets/moments/dawn.webp"); }
+#cs-respite[data-phase="dawn"]::after { background: linear-gradient(rgb(0 0 0 / .45), transparent 25%, transparent 55%, rgb(0 0 0 / .7)); }
+/* The dawn sky is light, so the way out goes dark, as in the cut scenes' light scenes. */
+#cs-respite[data-phase="dawn"] .cs-mo-back button { background: rgb(20 18 26 / .72); color: #fff; }
+/* Lands other than the desert: only the fire, over the map. */
+#cs-respite[data-look="map"] { background: rgb(8 9 14 / .78); }
+#cs-respite[data-look="map"]::before { -webkit-mask-image: radial-gradient(ellipse 24% 26% at 50% 62%, #000 40%, transparent); mask-image: radial-gradient(ellipse 24% 26% at 50% 62%, #000 40%, transparent); }
+#cs-respite[data-look="map"][data-phase="dawn"] { background: rgb(8 9 14 / .55); }
+#cs-respite > * { position: relative; z-index: 1; }
+#cs-respite > .cs-mo-back { position: absolute; }
+#cs-respite > .cs-mo-when { position: absolute; top: 24px; left: 200px; right: 200px; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(255 255 255 / .86); text-shadow: 0 1px 6px #000; }
+.cs-mo-seats { width: 100%; margin: auto 0; min-height: 0; }
+.cs-rs-seats { display: flex; justify-content: center; align-items: flex-start; gap: 8px clamp(8px, 4vw, 64px); }
+.cs-rs-seat { flex: 0 1 170px; min-width: 0; margin-top: calc(var(--lift, 0) * 52px); }
+.cs-rs-face, .cs-mo .cs-rs-seat button { display: block; width: 100%; text-align: center; border-radius: 8px; }
+.cs-rs-seat img, .cs-mo-noface { width: 84px; height: 84px; margin: 0 auto; border-radius: 50%; object-fit: cover; display: block; }
+.cs-rs-seat img { filter: drop-shadow(0 6px 8px rgb(0 0 0 / .8)); }
+.cs-rs-seat img.off, .cs-nt-heroes .off img { filter: grayscale(1) brightness(.45); }
+.cs-mo-noface { display: grid; place-items: center; background: var(--cs-surface-2); color: var(--cs-text-muted); font-size: 28px; }
+.cs-mo-plate { display: block; margin-top: 6px; padding: 7px 10px 8px; border: 1px solid rgb(255 255 255 / .2); border-radius: 8px; background: rgb(18 20 24 / .82); color: #fff; }
+.cs-mo-plate b { display: block; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+.cs-mo-plate span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 1.3; color: rgb(255 255 255 / .74); }
+.cs-rs-seat button:hover .cs-mo-plate { border-color: rgb(255 255 255 / .4); }
+.cs-rs-seat button[aria-pressed="true"] .cs-mo-plate { border-color: var(--cs-accent); box-shadow: 0 0 0 1px var(--cs-accent); }
+.cs-rs-seats[data-n="many"] { flex-wrap: wrap; gap: 10px; }
+.cs-rs-seats[data-n="many"] .cs-rs-seat { flex-basis: 132px; margin-top: 0; }
+.cs-rs-seats[data-n="many"] :is(img, .cs-mo-noface) { width: 60px; height: 60px; }
+.cs-mo-ask { width: min(960px, 100%); text-align: center; }
+#cs-respite h2 { font-size: 24px; font-weight: 600; line-height: 1.25; color: #fff; text-shadow: 0 1px 10px #000; }
+#cs-respite .cs-mo-ask p { margin-top: 4px; font-size: 16px; color: #f1ece2; text-shadow: 0 1px 8px #000; }
+.cs-rs-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.cs-mo .cs-mo-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; flex: 0 1 184px; min-width: 128px; min-height: 72px; padding: 12px 14px;
+  border: 1px solid rgb(255 255 255 / .2); border-radius: 10px; background: rgb(18 20 24 / .82); color: #fff; text-align: center; font-size: 15px; line-height: 1.25;
+  transition: background-color 120ms, border-color 120ms;
+}
+.cs-mo-card b { font-weight: 600; overflow-wrap: anywhere; }
+.cs-mo-card span { font-size: 12.5px; color: rgb(255 255 255 / .66); }
+.cs-mo .cs-mo-card:hover { background: rgb(40 44 50 / .9); border-color: rgb(255 255 255 / .4); }
+.cs-mo .cs-mo-card:active { transform: scale(.98); }
+.cs-mo .cs-mo-card:focus-visible { outline-color: rgb(255 255 255 / .85); }
+.cs-rs-own { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.cs-mo .cs-rs-own input { flex: 0 1 440px; height: 44px; padding: 0 14px; border: 1px solid rgb(255 255 255 / .3); border-radius: 8px; background: rgb(18 20 24 / .9); color: #fff; font: inherit; }
+.cs-mo-gm { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+.cs-mo-gm:empty { display: none; }
+.cs-mo-gm .cs-mo-quiet { color: #fff; text-shadow: 0 1px 6px #000; }
+#cs-respite-chip {
+  position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-page-shadow-raised); font: 600 14px var(--font-primary, "Signika", sans-serif);
+}
+
+/* ------------------------------------------------------------- The letter */
+#cs-letter { align-items: center; justify-content: center; gap: 28px; padding: 24px calc(var(--sidebar-width, 300px) + 24px) 24px 100px; background: rgb(8 6 4 / .6); }
+.cs-mo-paper { flex: 0 1 420px; min-width: 0; max-height: 100%; }
+.cs-lt-sheet {
+  position: relative; width: min(420px, 100%, calc((100vh - 60px) / 1.4)); aspect-ratio: 1 / 1.4; background: url("../assets/moments/letter.webp") center / 100% 100% no-repeat;
+  color: #1a0f06; font: 600 20px/1.45 "Chronicle Garamond", Georgia, serif; animation: cs-lt-rise 520ms var(--cs-mo-ease);
+}
+@keyframes cs-lt-rise { from { opacity: 0; transform: translateY(36px) rotate(-3deg); } }
+.cs-lt-words { position: absolute; inset: 13% 17% auto; max-height: 66%; padding: 0; overflow: auto; background: rgb(226 210 176 / .72); box-shadow: 0 0 26px 22px rgb(226 210 176 / .72); scrollbar-width: thin; }
+.cs-lt-sheet.long { font-size: 17px; }
+.cs-lt-sheet.long .cs-lt-words { inset: 11% 15% 24%; max-height: none; }
+#cs-letter:focus { outline: none; }
+.cs-lt-words:focus-visible { outline: 2px solid #5b3a1a; outline-offset: -2px; }
+.cs-mo .cs-lt-words > * { flex: none; margin: 0 0 .6em; color: inherit; font-family: inherit; }
+.cs-mo .cs-lt-words :is(h1, h2, h3, h4, h5, h6) { font-size: 1.15em; font-weight: 600; border: 0; color: inherit; font-family: inherit; }
+.cs-lt-words blockquote { padding-left: 1em; border: 0; background: none; color: inherit; font-style: italic; }
+.cs-lt-words table { background: none; border: 0; color: inherit; }
+.cs-lt-sheet.plain { aspect-ratio: auto; width: 100%; background: var(--cs-surface); border: 1px solid var(--cs-line); border-radius: 8px; box-shadow: var(--cs-page-shadow-raised); color: var(--cs-text); font: 400 16px/1.55 var(--font-primary, "Signika", sans-serif); }
+.cs-lt-sheet.plain .cs-lt-words { position: static; max-height: calc(100vh - 80px); padding: 20px 22px; background: none; box-shadow: none; }
+.cs-lt-sheet.plain .cs-lt-words:focus-visible { outline-color: var(--cs-accent); }
+.cs-mo-panel { flex: 0 1 360px; min-width: 260px; max-height: 100%; overflow: auto; padding: 18px 20px 20px; border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-page-shadow-raised); }
+.cs-lt-head { display: flex; justify-content: space-between; align-items: flex-start; }
+#cs-letter .cs-mo-panel h2 { margin-top: 4px; font-size: 22px; font-weight: 600; line-height: 1.25; color: var(--cs-text); }
+#cs-letter .cs-mo-panel h3 { margin: 14px 0 6px; font-size: 14px; font-weight: 600; color: var(--cs-text); }
+.cs-mo .cs-lt-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px 0 0; border-radius: 50%; color: var(--cs-text-2); font-size: 16px; }
+.cs-mo .cs-lt-x:hover { background: var(--cs-accent-soft); color: var(--cs-text); }
+.cs-lt-faces { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-bottom: 12px; }
+.cs-mo .cs-lt-faces button { width: 84px; padding: 6px 4px; border-radius: 8px; text-align: center; font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+.cs-mo .cs-lt-faces button:hover { background: var(--cs-accent-soft); }
+.cs-lt-faces img { display: block; width: 52px; height: 52px; margin: 0 auto 4px; border-radius: 50%; object-fit: cover; }
+.cs-lt-links { margin: 8px 0 16px; border-bottom: 1px solid var(--cs-line); }
+.cs-mo .cs-lt-links > button { display: flex; align-items: center; width: 100%; min-height: 44px; border-top: 1px solid var(--cs-line); color: var(--cs-accent); font-size: 15px; }
+.cs-mo .cs-lt-links button:hover { text-decoration: underline; }
+.cs-lt-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding: 8px 0 0; border-top: 1px solid var(--cs-line); font-size: 14px; }
+.cs-lt-sure span { flex: 1 0 100%; }
+.cs-mo .cs-lt-sure button { min-height: 44px; display: inline-flex; align-items: center; color: var(--cs-accent); font-weight: 600; }
+
+#cs-letter-note {
+  position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 13px; width: max-content; max-width: min(360px, calc(100vw - 24px)); min-height: 44px; padding: 10px 16px;
+  border: 1px solid var(--cs-line); border-radius: 8px; background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-page-shadow-raised); font: 14px/1.35 var(--font-primary, "Signika", sans-serif); cursor: default;
+  animation: cs-lt-note 320ms var(--cs-mo-ease, ease-out);
+}
+button#cs-letter-note { cursor: pointer; }
+@keyframes cs-lt-note { from { opacity: 0; translate: 0 10px; } }
+#cs-letter-note img { width: 44px; height: 44px; border: 0; border-radius: 50%; object-fit: cover; }
+#cs-letter-note > i { font-size: 20px; color: var(--cs-accent); }
+#cs-letter-note b { display: block; font-size: 15px; font-weight: 600; }
+#cs-letter-note span span, #cs-letter-note [role="status"] > span { color: var(--cs-text-2); }
+.cs-lt-list { list-style: none; margin: 0; padding: 0; }
+.cs-lt-list li { display: flex; align-items: center; gap: 12px; min-height: 56px; margin: 0; padding: 6px 4px; border-bottom: 1px solid var(--cs-line); color: var(--cs-text); }
+.cs-lt-list li > i { color: var(--cs-text-muted); }
+.cs-lt-list li > span { flex: 1; min-width: 0; }
+.cs-lt-list li > span b { display: block; font-weight: 600; }
+.cs-lt-list li > span span { font-size: 13px; color: var(--cs-text-2); }
+.cs-lt-list button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 8px; color: var(--cs-accent); font-weight: 600; }
+.cs-lt-list button:hover { background: var(--cs-accent-soft); }
+
+/* ------------------------------------------------------ The night's picture */
+/* Over the map and under Foundry's own sidebar, so chat and logging out stay in reach. */
+#cs-night { z-index: 20; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 56px calc(var(--sidebar-width, 300px) + 16px) 20px 100px; background: #0d0d12; color: #fff; }
+#cs-night.cs-nt-bare { justify-content: flex-end; background: linear-gradient(rgb(0 0 0 / .3), transparent 30%, rgb(0 0 0 / .85)), url("../assets/moments/camp.webp") center / cover #0d0d12; }
+#cs-night .cs-mo-back { right: calc(var(--sidebar-width, 300px) + 16px); }
+#cs-night .cs-mo-pic { display: contents; }
+.cs-nt-blur { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(22px) brightness(.32); }
+.cs-nt-map { position: relative; min-height: 0; flex: 0 1 auto; max-width: min(100%, 900px); max-height: 58vh; object-fit: contain; border-radius: 8px; box-shadow: 0 0 0 1px rgb(255 255 255 / .2), 0 24px 60px rgb(0 0 0 / .75); }
+.cs-mo-words { position: relative; flex: none; width: min(720px, 100%); text-align: center; }
+#cs-night .cs-mo-cap { color: rgb(255 255 255 / .77); text-shadow: 0 1px 6px #000; }
+#cs-night h2 { margin-top: 6px; font-size: 26px; font-weight: 600; line-height: 1.25; color: #fff; text-shadow: 0 1px 10px #000; }
+#cs-night p { margin-top: 6px; font-size: 16px; color: #f1ece2; text-shadow: 0 1px 8px #000; }
+#cs-night .cs-mo-quiet { color: #fff; margin-top: 4px; }
+#cs-night .cs-mo-go { margin-top: 12px; }
+.cs-nt-heroes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.cs-nt-heroes li { width: 78px; margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.25; color: #fff; overflow-wrap: anywhere; text-shadow: 0 1px 6px #000; }
+.cs-nt-heroes img { display: block; width: 54px; height: 54px; margin: 0 auto 4px; border-radius: 50%; object-fit: cover; transition: filter 600ms; }
+.cs-nt-heroes li.off > span:not(.cs-mo-sr) { color: rgb(255 255 255 / .7); }
+/* When the Director begins, the picture opens out into the map behind it. */
+#cs-night.cs-mo-out .cs-nt-map { transform: scale(1.25); transition: transform 420ms ease-out; }
+/* A letter's note moves to the corner, clear of the picture's words. */
+body.cs-night-on #cs-letter-note { bottom: auto; top: 10px; left: 104px; transform: none; }
+body.cs-night-on :is(#hotbar, #pause, #scene-navigation, #navigation) { display: none; }
+
+/* The Director's forms: a big party's rows scroll, so the buttons stay in reach. */
+.cs-mo-form { max-height: 60vh; overflow-y: auto; padding-right: 6px; }
+.cs-mo-form label { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.cs-mo-form label.cs-mo-check { flex-direction: row; align-items: center; gap: 8px; }
+.cs-mo-form fieldset { margin-bottom: 10px; }
+.cs-mo-hero-row { padding: 6px 0; }
+.cs-mo-hero-row + .cs-mo-hero-row { border-top: 1px solid var(--cs-line); }
+.cs-mo-hero-row label { margin-bottom: 2px; }
+
+@media (max-width: 1000px) {
+  .cs-rs-seats { gap: 8px; }
+  .cs-rs-seat { flex-basis: 130px; }
+  .cs-rs-seat img, .cs-mo-noface { width: 64px; height: 64px; }
+  .cs-mo-plate { padding: 6px 7px; }
+  .cs-mo .cs-mo-card { flex-basis: 150px; min-height: 64px; padding: 8px 10px; }
+  #cs-letter { gap: 14px; padding: 16px; }
+}
+@media (max-width: 700px) {
+  #cs-letter { flex-direction: column; overflow: auto; justify-content: flex-start; }
+  .cs-mo-paper, .cs-mo-panel { flex: none; width: 100%; }
+  .cs-lt-sheet { margin: 0 auto; }
+  .cs-rs-seats { flex-wrap: wrap; }
+  .cs-rs-seat { margin-top: 0; }
+  #cs-respite > .cs-mo-when { top: 62px; left: 16px; right: 16px; }
+  #cs-respite { padding-top: 90px; }
+  #cs-respite { overflow: auto; }
+  #cs-night { padding-left: 16px; padding-right: 16px; }
+  #cs-night .cs-mo-back { right: 10px; }
+  body.cs-night-on #cs-letter-note { top: 62px; left: 12px; }
+}
+
+/* Calm keeps the fades and drops what travels; Off stills everything. */
+html[data-cs-motion="calm"] :is(.cs-lt-sheet, #cs-letter-note) { animation-name: cs-mo-in; }
+html[data-cs-motion="calm"] #cs-night.cs-mo-out .cs-nt-map { transform: none; }
+html[data-cs-motion="calm"] .cs-mo button:active { transform: none; }
+html[data-cs-motion="off"] :is(.cs-mo, .cs-lt-sheet, #cs-letter-note) { animation: none; }
+html[data-cs-motion="off"] :is(.cs-mo, .cs-mo *) { transition: none; }
+html[data-cs-motion="off"] .cs-mo button:active { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cs-lt-sheet, #cs-letter-note { animation-name: cs-mo-in; }
+  #cs-night.cs-mo-out .cs-nt-map, .cs-mo button:active { transform: none; }
+}
