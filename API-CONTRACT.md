@@ -1382,9 +1382,13 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/entities/token_fields.go`,
 
 #### GET / (the campaign)
 `GET /api/v1/campaigns/:id` answers `{id, name, slug, description, is_public,
-created_at, updated_at, effect_looks?}`. The module reads only `effect_looks`, on every
-connect and on each `effect_looks.changed`, into the world setting `effectLooks`. It is
-absent when the owner chose nothing.
+created_at, updated_at, effect_looks?, table_rules}`. The module reads `effect_looks` and
+`table_rules`, on every connect and on each `effect_looks.changed`, into the world settings
+`effectLooks` and `tableRules`. `effect_looks` is absent when the owner chose nothing.
+`table_rules` is always sent by a Chronicle that has Game & features > Table rules:
+`{ride_same_size: bool}`, true when a mount may carry a rider of its own size (the book
+says it must be bigger). Chronicle sends no message when it changes, so the module picks
+it up on the next connect. An older Chronicle sends none and the last copy stays.
 
 | Key | Meaning |
 |---|---|
@@ -1395,7 +1399,7 @@ absent when the owner chose nothing.
 | `no_guess` | True turns off guessing a restrained look from the ability's name |
 | `token_frame` | Chronicle's default token frame; not read |
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`; `internal/plugins/campaigns/effect_looks.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`; `internal/plugins/campaigns/effect_looks.go`, `table_rules.go`)
 
 #### Stand-in picture (`standin`)
 An entity in `GET /entities` and `GET /entities/:id` may carry `standin` when its page

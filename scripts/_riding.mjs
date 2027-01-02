@@ -47,18 +47,31 @@ export function touching(a, b, grid) {
  * @param {{id: string, x: number, y: number, width: number, height: number, size: object, riding?: string|null}} rider
  * @param {{id: string, x: number, y: number, width: number, height: number, size: object, riding?: string|null}} mount
  * @param {{size: number, originX: number, originY: number}} grid
+ * @param {{sameSize?: boolean}} [rules]  the table's house rules from Chronicle;
+ *   sameSize lets a mount carry a rider of its own size. The book's rule is
+ *   that a mount must be bigger.
  * @returns {{ok: true}|{ok: false, code: 'same'|'riding'|'mount_riding'|'no_size'|'too_small'|'too_far'}}
  */
-export function canRide(rider, mount, grid) {
+export function canRide(rider, mount, grid, rules = {}) {
   if (!rider || !mount || rider.id === mount.id) return { ok: false, code: 'same' };
   if (rider.riding) return { ok: false, code: 'riding' };
   if (mount.riding) return { ok: false, code: 'mount_riding' };
   const r = sizeRank(rider.size);
   const m = sizeRank(mount.size);
   if (r === null || m === null) return { ok: false, code: 'no_size' };
-  if (m <= r) return { ok: false, code: 'too_small' };
+  if (rules.sameSize ? m < r : m <= r) return { ok: false, code: 'too_small' };
   if (!touching(rider, mount, grid)) return { ok: false, code: 'too_far' };
   return { ok: true };
+}
+
+/**
+ * The house rules canRide takes, from the world copy of Chronicle's
+ * `table_rules`. Anything unreadable is the book's rules.
+ * @param {object|null|undefined} kept
+ * @returns {{sameSize: boolean}}
+ */
+export function rideRules(kept) {
+  return { sameSize: !!(kept && typeof kept === 'object' && kept.ride_same_size === true) };
 }
 
 /** How much smaller the rider's picture is drawn while it sits on its mount. */

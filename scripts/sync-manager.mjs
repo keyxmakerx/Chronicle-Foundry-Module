@@ -23,6 +23,7 @@ import { memberKey } from './_member-mapping.mjs';
 import { planMemberMatches } from './_member-match.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { EFFECT_LOOKS_SETTING, EFFECT_LOOKS_WS } from './condition-looks.mjs';
+import { TABLE_RULES_SETTING } from './riding.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { LINK_FLAGS } from './_set-aside.mjs';
 import LinkRecord from './link-record.mjs';
@@ -515,9 +516,24 @@ export class SyncManager {
       let kept = null;
       try { kept = game.settings.get(MODULE_ID, EFFECT_LOOKS_SETTING); } catch { return; }
       if (JSON.stringify(kept ?? {}) !== JSON.stringify(looks)) await game.settings.set(MODULE_ID, EFFECT_LOOKS_SETTING, looks);
+      await this._keepTableRules(campaign);
     } catch (err) {
       console.warn('Chronicle: could not read the campaign\'s effect looks', err);
     }
+  }
+
+  /**
+   * Copy the campaign's table rules (house rules such as riding size) into
+   * the world, read by every client's Mount button. A Chronicle too old to
+   * send `table_rules` leaves the last copy, so the book's rule stays.
+   */
+  async _keepTableRules(campaign) {
+    const rules = campaign?.table_rules;
+    if (!rules || typeof rules !== 'object') return;
+    const next = { ride_same_size: rules.ride_same_size === true };
+    let kept = null;
+    try { kept = game.settings.get(MODULE_ID, TABLE_RULES_SETTING); } catch { return; }
+    if (JSON.stringify(kept ?? {}) !== JSON.stringify(next)) await game.settings.set(MODULE_ID, TABLE_RULES_SETTING, next);
   }
 
   /**

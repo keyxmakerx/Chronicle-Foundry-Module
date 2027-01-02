@@ -13,10 +13,17 @@ import { sceneGrid } from './_companions.mjs';
 import { tellAsker } from './asker-notice.mjs';
 import { noticeText } from './_escape-html.mjs';
 import {
-  RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction,
+  RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction, rideRules,
 } from './_riding.mjs';
 
 const CHANNEL = `module.${MODULE_ID}`;
+
+/**
+ * World copy of Chronicle's `table_rules` (Game & features > Table rules).
+ * The GM's sync writes it on connect; every client reads it, so the Mount
+ * button a player sees and the GM's check agree.
+ */
+export const TABLE_RULES_SETTING = 'tableRules';
 const MSG = Object.freeze({ MOUNT: 'ride:mount', DISMOUNT: 'ride:dismount' });
 const ID = /^[A-Za-z0-9]{16}$/;
 const NO_KEY = Object.freeze({
@@ -34,6 +41,10 @@ function isActiveGM() {
 
 function gridOf(scene) {
   return sceneGrid(scene.dimensions, scene.grid?.size);
+}
+
+function rules() {
+  try { return rideRules(game.settings.get(MODULE_ID, TABLE_RULES_SETTING)); } catch { return rideRules(null); }
 }
 
 function ridingOf(tokenDoc) {
@@ -61,7 +72,7 @@ function mayMount(user, rider, mount) {
 
 async function doMount(scene, rider, mount, user) {
   if (!mayMount(user, rider, mount)) return;
-  const ok = canRide(shape(rider), shape(mount), gridOf(scene));
+  const ok = canRide(shape(rider), shape(mount), gridOf(scene), rules());
   if (!ok.ok) {
     tellAsker(user, `CHRONICLE.Riding.${NO_KEY[ok.code] ?? 'No.same'}`, { rider: rider.name, mount: mount.name });
     return;
@@ -176,8 +187,9 @@ function onRenderHud(hud, html) {
   if (ridingOf(tokenDoc) || !(game.user.isGM || tokenDoc.isOwner)) return;
   const grid = gridOf(scene);
   const me = shape(tokenDoc);
+  const house = rules();
   for (const mount of scene.tokens) {
-    if (!mayMount(game.user, tokenDoc, mount) || !canRide(me, shape(mount), grid).ok) continue;
+    if (!mayMount(game.user, tokenDoc, mount) || !canRide(me, shape(mount), grid, house).ok) continue;
     hudButton(col, tag, {
       icon: 'fa-horse', active: false,
       label: t('Mount', { mount: mount.name }), tooltip: t('Mount', { mount: noticeText(mount.name) }),
@@ -188,6 +200,7 @@ function onRenderHud(hud, html) {
 
 /** Hooks for every client. */
 export function registerRiding() {
+  game.settings.register(MODULE_ID, TABLE_RULES_SETTING, { scope: 'world', config: false, type: Object, default: {} });
   Hooks.on('renderTokenHUD', onRenderHud);
   Hooks.on('updateToken', (doc, change, options) => {
     onUpdateToken(doc, change, options).catch((err) => console.warn('Chronicle Sync | riding', err));

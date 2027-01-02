@@ -12,7 +12,7 @@ import {
   COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid,
 } from '../scripts/_companions.mjs';
 import {
-  canRide, dismountPlace, followPlace, footScale, mayMount, mountedPlace, rideReaction, RIDER_SCALE, sizeRank, touching,
+  canRide, dismountPlace, followPlace, footScale, mayMount, mountedPlace, rideReaction, rideRules, RIDER_SCALE, sizeRank, touching,
 } from '../scripts/_riding.mjs';
 
 const grid = { size: 100, originX: 0, originY: 0 };
@@ -79,6 +79,19 @@ test('a rider climbs onto a bigger mount it touches', () => {
   assert.equal(canRide({ ...orrin, riding: 'x' }, goat, grid).code, 'riding');
   assert.equal(canRide(orrin, { ...goat, riding: 'x' }, grid).code, 'mount_riding');
   assert.equal(canRide({ ...orrin, size: null }, goat, grid).code, 'no_size');
+});
+
+test('the table rule from Chronicle lets a same-size mount carry its rider', () => {
+  const orrin = { id: 'o', ...at(4, 4), size: { value: 1, letter: 'M' } };
+  const goat = { id: 'g', ...at(5, 4), size: { value: 1, letter: 'M' } };
+  const same = rideRules({ ride_same_size: true });
+  assert.equal(canRide(orrin, goat, grid).code, 'too_small', 'the book: a mount must be bigger');
+  assert.deepEqual(canRide(orrin, goat, grid, same), { ok: true });
+  assert.equal(canRide(orrin, { ...goat, size: { value: 1, letter: 'S' } }, grid, same).code, 'too_small', 'a smaller mount still cannot carry');
+  assert.equal(canRide({ ...orrin, ...at(1, 1) }, goat, grid, same).code, 'too_far', 'it still has to touch');
+  for (const kept of [null, undefined, {}, { ride_same_size: 'yes' }, 'x', { ride_same_size: false }]) {
+    assert.deepEqual(rideRules(kept), { sameSize: false }, `${JSON.stringify(kept)} reads as the book`);
+  }
 });
 
 test('the rider sits on the mount and follows it by its offset', () => {

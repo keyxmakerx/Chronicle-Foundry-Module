@@ -2965,7 +2965,7 @@
         "riding": "{rider} is already riding.",
         "mount_riding": "{mount} is carrying a rider of its own.",
         "no_size": "{rider} or {mount} has no size, so riding can't be checked.",
-        "too_small": "{mount} must be bigger than {rider} to carry them.",
+        "too_small": "{mount} is too small to carry {rider}. A mount must be bigger than its rider unless Table rules in Chronicle say otherwise.",
         "too_far": "{rider} must be next to {mount} to climb on."
       }
     }
