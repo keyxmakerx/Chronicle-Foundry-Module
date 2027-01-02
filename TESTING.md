@@ -975,7 +975,9 @@ As a player with a hero in a started fight on a square grid:
 - The Director opens Ask for a roll, picks a test, a skill, a question and who
   rolls, and presses Ask them. Each of those players sees the ask hang from the
   screen and in the chat; Roll rolls it, the ask goes, and the Director's list
-  shows the total. Nobody else sees the ask. Stop asking takes it away.
+  shows the total. Nobody else is shown the ask. Stop asking takes it away.
+- With the dice or another panel open, or the side screen behind the chat tab,
+  an ask stands beside it instead of staying hidden.
 - Shops lists the shops whose journal the player can see, and no others. Go in
   walks into the shop.
 - Mysteries (needs the Chronicle add-on and a matched player) lists only what

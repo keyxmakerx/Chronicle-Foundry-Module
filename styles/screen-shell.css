@@ -130,6 +130,8 @@ button.scr.scr-pill { position: fixed; z-index: 62; display: flex; align-items: 
 .scr-pop.is-tray { padding: 12px 16px 14px; }
 .is-tray .scr-ws { gap: 7px 22px; margin-top: 4px; }
 .scr-drops { width: max-content; max-width: calc(100vw - 16px); }
+.scr-pop.is-aside { z-index: 64; border-radius: 10px; }
+.scr-pop.is-over.is-aside { z-index: 97; }
 .scr-hung .scr-body + .scr-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--scr-line); }
 @keyframes scr-fall { from { transform: translateY(-10px); opacity: 0; } }
 @keyframes scr-rise { from { transform: translateY(10px); opacity: 0; } }

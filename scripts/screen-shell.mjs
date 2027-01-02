@@ -24,7 +24,7 @@ import { currentMotion } from './motion.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { icon } from './_screen-icons.mjs';
 import {
-  FILLS, FULLS, LOOKS, TEMPLATES, addPiece, cleanScreen, fitCount, fullColumns, hangAt, leafAt, moveTo, onBar, removePiece,
+  FILLS, FULLS, LOOKS, TEMPLATES, addPiece, asideAt, cleanScreen, fitCount, fullColumns, hangAt, leafAt, moveTo, onBar, removePiece,
   restOf, roleOf, setFill, setTemplate, sideList, swapTabs, mostHurt,
 } from './_screen-shell.mjs';
 import { clampPlace } from './_calendar-view-model.mjs';
@@ -74,7 +74,7 @@ const mounts = new Map();
 const grew = new ResizeObserver(() => seat());
 const grewHung = new ResizeObserver(() => seatHung());
 /** What hangs follows the bar when it grows, as its faces arrive. */
-const grewRoot = new ResizeObserver(() => { seat(); seatHung(); });
+const grewRoot = new ResizeObserver(() => { seat(); seatHung(); if (shown === 'side' && !!hung !== asking()) drawHung(); });
 let ready = false;
 
 // ---- Panels ------------------------------------------------------------------------
@@ -484,9 +484,19 @@ function hungIds() {
   return shown === 'pill' || shown === 'full' ? ids.filter((id) => id === 'asks') : ids;
 }
 
-/** The player's turn and asks under the bar; opening something else puts them out of the way. */
+/** The side screen is there, but another of Foundry's tabs is in front of it or the sidebar is shut. */
+const outOfSight = () => shown === 'side' && !!root && !root.getClientRects().length;
+/** Something waits for this player's answer and the side list cannot show it. */
+const asking = () => outOfSight() && hungIds().includes('asks');
+
+/**
+ * The player's turn and asks under the bar. Opening something else puts the
+ * turn out of the way; what is asked of them moves beside it, never away.
+ */
 function drawHung() {
-  const ids = shown === 'side' || shown === 'loose' || live.pop || (drops && !drops.hidden) ? [] : hungIds();
+  const aside = outOfSight() || !!live.pop || !!(drops && !drops.hidden);
+  const inList = (shown === 'side' || shown === 'loose') && !outOfSight();
+  const ids = inList ? [] : hungIds().filter((id) => !aside || id === 'asks');
   if (!ids.length) { sweep('hung:'); hung?.remove(); hung = null; return; }
   if (!hung) {
     hung = document.createElement('div');
@@ -494,16 +504,26 @@ function drawHung() {
     document.body.append(hung);
     grewHung.observe(hung);
   }
+  hung.classList.toggle('is-aside', aside);
   wear(hung);
   sweep('hung:', new Set(ids.map((id) => `hung:${id}`)));
   hung.replaceChildren(...ids.map((id) => mounts.get(`hung:${id}`)?.el ?? mount(`hung:${id}`, id, Object.assign(document.createElement('div'), { className: 'scr-body' }))));
   const wide = ids.includes('asks') || turnOf(screenFight(), heroOf(game.user)).mine;
-  hung.style.width = `${Math.min(wide ? 720 : 360, view().width - 16)}px`;
+  hung.style.width = `${Math.min(aside || shown === 'full' ? 340 : wide ? 720 : 360, view().width - 16)}px`;
   seatHung();
 }
 
 function seatHung() {
   if (!hung || !root) return;
+  if (hung.classList.contains('is-aside')) {
+    const r = shown === 'full' ? { left: 0, right: view().width } : room();
+    const open = hang ?? (drops && !drops.hidden ? drops : null);
+    const size = { width: hung.offsetWidth, height: hung.offsetHeight };
+    const at = open ? asideAt({ panel: open.getBoundingClientRect(), ...size, view: view(), ...r }) : { x: r.right - size.width - 8, y: 60 };
+    Object.assign(hung.style, { left: `${at.x}px`, top: `${at.y}px`, bottom: '', maxHeight: '' });
+    hung.classList.remove('is-up');
+    return;
+  }
   seatUnder(hung, shown === 'full' ? root.querySelector('.scr-corner') : root.querySelector('.scr-faces') ?? root);
 }
 

@@ -3,8 +3,9 @@
  *
  * An ask is a chat message a GM whispers to the heroes' players, carrying the
  * test in a flag; an answer is the roll's own chat message, tagged with the
- * ask's key. Nothing else is kept, so both survive a reload and Foundry itself
- * decides who receives them. An ask counts only from a GM, and a roll only
+ * ask's key. Nothing else is kept, so both survive a reload. Foundry hides a
+ * whisper from everyone else, but its text may still reach their browsers, so
+ * the question is no place for a secret and the panel says so. An ask counts only from a GM, and a roll only
  * from somebody who may roll for that hero, the first one they make.
  * `tools/test-roll-ask.mjs` pins these.
  */

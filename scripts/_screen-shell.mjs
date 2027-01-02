@@ -186,6 +186,23 @@ export function leafAt({ panel, rowTop, width, height, view, left = 0 }) {
 }
 
 /**
+ * Where something asked of a player stands while another panel is open: beside
+ * that panel, on the side with more room, or low in the middle when neither
+ * side has any.
+ */
+export function asideAt({ panel, width, height, view, left = 0, right = view.width }) {
+  const before = panel.left - left;
+  const after = right - (panel.left + panel.width);
+  if (Math.max(before, after) >= width + 16) {
+    return {
+      x: Math.round(after >= before ? panel.left + panel.width + 8 : panel.left - width - 8),
+      y: Math.round(clamp(panel.top, 8, view.height - height - 8)),
+    };
+  }
+  return { x: Math.round(clamp((left + right - width) / 2, left + 8, right - width - 8)), y: Math.round(Math.max(8, view.height - height - 24)) };
+}
+
+/**
  * The faces round the dial: whoever acts stands at the top, and the rest
  * follow clockwise. Out of a fight the heroes sit across the upper half.
  * @returns {{x: number, y: number}[]} offsets from the centre, in radii

@@ -45,11 +45,13 @@ async function askOnce() {
   const pair = await generateRequestKeys();
   const { id, promise } = pending.create();
   keys.set(id, pair.privateKey);
-  // The GM's client takes the asker from the socket layer, so no id is sent.
-  game.socket.emit(CHANNEL, { type: WORKED_OUT_MSG.LIST, requestId: id, publicKey: pair.publicJwk });
-  const reply = await promise;
-  keys.delete(id);
-  return reply;
+  try {
+    // The GM's client takes the asker from the socket layer, so no id is sent.
+    game.socket.emit(CHANNEL, { type: WORKED_OUT_MSG.LIST, requestId: id, publicKey: pair.publicJwk });
+    return await promise;
+  } finally {
+    keys.delete(id);
+  }
 }
 
 /** Ask again; a change heard meanwhile asks once more after it. */

@@ -26,7 +26,8 @@ export const cardsPanel = (getApi) => ({
   // A bar that fills itself brings the cards up while the Director waits on this player's draw.
   busy: () => !game.user.isGM && openDeckAsks().length > 0,
   chip: () => `<span>${esc(game.i18n.localize(NAME))}</span>`,
-  line: () => game.i18n.localize('CHRONICLE.Table.Screen.Line.cards'),
+  // Only the Director deals and asks.
+  line: () => (game.user.isGM ? game.i18n.localize('CHRONICLE.Table.Screen.Line.cards') : ''),
   mount(el) {
     if (!game.user.isGM) {
       const tab = mountCardsTab(el);

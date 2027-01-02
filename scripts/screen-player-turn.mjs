@@ -226,7 +226,17 @@ export const turnPanel = {
     const root = document.createElement('div');
     root.className = 'cs-sp cs-sp-turn';
     el.append(root);
-    const unhost = hostAim();
+    // Aiming keeps its own bar on the map while this strip is out of sight,
+    // as in a side panel behind another of Foundry's tabs.
+    let unhost = null;
+    const inSight = () => {
+      const seenNow = root.getClientRects().length > 0;
+      if (seenNow && !unhost) unhost = hostAim();
+      else if (!seenNow && unhost) { unhost(); unhost = null; }
+    };
+    const sight = new ResizeObserver(inSight);
+    sight.observe(root);
+    inSight();
     const seen = { card: '' };
     let alive = true;
     let run = 0;
@@ -275,7 +285,8 @@ export const turnPanel = {
       alive = false;
       away();
       unwatch();
-      unhost();
+      sight.disconnect();
+      unhost?.();
       for (const [h, id] of hooks) Hooks.off(h, id);
       root.remove();
     };

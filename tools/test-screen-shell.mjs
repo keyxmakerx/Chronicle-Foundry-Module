@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FULLS, LISTS, TEMPLATES, addPiece, cleanScreen, dialSpots, fitCount, fullColumns, handsUp, hangAt, isHurt, leafAt, mostHurt, moveTo, onBar, removePiece, restOf, rightNow, setFill, setTemplate, sideList, swapTabs,
+  FULLS, LISTS, TEMPLATES, addPiece, asideAt, cleanScreen, dialSpots, fitCount, fullColumns, handsUp, hangAt, isHurt, leafAt, mostHurt, moveTo, onBar, removePiece, restOf, rightNow, setFill, setTemplate, sideList, swapTabs,
 } from '../scripts/_screen-shell.mjs';
 
 const ALL = [...new Set([...LISTS.gm, 'world', 'hurt', 'quests'])];
@@ -89,6 +89,14 @@ test('a panel hangs under the bar, above it when the bar sits low, and never lea
   assert.deepEqual([top.up, top.x, top.y], [false, 814, 59]);
   const low = hangAt({ bar: { top: 740, height: 46 }, anchor: { left: 0 }, width: 300, height: 400, view, left: 50 });
   assert.deepEqual([low.up, low.x, low.max], [true, 56, 728]);
+});
+
+test('what is asked of a player stands beside the open panel, never over it while there is room', () => {
+  const view = { width: 1300, height: 800 };
+  const size = { width: 340, height: 120, view };
+  assert.deepEqual(asideAt({ panel: { left: 300, top: 60, width: 320 }, ...size }), { x: 628, y: 60 });
+  assert.deepEqual(asideAt({ panel: { left: 700, top: 760, width: 500 }, ...size }), { x: 352, y: 672 });
+  assert.deepEqual(asideAt({ panel: { left: 200, top: 60, width: 900 }, ...size, left: 50, right: 1250 }), { x: 480, y: 656 });
 });
 
 test('a line folds out over the map, or to the right when the panel stands at the left edge', () => {
