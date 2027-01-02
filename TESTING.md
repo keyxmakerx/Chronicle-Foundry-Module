@@ -507,6 +507,13 @@ Needs Draw Steel in both Chronicle and Foundry. **Creatures** is on by default
 - [ ] The Abilities tab lists every ability and villain action. Use one on a hero -> one roll, the tier result in chat, Apply Damage and, where it has one, Apply Effect. A burst or cube offers Place Template
 - [ ] Drag a compendium ability onto a synced actor, named like one of the page's, then edit the page -> the actor still has just that one, unchanged
 
+## Build buttons (Actors tab)
+
+- [ ] GM, creature sync on, signed in to Chronicle in this browser: Actors tab -> "Build a monster" sits under Create Actor, with "Opens Chronicle in its own window" below it. Press it -> Chronicle's new page opens on the creature category. Save a monster there -> it appears in "Chronicle: Creatures", marked new, with no Sync Everything Now
+- [ ] Switch creature sync off and reload -> the button is gone
+- [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero". Make one -> with a GM connected it appears, is theirs, and the button goes. A player with a hero, or not matched -> no button
+- [ ] Press either while signed out of Chronicle -> its sign-in page, then the builder. With pop-ups blocked -> a notice with a link that opens it
+
 ## Token Art on Hover
 
 Needs a GM and a player client on the same scene, and a creature actor whose portrait differs from its token.
