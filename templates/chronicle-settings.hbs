@@ -105,6 +105,11 @@
         <label class="cs-part-name" for="cs-part-fight-records">{{localize "CHRONICLE.SettingsWindow.FightRecords.Name"}}<small>{{localize "CHRONICLE.SettingsWindow.FightRecords.Hint"}}</small></label>
         <span class="cs-switch"><input id="cs-part-fight-records" name="fightRecords" type="checkbox" {{#if view.fightRecords}}checked{{/if}}><i aria-hidden="true"></i></span>
       </div>
+      <div class="cs-part {{#unless view.npcChatter}}is-off{{/unless}}" data-part="npc-chatter">
+        <span class="cs-part-icon"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i></span>
+        <label class="cs-part-name" for="cs-part-npc-chatter">{{localize "CHRONICLE.SettingsWindow.NpcChatter.Name"}}<small>{{localize "CHRONICLE.SettingsWindow.NpcChatter.Hint"}}</small></label>
+        <span class="cs-switch"><input id="cs-part-npc-chatter" name="npcChatter" type="checkbox" {{#if view.npcChatter}}checked{{/if}}><i aria-hidden="true"></i></span>
+      </div>
       {{#if pageTypes.length}}
       <div class="cs-field">
         <label for="cs-page-type">{{localize "CHRONICLE.SettingsWindow.NewPageType"}}</label>

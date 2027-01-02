@@ -1,13 +1,15 @@
 /**
  * Chronicle Sync - Cast (the Cast tab of Table tools)
  *
- * The scene's Chronicle NPCs as a list, each with the token HUD's three
- * buttons: Spotlight, Talk as and Page. The list is read from the scene on
+ * The scene's Chronicle NPCs as a list, each with the token HUD's buttons:
+ * Spotlight, Talk as, Page, and Say a line for one with lines in Chronicle. The list is read from the scene on
  * every token and scene change, so it never holds state of its own. GM only.
  */
 
 import { escapeHtml } from './_escape-html.mjs';
-import { castAction, sceneCast } from './npc-presence.mjs';
+import { castAction, sceneCast, syncedPages } from './npc-presence.mjs';
+import { LINES_HOOK, heldLines } from './npc-sayings.mjs';
+import { openSayMenu } from './npc-say-menu.mjs';
 import { TALKS_HOOK, talks } from './_npc-talk-open.mjs';
 
 const REDRAW_DELAY_MS = 60;
@@ -49,7 +51,7 @@ export class CastPane {
     const onScene = (doc) => { if (!doc?.parent || doc.parent.id === canvas?.scene?.id) redraw(); };
     for (const [name, fn] of [
       ['createToken', onScene], ['updateToken', onScene], ['deleteToken', onScene], ['canvasReady', redraw],
-      [TALKS_HOOK, redraw],
+      [TALKS_HOOK, redraw], [LINES_HOOK, redraw],
     ]) {
       this._hooks.push([name, Hooks.on(name, fn)]);
     }
@@ -63,6 +65,7 @@ export class CastPane {
       return;
     }
     const rows = sceneCast();
+    const all = syncedPages();
     const canTalk = talks.can();
     if (!rows.length) {
       root.innerHTML = `<div class="cs-state"><i class="fa-solid fa-masks-theater" aria-hidden="true"></i>
@@ -79,6 +82,7 @@ export class CastPane {
           ${canTalk ? `<button type="button" data-cast="open" data-id="${escapeHtml(r.entityId)}">${escapeHtml(game.i18n.localize('CHRONICLE.Talk.Open'))}</button>` : ''}
           <button type="button" data-cast="spotlight" data-id="${escapeHtml(r.id)}">${escapeHtml(t('Spotlight'))}</button>
           <button type="button" data-cast="talk" data-id="${escapeHtml(r.id)}" aria-pressed="${r.talking}">${escapeHtml(r.talking ? t('TalkStop') : t('Talk'))}</button>
+          ${heldLines(canvas.scene.tokens.get(r.id), all) ? `<button type="button" data-cast="say" data-id="${escapeHtml(r.id)}" aria-haspopup="menu">${escapeHtml(t('Say'))}</button>` : ''}
           <button type="button" data-cast="page" data-id="${escapeHtml(r.id)}">${escapeHtml(t('Page'))}</button>
         </span>
       </div>`).join('')}`;
@@ -87,6 +91,7 @@ export class CastPane {
   async _click(ev) {
     const btn = ev.target.closest('[data-cast]');
     if (!btn || !this._root?.contains(btn)) return;
+    if (btn.dataset.cast === 'say') { openSayMenu(btn, canvas.scene?.tokens?.get(btn.dataset.id)); return; }
     btn.disabled = true;
     try {
       if (btn.dataset.cast === 'open') await talks.open(btn.dataset.id, btn.closest('.dms-cast-row')?.querySelector('.dms-cast-who > span')?.firstChild?.textContent?.trim());

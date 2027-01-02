@@ -2061,6 +2061,44 @@ html[data-cs-motion="calm"] :is(.cs-grow, .cs-settle, .cs-peek) { animation-name
   flex-shrink: 0;
 }
 
+/* The GM's menu of what a character may say (scripts/npc-say-menu.mjs). */
+.chronicle-say-menu {
+  position: fixed;
+  z-index: 10000;
+  width: min(300px, calc(100vw - 16px));
+  padding: 6px;
+  border: 1px solid var(--cs-line);
+  border-radius: 8px;
+  background: var(--cs-surface);
+  color: var(--cs-text);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+.chronicle-say-menu p { margin: 0; padding: 4px 8px 6px; font-size: 11px; color: var(--cs-text-muted); }
+.chronicle-say-list { max-height: min(50vh, 380px); overflow-y: auto; }
+.chronicle-say-menu button {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chronicle-say-menu button:is(:hover, :focus-visible) { background: var(--cs-accent-soft); color: var(--cs-accent-strong); }
+.chronicle-say-menu button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: -2px; }
+.chronicle-say-menu small { display: block; font-size: 11px; color: var(--cs-text-muted); }
+.chronicle-say-menu .is-used span { color: var(--cs-text-muted); }
+.chronicle-say-menu .is-switch { margin-top: 4px; border-top: 1px solid var(--cs-line); border-radius: 0 0 6px 6px; color: var(--cs-text-muted); }
+
 /* NPC spotlight name banner (scripts/npc-presence.mjs). Sits above the
    hotbar, fades in once and out again; no loop. */
 .chronicle-npc-banner {

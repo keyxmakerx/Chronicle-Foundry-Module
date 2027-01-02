@@ -54,6 +54,8 @@ import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs
 import { registerFinishHero } from './finish-hero.mjs';
 import { registerPlayerLink, openLinkWindow, linkToolWanted } from './player-link.mjs';
 import { registerNpcPresence, npcSpotlightRelay } from './npc-presence.mjs';
+import { npcSay, npcSayings, registerNpcSayings } from './npc-sayings.mjs';
+import { registerSayMenu } from './npc-say-menu.mjs';
 import { negotiationMirror } from './negotiation-mirror.mjs';
 import { rollRelay } from './roll-relay.mjs';
 import { fightRecorder } from './fight-record.mjs';
@@ -330,6 +332,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(new CraftingSync());
   syncManager.registerModule(new LevelUpHoldSync());
   syncManager.registerModule(npcSpotlightRelay);
+  syncManager.registerModule(npcSayings);
   syncManager.registerModule(negotiationMirror);
   syncManager.registerModule(rollRelay);
   syncManager.registerModule(fightRecorder);
@@ -552,6 +555,12 @@ Hooks.once('ready', async () => {
     });
   } catch (err) {
     console.warn('Chronicle Sync | NPC token tools unavailable', err);
+  }
+  try {
+    registerNpcSayings();
+    registerSayMenu();
+  } catch (err) {
+    console.warn('Chronicle Sync | Things characters say unavailable', err);
   }
   try {
     registerHoverArt();
@@ -975,6 +984,9 @@ Hooks.once('ready', () => {
       get dashboard() { return dashboard; },
       getAPI: () => syncManager?.api,
       openDashboard: (tab) => openDashboard(tab),
+      // For other modules, on the GM's client: let a token's character say
+      // something in passing. Resolves to whether they spoke; never throws.
+      npcSay: (tokenDoc, when) => npcSay(tokenDoc, when),
       // Version-independent diagnostics escape hatch. Lets an operator always
       // produce the System Debug snapshot from the console even if the toolbar
       // button or sidebar indicator regress on a Foundry upgrade. DOM-

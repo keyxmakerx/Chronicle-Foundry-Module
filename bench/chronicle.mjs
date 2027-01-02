@@ -169,6 +169,16 @@ export async function seedCampaign(label = 'bench') {
     });
     if (r.status >= 300) throw new Error(`owner assign failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
   };
+  // What a character may say is written on their page, a web route.
+  const sayings = async (entityId, path = '', method = 'GET', body = undefined) => {
+    const r = await fetch(`${CHRONICLE_URL}/campaigns/${campaignId}/entities/${entityId}/sayings${path}`, {
+      method, redirect: 'manual',
+      headers: { cookie: web.cookie(), 'content-type': 'application/json', 'x-csrf-token': web.csrf() },
+      body: body && JSON.stringify(body),
+    });
+    if (r.status >= 300) throw new Error(`sayings ${method} failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return r.status === 204 ? null : r.json();
+  };
   // Tie a page to a hero as their companion; Chronicle then gives it the
   // hero's owner, as the "Give to a hero as a pet" panel does.
   const tieCompanion = async (entityId, heroId) => {
@@ -313,7 +323,7 @@ export async function seedCampaign(label = 'bench') {
     if (r.status >= 300) throw new Error(`notifications failed: HTTP ${r.status}`);
     return r.json();
   };
-  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, tieCompanion, createFolder, customizeCategories, fileInFolder, declareFields, setLayout, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
+  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, tieCompanion, sayings, createFolder, customizeCategories, fileInFolder, declareFields, setLayout, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
 }
 
 /** A REST client scoped to one campaign, for scenario setup and assertions. */
