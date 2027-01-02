@@ -105,14 +105,29 @@ const CUT_TEX = [
 
 /** The filmed cut scenes and their stills (Chronicle's static/js/cut_film/). */
 const CUT_FILM = [
+  'book.webm',
+  'book.webp',
   'deep.webm',
   'deep.webp',
+  'demon.webm',
+  'demon.webp',
+  'doors.webm',
+  'doors.webp',
+  'fallen.webm',
+  'fallen.webp',
   'flesh.webm',
   'flesh.webp',
   'glass.webm',
   'glass.webp',
+  'hand.woff2',
   'horror.webm',
   'horror.webp',
+  'letter.webm',
+  'letter.webp',
+  'mimic.webm',
+  'mimic.webp',
+  'secret.webm',
+  'secret.webp',
   'slime.webm',
   'slime.webp',
   'step.webm',
@@ -123,6 +138,12 @@ const CUT_FILM = [
   'tear.webp',
   'time.webm',
   'time.webp',
+  'treasure.webm',
+  'treasure.webp',
+  'window.webm',
+  'window.webp',
+  'wolf.webm',
+  'wolf.webp',
 ];
 
 /** The painted shops' pictures (Chronicle's static/img/shop/), kept in shop_art/ with their folders. */
