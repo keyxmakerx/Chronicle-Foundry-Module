@@ -322,6 +322,17 @@ export function reaches(item, actor) {
   return there.some((tk) => squaresBetween(spaceOf(caster), spaceOf(tk)) <= far);
 }
 
+/**
+ * Who uses an ability, and how each creature this person sees stands to it.
+ * @param {object} item
+ * @returns {{caster: object|null, looks: Map<object, string>|null}}  looks is null when it picks nobody or can't be measured
+ */
+export function aimRead(item) {
+  const caster = canvas?.ready ? casterOf(item) : null;
+  const plan = caster && squareGrid() ? aimPlan(item?.system, { anyUse: true }) : null;
+  return { caster, looks: plan ? looksFor(item, plan, caster) : null };
+}
+
 /** Light up who an ability can reach without starting it; null puts the lights out. */
 export function peekReach(item) {
   if (aim) return;
