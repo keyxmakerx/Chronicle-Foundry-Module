@@ -59,6 +59,7 @@
     "styles/cutscene-hint.css",
     "styles/moments.css",
     "styles/screen-player.css",
+    "styles/cards-director.css",
     "styles/screen-shell.css"
   ],
   "languages": [

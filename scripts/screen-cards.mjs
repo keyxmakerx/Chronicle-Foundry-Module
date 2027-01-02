@@ -1,12 +1,12 @@
 /**
  * Chronicle Sync - Cards on the one screen
  *
- * The Director's piles and drawn cards, from the same pane as Table tools;
- * for a player, the piles and hand the Satchel shows. Both panes read and act
+ * The Director's decks and everything that is out (cards-director.mjs); for a
+ * player, the piles and hand the Satchel shows. Both panes read and act
  * for themselves, so nothing about a card is kept here.
  */
 
-import { CardsPane } from './dm-cards.mjs';
+import { DirectorCards } from './cards-director.mjs';
 import { mountCardsTab } from './cards-tab.mjs';
 import { DECKS_CHANGED_HOOK } from './decks-relay.mjs';
 import { DECK_ASKS_HOOK, openDeckAsks } from './card-hand.mjs';
@@ -33,10 +33,8 @@ export const cardsPanel = (getApi) => ({
       const tab = mountCardsTab(el);
       return () => tab.destroy();
     }
-    el.classList.add('chronicle-dm-screen');
-    el.innerHTML = '<div class="dms"><div class="dms-blk"></div></div>';
-    const pane = new CardsPane(getApi);
-    pane.mount(el.querySelector('.dms-blk'));
+    const pane = new DirectorCards(getApi);
+    pane.mount(el);
     return () => pane.destroy();
   },
 });

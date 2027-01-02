@@ -1788,11 +1788,14 @@ for the campaign. The GM's client relays a player's ask with the sender's own me
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/decks/hand[?user=]` | What the member holds and sees, below |
-| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name}], "total"}`. `?user=` is 400 |
-| POST | `/decks/:deckID/draw[?user=]` | Director: `{count}`, 1 to 5, to the shown spot. Player: `{heroId}`, one card into that hero's hand; `count` is ignored. 409 when nothing is left, no draws are left or five cards are already shown |
-| POST | `/decks/:deckID/ask` | `{heroId, cardId?}`: asks that hero's player to draw one card, spending none of their draws. The key's own user only (`?user=` is 400). The module sends `heroId` alone |
+| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name, player}], "asks":[{deckId, userId, heroId, words, cards:[face]}], "out":[{heroId, name, cards:[{deckId, copyId, face, status, canReveal}]}], "total"}`. `player` says somebody plays the hero; `out` with no `heroId` is the party's hand and what everyone sees. `?user=` is 400 |
+| POST | `/decks/:deckID/draw[?user=]` | Director: `{count}`, 1 to 5, to the shown spot. Player: `{heroId}`, one card into that hero's hand; `count` is ignored. Answering an ask that offers cards adds `pick` (the offered card's `place`) and `askKey` (the ask's `key`). 409 when nothing is left, no draws are left or five cards are already shown |
+| POST | `/decks/:deckID/ask` | `{heroId, cardId?, offer?}`: asks that hero's player to draw one card, spending none of their draws. `cardId` is the card they will get, never told to them; `offer: 3` lets them pick one of three. The key's own user only (`?user=` is 400) |
+| GET | `/decks/:deckID/chooser` | The whole deck face up: `{"cards":[{cardId, face, left, where}]}`; `where` says where a card with none left is. Key's own user only |
+| POST | `/decks/:deckID/deal-card` | `{cardId, to, heroId?}`: a card by name from the pile, `to` `hand`, `table` (every player) or `me` (the shown spot). Key's own user only |
+| POST | `/decks/:deckID/gather` | Every card back in the pile, open asks withdrawn. Key's own user only |
 | DELETE | `/decks/:deckID/ask/:userID` | Takes that ask back; same rule |
-| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | A player may `turn`, `show`, `play` or `discard`; a Director also `deal` (`{to:"hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404 |
+| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | A player may `turn`, `show`, `play` or `discard`; a Director also `deal` (`{to:"hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`, `reveal` (turns a held card over for every member). Any other verb is 404 |
 
 Every write answers `{"copyIds":[…]}`, empty for the ask routes. A 409 or 422 carries a
 sentence the module shows as it is.
@@ -1807,7 +1810,8 @@ sentence the module shows as it is.
 - `others`: `[{heroId, heroName, deckId, count, faces}]`
 - `draws`: `[{deckId, pile, kinds:[{kindKey, count}], drawsLeft, canDraw, invited,
   heroes:[{id, name}]}]`
-- `asks`: `[{deckId, deckName, heroId, key}]`, the asks waiting for this member. `key` is
+- `asks`: `[{deckId, deckName, heroId, offer, key, cards:[{place, gone, face?}]}]`, the asks
+  waiting for this member; `cards` are the offered ones, empty for a blind draw. `key` is
   new for each ask, and the asked deck is in `draws` with `invited: true`.
 - A **copy** is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down one
   has only the first four.

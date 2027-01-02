@@ -60,6 +60,11 @@ test('only a player\'s moves and a draw are relayed, with checked ids', () => {
   assert.equal(deckCall({ op: 'move', verb: 'play', deckId: '../x', copyId: 'c2' }, 'm'), null);
   assert.equal(deckCall({ op: 'move', verb: 'play', deckId: 'd1', copyId: 'c2?user=gm' }, 'm'), null);
   assert.equal(deckCall({ op: 'draw', deckId: 'd1' }, 'm'), null);
+  // A pick from an offer names a place and the ask, and nothing else gets through.
+  assert.deepEqual(deckCall({ op: 'draw', deckId: 'd1', heroId: 'h1', pick: 2, askKey: 'a1', cardId: 'k9' }, 'm').body, { heroId: 'h1', pick: 2, askKey: 'a1' });
+  for (const bad of [{ pick: 0, askKey: 'a1' }, { pick: 9, askKey: 'a1' }, { pick: '2', askKey: 'a1' }, { pick: 2, askKey: '../x' }, { pick: 2 }]) {
+    assert.equal(deckCall({ op: 'draw', deckId: 'd1', heroId: 'h1', ...bad }, 'm'), null, JSON.stringify(bad));
+  }
   assert.equal(deckCall({ op: 'screen' }, 'm'), null);
 });
 
