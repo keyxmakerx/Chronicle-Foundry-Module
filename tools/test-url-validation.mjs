@@ -174,16 +174,14 @@ test('scripts/map-sync.mjs: _mapImageSrc references the host check', () => {
   );
 });
 
-test('scripts/map-viewer.mjs: _prepareToken references the host check', () => {
-  // Token image surfaces directly in `<img src>` — the host check must
-  // live inside _prepareToken, not be skipped by a later refactor.
+test('scripts/map-viewer.mjs: a token draws only the world\'s own picture file', () => {
+  // `image` goes straight into `<img src>`: only a file sync made may, never
+  // an address from Chronicle. What the GM alone sees is asked for apart.
   const source = readFileSync(resolve(REPO_ROOT, 'scripts/map-viewer.mjs'), 'utf8');
   const fnMatch = source.match(/_prepareToken\s*\([^)]*\)\s*\{[\s\S]*?\n {2}\}/);
   assert.ok(fnMatch, 'expected to find _prepareToken method body');
-  assert.ok(
-    /_isAllowedImageHost/.test(fnMatch[0]),
-    '_prepareToken must invoke _isAllowedImageHost on full-URL token images',
-  );
+  assert.match(fnMatch[0], /image: copyIdOf\(t\.picture_src\) \? t\.picture_src : ''/);
+  assert.match(fnMatch[0], /picture: game\.user\.isGM \? /);
 });
 
 test('scripts/map-viewer.mjs: _prepareToken reads hit points from Chronicle\'s bar 1', () => {

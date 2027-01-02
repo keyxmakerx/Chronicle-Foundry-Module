@@ -39,12 +39,10 @@
       <div class="chronicle-token-layer">
         {{#each tokens}}
         <div class="chronicle-token"
-             data-token-id="{{id}}"
+             data-token-id="{{id}}"{{#if image}} data-image="{{image}}"{{/if}}{{#if picture}} data-picture="{{picture}}"{{/if}}
              style="left: {{x}}%; top: {{y}}%; width: {{size}}%;"
              title="{{name}}">
-          {{#if image}}
-          <img class="token-image" src="{{image}}" alt="{{name}}" draggable="false" />
-          {{/if}}
+          <span class="token-letter" aria-hidden="true">{{letter}}</span>
           {{#if hasHp}}
           <div class="token-hp-bar" title="{{current_hp}} / {{max_hp}}">
             <div class="token-hp-fill" style="width: {{hpPercent}}%;"></div>

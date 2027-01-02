@@ -193,6 +193,8 @@ class BenchDocument {
   testUserPermission(user, level) {
     const lv = typeof level === 'number' ? level : this._world.CONST.DOCUMENT_OWNERSHIP_LEVELS[level];
     const have = this._source.ownership?.[user?.id] ?? this._source.ownership?.default ?? 0;
+    // A page set to inherit answers as its journal does.
+    if (have < 0 && this._parent) return this._parent.testUserPermission(user, level);
     return user?.isGM || have >= lv;
   }
 

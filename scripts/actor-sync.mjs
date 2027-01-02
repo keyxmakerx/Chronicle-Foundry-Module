@@ -66,6 +66,8 @@ import { repaintPlacedTokens, restancePlacedTokens } from './placed-tokens.mjs';
 import { stanceField, dispositionFor, stanceFor, startingDisposition, startingNameplate, nameplateChange } from './_npc-stance.mjs';
 import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG, TOKEN_LOOK_FLAG, tokenLookOf, tokenLookChanged } from './_hero-pictures.mjs';
 import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
+import { keepsPicture, keptPicturePlan, shownAgain, retireWorn } from './_kept-pictures.mjs';
+import { readKeptPages } from './_kept-parts.mjs';
 import { EFFECT_LOOKS_FLAG, pageLooksChange } from './_condition-variants.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
 import { folderKindFor, needsPlacing, FOLDER_PLACED_FLAG, ACTOR_FOLDER_FLAG, HEROES } from './_actor-folder.mjs';
@@ -111,6 +113,9 @@ const mergeHeldActor = (before, next) => (before.kind !== 'actor.update' ? befor
   change: next.data.change ? mergeChanges(before.data.change ?? undefined, next.data.change) : (before.data.change ?? null),
   players: [...new Set([...(before.data.players ?? []), ...next.data.players])],
 });
+
+/** What an actor wears when its page gives it no picture: Foundry's own default. */
+const STOCK_PICTURE = 'icons/svg/mystery-man.svg';
 
 /**
  * ActorSync handles character entity ↔ Actor synchronization.
@@ -320,6 +325,11 @@ export class ActorSync {
       return;
     }
 
+    if (msg.type === 'entity_type.updated') {
+      await this._refreshKeptPictures();
+      return;
+    }
+
     // Only handle entity events.
     if (!msg.type?.startsWith('entity.')) return;
 
@@ -518,6 +528,7 @@ export class ActorSync {
     }
 
     errors += await this._bringInPlayerHeroes();
+    await this._refreshKeptPictures();
     await this._clearGmFieldCopies();
     await this._reconcileClaimOwnership();
     await this._placeLooseActors();
@@ -1461,21 +1472,70 @@ export class ActorSync {
    */
   async _picturePlan(entity, actor) {
     try {
+      const worn = actor?.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG) || null;
+      if (keepsPicture(entity, worn)) {
+        return keptPicturePlan({ applied: worn, current: actor && { img: actor.img, token: actor.prototypeToken?.texture?.src }, stock: STOCK_PICTURE, flag: HERO_PICTURES_FLAG });
+      }
       const choice = heroChoice(entity, actor?.getFlag(FLAG_SCOPE, TOKEN_LOOK_FLAG) ?? null);
       const ids = heroPictureIds(choice);
       const loops = heroLoopIds(choice);
-      if (ids.length === 0 && loops.length === 0) return {};
+      if (ids.length === 0 && loops.length === 0) return shownAgain({}, worn, HERO_PICTURES_FLAG);
       const applied = actor?.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG) || null;
       const chronicleLeads = !!actor && this._isLinkedNpc(actor);
       if (heroUpToDate(applied, choice, { chronicleLeads })) return {};
       const current = actor ? { img: actor.img, token: actor.prototypeToken?.texture?.src } : null;
       this._pictures ??= new PictureStore({ api: this._api });
       const local = await this._pictures.ensure(ids, { loops });
-      return heroPicturePlan({ choice, local, applied, current, chronicleLeads });
+      return shownAgain(heroPicturePlan({ choice, local, applied, current, chronicleLeads }), worn, HERO_PICTURES_FLAG);
     } catch (err) {
       console.warn(`Chronicle: could not bring in the pictures for "${entity?.name ?? entity?.id}"`, err);
       return {};
     }
+  }
+
+  /**
+   * Bring each actor whose page began or stopped keeping its picture from
+   * players in step. The page's version says nothing of a layout change.
+   * @private
+   */
+  async _refreshKeptPictures() {
+    const kept = await readKeptPages(this._api);
+    if (!kept) return;
+    for (const actor of [...(game.actors?.contents ?? [])]) {
+      const entityId = actor.getFlag(FLAG_SCOPE, 'entityId');
+      if (!entityId || !this._aimsAt(actor, entityId)) continue;
+      if (!!kept.get(entityId)?.includes('picture') === !!actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.kept) continue;
+      try {
+        const entity = await this._api.get(`/entities/${entityId}`);
+        if (entity?.id) await this._inTurn(entityId, () => this._applyPicturesOnly(actor, entity));
+      } catch (err) {
+        console.warn(`Chronicle: could not follow the layout of "${actor.name}"'s page`, err);
+      }
+    }
+  }
+
+  /** Apply only the page's pictures to an actor. @private */
+  async _applyPicturesOnly(actor, entity) {
+    const worn = this._wornPictures(actor);
+    const changes = await this._picturePlan(entity, actor);
+    if (!Object.keys(changes).length || !this._aimsAt(actor, entity.id)) return;
+    await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+    await repaintPlacedTokens(actor, worn.before?.tokenPath || worn.wore[1], changes);
+    await this._retireKeptPicture(actor, worn);
+  }
+
+  /** What an actor shows now, read before an update that may take it off. @private */
+  _wornPictures(actor) {
+    // Copied: an update may merge into the very object the flag hands out.
+    return { before: structuredClone(actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG) ?? null), wore: [actor.img, actor.prototypeToken?.texture?.src] };
+  }
+
+  /** Blank the files of a picture just taken off an actor, and say so when one stays. @private */
+  async _retireKeptPicture(actor, { before, wore }) {
+    if (before?.kept || !actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.kept) return;
+    this._pictures ??= new PictureStore({ api: this._api });
+    const gone = await retireWorn({ before, wore, pictures: this._pictures, inUse: (id) => this._syncManager?.pictureInUse?.(id) !== false });
+    if (!gone) ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Kept.CopyStays', { name: noticeText(actor.name) }));
   }
 
   /**
@@ -2109,9 +2169,10 @@ export class ActorSync {
       if (!holds()) return true;
       if (!npc) Object.assign(changes, this._noteStandIns(actor, changes));
       if (Object.keys(changes).length > 0) {
-        const wore = actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.tokenPath;
+        const worn = this._wornPictures(actor);
         await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
-        await repaintPlacedTokens(actor, wore, changes);
+        await repaintPlacedTokens(actor, worn.before?.tokenPath, changes);
+        await this._retireKeptPicture(actor, worn);
         if (changes['prototypeToken.disposition'] !== undefined && holds()) await restancePlacedTokens(actor, changes['prototypeToken.disposition']);
       }
 

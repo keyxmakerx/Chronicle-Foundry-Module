@@ -224,7 +224,7 @@ test('delta: only listed pages are fetched; versions already seen are skipped', 
   await js.onInitialSync({ feed: { mode: 'delta', changes: [ch(1, 'e-same'), ch(2, 'e-changed'), ch(3, 'e-new', 'created')] } });
   settings.lastSyncTime = '';
   // Pages only; the category and folder lists are read once per connect.
-  assert.deepEqual(gets.filter((p) => p.startsWith('/entities/')).sort(), ['/entities/e-changed', '/entities/e-new', '/entities/e-same']);
+  assert.deepEqual(gets.filter((p) => p.startsWith('/entities/')).sort(), ['/entities/e-changed', '/entities/e-new', '/entities/e-same', '/entities/kept-from-players']);
   assert.deepEqual(updated, ['e-changed']);
   assert.deepEqual(created, ['e-new']);
 });
