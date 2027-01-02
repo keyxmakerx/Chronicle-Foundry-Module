@@ -45,9 +45,11 @@ const ELEMENTS = {
   jot: () => document.getElementById('chronicle-jot-dock'),
   cards: () => document.getElementById('chronicle-card-hand'),
   turns: () => document.getElementById('chronicle-turn-ribbon'),
+  // On a timepiece the weather is a badge, not a spot of its own on the table.
+  weather: () => { const el = document.getElementById('chronicle-weather-window'); return el?.classList.contains('cs-wxw-badge') ? null : el; },
 };
 
-const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen', cards: 'layer-group', turns: 'people-arrows' };
+const ICONS = { calendar: 'calendar-days', ribbon: 'list-check', jot: 'pen', cards: 'layer-group', turns: 'people-arrows', weather: 'cloud-sun' };
 
 /** @type {HTMLElement|null} */
 let drawer = null;

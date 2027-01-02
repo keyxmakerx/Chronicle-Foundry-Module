@@ -32,7 +32,7 @@ import { JournalPushDebouncer } from './_journal-push-debounce.mjs';
 import { mergeChanges, changeTouchesPath, ITEMS_CHANGED, ITEMS_DELETED } from './_actor-field-diff.mjs';
 import { collapseChanges } from './_change-feed.mjs';
 import { planActorApply, readPath } from './_actor-apply-plan.mjs';
-import { STAND_IN_FLAG, withoutClassDerived, classDerivedFields, classDerivedToSend, standInsIn, standInsToRelease } from './_class-derived.mjs';
+import { STAND_IN_FLAG, withoutClassDerived, classDerivedFields, classDerivedToSend, standInsIn, standInsToRelease, withoutClasslessBlanks } from './_class-derived.mjs';
 import { planIdentityItems, identityFieldTypes, identityPicks } from './_identity-item-plan.mjs';
 import { applyIdentityPlan, applyEntryRefresh, journalMentions } from './_identity-item-apply.mjs';
 import { planIdentityClears, withoutClearedPicks, releaseSentClears, withheldKeys } from './_identity-clears.mjs';
@@ -162,6 +162,8 @@ export class ActorSync {
 
     /** @type {Map<string, object>} Chronicle's fields as last read or sent, by actor id (_class-derived.mjs). */
     this._knownFields = new Map();
+    /** Actor id -> item types removed since its last push, so a list left empty by that is sent. */
+    this._removedTypes = new Map();
 
     /**
      * Chronicle work queued per character, so a create, an update and a
@@ -1145,7 +1147,12 @@ export class ActorSync {
     const numbers = change.system || change[ITEMS_CHANGED]
       ? classDerivedToSend(actor, this._adapter.fieldDefs, { classChanged: !!change[ITEMS_CHANGED]?.class, known: this._knownFields.get(actor.id) })
       : {};
-    return this._withoutLayered(actor, Object.keys(numbers).length ? { ...fields, ...numbers } : fields);
+    return this._withoutLayered(actor, this._withoutUnfinished(actor, Object.keys(numbers).length ? { ...fields, ...numbers } : fields, change));
+  }
+
+  /** A push without what only a hero's missing class says (see withoutClasslessBlanks). @private */
+  _withoutUnfinished(actor, fields, change = null) {
+    return withoutClasslessBlanks(fields, actor, this._adapter.fieldDefs, { change, removed: this._removedTypes.get(actor.id) });
   }
 
   /**
@@ -1872,13 +1879,15 @@ export class ActorSync {
       const seeded = actor.getFlag?.(FLAG_SCOPE, LIST_SEEDED_FLAG) ?? null;
       const nextSeeded = { ...(seeded ?? {}) };
       for (const [key, names] of Object.entries(record)) {
-        if (failed.includes(key)) continue;
+        // Until a retry lands, the sheet may lack names only Chronicle holds.
+        if (failed.includes(key)) { nextSeeded[key] = true; continue; }
         next[key] = names;
-        delete nextSeeded[key];
+        // Written as false: an update merges, so a key left out would stay true.
+        if (nextSeeded[key]) nextSeeded[key] = false;
       }
       if (JSON.stringify(next) !== JSON.stringify(applied ?? {})) await this._setActorFlag(actor, LIST_APPLIED_FLAG, next);
-      if (seeded && Object.keys(nextSeeded).length !== Object.keys(seeded).length) {
-        await this._setActorFlag(actor, LIST_SEEDED_FLAG, Object.keys(nextSeeded).length ? nextSeeded : null);
+      if (JSON.stringify(nextSeeded) !== JSON.stringify(seeded ?? {})) {
+        await this._setActorFlag(actor, LIST_SEEDED_FLAG, Object.values(nextSeeded).some(Boolean) ? nextSeeded : null);
       }
       await this._fillAbilityText(actor, entity, fields, failed);
       if (failed.length) {
@@ -2630,6 +2639,7 @@ export class ActorSync {
     if (item.type === 'class' && sendsChangeHere(userId) && this._isCharacterActor(actor)) {
       this._releaseStandIns(actor).catch((err) => console.warn(`Chronicle: could not hand "${actor.name}"'s class numbers back to its sheet`, err));
     }
+    if (how === 'deleted') this._removedTypes.set(actor.id, new Set([...(this._removedTypes.get(actor.id) ?? []), item.type]));
     const setsNumbers = item.type === 'class' && (how === 'deleted' || classDerivedFields(actor, this._adapter?.fieldDefs).length > 0
       || Array.isArray(actor.getFlag(FLAG_SCOPE, STAND_IN_FLAG)));
     if (!setsNumbers && !this._adapter?.itemFieldTypes?.has(item.type)) return;
@@ -2812,7 +2822,9 @@ export class ActorSync {
       let wrote = false;
       if (fields && Object.keys(fields).length > 0) {
         await this._noteGrantedSending(actor, fields);
+        const removed = this._removedTypes.get(actor.id);
         const answer = await this._putFieldsMerged(entityId, fields, acting, actor);
+        if (this._removedTypes.get(actor.id) === removed) this._removedTypes.delete(actor.id);
         this._knownFields.set(actor.id, { ...this._knownFields.get(actor.id), ...fields });
         const held = heldKeysOf(answer);
         this._tellHeld(actor, held.filter((h) => !h.forReview), players);
@@ -3595,10 +3607,12 @@ export class ActorSync {
     }
     // A pick Chronicle refused is not offered again; the player's item stays
     // in Foundry and the GM was already told why.
-    const fields = await this._withPendingSubclasses(actor, entityId, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._adapter.toChronicleFields(actor)))));
+    const fields = await this._withPendingSubclasses(actor, entityId, this._withoutClearedPicks(actor, this._withoutUnappliedLists(actor, this._withoutLayered(actor, this._withoutUnfinished(actor, this._adapter.toChronicleFields(actor))))));
     for (const key of this._heldNotices.heldKeys(actor.id)) delete fields[key];
     await this._noteGrantedSending(actor, fields);
+    const removed = this._removedTypes.get(actor.id);
     await this._putFieldsMerged(entityId, fields, null, actor);
+    if (this._removedTypes.get(actor.id) === removed) this._removedTypes.delete(actor.id);
     if (this._aimsAt(actor, entityId)) {
       await this._noteListsSent(actor, fields);
       await this._releaseSentClears(actor, fields);
@@ -3619,6 +3633,14 @@ export class ActorSync {
   async matchActorToEntity(actorId, entityId) {
     const actor = game.actors.get(actorId);
     if (!actor || !entityId || !this._adapter) return false;
+    // What was applied came from the page it was linked to before, and would
+    // let this sheet's lists replace the ones on the page it joins.
+    if (actor.getFlag(FLAG_SCOPE, 'entityId') !== entityId) {
+      this._removedTypes.delete(actor.id);
+      for (const flag of [LIST_APPLIED_FLAG, LIST_SEEDED_FLAG]) {
+        if (actor.getFlag(FLAG_SCOPE, flag)) await this._setActorFlag(actor, flag, null);
+      }
+    }
     await this._setActorFlag(actor, 'entityId', entityId);
     return this.repushActor(actorId);
   }
