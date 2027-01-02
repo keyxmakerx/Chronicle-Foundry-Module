@@ -1,8 +1,8 @@
 /**
- * Hitching a wagon to a mount, as plain geometry. A hitched wagon turns to
- * face its mount and trails it at a set distance, like a real cart: its front
- * always points at the mount, and two shafts and a rope knot join them. Pure,
- * so the placement can be tested without Foundry.
+ * Hitching a wagon to a mount, as plain geometry. A hitched wagon drives in
+ * its mount's own tracks, taking each corner where the mount did, and two
+ * shafts and a rope knot join them. Pure, so the placement can be tested
+ * without Foundry.
  */
 
 /** Token flag: this token is a wagon that can be hitched. */
@@ -12,7 +12,7 @@ export const HITCH_FLAG = 'hitch';
 /** Write option on a wagon moved because its mount moved. */
 export const HITCH_FOLLOW_OPTION = 'chronicleHitchFollow';
 /** The wagon's picture, shipped with the module. */
-export const WAGON_SRC = 'modules/chronicle-sync/assets/wagon.svg';
+export const WAGON_SRC = 'modules/chronicle-sync/assets/wagon.webp';
 /** The gap the shafts span between the mount's edge and the wagon's front, in squares. */
 const SHAFT = 0.35;
 /** How far past the hitching distance a dropped wagon still catches its mount, in squares. */
@@ -127,4 +127,60 @@ function crosses(a, b, c, d) {
 export function crossesWall(a, b, walls) {
   return walls.some((w) => w.blocks && Array.isArray(w.c)
     && crosses(a, b, { x: w.c[0], y: w.c[1] }, { x: w.c[2], y: w.c[3] }));
+}
+
+/** The point `len` back along a path from its last point, or its first point if the path is shorter. */
+function backAlong(trail, len) {
+  for (let i = trail.length - 1; i > 0; i--) {
+    const a = trail[i];
+    const b = trail[i - 1];
+    const seg = Math.hypot(b.x - a.x, b.y - a.y);
+    if (seg >= len) return { x: a.x + (b.x - a.x) * len / seg, y: a.y + (b.y - a.y) * len / seg };
+    len -= seg;
+  }
+  return trail[0];
+}
+
+/** The path a freshly hitched wagon starts on: from its back end to its mount's centre. */
+export function startTrail(wagon, mount, grid) {
+  const s = sizeOf(grid);
+  const w = centreOf(wagon, grid);
+  const r = (Number(wagon.rotation) || 0) * Math.PI / 180;
+  const half = (Number(wagon.height) || 1) * s / 2;
+  const m = centreOf(mount, grid);
+  return [{ x: Math.round(w.x - Math.sin(r) * half), y: Math.round(w.y + Math.cos(r) * half) }, { x: Math.round(m.x), y: Math.round(m.y) }];
+}
+
+/**
+ * Where a hitched wagon stands after its mount walked `steps` (scene points
+ * of the mount's centre, in order): it drives in the mount's own tracks, its
+ * front and back both on the path, so it takes each corner where the mount
+ * did. Returns the place and the trail to keep, cut to what the wagon needs.
+ * @returns {{x: number, y: number, rotation: number, trail: Array<{x: number, y: number}>}}
+ */
+export function trackPlace(wagon, mount, trail, steps, grid) {
+  const s = sizeOf(grid);
+  const path = (Array.isArray(trail) && trail.length ? trail : startTrail(wagon, mount, grid)).map((p) => ({ x: p.x, y: p.y }));
+  for (const p of steps) {
+    const last = path[path.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) > 0.5) path.push({ x: Math.round(p.x), y: Math.round(p.y) });
+  }
+  const lead = hitchDistance(wagon, mount, grid) - (Number(wagon.height) || 1) * s / 2;
+  const len = (Number(wagon.height) || 1) * s;
+  const front = backAlong(path, lead);
+  const rear = backAlong(path, lead + len);
+  const face = heading(rear, front);
+  // Keep only the stretch the wagon still stands on, plus one point behind it.
+  let keep = 0;
+  let run = 0;
+  for (let i = path.length - 1; i > 0; i--) {
+    run += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+    if (run >= lead + len) { keep = i - 1; break; }
+  }
+  return {
+    x: Math.round((front.x + rear.x) / 2 - (Number(wagon.width) || 1) * s / 2),
+    y: Math.round((front.y + rear.y) / 2 - (Number(wagon.height) || 1) * s / 2),
+    rotation: Math.round(nearTurn(wagon.rotation, face) * 10) / 10,
+    trail: path.slice(keep).slice(-40),
+  };
 }

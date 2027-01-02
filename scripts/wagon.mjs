@@ -14,7 +14,7 @@ import { flagRemoval } from './_flag-removal.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { gridOf, hudButton, isActiveGM, isMarked, shape } from './riding.mjs';
 import {
-  HITCH_FLAG, HITCH_FOLLOW_OPTION, WAGON_FLAG, WAGON_SRC, centreOf, crossesWall, hitchTarget, shaftLines, stillAtMount, trailPlace,
+  HITCH_FLAG, HITCH_FOLLOW_OPTION, WAGON_FLAG, WAGON_SRC, centreOf, crossesWall, hitchTarget, shaftLines, startTrail, stillAtMount, trackPlace, trailPlace,
 } from './_wagon.mjs';
 import { tellAsker } from './asker-notice.mjs';
 
@@ -37,9 +37,11 @@ function mayHitch(user, wagon, mount) {
 /** Turn the wagon to its mount, hitch it, and draw it trailing. */
 async function hitch(wagon, mount) {
   if (!isWagon(wagon) || !isMarked(mount)) return;
-  const at = trailPlace(wagonShape(wagon), shape(mount), gridOf(wagon.parent));
+  const grid = gridOf(wagon.parent);
+  const at = trailPlace(wagonShape(wagon), shape(mount), grid);
+  const trail = startTrail({ ...wagonShape(wagon), ...at }, shape(mount), grid);
   await wagon.update(
-    { ...at, elevation: mount.elevation, [`flags.${FLAG_SCOPE}.${HITCH_FLAG}`]: { mount: mount.id } },
+    { ...at, elevation: mount.elevation, [`flags.${FLAG_SCOPE}.${HITCH_FLAG}`]: { mount: mount.id, trail } },
     syncOptions({ [HITCH_FOLLOW_OPTION]: true }),
   );
 }
@@ -54,6 +56,19 @@ function wallsOf(scene) {
   const none = CONST.WALL_MOVEMENT_TYPES?.NONE ?? 0;
   const open = CONST.WALL_DOOR_STATES?.OPEN ?? 1;
   return scene.walls.contents.map((w) => ({ c: w.c, blocks: w.move !== none && !(w.door > 0 && w.ds === open) }));
+}
+
+/**
+ * The centres the mount passed through on this move, in order: its waypoints
+ * where Foundry reports them, so a bent drag is followed bend by bend, else
+ * just where it stopped.
+ */
+function stepsOf(mount, movement, grid) {
+  const size = { width: mount.width, height: mount.height };
+  const ways = movement?.passed?.waypoints;
+  const pts = Array.isArray(ways) ? ways.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => centreOf({ ...size, x: p.x, y: p.y }, grid)) : [];
+  pts.push(centreOf(shape(mount), grid));
+  return pts;
 }
 
 /**
@@ -74,7 +89,7 @@ function followPlan(mount, movement, user) {
     if (!sameFloor) { loose.push(w); continue; }
     const undo = movement?.method === 'undo' && h.back && h.backMount
       && h.backMount.x === mount.x && h.backMount.y === mount.y;
-    const at = undo ? h.back : trailPlace(wagonShape(w), shape(mount), grid);
+    const at = undo ? { ...h.back, trail: h.backTrail } : trackPlace(wagonShape(w), shape(mount), h.trail, stepsOf(mount, movement, grid), grid);
     const from = centreOf(w, grid);
     const to = centreOf({ ...w, x: at.x, y: at.y }, grid);
     if (!undo && crossesWall(from, to, walls)) { loose.push(w); continue; }
@@ -82,7 +97,10 @@ function followPlan(mount, movement, user) {
     const origin = movement?.origin ?? null;
     follow.push({
       _id: w.id, x: at.x, y: at.y, rotation: at.rotation,
-      [`flags.${FLAG_SCOPE}.${HITCH_FLAG}`]: { mount: mount.id, ...(origin ? { back, backMount: { x: origin.x, y: origin.y } } : {}) },
+      [`flags.${FLAG_SCOPE}.${HITCH_FLAG}`]: {
+        mount: mount.id, trail: at.trail ?? h.trail ?? null,
+        ...(origin ? { back, backTrail: h.trail ?? null, backMount: { x: origin.x, y: origin.y } } : {}),
+      },
     });
   }
   if (loose.length && user) tellAsker(user, 'CHRONICLE.Wagon.Stuck', { wagon: loose[0].name, mount: mount.name });

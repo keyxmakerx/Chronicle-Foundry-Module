@@ -74,3 +74,23 @@ test('a path through a closed wall is stopped; an open door or a wall that lets 
   assert.equal(crossesWall({ x: 400, y: 500 }, { x: 600, y: 500 }, [wall(false)]), false);
   assert.equal(crossesWall({ x: 400, y: 500 }, { x: 450, y: 900 }, [wall(true)]), false, 'stays on one side');
 });
+
+test('following its tracks, the wagon takes a corner where the mount did', async () => {
+  const { trackPlace, startTrail } = await import('../scripts/_wagon.mjs');
+  const m0 = goat(600, 300);
+  let w = { ...wagon(100, 250), ...trailPlace(wagon(100, 250), m0, grid) };
+  let trail = startTrail(w, m0, grid);
+  // The mount walks right two squares, then down four.
+  const m1 = goat(800, 300);
+  let at = trackPlace(w, m1, trail, [centreOf(m1, grid)], grid);
+  w = { ...w, ...at }; trail = at.trail;
+  assert.ok(Math.abs(((w.rotation % 360) + 360) % 360 - 90) < 2, 'still facing right after a straight walk');
+  const m2 = goat(800, 700);
+  at = trackPlace(w, m2, trail, [centreOf(m2, grid)], grid);
+  const c = centreOf({ ...w, ...at }, grid);
+  // Corner at (900, 400). The wagon is on the tracks: its centre near the
+  // corner, turned partway, and never inside the corner's cut.
+  assert.ok(c.x <= 900.5, 'never past the line the mount walked');
+  assert.ok(Math.hypot(c.x - 900, c.y - 400) < 160, 'round the bend');
+  assert.ok(at.trail.length >= 2 && at.trail.length <= 40);
+});
