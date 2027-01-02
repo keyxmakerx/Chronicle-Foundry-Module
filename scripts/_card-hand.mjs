@@ -108,10 +108,11 @@ export function fanDepth(n, cardW) {
  * The quiet words under an opened card, as [verb, label key] pairs. A
  * player's come from what Chronicle lets them do; the Director deals.
  * @param {{copy: object, acts: boolean, party: boolean}} card
- * @param {{director: boolean, discard?: boolean, heroes?: {id: string, name: string}[]}} o
+ * On a deck whose Show reaches the whole campaign (`showAll`) the word says so.
+ * @param {{director: boolean, discard?: boolean, showAll?: boolean, heroes?: {id: string, name: string}[]}} o
  * @returns {{verb: string, key: string, heroId?: string, name?: string}[]}
  */
-export function openWords(card, { director, discard = false, heroes = [] }) {
+export function openWords(card, { director, discard = false, showAll = false, heroes = [] }) {
   if (!card?.copy) return [];
   if (director) {
     return [
@@ -120,7 +121,7 @@ export function openWords(card, { director, discard = false, heroes = [] }) {
       { verb: 'put-back', key: 'PutBack' },
     ];
   }
-  const label = { turn: 'TurnOver', play: card.copy.askFirst ? 'AskToPlay' : 'Play', show: 'Show', discard: 'PutBack' };
+  const label = { turn: 'TurnOver', play: card.copy.askFirst ? 'AskToPlay' : 'Play', show: showAll ? 'ToTable' : 'Show', discard: 'PutBack' };
   return playerMoves(card.copy, { acts: card.acts, inHand: true, party: card.party, discard })
     .map((verb) => ({ verb, key: label[verb] }));
 }

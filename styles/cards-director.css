@@ -23,6 +23,8 @@
 .cs-dc button.cs-dc-go { min-height: 34px; padding: 6px 16px; background: var(--cs-accent); color: var(--cs-on-accent); font-weight: 600; }
 .cs-dc button.cs-dc-go:not(:disabled):hover { background: var(--cs-accent-strong); }
 .cs-dc button:not(:disabled):active { opacity: .8; }
+.cs-dc button.cs-dc-room { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; color: var(--cs-text); }
+.cs-dc-words small { color: var(--cs-text-2); }
 .cs-dc-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 0; }
 .cs-dc-sure p { flex: 1 1 100%; }
 

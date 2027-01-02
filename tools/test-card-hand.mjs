@@ -118,6 +118,12 @@ test('the words under an opened card: a put back only where the deck allows it',
   assert.equal(dm[0].heroId, 'h1');
 });
 
+test('Show says it reaches every player only on a deck where it does', () => {
+  const card = { copy: { id: 'c', faceUp: true, face: { name: 'A' } }, acts: true };
+  const word = (showAll) => openWords(card, { director: false, showAll }).find((w) => w.verb === 'show').key;
+  assert.deepEqual([word(false), word(true)], ['Show', 'ToTable']);
+});
+
 test('only cards that were not there before travel in', () => {
   const fan = playerFan(HAND);
   assert.deepEqual(arrivals(null, fan), [], 'the first look moves nothing');

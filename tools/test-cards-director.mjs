@@ -31,7 +31,7 @@ test('a reply is kept to what is drawn: bad ids go, and so do pictures', () => {
   assert.equal(board.asks.length, 1);
   assert.deepEqual(board.out.map((o) => o.cards.map((c) => c.id)), [['c2'], ['c3']]);
   assert.equal(JSON.stringify(board).includes('secret-media-id'), false);
-  assert.deepEqual(cleanBoard(null), { decks: [], heroes: [], held: [], asks: [], out: [] });
+  assert.deepEqual(cleanBoard(null), { decks: [], heroes: [], held: [], asks: [], out: [], peeks: false, sameRoom: false });
 });
 
 test('a Chronicle that does not say who is played falls back to who can be asked', () => {

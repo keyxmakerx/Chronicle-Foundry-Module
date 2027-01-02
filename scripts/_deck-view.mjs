@@ -87,7 +87,8 @@ export function cleanHand(body) {
   const raw = body?.decks && typeof body.decks === 'object' ? body.decks : {};
   for (const [k, d] of Object.entries(raw).slice(0, LIST_CAP)) {
     if (!id(k)) continue;
-    decks[k] = { name: str(d?.name).trim() || '…', kinds: cleanKinds(d?.kinds), look: cleanLook(d?.look), discard: d?.discard === true };
+    decks[k] = { name: str(d?.name).trim() || '…', kinds: cleanKinds(d?.kinds), look: cleanLook(d?.look), discard: d?.discard === true,
+      canPeek: d?.canPeek === true, showAll: d?.showAll === true };
   }
   const heroes = (v) => list(v).map((h) => ({ id: id(h?.id), name: str(h?.name).trim() })).filter((h) => h.id && h.name);
   return {

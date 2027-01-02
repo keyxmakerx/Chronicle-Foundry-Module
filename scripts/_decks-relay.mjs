@@ -8,7 +8,7 @@
  *  - who is asking comes from the Foundry user id the socket layer gives the
  *    listener, never from the payload;
  *  - the member is the one that user is matched to in `userMappings`;
- *  - only a player's moves (turn, show, play) and a draw are relayed, with
+ *  - only a player's moves (turn, peek, show, play) and a draw are relayed, with
  *    ids checked before they reach a path;
  *  - the answer is rebuilt from what the tab draws and travels sealed to the
  *    asking client's one-off key; a change notice carries no data.
@@ -19,7 +19,7 @@
 
 import { chronicleUserFor } from './_stash-relay.mjs';
 import { isPublicJwk } from './_stash-crypto.mjs';
-import { cleanHand, isDeckId } from './_deck-view.mjs';
+import { cleanFace, cleanHand, cleanLook, isDeckId } from './_deck-view.mjs';
 
 /** Module-socket message types, all under the module channel. */
 export const DECKS_MSG = Object.freeze({
@@ -33,9 +33,10 @@ export const DECKS_WS = 'decks.changed';
 
 /**
  * The moves a player's client may ask the GM's client to make. A discard is
- * offered only on a deck that allows it, and Chronicle checks it again.
+ * offered only on a deck that allows it, and so is a peek at a face-down
+ * card; Chronicle checks both again.
  */
-export const PLAYER_VERBS = Object.freeze(['turn', 'show', 'play', 'discard']);
+export const PLAYER_VERBS = Object.freeze(['turn', 'peek', 'show', 'play', 'discard']);
 
 const REQUEST_ID = /^[A-Za-z0-9]{8,32}$/;
 
@@ -118,10 +119,14 @@ export function deckErrorFrom(err) {
  * The sealed body the GM's client sends back.
  * @param {'hand'|'move'|'draw'} op
  * @param {{body?: any, error?: any}} result
+ * @param {string} [verb] - the move made, when op is 'move'
  */
-export function deckReply(op, { body, error }) {
+export function deckReply(op, { body, error }, verb = '') {
   if (error) return { ok: false, error: deckErrorFrom(error) };
   if (op === 'hand') return { ok: true, hand: cleanHand(body) };
+  // Only a peek's answer carries a face, with the look that names its kind;
+  // every other move is read again.
+  if (verb === 'peek') return { ok: true, face: cleanFace(body?.face), look: cleanLook(body?.look) };
   return { ok: true };
 }
 
@@ -131,7 +136,11 @@ export function deckReply(op, { body, error }) {
  * @param {any} reply
  */
 export function readDeckReply(reply) {
-  if (reply?.ok === true) return reply.hand ? { ok: true, hand: cleanHand(reply.hand) } : { ok: true };
+  if (reply?.ok === true) {
+    if (reply.hand) return { ok: true, hand: cleanHand(reply.hand) };
+    const face = cleanFace(reply.face);
+    return face ? { ok: true, face, look: cleanLook(reply.look) } : { ok: true };
+  }
   const code = typeof reply?.error?.code === 'string' ? reply.error.code.slice(0, 40) : 'unreachable';
   const message = typeof reply?.error?.message === 'string' ? reply.error.message.slice(0, 200) : '';
   return { ok: false, error: message ? { code, message } : { code } };

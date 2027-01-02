@@ -148,7 +148,7 @@ async function readPlayer() {
   if (!got.ok || !got.hand) return null;
   const h = got.hand;
   const decks = {};
-  for (const [id, d] of Object.entries(h.decks)) decks[id] = { name: d.name, look: d.look, discard: d.discard };
+  for (const [id, d] of Object.entries(h.decks)) decks[id] = { name: d.name, look: d.look, discard: d.discard, canPeek: d.canPeek, showAll: d.showAll };
   return { director: false, fan: playerFan(h), piles: playerPiles(h), decks, heroes: [], asks: h.asks };
 }
 
@@ -219,7 +219,7 @@ const deckOf = (id) => view?.decks[id] ?? { name: '…', look: null, discard: fa
 function cardMarkup(card, size) {
   const d = deckOf(card.deckId);
   const up = card.copy.faceUp && card.copy.face;
-  return markup.card(d.look, up ? { up: true, face: card.copy.face } : { up: false }, { size, deckName: d.name });
+  return markup.card(card.look ?? d.look, up ? { up: true, face: card.copy.face } : { up: false }, { size, deckName: d.name });
 }
 
 function cardLabel(card) {
@@ -508,13 +508,38 @@ function turnOver(card) {
   holding(() => globalThis.DeckCards.turnOver(el, loadFace)).then(() => load());
 }
 
-function openCard(card) {
-  if (!card.copy.faceUp) {
-    if (!view.director && card.acts) turnOver(card);
+/**
+ * Look at a face-down card without turning it over. The face is drawn in the
+ * opened card only and kept nowhere, so the next look asks again.
+ */
+async function peek(card) {
+  const got = await holding(() => askDecks({ op: 'move', verb: 'peek', deckId: card.deckId, copyId: card.copy.id }));
+  if (!got?.ok || !got.face) {
+    sayError(got?.error?.message || td(got?.error?.code === 'refused' ? 'Refused' : 'MoveFailed'));
+    load();
     return;
   }
+  if (!view?.fan.some((c) => c.copy.id === card.copy.id)) return;
+  showOpen({ card: { ...card, look: got.look, copy: { ...card.copy, faceUp: true, face: got.face } }, label: t('OnlyYouSaw'), words: [
+    { text: td('TurnOver'), run: () => turnOver(card) },
+    { text: t('LeaveDown'), run: () => {} },
+  ] });
+}
+
+function openCard(card) {
   const d = deckOf(card.deckId);
-  const list = openWords(card, { director: view.director, discard: d.discard, heroes: view.heroes });
+  if (!card.copy.faceUp) {
+    if (view.director || !card.acts) return;
+    if (!d.canPeek) { turnOver(card); return; }
+    const art = markup.card(d.look, { up: false }, { size: SIZES.open, deckName: d.name });
+    showOpen({ art, label: t('FaceDownCard', { deck: d.name }), words: [
+      { text: td('TurnOver'), run: () => turnOver(card) },
+      { text: t('Peek'), run: () => peek(card) },
+      { text: t('BackToHand'), run: () => {} },
+    ] });
+    return;
+  }
+  const list = openWords(card, { director: view.director, discard: d.discard, showAll: d.showAll, heroes: view.heroes });
   const words = list.map((w) => ({
     text: w.verb === 'deal-hero' ? w.name : td(w.key),
     run: () => (view?.director ? directorMove(card, w) : playerMove(card, w.verb)),
