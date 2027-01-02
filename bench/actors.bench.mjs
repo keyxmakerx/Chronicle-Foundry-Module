@@ -1528,3 +1528,75 @@ test('a maximum HP typed on the sheet is kept through a full sync, and emptying 
   await settle();
   assert.deepEqual([storedMax(actor), actor.system.attributes.hp.max, (await fields()).hp_max], [null, 40, 40]);
 }, { settings: ON }));
+
+// Draw Steel works a hero's maximum Stamina, winded and maximum Recoveries out
+// from the class item and stores none of them; with no class they read 0.
+const DS_FIELDS = { foundry_actor_type: 'character', fields: [
+  { key: 'class', type: 'string', foundry_collection: 'items', foundry_item_type: ['class'], foundry_item_single: true },
+  { key: 'level', type: 'number', foundry_collection: 'items', foundry_item_type: ['class'], foundry_item_single: true, foundry_item_fields: { level: 'system.level' } },
+  { key: 'stamina_max', type: 'number', foundry_path: 'system.stamina.max' },
+  { key: 'stamina_current', type: 'number', foundry_path: 'system.stamina.value' },
+  { key: 'winded', type: 'number', foundry_path: 'system.stamina.winded' },
+  { key: 'recoveries', type: 'number', foundry_path: 'system.recoveries.value' },
+  { key: 'recoveries_max', type: 'number', foundry_path: 'system.recoveries.max' },
+] };
+const CLASSLESS_DS = { modules: ['journals', 'actors'], characterFields: DS_FIELDS };
+
+/** A hero finished in Chronicle whose new actor has no class item. */
+async function classlessHero(seed, world, name) {
+  world.prepareActor = (actor) => {
+    const cls = actor.items.contents.find((i) => i.type === 'class');
+    const system = actor.system;
+    // The system keeps none of the three, whatever is written there.
+    delete actor._source.system?.stamina?.max;
+    delete actor._source.system?.stamina?.winded;
+    delete actor._source.system?.recoveries?.max;
+    const stamina = system.stamina ??= {};
+    stamina.max = cls ? 21 + (cls.system.level - 1) * 9 : 0;
+    stamina.winded = Math.floor(stamina.max / 2);
+    (system.recoveries ??= {}).max = cls ? 8 : 0;
+  };
+  await openWorld(world, CLASSLESS_DS);
+  const types = await seed.chronicle.entityTypes();
+  const type = types.find((t) => t.slug === 'character' || /character/i.test(t.name));
+  await seed.declareFields(type.id, DS_FIELDS.fields.map(({ key, type: t }) => ({ key, type: t === 'string' ? 'text' : t })));
+  const e = await seed.chronicle.post('/entities', { name, entity_type_id: type.id, is_private: false,
+    fields_data: { class: 'Null', stamina_max: 21, stamina_current: 21, winded: 10, recoveries: 8, recoveries_max: 8 } });
+  await waitFor(() => actorFor(world, e.id), 10000, 'actor created');
+  await settle();
+  const actor = actorFor(world, e.id);
+  const sync = world.syncManager._modules.find((m) => m.constructor.name === 'ActorSync');
+  return { e, actor, sync, fields: async () => (await seed.chronicle.get(`/entities/${e.id}`)).fields_data };
+}
+
+test('a full send from a hero with no class keeps the maximums its page holds, and real zeros still arrive', () => scenario('fdy-classless-send', async ({ seed, world }) => {
+  const { actor, sync, fields } = await classlessHero(seed, world, 'Tarak');
+  assert.equal(actor.system.stamina.max, 0, 'the sheet shows 0 without its class');
+  await sync.repushActor(actor.id);
+  await settle();
+  const kept = await fields();
+  assert.deepEqual([kept.stamina_max, kept.winded, kept.recoveries_max, kept.class], [21, 10, 8, 'Null']);
+
+  await actor.update({ 'system.stamina.value': 0, 'system.recoveries.value': 0 });
+  await settle();
+  await sync.repushActor(actor.id);
+  await settle();
+  const now = await fields();
+  assert.deepEqual([now.stamina_current, now.recoveries, now.stamina_max, now.recoveries_max], [0, 0, 21, 8]);
+}, { settings: ON }));
+
+test('a class added to an unfinished hero sends the real maximums by itself, once, and a level-up follows', () => scenario('fdy-class-added-later', async ({ seed, world }) => {
+  const { e, actor, fields } = await classlessHero(seed, world, 'Tarak');
+  await seed.chronicle.put(`/entities/${e.id}/fields`, { fields_data: { stamina_max: 0, winded: 0, recoveries_max: 0 } });
+  await settle();
+  const reqs = await recordRequests(async () => {
+    await actor.createEmbeddedDocuments('Item', [{ name: 'Null', type: 'class', system: { level: 1 } }]);
+    await settle();
+  });
+  const now = await fields();
+  assert.deepEqual([now.level, now.stamina_max, now.winded, now.recoveries_max], [1, 21, 10, 8]);
+  assert.equal(writes(reqs).filter((r) => r.url === `/entities/${e.id}/fields`).length, 1, 'one fields push');
+  await actor.items.contents[0].update({ 'system.level': 2 });
+  await settle();
+  assert.deepEqual([(await fields()).level, (await fields()).stamina_max], [2, 30]);
+}, { settings: ON }));
