@@ -2964,7 +2964,8 @@
       "UnhitchWagon": "Unhitch {wagon}",
       "UseAsWagon": "Use this token as a wagon",
       "NotWagon": "This token is a wagon: click to stop",
-      "NotPlaced": "The wagon couldn't be placed on this scene."
+      "NotPlaced": "The wagon couldn't be placed on this scene.",
+      "Stuck": "{wagon} can't follow {mount} there (a wall, or another floor or height), so it stopped and came unhitched."
     },
     "Riding": {
       "Mount": "Mount {mount}",

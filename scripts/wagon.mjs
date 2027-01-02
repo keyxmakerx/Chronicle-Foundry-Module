@@ -14,8 +14,9 @@ import { flagRemoval } from './_flag-removal.mjs';
 import { noticeText } from './_escape-html.mjs';
 import { gridOf, hudButton, isActiveGM, isMarked, shape } from './riding.mjs';
 import {
-  HITCH_FLAG, HITCH_FOLLOW_OPTION, WAGON_FLAG, WAGON_SRC, hitchTarget, shaftLines, trailPlace,
+  HITCH_FLAG, HITCH_FOLLOW_OPTION, WAGON_FLAG, WAGON_SRC, centreOf, crossesWall, hitchTarget, shaftLines, stillAtMount, trailPlace,
 } from './_wagon.mjs';
+import { tellAsker } from './asker-notice.mjs';
 
 function t(key, data) {
   return data ? game.i18n.format(`CHRONICLE.Wagon.${key}`, data) : game.i18n.localize(`CHRONICLE.Wagon.${key}`);
@@ -28,56 +29,113 @@ function wagonsOf(mount) {
   return mount.parent?.tokens.filter((tk) => isWagon(tk) && hitchOf(tk)?.mount === mount.id) ?? [];
 }
 
+/** Only someone who may move both tokens hitches or unhitches them. */
+function mayHitch(user, wagon, mount) {
+  return !!user && !!wagon?.canUserModify?.(user, 'update') && (!mount || !!mount.canUserModify?.(user, 'update'));
+}
+
 /** Turn the wagon to its mount, hitch it, and draw it trailing. */
 async function hitch(wagon, mount) {
-  if (!isActiveGM() || !isWagon(wagon) || !isMarked(mount)) return;
+  if (!isWagon(wagon) || !isMarked(mount)) return;
   const at = trailPlace(wagonShape(wagon), shape(mount), gridOf(wagon.parent));
   await wagon.update(
-    { ...at, [`flags.${FLAG_SCOPE}.${HITCH_FLAG}`]: { mount: mount.id } },
+    { ...at, elevation: mount.elevation, [`flags.${FLAG_SCOPE}.${HITCH_FLAG}`]: { mount: mount.id } },
     syncOptions({ [HITCH_FOLLOW_OPTION]: true }),
   );
 }
 
 async function unhitch(wagon) {
-  if (!isActiveGM() || !hitchOf(wagon)) return;
+  if (!hitchOf(wagon)) return;
   await wagon.update(flagRemoval(FLAG_SCOPE, HITCH_FLAG), syncOptions({ [HITCH_FOLLOW_OPTION]: true }));
 }
 
-/**
- * The mount moved: its wagons trail it. A hitched wagon moved on its own was
- * pulled away, so it comes unhitched where it stands.
- */
-async function onUpdateToken(doc, change, options) {
-  if (!isActiveGM() || options?.[HITCH_FOLLOW_OPTION]) return;
-  if (change.x === undefined && change.y === undefined) return;
-  if (isWagon(doc) && hitchOf(doc)) return unhitch(doc);
-  const wagons = wagonsOf(doc);
-  if (!wagons.length) return;
-  const grid = gridOf(doc.parent);
-  const updates = wagons.map((w) => ({ _id: w.id, ...trailPlace(wagonShape(w), shape(doc), grid) }));
-  await doc.parent.updateEmbeddedDocuments('Token', updates, syncOptions({ [HITCH_FOLLOW_OPTION]: true }));
+/** The scene's walls as the wagon's path check reads them: a closed wall that stops movement blocks. */
+function wallsOf(scene) {
+  const none = CONST.WALL_MOVEMENT_TYPES?.NONE ?? 0;
+  const open = CONST.WALL_DOOR_STATES?.OPEN ?? 1;
+  return scene.walls.contents.map((w) => ({ c: w.c, blocks: w.move !== none && !(w.door > 0 && w.ds === open) }));
 }
 
-/** A wagon let go beside a marked mount hitches to it; only a pointer drag counts. */
-async function onMoveToken(doc, movement, operation) {
-  if (!isActiveGM() || movement?.method !== 'dragging' || operation?.[HITCH_FOLLOW_OPTION]) return;
-  if (!isWagon(doc) || hitchOf(doc)) return;
+/**
+ * Where each of a moved mount's wagons goes. A wagon whose way is blocked by
+ * a wall, or whose mount left its floor or height, stops and comes unhitched,
+ * and the one who moved the mount is told. Undo of the mount's move puts the
+ * wagon back where it stood before.
+ */
+function followPlan(mount, movement, user) {
+  const scene = mount.parent;
+  const grid = gridOf(scene);
+  const walls = wallsOf(scene);
+  const follow = [];
+  const loose = [];
+  for (const w of wagonsOf(mount)) {
+    const h = hitchOf(w);
+    const sameFloor = (Number(w.elevation) || 0) === (Number(mount.elevation) || 0) && (w.level ?? null) === (mount.level ?? null);
+    if (!sameFloor) { loose.push(w); continue; }
+    const undo = movement?.method === 'undo' && h.back && h.backMount
+      && h.backMount.x === mount.x && h.backMount.y === mount.y;
+    const at = undo ? h.back : trailPlace(wagonShape(w), shape(mount), grid);
+    const from = centreOf(w, grid);
+    const to = centreOf({ ...w, x: at.x, y: at.y }, grid);
+    if (!undo && crossesWall(from, to, walls)) { loose.push(w); continue; }
+    const back = { x: w.x, y: w.y, rotation: Number(w.rotation) || 0 };
+    const origin = movement?.origin ?? null;
+    follow.push({
+      _id: w.id, x: at.x, y: at.y, rotation: at.rotation,
+      [`flags.${FLAG_SCOPE}.${HITCH_FLAG}`]: { mount: mount.id, ...(origin ? { back, backMount: { x: origin.x, y: origin.y } } : {}) },
+    });
+  }
+  if (loose.length && user) tellAsker(user, 'CHRONICLE.Wagon.Stuck', { wagon: loose[0].name, mount: mount.name });
+  return { follow, loose };
+}
+
+/**
+ * The mount moved: its wagons trail it. A hitched wagon moved on its own
+ * comes unhitched where it stands, unless it went along with its mount (both
+ * dragged together). A wagon let go beside a marked mount hitches to it, on
+ * a pointer drag only.
+ */
+async function onMoveToken(doc, movement, operation, user) {
+  if (!isActiveGM() || operation?.[HITCH_FOLLOW_OPTION]) return;
   const scene = doc.parent;
-  const others = scene.tokens.contents.map((tk) => ({ ...shape(tk), marked: isMarked(tk) && !isWagon(tk) }));
-  const target = hitchTarget(wagonShape(doc), others, gridOf(scene));
-  if (target) await hitch(doc, scene.tokens.get(target.id));
+  if (!scene) return;
+  const grid = gridOf(scene);
+  if (isWagon(doc)) {
+    const h = hitchOf(doc);
+    const mount = h ? scene.tokens.get(h.mount) : null;
+    if (h) {
+      if (!mount || !stillAtMount(wagonShape(doc), shape(mount), grid)) await unhitch(doc);
+      return;
+    }
+    if (movement?.method !== 'dragging') return;
+    const others = scene.tokens.contents.map((tk) => ({ ...shape(tk), marked: isMarked(tk) && !isWagon(tk) }));
+    const target = hitchTarget(wagonShape(doc), others, grid);
+    const near = target ? scene.tokens.get(target.id) : null;
+    if (near && mayHitch(user, doc, near)) await hitch(doc, near);
+    return;
+  }
+  if (!wagonsOf(doc).length) return;
+  const { follow, loose } = followPlan(doc, movement, user);
+  if (follow.length) await scene.updateEmbeddedDocuments('Token', follow, syncOptions({ [HITCH_FOLLOW_OPTION]: true }));
+  for (const w of loose) await unhitch(w);
+}
+
+/** Every client: a hitch put on or taken off redraws the shafts, which a flag change alone doesn't. */
+function onUpdateTokenDrawing(doc, change) {
+  if (!foundry.utils.hasProperty(change, `flags.${FLAG_SCOPE}`) || !doc.object) return;
+  try { drawShafts(doc.object); } catch (err) { console.debug('Chronicle Sync | wagon shafts', err); }
 }
 
 /** A mount left the map: its wagons stay where they are, unhitched. */
 async function onDeleteToken(doc) {
   if (!isActiveGM() || !doc.parent) return;
+  // A deleted wagon leaves nothing on its mount to clear.
   for (const w of wagonsOf(doc)) await unhitch(w);
 }
 
 /* ---------- The token HUD ---------- */
 
 function onRenderHud(hud, html) {
-  if (!game.user.isGM) return;
   const root = html instanceof HTMLElement ? html : html?.[0];
   const col = root?.querySelector('.col.right');
   const doc = hud?.object?.document;
@@ -88,7 +146,7 @@ function onRenderHud(hud, html) {
   if (isWagon(doc)) {
     const h = hitchOf(doc);
     const mount = h ? scene.tokens.get(h.mount) : null;
-    if (mount) {
+    if (mount && mayHitch(game.user, doc, mount)) {
       hudButton(col, tag, {
         icon: 'fa-link-slash', active: true,
         label: t('Unhitch', { mount: mount.name }), tooltip: t('Unhitch', { mount: noticeText(mount.name) }),
@@ -98,7 +156,7 @@ function onRenderHud(hud, html) {
       const others = scene.tokens.contents.map((tk) => ({ ...shape(tk), marked: isMarked(tk) && !isWagon(tk) }));
       const target = hitchTarget(wagonShape(doc), others, gridOf(scene));
       const near = target ? scene.tokens.get(target.id) : null;
-      if (near) {
+      if (near && mayHitch(game.user, doc, near)) {
         hudButton(col, tag, {
           icon: 'fa-link', active: false,
           label: t('Hitch', { mount: near.name }), tooltip: t('Hitch', { mount: noticeText(near.name) }),
@@ -107,15 +165,15 @@ function onRenderHud(hud, html) {
       }
     }
   }
-  for (const w of wagonsOf(doc)) {
+  for (const w of wagonsOf(doc).filter((x) => mayHitch(game.user, x, doc))) {
     hudButton(col, tag, {
       icon: 'fa-link-slash', active: true,
       label: t('UnhitchWagon', { wagon: w.name }), tooltip: t('UnhitchWagon', { wagon: noticeText(w.name) }),
       onClick: run(() => unhitch(w)),
     });
   }
-  // Any token can be used as a wagon, for a table with its own cart art.
-  if (!hitchOf(doc) && !wagonsOf(doc).length && !doc.actor?.system?.combat?.size) {
+  // Any token without an actor can be used as a wagon, for a table with its own cart art.
+  if (game.user.isGM && !hitchOf(doc) && !wagonsOf(doc).length && (!doc.actor || isWagon(doc))) {
     const on = isWagon(doc);
     hudButton(col, tag, {
       icon: 'fa-trailer', active: on,
@@ -136,7 +194,9 @@ const ROPE = 0xc9b48a;
 function drawShafts(token) {
   const doc = token.document;
   const h = !token.isPreview && isWagon(doc) ? hitchOf(doc) : null;
-  const mount = h ? canvas.tokens?.get(h.mount) : null;
+  // A mount this viewer can't see draws no shafts, so they never point at it.
+  const seen = h ? canvas.tokens?.get(h.mount) : null;
+  const mount = seen?.visible ? seen : null;
   if (!mount) {
     if (token[SHAFTS] && !token[SHAFTS].destroyed) token[SHAFTS].destroy();
     token[SHAFTS] = null;
@@ -188,6 +248,8 @@ export async function placeWagon() {
     await scene.createEmbeddedDocuments('Token', [{
       name: t('Name'), x, y, width: 2, height: 3, texture: { src: WAGON_SRC },
       disposition: CONST.TOKEN_DISPOSITIONS.NEUTRAL, lockRotation: false,
+      // On the floor being looked at, where a multi-level scene has floors.
+      ...(canvas.level?.id ? { level: canvas.level.id } : {}),
       flags: { [FLAG_SCOPE]: { [WAGON_FLAG]: true } },
     }]);
   } catch (err) {
@@ -200,14 +262,11 @@ export async function placeWagon() {
 export function registerWagons() {
   Hooks.on('renderTokenHUD', onRenderHud);
   Hooks.on('refreshToken', onRefreshToken);
-  Hooks.on('updateToken', (doc, change, options) => {
-    onUpdateToken(doc, change, options).catch((err) => console.warn('Chronicle Sync | wagon', err));
-  });
-  Hooks.on('moveToken', (doc, movement, operation) => {
-    onMoveToken(doc, movement, operation).catch((err) => console.warn('Chronicle Sync | wagon', err));
+  Hooks.on('updateToken', onUpdateTokenDrawing);
+  Hooks.on('moveToken', (doc, movement, operation, user) => {
+    onMoveToken(doc, movement, operation, user).catch((err) => console.warn('Chronicle Sync | wagon', err));
   });
   Hooks.on('deleteToken', (doc) => {
     onDeleteToken(doc).catch((err) => console.warn('Chronicle Sync | wagon', err));
   });
 }
-

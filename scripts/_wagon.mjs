@@ -102,3 +102,29 @@ export function shaftLines(wc, rotation, wagonSize, mc, mountR) {
   const shafts = [-half, half].map((o) => [front.x - uy * o, front.y + ux * o, knot.x, knot.y]);
   return { shafts, knot };
 }
+
+/**
+ * Whether a hitched wagon moved on its own is still at its mount, as when
+ * both are dragged together, rather than pulled away.
+ */
+export function stillAtMount(wagon, mount, grid) {
+  const w = centreOf(wagon, grid);
+  const m = centreOf(mount, grid);
+  return Math.hypot(m.x - w.x, m.y - w.y) <= hitchDistance(wagon, mount, grid) + REACH * sizeOf(grid);
+}
+
+/** Whether two segments cross (touching counts). */
+function crosses(a, b, c, d) {
+  const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  const o1 = o(a, b, c); const o2 = o(a, b, d); const o3 = o(c, d, a); const o4 = o(c, d, b);
+  return o1 !== o2 && o3 !== o4;
+}
+
+/**
+ * Whether the path from a to b crosses a wall that stops movement.
+ * @param {Array<{c: number[], blocks: boolean}>} walls - `c` is [x1, y1, x2, y2]
+ */
+export function crossesWall(a, b, walls) {
+  return walls.some((w) => w.blocks && Array.isArray(w.c)
+    && crosses(a, b, { x: w.c[0], y: w.c[1] }, { x: w.c[2], y: w.c[3] }));
+}

@@ -57,3 +57,20 @@ test('two shafts run from the wagon front to one knot on the mount', () => {
   assert.ok(Math.abs(knot.y - -205) < 1, 'knot sits on the mount edge nearest the wagon');
   assert.ok(shafts[0][0] !== shafts[1][0], 'one each side');
 });
+
+test('dragged together with its mount, a wagon is still at it; pulled away, it is not', async () => {
+  const { stillAtMount } = await import('../scripts/_wagon.mjs');
+  const m = goat(600, 300);
+  const w = { ...wagon(100, 250), ...trailPlace(wagon(100, 250), m, grid) };
+  assert.equal(stillAtMount(w, m, grid), true);
+  assert.equal(stillAtMount({ ...w, x: w.x + 300, y: w.y + 300 }, goat(900, 600), grid), true, 'both moved the same way');
+  assert.equal(stillAtMount({ ...w, x: w.x - 400 }, m, grid), false);
+});
+
+test('a path through a closed wall is stopped; an open door or a wall that lets movement pass is not', async () => {
+  const { crossesWall } = await import('../scripts/_wagon.mjs');
+  const wall = (blocks) => ({ c: [500, 0, 500, 1000], blocks });
+  assert.equal(crossesWall({ x: 400, y: 500 }, { x: 600, y: 500 }, [wall(true)]), true);
+  assert.equal(crossesWall({ x: 400, y: 500 }, { x: 600, y: 500 }, [wall(false)]), false);
+  assert.equal(crossesWall({ x: 400, y: 500 }, { x: 450, y: 900 }, [wall(true)]), false, 'stays on one side');
+});
