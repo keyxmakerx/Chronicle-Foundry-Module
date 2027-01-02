@@ -173,6 +173,9 @@ export class CreatureSync {
 
   feedActive() { return this._active; }
 
+  /** Chronicle's creature category, or null while creature pages don't come in. */
+  get pageTypeId() { return this._defs && getSetting('syncCreatures') ? this._typeId : null; }
+
   /** True when this client makes creature actors, so a fight can ask for one. */
   get canMakeActors() {
     return this._active;

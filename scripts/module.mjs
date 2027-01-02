@@ -58,6 +58,7 @@ import { fightRecorder } from './fight-record.mjs';
 import { registerMapSheetItems } from './map-sheet-items.mjs';
 import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './hover-art.mjs';
 import { registerCreatureForms } from './creature-forms.mjs';
+import { publishHeroMaking, refreshBuildButtons, registerBuildButtons } from './build-buttons.mjs';
 import { surfaceManifestRecoveryIfNeeded } from './update-info.mjs';
 import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-window.mjs';
 import { openShopStreet } from './shop-street-window.mjs';
@@ -96,6 +97,9 @@ import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
 import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
+import { openRespite, registerRespite } from './respite.mjs';
+import { registerLetters } from './letters.mjs';
+import { coverMapEarly, openNight, registerNight } from './night.mjs';
 import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
@@ -156,6 +160,7 @@ Hooks.once('init', () => {
   registerSettings();
   // Right-click entries must be hooked before the sidebar first draws.
   registerContextEntries();
+  coverMapEarly();
   registerHoverArtSettings();
   registerDiceTraySetting();
   registerDiceMatSettings();
@@ -299,7 +304,8 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(calendarSync);
   const sceneWeather = new SceneWeather();
   syncManager.registerModule(sceneWeather);
-  syncManager.registerModule(new ActorSync());
+  const actorSync = new ActorSync();
+  syncManager.registerModule(actorSync);
   const creatureSync = new CreatureSync();
   // An NPC fighting as a creature page follows that page's edits.
   creatureSync.onPageChanged = (id) => refollowBorrowers(id, syncManager?.api ?? null);
@@ -452,6 +458,16 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Montages unavailable', err);
   }
   try {
+    registerNight().catch((err) => console.warn('Chronicle Sync | The night could not open', err));
+    registerRespite(() => syncManager?.api ?? null);
+    registerLetters({
+      journals: () => syncManager?._modules?.find((m) => typeof m.playerWords === 'function' && m._api) ?? null,
+      satchel: () => { openSatchel('letters'); },
+    });
+  } catch (err) {
+    console.warn('Chronicle Sync | Respite, letters or the night unavailable', err);
+  }
+  try {
     // The hand of cards on the table, with the decks to draw from.
     registerCardHand(() => syncManager?.api ?? null);
   } catch (err) {
@@ -511,6 +527,12 @@ Hooks.once('ready', async () => {
   } catch (err) {
     console.warn('Chronicle Sync | Creature forms unavailable', err);
   }
+  try {
+    registerBuildButtons({ creatureTypeId: () => creatureSync.pageTypeId });
+    refreshBuildButtons();
+  } catch (err) {
+    console.warn('Chronicle Sync | Build buttons unavailable', err);
+  }
 
   // Move a legacy world-scoped API key into this GM's client scope and
   // delete the world copy before start() reads the setting. GM only —
@@ -537,6 +559,15 @@ Hooks.once('ready', async () => {
   // Failure is non-fatal; the dashboard remains accessible for diagnostics.
   try {
     await syncManager.start();
+    if (game.user.isGM) {
+      // The creature category is known only now.
+      refreshBuildButtons();
+      if (isAnsweringGM(game.user, game.users?.activeGM)) {
+        publishHeroMaking({ syncManager, actorSync }).catch((err) => {
+          console.warn('Chronicle Sync | Could not tell players whether they can build a hero', err);
+        });
+      }
+    }
 
     // Surface a positive confirmation when maps materialized so the
     // operator isn't left wondering whether anything happened. Silent
@@ -708,6 +739,8 @@ Hooks.on('getSceneControlButtons', (controls) => {
       widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
       montage: isDrawSteel() ? () => { openMontage(); } : undefined,
+      respite: () => { openRespite(); },
+      night: () => { openNight(); },
       wagon: () => { placeWagon(); },
     },
     titles: {
@@ -719,6 +752,8 @@ Hooks.on('getSceneControlButtons', (controls) => {
       screen: game.i18n.localize('CHRONICLE.SceneControl.Screen'),
       tableTools: game.i18n.localize('CHRONICLE.SceneControl.TableTools'),
       montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
+      respite: game.i18n.localize('CHRONICLE.SceneControl.Respite'),
+      night: game.i18n.localize('CHRONICLE.SceneControl.Night'),
       wagon: game.i18n.localize('CHRONICLE.SceneControl.Wagon'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
