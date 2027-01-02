@@ -66,6 +66,7 @@ function isMarked(tokenDoc) {
 function shape(tokenDoc) {
   return {
     id: tokenDoc.id, x: tokenDoc.x, y: tokenDoc.y, width: tokenDoc.width, height: tokenDoc.height,
+    elevation: Number(tokenDoc.elevation) || 0, level: tokenDoc.level ?? null,
     size: tokenDoc.actor?.system?.combat?.size, riding: ridingOf(tokenDoc)?.mount ?? null,
   };
 }
@@ -140,11 +141,8 @@ function onFoot(rider) {
   return { ...flagRemoval(FLAG_SCOPE, RIDING_FLAG), 'texture.scaleX': foot.scaleX, 'texture.scaleY': foot.scaleY };
 }
 
-/**
- * The mount moved: carry its riders. The rider moved alone: it climbed down.
- * A token let go on a marked mount climbs on, as whoever dragged it.
- */
-async function onUpdateToken(doc, change, options, userId) {
+/** The mount moved: carry its riders. The rider moved alone: it climbed down. */
+async function onUpdateToken(doc, change, options) {
   if (!isActiveGM()) return;
   const moved = change.x !== undefined || change.y !== undefined;
   const scene = doc.parent;
@@ -157,12 +155,34 @@ async function onUpdateToken(doc, change, options, userId) {
     return { _id: id, ...followPlace(doc, ridingOf(rider)) };
   });
   if (updates.length) await scene.updateEmbeddedDocuments('Token', updates, syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
-  if (options?.[RIDE_FOLLOW_OPTION] || plan.dismount || ridingOf(doc)) return;
-  const user = game.users.get(userId);
-  if (!user) return;
-  const others = scene.tokens.contents.map((tk) => ({ ...shape(tk), marked: isMarked(tk) }));
-  const target = dropTarget(shape(doc), others, gridOf(scene));
-  if (target) await doMount(scene, doc, scene.tokens.get(target.id), user, { dragged: true });
+}
+
+/** The marked mount a token stood on `at` would climb onto for this user, or null. */
+function seatFor(doc, at, user) {
+  const scene = doc?.parent;
+  if (!scene || ridingOf(doc)) return null;
+  // A token carrying riders of its own stays a mount, never a rider.
+  if (scene.tokens.some((tk) => ridingOf(tk)?.mount === doc.id)) return null;
+  const grid = gridOf(scene);
+  const me = { ...shape(doc), ...at };
+  const house = rules();
+  const others = scene.tokens.contents.filter((tk) => tk.id !== doc.id).map((tk) => ({
+    ...shape(tk),
+    marked: isMarked(tk) && mayMount(user, doc, tk) && canRide(me, shape(tk), grid, house).ok,
+  }));
+  const target = dropTarget(me, others, grid);
+  return target ? scene.tokens.get(target.id) : null;
+}
+
+/**
+ * A token let go on a marked mount climbs on, as whoever dragged it. Only a
+ * pointer drag counts: walking past with the keys, a teleport, an undo or
+ * the mount's own carry never seats anyone.
+ */
+async function onMoveToken(doc, movement, operation, user) {
+  if (!isActiveGM() || movement?.method !== 'dragging' || operation?.[RIDE_FOLLOW_OPTION] || !user) return;
+  const mount = seatFor(doc, {}, user);
+  if (mount) await doMount(doc.parent, doc, mount, user, { dragged: true });
 }
 
 /** A mount left the map: its riders are on foot again. */
@@ -306,18 +326,16 @@ function drawBadge(token) {
   b.position.set(token.w - r, token.h - r);
 }
 
-/** Open the seat on the marked mount under a dragged token, and close the last one. */
+/**
+ * Open the seat on the marked mount under a dragged token, and close the last
+ * one. The same check as the drop, so a seat only opens where letting go works.
+ */
 function showSeat(preview) {
   const doc = preview.document;
-  const scene = doc?.parent;
-  let target = null;
-  if (scene && !ridingOf(doc) && (game.user.isGM || doc.isOwner)) {
-    const others = scene.tokens.contents.filter((tk) => tk.id !== doc.id).map((tk) => ({ ...shape(tk), marked: isMarked(tk) }));
-    target = dropTarget({ ...shape(doc), x: preview.x, y: preview.y }, others, gridOf(scene));
-  }
+  const target = doc && (game.user.isGM || doc.isOwner) ? seatFor(doc, { x: preview.x, y: preview.y }, game.user) : null;
   const mount = target ? canvas.tokens?.get(target.id) : null;
   if (seatOn && seatOn !== mount) { dropChild(seatOn, SEAT); seatOn = null; }
-  if (mount && !mount[SEAT]) { mount[SEAT] = mount.addChildAt(seatMark(mount.w, mount.h), 0); seatOn = mount; }
+  if (mount && (!mount[SEAT] || mount[SEAT].destroyed)) { mount[SEAT] = mount.addChildAt(seatMark(mount.w, mount.h), 0); seatOn = mount; }
 }
 
 function onRefreshToken(token) {
@@ -356,11 +374,14 @@ export function registerRiding() {
     onChange: (value) => { game.modules.get(MODULE_ID)?.api?.syncManager?.saveRideRule?.(value)?.catch?.(() => {}); },
   });
   Hooks.on('renderTokenHUD', onRenderHud);
+  Hooks.on('moveToken', (doc, movement, operation, user) => {
+    onMoveToken(doc, movement, operation, user).catch((err) => console.warn('Chronicle Sync | riding', err));
+  });
   Hooks.on('refreshToken', onRefreshToken);
   Hooks.on('destroyToken', onDestroyToken);
   Hooks.on('updateActor', onUpdateActor);
-  Hooks.on('updateToken', (doc, change, options, userId) => {
-    onUpdateToken(doc, change, options, userId).catch((err) => console.warn('Chronicle Sync | riding', err));
+  Hooks.on('updateToken', (doc, change, options) => {
+    onUpdateToken(doc, change, options).catch((err) => console.warn('Chronicle Sync | riding', err));
   });
   Hooks.on('deleteToken', (doc) => {
     onDeleteToken(doc).catch((err) => console.warn('Chronicle Sync | riding', err));

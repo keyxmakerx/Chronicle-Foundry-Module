@@ -218,7 +218,10 @@ export function dropTarget(rider, tokens, grid) {
   const s = Number(grid?.size) || 100;
   const cx = rider.x + (Number(rider.width) || 1) * s / 2;
   const cy = rider.y + (Number(rider.height) || 1) * s / 2;
-  return tokens.find((tk) => tk.marked && tk.id !== rider.id
+  const height = (t) => [Number(t.elevation) || 0, t.level ?? null];
+  const [re, rl] = height(rider);
+  // Only on the same floor and height: a flyer or a hero upstairs passes over.
+  return tokens.find((tk) => tk.marked && tk.id !== rider.id && height(tk)[0] === re && height(tk)[1] === rl
     && cx > tk.x && cx < tk.x + (Number(tk.width) || 1) * s
     && cy > tk.y && cy < tk.y + (Number(tk.height) || 1) * s) ?? null;
 }

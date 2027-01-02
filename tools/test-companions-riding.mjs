@@ -182,6 +182,9 @@ test('a token let go on a marked mount climbs on; near or on an unmarked one, no
   assert.equal(dropTarget({ id: 'orrin', ...at(2, 3) }, tokens, grid), null, 'beside the goat is not on it');
   assert.equal(dropTarget({ id: 'orrin', ...at(0, 5) }, tokens, grid), null, 'the brute is not a mount');
   assert.equal(dropTarget({ id: 'goat', ...at(3, 3, 2) }, tokens, grid), null, 'a mount never catches itself');
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3), elevation: 20 }, tokens, grid), null, 'a flyer passes over');
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3), level: 'upstairs' }, tokens, grid), null, 'a hero upstairs passes over');
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3), elevation: 5 }, [{ ...goat, elevation: 5 }], grid)?.id, 'goat');
 });
 
 test("the mount flag follows the page's rideable mark", () => {

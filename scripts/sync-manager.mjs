@@ -587,12 +587,17 @@ export class SyncManager {
   async saveMountMark(actor, on) {
     const entityId = actor?.getFlag?.(FLAG_SCOPE, CREATURE_FLAG);
     if (!game.user?.isGM || !entityId) return;
-    try {
-      await this.api.put(`/entities/${entityId}/fields`, { fields_data: { rideable: on ? true : null } });
-    } catch (err) {
-      console.warn('Chronicle: could not save the mount mark', err);
-      ui.notifications?.warn(game.i18n.format('CHRONICLE.Riding.Mark.NotSaved', { name: noticeText(actor.name) }));
-    }
+    // One after another, so a quick on-then-off reaches Chronicle in order.
+    const step = (this._markChain ?? Promise.resolve()).then(async () => {
+      try {
+        await this.api.put(`/entities/${entityId}/fields`, { fields_data: { rideable: on ? true : null } });
+      } catch (err) {
+        console.warn('Chronicle: could not save the mount mark', err);
+        ui.notifications?.warn(game.i18n.format('CHRONICLE.Riding.Mark.NotSaved', { name: noticeText(actor.name) }));
+      }
+    });
+    this._markChain = step;
+    return step;
   }
 
   /**
