@@ -82,5 +82,8 @@ The moves' atlases (`scripts/move-fx.mjs`; repeat, used through PIXI with the ot
 |---|---|---|---|
 | `moves-a.png` | a looming silhouette | reaching bone hands | a rose window |
 | `moves-b.png` | a pool of slime | the same | the same |
+| `moves-c.png` | empty | a gullet with teeth | creeping mould |
+| `moves-d.png` | a black sun's corona | a slab of flagstones | a 4 by 4 sheet: an empty row, rats, then fly, hornet, hook, chain link, then fangs |
+| `moves-e.png` | a wolf rearing up | a bat with its wings open | empty |
 
 512 by 512, one mask per channel, no alpha.

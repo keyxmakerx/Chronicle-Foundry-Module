@@ -23,10 +23,11 @@ const KINDS = {
  * How an ability picks its targets, or null when it is not a "pick N within
  * reach" ability (self, areas, "each creature", no power roll).
  * @param {{power?: {roll?: {enabled?: boolean}}, distance?: object, target?: object}} system
+ * @param {{anyUse?: boolean}} [opts]  true also takes an ability with no roll of its own
  * @returns {{count: number, reach: number, others: string, self: boolean}|null}
  */
-export function aimPlan(system) {
-  if (!system?.power?.roll?.enabled) return null;
+export function aimPlan(system, { anyUse = false } = {}) {
+  if (!system || (!anyUse && !system.power?.roll?.enabled)) return null;
   const d = system.distance ?? {};
   const kind = KINDS[system.target?.type];
   const count = Number(system.target?.value);

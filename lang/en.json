@@ -1306,6 +1306,7 @@
         "VendorEngine_dice": "dice mat",
         "VendorEngine_maps": "map pin finishes",
         "VendorEngine_decks": "card decks",
+        "VendorEngine_talks": "talks with NPCs",
         "SendThemNow": "Send them now",
         "CopyReport": "Copy a report for help",
         "CopyReportHint": "Versions, connection, recent errors. No keys.",
@@ -1878,6 +1879,15 @@
       "CraftingNoGM": "Taking, studying and rolling go through the GM's Foundry, the same as buying in a shop. This opens once your GM is connected.",
       "CraftingFailedTitle": "Crafting couldn't load",
       "CraftingFailed": "Close the Satchel and open it again to try again."
+    },
+    "Talk": {
+      "Open": "Open the talk",
+      "Heading": "The talk",
+      "Hint": "Run it for everyone here: their picture, who argues what, and rolls from each player's own screen.",
+      "WindowTitle": "Talk: {name}",
+      "Back": "Back to the talk",
+      "NoGM": "The Director has to be connected for that.",
+      "Failed": "Chronicle didn't answer. Try again in a moment."
     },
     "Cutscenes": {
       "Label": "Cut scene",

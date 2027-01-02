@@ -12,7 +12,7 @@ need rather than the whole file.
 `scripts/*.mjs` module code (`_*.mjs` are pure helpers, most tested by their own
 `tools/test-*.mjs`); `templates/`, `styles/`, `lang/en.json`; `fonts/` holds the
 Sky Clock's font; `assets/` holds the generic monster token and the respite, letter and night paintings;
-`vendor/chronicle/` holds Chronicle's shop room and sky widgets, copied unchanged;
+`vendor/chronicle/` holds Chronicle's own widgets (shop room, sky, dice, talks), copied unchanged;
 `bench/` is the two-sided sync bench (`CHRONICLE_DIR=../Chronicle bench/run.sh`),
 and a sync change is not ready until its bench scenarios pass. Tests: Node's
 test runner, see `TESTING.md`. **API-CONTRACT.md** is the Chronicle REST and

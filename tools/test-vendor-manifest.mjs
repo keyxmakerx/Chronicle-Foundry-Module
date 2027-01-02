@@ -93,6 +93,9 @@ function freshnessPairs() {
   const decks = read('tools/test-card-hand.mjs').match(/const DECK_FILES = \[([^\]]*)\]/);
   assert.ok(decks, 'test-card-hand.mjs keeps its DECK_FILES list');
   for (const [, src] of decks[1].matchAll(/'([\w./]+)'/g)) pairs.set(src.split('/').pop(), src);
+  const talks = read('tools/test-npc-talk-relay.mjs').match(/const TALK_FILES = \[([^\]]*)\]/);
+  assert.ok(talks, 'test-npc-talk-relay.mjs keeps its TALK_FILES list');
+  for (const [, src] of talks[1].matchAll(/'([\w./]+)'/g)) pairs.set(src.split('/').pop(), src);
   return pairs;
 }
 
@@ -102,9 +105,9 @@ test('the freshness tests compare exactly the manifest\'s files, from the same s
   for (const [file, source] of pairs) assert.equal(VENDOR_MANIFEST[file].source, source, file);
 });
 
-test('engines are the eight the version check names', () => {
+test('engines are the nine the version check names', () => {
   const engines = new Set(Object.values(VENDOR_MANIFEST).map((e) => e.engine));
-  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'decks', 'dice', 'effects', 'maps', 'shop', 'sky']);
+  assert.deepEqual([...engines].sort(), ['crafting', 'cutscenes', 'decks', 'dice', 'effects', 'maps', 'shop', 'sky', 'talks']);
 });
 
 const FRESHNESS_TESTS = {
@@ -116,6 +119,7 @@ const FRESHNESS_TESTS = {
   dice: 'tools/test-dice-mat.mjs',
   maps: 'tools/test-pin-finish.mjs',
   decks: 'tools/test-card-hand.mjs',
+  talks: 'tools/test-npc-talk-relay.mjs',
 };
 
 // True when the Chronicle comparison itself was skipped. Node 20 also
