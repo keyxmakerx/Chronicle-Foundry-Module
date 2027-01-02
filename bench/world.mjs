@@ -73,7 +73,8 @@ async function loadModule() {
     import('../scripts/roll-relay.mjs'),
     import('../scripts/dice-look-sync.mjs'),
     import('../scripts/chronicle-dice.mjs'),
-  ]).then(([settings, sm, js, as, is, ms, cs, pa, cut, relay, looks, dice]) => ({
+    import('../scripts/npc-talk.mjs'),
+  ]).then(([settings, sm, js, as, is, ms, cs, pa, cut, relay, looks, dice, talk]) => ({
     registerSettings: settings.registerSettings,
     SyncManager: sm.SyncManager,
     JournalSync: js.JournalSync,
@@ -83,6 +84,8 @@ async function loadModule() {
     CreatureSync: cs.CreatureSync,
     PlayerAsks: pa.PlayerAsks,
     CutsceneRelay: cut.CutsceneRelay,
+    TalkRelay: talk.TalkRelay,
+    registerTalks: talk.registerTalks,
     rollRelay: relay.rollRelay,
     diceLookSync: looks.diceLookSync,
     registerChronicleDiceSettings: dice.registerChronicleDiceSettings,
@@ -321,6 +324,10 @@ export async function openWorld(world, { modules = ['journals'], itemFields = nu
   if (modules.includes('playerAsks')) sm.registerModule(world.playerAsks = new m.PlayerAsks());
   if (modules.includes('maps')) sm.registerModule(new m.MapSync());
   if (modules.includes('cutscenes')) sm.registerModule(world.cutscenes = new m.CutsceneRelay());
+  if (modules.includes('talks')) {
+    m.registerTalks();
+    sm.registerModule(new m.TalkRelay());
+  }
   if (modules.includes('rolls')) {
     sm.registerModule(m.rollRelay);
     sm.registerModule(m.diceLookSync);

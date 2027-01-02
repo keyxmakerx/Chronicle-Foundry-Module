@@ -1805,6 +1805,36 @@ worked out" block shows that member, by their own role.
 
 Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/worked_out_api_handler.go`, `internal/app/sync_worked_out.go`)
 
+### A talk with an NPC
+
+Owner or co-DM key only (403). Every route answers 404 when the campaign's game system has no
+negotiation rules, and an older Chronicle answers 404 too. The module then offers no talk.
+
+| Route | Answer |
+|---|---|
+| `GET /talk` | `{"entityId"}`: the page of the talk that is on, or `""` |
+| `GET /talk/player?user=` | That member's view |
+| `POST /talk/hand?user=` `{"hero","up"}` | That member's view |
+| `POST /talk/roll?user=` `{"ask","stat","skill"}` | `{"roll":{dice,stat,statValue,skill?,skillValue?,total},"row","words","talk"}`. Chronicle throws the dice |
+| `GET /talk/npc/:eid` | The Director's view, whether or not the talk is on |
+| `POST /talk/npc/:eid` `{"rev","do",...}` | The Director's view after one move; 409 when `rev` is old |
+| `POST /talk/npc/:eid/start` `{"showHidden"}` | The Director's view |
+| `POST /talk/end` | 204 |
+
+- `?user=` is required on a player's route (400) and refused on the Director's (400). A member is
+  always answered as a player, whatever their role.
+- A member's view is `{"on":false}`, or `on, name, short, link?, picture?, near, candle, manner, over?,
+  known?:[{name, offends?, text}], heroes?:[{id, name, hand}], ask?:{id, hero, reading?,
+  stats:[{key, label, value}], skills?:[{name, talking}], skillValue?, rows:[{range, words}]}`. The
+  module passes on those fields only, and drops `link`.
+- The Director's view is drawn by Chronicle's own `npc_talk_view.js`; the module reads only
+  `entityId` and `picture` from it.
+- `picture` is a path on the Chronicle host, `/talk-pictures/<campaign>?...`. It needs no sign-in,
+  lasts 15 minutes, and Chronicle checks at every fetch that the talk still shows it to that member.
+  It differs at every read, so the module keeps the one on screen while `npc` and `v` are the same.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/talks_api_handler.go`, `internal/plugins/talks/view.go`, `internal/plugins/talks/picture_link.go`)
+
 ### Montage tests
 
 Montages run in Foundry against a Tests block on a page (`scripts/montage.mjs`). Owner or
@@ -2223,6 +2253,7 @@ are whispers to the GMs, never public.
 | `notice_boards.updated` | `{home}` (`page` or `category`); `resourceId` is the page or type id | As above |
 | `trackers.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
 | `hand.changed` | `{userId, up, go}` | DM and that player; the active GM's client moves the same hand here |
+| `talk.changed` | none; `requiresDm` when only Directors' screens differ | DM; the active GM's client tells players' clients to ask again, unless `requiresDm` |
 | `worked_out.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
 | `decks.changed` | none | Everyone, named players and Directors, or DM; relayed the same way |
 | `homebrew.ask` | `{id, state}`, `state` being `waiting` or `roll` | DM and the asker |
