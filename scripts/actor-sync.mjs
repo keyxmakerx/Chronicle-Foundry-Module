@@ -1822,11 +1822,12 @@ export class ActorSync {
         // Until a retry lands, the sheet may lack names only Chronicle holds.
         if (failed.includes(key)) { nextSeeded[key] = true; continue; }
         next[key] = names;
-        delete nextSeeded[key];
+        // Written as false: an update merges, so a key left out would stay true.
+        if (nextSeeded[key]) nextSeeded[key] = false;
       }
       if (JSON.stringify(next) !== JSON.stringify(applied ?? {})) await this._setActorFlag(actor, LIST_APPLIED_FLAG, next);
       if (JSON.stringify(nextSeeded) !== JSON.stringify(seeded ?? {})) {
-        await this._setActorFlag(actor, LIST_SEEDED_FLAG, Object.keys(nextSeeded).length ? nextSeeded : null);
+        await this._setActorFlag(actor, LIST_SEEDED_FLAG, Object.values(nextSeeded).some(Boolean) ? nextSeeded : null);
       }
       await this._fillAbilityText(actor, entity, fields, failed);
       if (failed.length) {
@@ -3574,6 +3575,7 @@ export class ActorSync {
     // What was applied came from the page it was linked to before, and would
     // let this sheet's lists replace the ones on the page it joins.
     if (actor.getFlag(FLAG_SCOPE, 'entityId') !== entityId) {
+      this._removedTypes.delete(actor.id);
       for (const flag of [LIST_APPLIED_FLAG, LIST_SEEDED_FLAG]) {
         if (actor.getFlag(FLAG_SCOPE, flag)) await this._setActorFlag(actor, flag, null);
       }

@@ -113,6 +113,7 @@ test('what the user clears on a hero with no class is sent', async () => {
   const a = hero();
   const s = await sync(a);
   assert.deepEqual(await edit(s, a, { system: { biography: { age: null } } }), { age: null });
+  assert.ok(!('skills_json' in (await full(hero()))));
   assert.deepEqual(await edit(s, a, { system: { skills: { value: [] } } }), { skills_json: '[]' });
   s._handleItemChange({ type: 'treasure', parent: a }, 'deleted', {}, 'gm');
   assert.equal((await edit(s, a, { system: { stamina: { value: 20 } } })).treasures_json, '[]', 'the last treasure was taken off');
@@ -154,9 +155,30 @@ test('bought traits the sheet could not take are not cleared on the page', async
   assert.ok(!('ancestry_choices_json' in s.sent[0]), JSON.stringify(s.sent[0].ancestry_choices_json));
 });
 
+test('a list that recovers is sent again while another still fails', async () => {
+  const fields = [...DRAW_STEEL, list('perks_json', 'perk', { foundry_item_fields: { name: 'name' }, foundry_writable: true })];
+  const a = hero({ items: [{ type: 'class', name: 'Null', system: { level: 1 } }], flags: { listApplied: { ancestry_choices_json: [], perks_json: [] } } });
+  const update = a.update;
+  // Foundry merges an object flag into the stored one.
+  a.update = async function (d) {
+    return update.call(this, Object.fromEntries(Object.entries(d).map(([k, v]) => {
+      const had = this.flags[k.replace('flags.chronicle-sync.', '')];
+      return [k, v && typeof v === 'object' && !Array.isArray(v) && had ? { ...had, ...v } : v];
+    })));
+  };
+  const s = await sync(a, fields);
+  Object.assign(game, { user: { ...game.user, id: 'gm', isGM: true }, journal: [], items: [], packs: [] });
+  await s._applyListItems(a, { id: 'ent-1', fields_data: { ancestry_choices_json: '["Old Shell"]', perks_json: '["Handy"]' } });
+  a.items.contents.push({ type: 'perk', name: 'Handy', system: {} });
+  await s._applyListItems(a, { id: 'ent-1', fields_data: { ancestry_choices_json: '["Old Shell"]', perks_json: '["Handy"]' } });
+  await s.repushActor('a1');
+  assert.ok('perks_json' in s.sent[0] && !('ancestry_choices_json' in s.sent[0]));
+});
+
 test('a hero matched to another page does not clear the traits that page has', async () => {
   const a = hero({ flags: { entityId: 'old', listApplied: { ancestry_choices_json: [] } } });
   const s = await sync(a);
+  s._handleItemChange({ type: 'treasure', parent: a }, 'deleted', {}, 'gm');
   await s.matchActorToEntity('a1', 'ent-1');
-  assert.ok(!('ancestry_choices_json' in s.sent[0]));
+  for (const key of ['ancestry_choices_json', 'treasures_json', 'skills_json']) assert.ok(!(key in s.sent[0]), key);
 });

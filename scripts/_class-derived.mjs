@@ -120,8 +120,9 @@ export function standInsToRelease(actor, standIns) {
 export function withoutClasslessBlanks(fields, actor, defs, { change = null, removed = new Set() } = {}) {
   if (!fields || !actor?._source || hasClass(actor)) return fields;
   const touched = new Set(change ? touchedScalarKeys(change, defs || []) : []);
-  const gone = new Set([...removed, ...Object.keys(change?.[ITEMS_DELETED] ?? {}),
+  const goneNow = new Set([...Object.keys(change?.[ITEMS_DELETED] ?? {}),
     ...Object.entries(change?.[ITEMS_CHANGED] ?? {}).filter(([, how]) => how === 'deleted').map(([type]) => type)]);
+  const gone = new Set([...removed, ...goneNow]);
   // A class that leans on a kit would otherwise send the kit's share as the whole.
   const classIsItem = (defs || []).some((f) => typesOf(f).includes('class'));
   const out = { ...fields };
@@ -134,7 +135,7 @@ export function withoutClasslessBlanks(fields, actor, defs, { change = null, rem
     else if (isNumber(f) && !touched.has(f.key) && Number(value) === 0 && !(storedZero && f.foundry_writable !== false)) delete out[f.key];
     else if (isBlank(value) && !touched.has(f.key)) {
       // An item can have granted the skills and languages that go with it.
-      const cleared = f.foundry_collection ? typesOf(f).some((t) => gone.has(t)) : f.foundry_format === 'set' && gone.size > 0;
+      const cleared = f.foundry_collection ? typesOf(f).some((t) => gone.has(t)) : f.foundry_format === 'set' && goneNow.size > 0;
       // Live state such as conditions is read, not stored: none means none.
       const live = f.foundry_path && !stored && value === '[]';
       if (!cleared && !live) delete out[f.key];
