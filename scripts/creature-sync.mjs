@@ -79,6 +79,25 @@ const PULL_DELAY_MS = 750;
 /** Combatants arrive one hook per token; group once the batch has landed. */
 const TURN_DELAY_MS = 300;
 
+/**
+ * A waiting change to what a creature sends back, as `SyncManager.holdChange`
+ * takes it. `keys` names the fields that failed, so sending them later writes
+ * only those over Chronicle's; without it, all of them go.
+ */
+const heldFields = (actor, keys) => ({
+  key: `creature:${actor.id}`, part: 'creatures', kind: 'creature.fields', label: actor.name,
+  data: { actorId: actor.id, ...(keys ? { keys } : {}) },
+});
+
+/** A change waiting for every field stays one for every field. */
+const mergeHeldFields = (before, next) => {
+  if (!before.data.keys || !next.data.keys) {
+    const { keys: _some, ...data } = next.data;
+    return data;
+  }
+  return { ...next.data, keys: [...new Set([...before.data.keys, ...next.data.keys])] };
+};
+
 /** Every dot path in Foundry's nested update diff. */
 function changedPaths(change, prefix = '', out = []) {
   for (const [k, v] of Object.entries(change || {})) {
@@ -1199,16 +1218,25 @@ export class CreatureSync {
 
   /** Send one waiting change: what the actor's sent-back fields hold now. */
   async sendHeld(change) {
-    await this._pull(change.data.actorId);
+    const { actorId, keys } = change.data;
+    if (!this._active) {
+      if (!getSetting('syncCreatures')) return;
+      throw new Error('creatures are not being synced from here yet');
+    }
+    const entityId = game.actors.get(actorId)?.getFlag(FLAG_SCOPE, CREATURE_FLAG);
+    // Kept over a reload and sent before the connect pass reads who owns the page.
+    if (entityId && !this._owners.has(entityId)) {
+      const page = await this._api.get(`/entities/${entityId}`);
+      if (page?.owner_user_id && playersMayRead(page)) this._owners.set(entityId, String(page.owner_user_id));
+    }
+    await this._pull(actorId, { rethrow: true, keys });
   }
 
   _schedulePull(actor) {
     const gate = this._syncManager?.pushGate?.('creatures') ?? 'send';
     if (gate === 'drop') return;
     if (gate === 'hold') {
-      this._syncManager.holdChange({
-        key: `creature:${actor.id}`, part: 'creatures', kind: 'creature.fields', label: actor.name, data: { actorId: actor.id },
-      });
+      this._syncManager.holdChange(heldFields(actor), mergeHeldFields);
       return;
     }
     clearTimeout(this._pullTimers.get(actor.id));
@@ -1218,13 +1246,26 @@ export class CreatureSync {
     }, PULL_DELAY_MS));
   }
 
-  async _pull(actorId) {
+  /**
+   * Send what the actor's sent-back fields hold now. A change Chronicle could
+   * not be reached for is kept, and sent again on the next connect.
+   * @param {string} actorId
+   * @param {{rethrow?: boolean, keys?: string[]}} [opts] - rethrow a failure
+   *   instead of keeping the change; `keys` sends only those fields.
+   * @private
+   */
+  async _pull(actorId, { rethrow = false, keys = null } = {}) {
     const actor = game.actors.get(actorId);
     const entityId = actor?.getFlag(FLAG_SCOPE, CREATURE_FLAG);
     if (!this._active || !actor || !this._follows(actor, entityId)) return;
+    const waiting = () => {
+      const changed = changedPull(creaturePull(actor, this._defs.fields, this._pullKeys), this._known.get(entityId));
+      return keys ? Object.fromEntries(Object.entries(changed).filter(([key]) => keys.includes(key))) : changed;
+    };
+    let fields = waiting();
     try {
       if (!(await this._sendBackAllowed(entityId)) || !this._follows(actor, entityId)) return;
-      const fields = changedPull(creaturePull(actor, this._defs.fields, this._pullKeys), this._known.get(entityId));
+      fields = waiting();
       if (!Object.keys(fields).length) return;
       // Only a Chronicle with creature-fields gets here, and it merges this
       // PUT into the page's fields rather than replacing them.
@@ -1232,6 +1273,8 @@ export class CreatureSync {
       this._known.set(entityId, { ...this._known.get(entityId), ...fields });
     } catch (err) {
       log.warn(`Creature sync: could not send "${actor.name}" back to Chronicle`, err);
+      if (rethrow) throw err;
+      if (Object.keys(fields).length) this._syncManager?.keepUnsent?.(heldFields(actor, Object.keys(fields)), err, { merge: mergeHeldFields });
     }
   }
 }
