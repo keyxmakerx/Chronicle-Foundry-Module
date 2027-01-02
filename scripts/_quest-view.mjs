@@ -206,6 +206,8 @@ export function sheetModel(v, { isGM }) {
       id: r?.id || '', kind: r?.kind || 'other', text: r?.text || r?.name || '',
       amount: typeof r?.amount === 'number' ? r.amount : null, itemId: r?.kind === 'item' ? (r.entityId || '') : '',
     }));
+    model.paid = (Array.isArray(v?.paid) ? v.paid : []).filter((p) => p?.rewardId && p?.characterId)
+      .map((p) => ({ rewardId: p.rewardId, characterId: p.characterId }));
   }
   return model;
 }
@@ -222,18 +224,26 @@ export function fmtShare(h) {
 }
 
 /**
- * The hand-out as steps, one call each, in Chronicle's order: every coin
- * share, then every item. Keys match the web widget's, so a step already in
- * `done` is never run twice.
+ * Whether Chronicle already recorded a reward as paid. A coin share is per
+ * character; an item goes to one character, so any payment of it counts.
+ */
+export function alreadyPaid(paid, reward, characterId) {
+  return (paid || []).some((p) => p.rewardId === reward.id && (reward.kind === 'item' || p.characterId === characterId));
+}
+
+/**
+ * The hand-out as steps, one call each: every coin share, then every item. A
+ * step in `done`, or one Chronicle recorded as paid, is never run again.
  * @param {object} p
  * @param {Array} p.rewards - sheetModel(...).rewards
  * @param {Array<{id:string,name:string}>} p.party
  * @param {Set<string>|Array<string>} p.coinTo - character ids sharing every coin reward
  * @param {Object<string,string>} p.itemTo - reward id → character id ('' for nobody)
  * @param {Set<string>} [p.done]
+ * @param {Array<{rewardId:string,characterId:string}>} [p.paid] - sheetModel(...).paid
  * @param {string} p.reason
  */
-export function handOutPlan({ rewards, party, coinTo, itemTo = {}, done = new Set(), reason }) {
+export function handOutPlan({ rewards, party, coinTo, itemTo = {}, done = new Set(), paid = [], reason }) {
   const byId = new Map(party.map((c) => [c.id, c]));
   const picked = party.filter((c) => (coinTo instanceof Set ? coinTo.has(c.id) : (coinTo || []).includes(c.id)));
   const steps = [];
@@ -242,16 +252,16 @@ export function handOutPlan({ rewards, party, coinTo, itemTo = {}, done = new Se
     const h = shareHundredths(r.amount, picked.length);
     if (!h) continue;
     for (const c of picked) {
-      steps.push({ key: `pay:${r.id}:${c.id}`, kind: 'pay', characterId: c.id, amount: h / 100, reason, label: `${fmtShare(h)} to ${c.name}` });
+      steps.push({ key: `pay:${r.id}:${c.id}`, kind: 'pay', paid: alreadyPaid(paid, r, c.id), characterId: c.id, amount: h / 100, reason, label: `${fmtShare(h)} to ${c.name}` });
     }
   }
   for (const r of rewards) {
     if (r.kind !== 'item' || !r.itemId) continue;
     const c = byId.get(itemTo[r.id]);
     if (!c) continue;
-    steps.push({ key: `give:${r.id}:${c.id}`, kind: 'give', characterId: c.id, itemId: r.itemId, label: `${r.text} to ${c.name}` });
+    steps.push({ key: `give:${r.id}:${c.id}`, kind: 'give', paid: alreadyPaid(paid, r, c.id), characterId: c.id, itemId: r.itemId, label: `${r.text} to ${c.name}` });
   }
-  return steps.map((s) => ({ ...s, done: done.has(s.key) }));
+  return steps.map(({ paid: recorded, ...s }) => ({ ...s, done: recorded || done.has(s.key) }));
 }
 
 /** The money-history line a payment carries, as Chronicle's widget words it. */

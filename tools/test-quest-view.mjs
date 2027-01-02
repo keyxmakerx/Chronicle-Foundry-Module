@@ -141,6 +141,21 @@ test('the hand-out plan pays shares, then gives items, and marks done steps', ()
   assert.equal(steps[0].reason, 'as a reward for Rats');
 });
 
+test('a step Chronicle recorded as paid is not run again', () => {
+  const view = {
+    version: 3,
+    rewards: [{ id: 'm', kind: 'money', amount: 80 }, { id: 'i', kind: 'item', entityId: 'it', name: 'Sword' }],
+    paid: [{ rewardId: 'm', characterId: 'c1', amount: 4000 }, { rewardId: 'i', characterId: 'c1' }, { rewardId: 'm' }],
+  };
+  const sheet = sheetModel(view, { isGM: true });
+  assert.deepEqual(sheet.paid, [{ rewardId: 'm', characterId: 'c1' }, { rewardId: 'i', characterId: 'c1' }]);
+  assert.equal(sheetModel(view, { isGM: false }).paid, undefined, 'a player view carries no payments');
+  const party = [{ id: 'c1', name: 'Ana' }, { id: 'c2', name: 'Bo' }];
+  const steps = handOutPlan({ rewards: sheet.rewards, party, coinTo: new Set(['c1', 'c2']), itemTo: { i: 'c2' }, paid: sheet.paid, reason: '' });
+  assert.deepEqual(steps.map((s) => [s.key, s.done]), [['pay:m:c1', true], ['pay:m:c2', false], ['give:i:c2', true]],
+    'an item goes to one hero, so it is not given to a second');
+});
+
 test('nobody picked for coins means no pay steps', () => {
   const steps = handOutPlan({ rewards: [{ id: 'm', kind: 'money', amount: 5 }], party: [{ id: 'c', name: 'A' }], coinTo: [], reason: '' });
   assert.deepEqual(steps, []);

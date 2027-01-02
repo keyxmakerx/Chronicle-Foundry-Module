@@ -1,5 +1,6 @@
 {
   "CHRONICLE": {
+    "Unanswered": "Chronicle did not answer. This may have gone through, so check before you try again.",
     "Sheet": {
       "Name": "Chronicle page",
       "OpenInChronicle": "Open in Chronicle",
@@ -1718,8 +1719,10 @@
       "Cancel": "Cancel",
       "Paid": "Paid",
       "PayFailed": "Not paid",
+      "PayUnsure": "Check",
       "StoppedAfter": "Handed out {n}, then stopped.",
-      "PressAgain": "Press Hand out again to finish; nothing that went through is given twice. If the connection dropped, check the character in Chronicle first: the last one may have gone through.",
+      "MayHavePaid": "Could not tell whether {step} went through. Check their page in Chronicle, and pay it from the Armory there if it is missing.",
+      "PressAgain": "Press Hand out again for the rest; nothing is given twice.",
       "DueToday": "Due today",
       "DayLeft": "{n} day left",
       "DaysLeft": "{n} days left",

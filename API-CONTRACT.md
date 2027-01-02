@@ -34,8 +34,9 @@ Authorization: Bearer <api-key>
 owner when the module is out of date. Chronicle keeps a value of 1 to 32 letters,
 digits, `.`, `+` and `-`. The module omits it when it can't read its version. An
 older Chronicle's CORS refuses the header; the module retries that request once
-without it and drops it for the session (`scripts/_module-version.mjs`). The
-socket does not send it.
+without it and drops it for the session (`scripts/_module-version.mjs`). Only a
+read is retried: a write that got no answer may have gone through, and its error
+carries `unanswered`. The socket does not send it.
 
 **One Foundry world per key.** The module makes a random identity for the world
 once (hidden world setting `worldIdentity`) and sends it on every request:
@@ -1586,8 +1587,9 @@ done}]` (shown ones)`, hiddenSteps, showTag, layout, looks, map, due:{label, day
 
 `status` is `not_started`, `active`, `done` or `failed`.
 
-The module sends hand-outs one at a time and remembers the ones that worked, so a retry
-never pays or gives twice. It then saves the quest with `handedOut: true`, and
+The module reads the quest again, leaves out what `paid:[{rewardId,characterId,amount?}]`
+already holds, then sends hand-outs one at a time. One that worked, or got no answer and may
+have worked, is not sent again; only a 4xx is. It then saves the quest with `handedOut: true`, and
 `status: "done"` when asked.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/quest_api_handler.go`, `internal/app/quests_api_adapter.go`, `internal/plugins/quests/model.go`)

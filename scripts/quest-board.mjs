@@ -21,7 +21,7 @@ import { getSetting } from './settings.mjs';
 import { MODULE_ID, FLAG_SCOPE } from './constants.mjs';
 import {
   homeOptions, parseHomeKey, boardModel, boardEditUrl, sheetModel, handOutPlan, payReason,
-  shareHundredths, fmtShare, stepsWith, stillUnseen, unwrapList, STATUSES, statusLabel, setQuestWords,
+  alreadyPaid, shareHundredths, fmtShare, stepsWith, stillUnseen, unwrapList, STATUSES, statusLabel, setQuestWords,
 } from './_quest-view.mjs';
 import {
   QUEST_MESSAGE, sanitizeQuestRequest, questRequestPath, relayStatus, isQuestId, makeAskLimiter,
@@ -371,12 +371,12 @@ export class QuestSheetWindow extends HandlebarsApplicationMixin(ApplicationV2) 
     const money = rewards.filter((r) => r.kind === 'money' && r.amount != null);
     const items = rewards.filter((r) => r.kind === 'item' && r.itemId);
     const party = (g.party || []).map((c) => {
-      const paid = money.length > 0 && money.every((r) => this._done.has(`pay:${r.id}:${c.id}`));
+      const paid = money.length > 0 && money.every((r) => this._done.has(`pay:${r.id}:${c.id}`) || alreadyPaid(sheet.paid, r, c.id));
       const failed = g.failed?.characterId === c.id;
       return {
         ...c, picked: g.coinTo.has(c.id),
-        state: failed ? t('PayFailed') : paid ? t('Paid') : '',
-        stateClass: failed ? 'cqs-bad' : paid ? 'cqs-ok' : '',
+        state: failed ? t('PayFailed') : g.unsure.has(c.id) ? t('PayUnsure') : paid ? t('Paid') : '',
+        stateClass: failed || g.unsure.has(c.id) ? 'cqs-bad' : paid ? 'cqs-ok' : '',
       };
     });
     const n = party.filter((c) => c.picked).length;
@@ -464,7 +464,7 @@ export class QuestSheetWindow extends HandlebarsApplicationMixin(ApplicationV2) 
   static async _onOpenGive() {
     if (!game.user.isGM) return;
     const items = (this._view?.rewards || []).filter((r) => r.kind === 'item' && r.entityId);
-    this._give = { party: null, coinTo: new Set(), itemTo: {}, markDone: this._view?.status !== 'done' };
+    this._give = { party: null, coinTo: new Set(), itemTo: {}, unsure: new Set(), markDone: this._view?.status !== 'done' };
     this.render();
     try {
       const party = unwrapList(await gmApi().get('/quests/party'))
@@ -489,31 +489,42 @@ export class QuestSheetWindow extends HandlebarsApplicationMixin(ApplicationV2) 
 
   /**
    * Run the hand-out one call at a time. A step that went through is
-   * remembered, so pressing again after a failure never pays or gives
-   * anything twice; Chronicle's own widget works the same way.
+   * remembered, and so is one that may have, so pressing again after a
+   * failure never pays or gives anything twice. The quest is read again first, so nobody already paid on
+   * Chronicle's page or by another GM is paid again here.
    */
   static async _onRunGive() {
     const g = this._give;
     if (!g?.party || this._busy) return;
-    const sheet = sheetModel(this._view, { isGM: true });
-    const steps = handOutPlan({
-      rewards: sheet.rewards, party: g.party, coinTo: g.coinTo, itemTo: g.itemTo,
-      done: this._done, reason: payReason(sheet.title),
-    });
     this._busy = true;
     g.failed = null;
     g.note = '';
     this.render();
     const api = gmApi();
     const given = [];
+    let unsure = '';
     try {
+      this._view = await source.quest(this._questId);
+      const sheet = sheetModel(this._view, { isGM: true });
+      const steps = sheet.handedOut ? [] : handOutPlan({
+        rewards: sheet.rewards, party: g.party, coinTo: g.coinTo, itemTo: g.itemTo,
+        done: this._done, paid: sheet.paid, reason: payReason(sheet.title),
+      });
       for (const st of steps) {
         if (st.done) continue;
         try {
           if (st.kind === 'pay') await api.post('/quests/pay', { characterId: st.characterId, amount: st.amount, reason: st.reason });
           else await api.post('/quests/give', { characterId: st.characterId, itemId: st.itemId });
         } catch (err) {
-          g.failed = { characterId: st.characterId };
+          // Only a refusal is certain: after a lost answer or a server fault
+          // the payment may have gone through, so it is not sent again.
+          const refused = err?.status >= 400 && err.status < 500;
+          if (refused) g.failed = { characterId: st.characterId };
+          else {
+            this._done.add(st.key);
+            g.unsure.add(st.characterId);
+            unsure = st.label;
+          }
           throw err;
         }
         this._done.add(st.key);
@@ -522,7 +533,8 @@ export class QuestSheetWindow extends HandlebarsApplicationMixin(ApplicationV2) 
     } catch (err) {
       this._busy = false;
       g.retry = true;
-      g.note = `${given.length ? tf('StoppedAfter', { n: given.length }) : ''} ${err?.serverMessage || errorText(err)} ${t('PressAgain')}`.trim();
+      const why = unsure ? tf('MayHavePaid', { step: unsure }) : err?.serverMessage || errorText(err);
+      g.note = `${given.length ? tf('StoppedAfter', { n: given.length }) : ''} ${why} ${t('PressAgain')}`.trim();
       g.noteClass = 'cqs-bad';
       this.render();
       return;
