@@ -142,7 +142,7 @@ export function readPlay(item, { gm, caster, looks, tokens, figures, fight = {} 
   const states = sys.restricted
     ? ['dazed', 'surprised', 'grabbed', 'restrained'].filter((s) => has(item.actor, s)) : [];
   const checks = playChecks({
-    type: sys.type, ...fight, pay: payOf(item, gm), targets,
+    type: sys.type, freeStrike: sys.category === 'freeStrike', ...fight, pay: payOf(item, gm), targets,
     states: sys.restricted && !states.length ? ['other'] : states,
   });
   return {

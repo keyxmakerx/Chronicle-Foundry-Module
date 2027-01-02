@@ -5,8 +5,9 @@
  * not, why; what is rolled against each creature it reaches and why; and the
  * test its targets make.
  *
- * Nothing here ever stops a use. The table decides, so a check that fails is
- * a reason shown beside the button, not a lock on it.
+ * Nothing here stops a use by itself. A check that fails is a reason, and
+ * who may go past it (the Director, or a player the Director allows) is
+ * `aim.mjs`'s to settle.
  *
  * The edges and banes are Draw Steel's own counts. The reasons are worked out
  * beside them, and any the reasons don't cover are said as a plain count, so
@@ -36,16 +37,17 @@ const SPENDS = Object.freeze({ main: 'main', maneuver: 'maneuver', move: 'move' 
  * @param {boolean} [p.mine]  whether it is this creature's turn
  * @param {string[]} [p.used]  the parts of the turn already used
  * @param {boolean} [p.triggerUsed]  whether its triggered action of the round is gone
+ * @param {boolean} [p.freeStrike]  a free strike off the turn is an opportunity attack, so it isn't held to the turn
  * @param {{cost: number, have: number|null, min: number, label: string}|null} [p.pay]  `have` is null when this person may not know it
  * @param {string[]} [p.states]  names of the conditions that forbid it
  * @param {{look: string}[]|null} [p.targets]  null when it picks nobody, or that can't be measured
  * @returns {Check[]}
  */
-export function playChecks({ type, inFight = false, mine = false, used = [], triggerUsed = false, pay = null, states = [], targets = null }) {
+export function playChecks({ type, inFight = false, mine = false, used = [], triggerUsed = false, freeStrike = false, pay = null, states = [], targets = null }) {
   const out = [];
   const add = (k, ok, why, data) => out.push({ k, ok, why: ok ? '' : why, ...(data ? { data } : {}) });
   const slot = SPENDS[type];
-  if (inFight && (slot || type === 'freeManeuver')) {
+  if (inFight && (slot || type === 'freeManeuver') && (mine || !freeStrike)) {
     if (!mine) add('turn', false, 'NotYourTurn');
     else if (slot) {
       // A main action can be given up for a maneuver or a move.
@@ -57,7 +59,7 @@ export function playChecks({ type, inFight = false, mine = false, used = [], tri
   if (pay && num(pay.cost) > 0) {
     const known = pay.have !== null && pay.have !== undefined;
     const left = known ? num(pay.have) - num(pay.cost) : null;
-    add('cost', !known || left >= num(pay.min), 'CantPay', { cost: num(pay.cost), have: known ? num(pay.have) : null, label: String(pay.label ?? ''), left });
+    add('cost', !known || left >= num(pay.min), 'CantPay', { cost: num(pay.cost), have: known ? num(pay.have) : null, label: String(pay.label ?? ''), left, short: known ? Math.max(0, num(pay.min) - left) : 0 });
   }
   if (states.length) add('state', false, 'StateForbids', { states: [...states] });
   if (targets) {

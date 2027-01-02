@@ -60,6 +60,7 @@
     "styles/moments.css",
     "styles/npc-talk.css",
     "styles/screen-player.css",
+    "styles/play-card.css",
     "styles/cards-director.css",
     "styles/screen-shell.css"
   ],

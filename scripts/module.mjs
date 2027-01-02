@@ -47,6 +47,8 @@ import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.m
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
 import { registerAim } from './aim.mjs';
+import { registerPlayAsks } from './play-asks.mjs';
+import { registerPlayCard } from './play-card.mjs';
 import { SCREEN_HOOK, registerScreenSwitch, screenLive, toggleNewScreen } from './screen-switch.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
@@ -380,6 +382,8 @@ Hooks.once('ready', async () => {
     registerFightSocket();
     registerPlayerApply(fightTabOn());
     registerAim(fightTabOn());
+    registerPlayAsks(fightTabOn());
+    registerPlayCard(fightTabOn());
     registerTurnRibbon();
     registerSummonCleanup();
     registerMinionMarks();

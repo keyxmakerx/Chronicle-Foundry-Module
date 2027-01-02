@@ -3,11 +3,17 @@
  *
  * With Chronicle's Combat tab on, using an ability that picks N creatures
  * within reach, with nobody targeted yet, first lights up who it can reach:
- * a soft ring on each token in reach, a dim disc on each one out of reach,
- * and a bar saying how many to pick. A click on a lit token targets it; once
- * enough are picked the ability goes on with the system's own steps (its
- * dialog, roll and chat card read the targets), and the targets clear after.
- * Esc or Cancel stops; Without a target uses it with nobody targeted.
+ * a soft ring on each token in reach, a dim disc on each one out of reach or
+ * behind a wall, and a bar saying how many to pick. A click on a lit token
+ * targets it; once enough are picked the ability goes on with the system's
+ * own steps (its dialog, roll and chat card read the targets), and the
+ * targets clear after. Esc or Cancel stops; Without a target uses it with
+ * nobody targeted.
+ *
+ * In a fight, a player's hero who can't use an ability now is told why and
+ * may ask the Director (`play-asks.mjs`); the use goes on if they allow it.
+ * With no Director connected the player may use it anyway. A Director is told
+ * the same reasons and never stopped.
  *
  * An area this person places for an ability (the system's grid-aligned
  * template) also targets every creature with any square inside it, not only
@@ -22,13 +28,34 @@ import { aimLook, aimPlan, squareCentres, squaresBetween } from './_aim.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { currentMotion } from './motion.mjs';
 import { log } from './logger.mjs';
+import { FLAG_SCOPE } from './constants.mjs';
+import { abilityFigures, quietUse } from './hero-abilities.mjs';
+import { readPlay } from './ability-play.mjs';
+import { askDirector, takeBack } from './play-asks.mjs';
+import { barWords, spendWords, testLines } from './_play-words.mjs';
 
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.Fight.Aim.${key}`, data)
   : game.i18n.localize(`CHRONICLE.Fight.Aim.${key}`));
 
-/** @type {{item: object, config: object, plan: object, caster: object, looks: Map<object, string>, bar: HTMLElement, tick: Function|null}|null} */
+const p = (key, data) => (data
+  ? game.i18n.format(`CHRONICLE.Fight.Play.${key}`, data)
+  : game.i18n.localize(`CHRONICLE.Fight.Play.${key}`));
+
+/**
+ * The use under way. `plan` is null when it picks nobody; `stop` is the check
+ * in the way, `want` the creature it was let go on or asked for, `ask` the
+ * open question to the Director, `past` the check they allowed, and `keep`
+ * says the targets were there before.
+ * @type {{item: object, config: object, plan: object|null, caster: object|null, looks: Map<object, string>, play: object, stop: object|null, want: object|null, past: object|null, ask: string, allowed: string, keep: boolean, drag: boolean, near: object|null, bar: HTMLElement, tick: Function|null}|null}
+ */
 let aim = null;
+/** Whether Chronicle runs the Combat tab on this screen. */
+let running = false;
+/** What the turn strip knows of the fight, for one ability. */
+let fightOfItem = () => ({});
+/** The hero whose abilities the strip shows. */
+export let stripHero = () => null;
 const rings = new WeakMap();
 /** Called whenever a pick starts, changes or ends. */
 const watchers = new Set();
@@ -36,6 +63,9 @@ const watchers = new Set();
 const hosts = new Set();
 /** Who an ability could reach, lit while its row is rested on. @type {Map<object, string>|null} */
 let peek = null;
+
+/** The chat flag that says an ability was used past something in the way. */
+export const PLAY_FLAG = 'play';
 
 // ---- Measuring -------------------------------------------------------------------
 
@@ -112,7 +142,7 @@ function drawRings(token) {
   const cx = token.w / 2;
   const cy = token.h / 2;
   const base = Math.max(token.w, token.h) / 2 + 4;
-  if (look === 'far') {
+  if (look === 'far' || look === 'blocked') {
     g.beginFill(0x0a080e, 0.5).drawCircle(cx, cy, base).endFill();
   } else if (look === 'pick' && !users.length) {
     g.lineStyle(6, 0xffffff, 0.2).drawCircle(cx, cy, base);
@@ -137,13 +167,43 @@ function drawRings(token) {
 
 // ---- Picking -------------------------------------------------------------------------
 
+/** One way on from here: what pressing it does, and its word. The first is the main one. */
+function waysOn() {
+  const cancel = ['cancel', t('Cancel')];
+  if (aim.stop) return aim.ask ? [cancel] : [game.users.activeGM ? ['ask', p('AskDirector')] : ['anyway', p('Anyway')], cancel];
+  if (!aim.plan) return [['go', t('UseIt')], cancel];
+  return [...(game.user.targets.size ? [['go', t('UseIt')]] : []), ['without', t('Without')], cancel];
+}
+
+/** Whether a creature is in the burst round the one using it; true for an area still to be placed. */
+function inBurst(tokenId) {
+  const d = aim.item.system.distance ?? {};
+  const token = canvas.tokens.get(tokenId);
+  if (!token || !aim.caster || !squareGrid() || !['burst', 'aura'].includes(d.type)) return true;
+  return squaresBetween(spaceOf(aim.caster), spaceOf(token)) <= (Number(d.primary) || 0);
+}
+
+/** What the strip or the bar says of it, as plain text. */
+function sayNow() {
+  const own = aim.item.actor?.type === 'hero';
+  const type = aim.item.system.type;
+  if (aim.stop) return { spends: '', no: barWords(aim.stop, p), tests: [], waiting: aim.ask ? p('Asked') : '' };
+  const bar = aim.play.checks.find((c) => !c.ok && c.k !== 'target');
+  return {
+    spends: spendWords(aim.play, type, p, { own }),
+    no: aim.allowed ? '' : barWords(bar, p),
+    tests: testLines(aim.play.test && { ...aim.play.test, rows: aim.play.test.rows.filter((row) => inBurst(row.id)) }, (id) => readableName(canvas.tokens.get(id)), p),
+    waiting: '',
+  };
+}
+
 function barHtml() {
+  const say = sayNow();
   const picked = game.user.targets.size;
-  return `<div class="cs-aimtext"><b>${esc(aim.item.name)}</b><span>${esc(t('Pick', { n: aim.plan.count }))} · ${esc(t('Picked', { n: picked, count: aim.plan.count }))}</span></div>`
-    + `<span class="cs-aimacts">`
-    + (picked ? `<button type="button" class="cs-fbtn go" data-aim="go">${esc(t('UseIt'))}</button>` : '')
-    + `<button type="button" class="cs-fquiet" data-aim="without">${esc(t('Without'))}</button>`
-    + `<button type="button" class="cs-fquiet" data-aim="cancel">${esc(t('Cancel'))}</button></span>`;
+  const pick = aim.plan && !aim.stop ? `${t('Pick', { n: aim.plan.count })}${aim.plan.count > 1 ? ` · ${t('Picked', { n: picked, count: aim.plan.count })}` : ''}` : '';
+  const lines = [pick, say.spends, ...say.tests].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
+  return `<div class="cs-aimtext"><b>${esc(aim.item.name)}${aim.want ? ` ${esc(p('At', { name: readableName(aim.want) || p('Someone') }))}` : ''}</b>${lines}${say.no ? `<span class="cs-play-no">${esc(say.no)}</span>` : ''}${say.waiting ? `<span>${esc(say.waiting)}</span>` : ''}</div>`
+    + `<span class="cs-aimacts">${waysOn().map(([how, word], i) => `<button type="button" class="${i === 0 && how !== 'without' && how !== 'cancel' ? 'cs-fbtn go' : 'cs-fquiet'}" data-aim="${how}">${esc(word)}</button>`).join('')}</span>`;
 }
 
 function redrawAll() {
@@ -161,18 +221,47 @@ function tell() {
   }
 }
 
-function start(item, config, caster, plan) {
+/** An ability's play, read for the person at this screen. */
+function playOf(item, config) {
+  const { caster, looks } = aimRead(item);
+  const figures = abilityFigures(item);
+  if (figures.odds) {
+    // What was picked on the sheet is rolled too, so it is counted here.
+    figures.edges += Number(config.modifiers?.edges) || 0;
+    figures.banes += Number(config.modifiers?.banes) || 0;
+  }
+  const play = readPlay(item, {
+    gm: game.user.isGM, caster, looks, tokens: canvas?.tokens?.placeables ?? [],
+    figures: figures.odds ? figures : null, fight: fightOfItem(item) ?? {},
+  });
+  // A wall in between shows as out of reach does.
+  const rows = new Map((play.targets ?? []).map((row) => [row.id, row.look]));
+  const seen = new Map([...(looks ?? [])].filter(([tk]) => rows.has(tk.id)).map(([tk]) => [tk, rows.get(tk.id)]));
+  return { caster, play, looks: seen };
+}
+
+/** What holds a player's hero back in a fight; a Director is never held. */
+function stopFor(item, play) {
+  if (game.user.isGM || item.actor?.type !== 'hero' || !fightOfItem(item)?.inFight) return null;
+  return play.checks.find((c) => !c.ok && c.k !== 'target') ?? null;
+}
+
+function start(item, config, { plan, keep = false, drag = false }) {
   stop();
   peek = null;
+  const read = playOf(item, config);
   // Begin from nobody targeted, so the count on the bar is the truth.
-  game.user.updateTokenTargets?.([]);
+  if (!keep) game.user.updateTokenTargets?.([]);
   const bar = document.createElement('div');
   bar.id = 'chronicle-aim-bar';
   bar.setAttribute('role', 'status');
   document.body.appendChild(bar);
-  aim = { item, config, plan, caster, looks: looksFor(item, plan, caster), bar, tick: null };
+  aim = {
+    item, config, plan, caster: read.caster, looks: plan ? read.looks : new Map(), play: read.play,
+    stop: stopFor(item, read.play), want: null, past: null, ask: '', allowed: '', keep, drag, near: null, bar, tick: null,
+  };
   bar.addEventListener('click', onBar);
-  if (currentMotion() !== 'off') {
+  if (plan && currentMotion() !== 'off') {
     // The lit rings breathe gently until a pick is made or it stops.
     let time = 0;
     aim.tick = (dt) => {
@@ -194,6 +283,7 @@ function stop() {
   if (!aim) return;
   const was = aim;
   aim = null;
+  if (was.ask) takeBack(was.ask);
   if (was.tick) canvas.app?.ticker?.remove(was.tick);
   was.bar?.remove();
   document.removeEventListener('pointerdown', onPointer, true);
@@ -206,13 +296,27 @@ function stop() {
   tell();
 }
 
+/**
+ * The note the chat line carries when something stood in the way, or null. A
+ * monster's never does: what it lacks is Malice, which players aren't told.
+ */
+function noteOf({ item, play, past, allowed }) {
+  if (item.actor?.type !== 'hero') return null;
+  const bar = past ?? (game.user.isGM && fightOfItem(item)?.inFight ? play.checks.find((c) => !c.ok && c.k === 'cost') : null);
+  return bar ? { why: bar.why, short: bar.data?.short ?? 0, label: bar.data?.label ?? '', by: allowed } : null;
+}
+
 async function finish(withTargets) {
   if (!aim) return;
-  const { item, config } = aim;
+  const { item, config, caster } = aim;
+  const note = noteOf(aim);
   stop();
   if (!withTargets) game.user.updateTokenTargets?.([]);
+  // Draw Steel counts flanking, height, a foe beside you and a taunt only for
+  // the token that is controlled, so the one using it is taken up first.
+  if (caster && !caster.controlled && caster.isOwner) caster.control({ releaseOthers: true });
   try {
-    await item.system.use({ ...config, csAimed: true });
+    await quietUse(item, { ...config, csAimed: true }, note ? { data: { flags: { [FLAG_SCOPE]: { [PLAY_FLAG]: note } } } } : {});
   } catch (err) {
     log.warn('Aim: the ability could not go on', err);
   }
@@ -220,24 +324,73 @@ async function finish(withTargets) {
   if (withTargets) game.user.updateTokenTargets?.([]);
 }
 
+/** The creature at a place on the screen, when the map itself is under it. */
+function tokenAt(x, y) {
+  if (!aim || document.elementFromPoint(x, y) !== canvas.app?.view) return null;
+  const at = canvas.canvasCoordinatesFromClient?.({ x, y });
+  return at ? [...aim.looks.keys()].reverse().find((tk) => tk.bounds?.contains?.(at.x, at.y)) ?? null : null;
+}
+
 function onPointer(ev) {
-  if (!aim || ev.button !== 0 || ev.target !== canvas.app?.view) return;
-  const at = canvas.canvasCoordinatesFromClient?.({ x: ev.clientX, y: ev.clientY });
-  if (!at) return;
-  const token = [...aim.looks.keys()].reverse().find((tk) => tk.bounds?.contains?.(at.x, at.y));
+  if (!aim || aim.drag || ev.button !== 0 || ev.target !== canvas.app?.view) return;
+  const token = tokenAt(ev.clientX, ev.clientY);
   if (!token) return;
   ev.stopImmediatePropagation();
   ev.preventDefault();
+  // A finger can't rest on a creature first, so its first press shows the play.
+  if (ev.pointerType === 'touch' && aim.near !== token) { nearTo(token); return; }
   toggle(token);
+}
+
+/** Show one creature's line of the play, or nobody's. */
+function nearTo(token) {
+  if (!aim || aim.near === token) return;
+  aim.near = token;
+  tell();
 }
 
 /** Pick or unpick one token, going on once enough are picked. */
 function toggle(token) {
-  if (!aim || aim.looks.get(token) !== 'pick') return;
+  const look = aim?.looks.get(token);
+  if (!look || aim.stop) return;
+  // Past its reach or behind a wall: the Director's to settle.
+  if (look !== 'pick' && !game.user.isGM) {
+    Object.assign(aim, { want: token, stop: { k: 'target', ok: false, why: look === 'blocked' ? 'NoLine' : 'TooFar' } });
+    redrawAll();
+    return;
+  }
   const on = !game.user.targets.has(token);
   token.setTarget(on, { releaseOthers: false, groupSelection: true });
   if (game.user.targets.size >= aim.plan.count) { finish(true); return; }
   redrawAll();
+}
+
+/** Put the question to the Director. */
+function askNow() {
+  if (!aim?.stop || aim.ask) return;
+  const mine = aim;
+  aim.ask = askDirector(aim.item, aim.stop, (yes) => {
+    if (aim !== mine) return;
+    aim.ask = '';
+    if (yes) goOn('director');
+    else {
+      ui.notifications?.info(p('SaidNo'));
+      answerAim('cancel');
+    }
+  });
+  redrawAll();
+}
+
+/** What was in the way is settled: pick somebody, or use it. */
+function goOn(allowed) {
+  const { want } = aim;
+  Object.assign(aim, { allowed, past: aim.stop, stop: null, want: null });
+  if (want) {
+    want.setTarget(true, { releaseOthers: false, groupSelection: true });
+    if (game.user.targets.size >= aim.plan.count) finish(true);
+    else redrawAll();
+  } else if (aim.plan && !aim.keep) redrawAll();
+  else finish(aim.keep);
 }
 
 function onKey(ev) {
@@ -265,14 +418,69 @@ function readableName(token) {
 }
 
 /**
- * The pick under way, or null.
- * @returns {{item: object, count: number, picked: number, near: {id: string, name: string, img: string, on: boolean}[]}|null}
+ * The use under way, or null, with everything a screen says of it as plain text.
+ * @returns {{item: object, count: number, picked: number, near: {id: string, name: string, img: string, on: boolean}[], say: {spends: string, no: string, tests: string[], waiting: string}, ways: string[][], stopped: boolean, drag: boolean, picks: boolean, at: string}|null}
  */
 export function aimNow() {
   if (!aim) return null;
-  const near = [...aim.looks].filter(([token, look]) => look === 'pick' && !token.destroyed)
+  const near = aim.stop ? [] : [...aim.looks].filter(([token, look]) => look === 'pick' && !token.destroyed)
     .map(([token]) => ({ id: token.id, name: readableName(token), img: token.document.texture?.src ?? '', on: game.user.targets.has(token) }));
-  return { item: aim.item, count: aim.plan.count, picked: game.user.targets.size, near };
+  return {
+    item: aim.item, count: aim.plan?.count ?? 0, picked: game.user.targets.size, near,
+    say: sayNow(), ways: waysOn(), stopped: !!aim.stop, drag: aim.drag, picks: !!aim.plan, at: aim.want ? readableName(aim.want) || p('Someone') : '',
+  };
+}
+
+/**
+ * What the held card needs: the play, and the creature it is over or beside.
+ * @returns {{item: object, play: object, caster: object|null, token: object|null, name: string, row: object|null, stop: string}|null}
+ */
+export function aimCard() {
+  if (!aim) return null;
+  const token = aim.near?.destroyed ? null : aim.near;
+  return {
+    item: aim.item, play: aim.play, caster: aim.caster, token, name: token ? readableName(token) : '',
+    row: token ? aim.play.targets?.find((x) => x.id === token.id) ?? null : null,
+    stop: aim.stop ? barWords(aim.stop, p) : '',
+  };
+}
+
+/** Start using an ability from a screen. Returns false where Chronicle doesn't run the pick. */
+export function beginPlay(item, { config = {}, drag = false } = {}) {
+  if (!running || !canvas?.ready || item?.type !== 'ability') return false;
+  start(item, config, { plan: squareGrid() && casterOf(item) ? aimPlan(item.system, { anyUse: true }) : null, drag });
+  return true;
+}
+
+/** Say which creature is under the pointer. */
+export function aimOver(x, y) {
+  if (aim) nearTo(tokenAt(x, y));
+}
+
+/** The same by id, for a face in a list; null for nobody. */
+export function aimBeside(tokenId) {
+  if (aim) nearTo(tokenId ? [...aim.looks.keys()].find((tk) => tk.id === tokenId) ?? null : null);
+}
+
+/**
+ * Let go of a dragged ability. On a creature it is used on them, or asked for
+ * when something stops it. One that picks nobody is used anywhere on the map.
+ * @returns {boolean}  false when nothing came of it and it went back
+ */
+export function dropPlay(x, y) {
+  if (!aim?.drag) return false;
+  const token = tokenAt(x, y);
+  const onMap = document.elementFromPoint(x, y) === canvas.app?.view;
+  aim.drag = false;
+  aim.near = null;
+  if (token || (onMap && !aim.plan)) {
+    if (aim.stop) { aim.want = token; redrawAll(); }
+    else if (token) toggle(token);
+    else finish(false);
+    return true;
+  }
+  answerAim('cancel');
+  return false;
 }
 
 /** Pick a token by id, as a click on it does. */
@@ -281,12 +489,25 @@ export function aimAt(tokenId) {
   if (token) toggle(token);
 }
 
-/** Go on, go on without a target, or stop. @param {'go'|'without'|'cancel'} how */
+/** Go on, go on without a target, ask, or stop. @param {'go'|'without'|'ask'|'anyway'|'cancel'} how */
 export function answerAim(how) {
   if (!aim) return;
-  if (how === 'go') finish(true);
-  else if (how === 'without') finish(false);
-  else { stop(); game.user.updateTokenTargets?.([]); }
+  if (how === 'ask') askNow();
+  else if (how === 'anyway' && aim.stop && !game.users.activeGM) goOn('nobody');
+  else if (how === 'go' && !aim.stop) finish(!!aim.plan || aim.keep);
+  else if (how === 'without' && !aim.stop) finish(false);
+  // Turning back from one creature past its reach leaves the pick open.
+  else if (how === 'cancel' && aim.stop?.k === 'target') {
+    if (aim.ask) takeBack(aim.ask);
+    Object.assign(aim, { want: null, stop: null, ask: '' });
+    redrawAll();
+  } else if (how === 'cancel') { stop(); game.user.updateTokenTargets?.([]); }
+}
+
+/** Let the turn strip say what a fight allows one ability, and whose abilities it shows. */
+export function readFightWith(fight, hero) {
+  fightOfItem = fight;
+  stripHero = hero;
 }
 
 /** Be told of every change to the pick. Returns a function that stops it. */
@@ -370,25 +591,38 @@ function casterOf(item) {
   return own.find((tk) => tk.controlled) ?? own[0] ?? null;
 }
 
+/** What a use that can't be paid in full spends: what there is, never below the least it may hold. */
+function spendWhatThereIs(item, dialog) {
+  const core = item.actor?.system?.coreResource;
+  const pay = dialog?.context?.resource;
+  const cost = Number(item.system.resource) || 0;
+  if (!core || !pay || !cost || !fightOfItem(item)?.inFight) return;
+  const have = (Number(pay.current) || 0) - (Number(core.minimum) || 0);
+  if (have < cost) pay.value = Math.max(0, have);
+}
+
 /**
  * The system's step before an ability's dialog: stop it once to pick
- * targets when nobody is targeted and the ability picks within reach.
+ * targets when nobody is targeted and the ability picks within reach, or
+ * when something stands in the way of a player's hero. A Director also sees
+ * the chances first when it is the targets who roll.
  */
-function onPreUse(item, config) {
-  if (config?.csAimed || game.user.targets.size) return true;
-  const plan = aimPlan(item?.system);
-  if (!plan || !squareGrid()) return true;
-  const caster = casterOf(item);
-  if (!caster) return true;
-  start(item, config ?? {}, caster, plan);
+function onPreUse(item, config, dialog) {
+  if (config?.csAimed) { spendWhatThereIs(item, dialog); return true; }
+  const keep = game.user.targets.size > 0;
+  const plan = !keep && squareGrid() && casterOf(item) ? aimPlan(item?.system) : null;
+  const stopped = game.user.isGM ? null : stopFor(item, playOf(item, config ?? {}).play);
+  if (!plan && !stopped && (keep || !game.user.isGM || !item.system.power?.roll?.reactive)) return true;
+  start(item, config ?? {}, { plan, keep });
   return false;
 }
 
 /** Wire it. `on` says whether Chronicle runs the Combat tab. */
 export function registerAim(on) {
   if (!on || game.system?.id !== 'draw-steel') return;
-  Hooks.on('ds.preUseAbility', (item, config) => {
-    try { return onPreUse(item, config); } catch (err) { log.warn('Aim: could not light up targets', err); return true; }
+  running = true;
+  Hooks.on('ds.preUseAbility', (item, config, dialog) => {
+    try { return onPreUse(item, config, dialog); } catch (err) { log.warn('Aim: could not light up targets', err); return true; }
   });
   // A ring is decoration: a failure to draw one never stops the token.
   const safely = (fn) => { try { fn(); } catch (err) { log.debug('Aim: a target ring was not drawn', err); } };

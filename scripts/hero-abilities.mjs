@@ -103,6 +103,8 @@ export function dialogNeedsChoice(root, { settled = [] } = {}) {
   if (!root?.querySelector) return true;
   if (!root.querySelector('button[type="submit"]')) return true;
   if (root.querySelector('[data-action="swapMeleeRanged"], range-picker, input[type="checkbox"], input[type="radio"]')) return true;
+  // How many of a squad join in is the Director's to say.
+  if (root.querySelector('input[name$=".minions"]:not([max="1"])')) return true;
   if (root.querySelector('[data-action="placeTemplate"]') && !root.querySelector('.target[data-token-uuid]')) return true;
   for (const select of root.querySelectorAll('select')) {
     const name = select.getAttribute('name') ?? '';
@@ -150,13 +152,19 @@ function showWindow(el, err) {
  * @param {Event} [event]
  */
 export async function rollFromList(item, picked, event) {
+  return quietUse(item, { event, modifiers: extraFor(picked, baseModifiers(item)) });
+}
+
+/** Use an ability, showing Draw Steel's window only when it holds a real choice. */
+export async function quietUse(item, config, messageOptions = {}) {
   return quietRoll({
     key: item?.uuid ?? item,
     hooks: DIALOG_HOOKS,
     // Only this ability's window; a test or another roll's window is left alone.
     claims: (app) => app?.options?.ability === item,
-    needsChoice: (app) => dialogNeedsChoice(app.element) || contextNeedsChoice(app.options.context, Number(item.system?.resource) || 0),
-    run: () => item.system.use({ event, modifiers: extraFor(picked, baseModifiers(item)) }),
+    needsChoice: (app) => dialogNeedsChoice(app.element)
+      || contextNeedsChoice(app.options.context, Number(app.options.context?.resource?.value ?? item.system?.resource) || 0),
+    run: () => item.system.use(config, {}, messageOptions),
   });
 }
 
