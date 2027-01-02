@@ -1696,6 +1696,23 @@ alsoSeenBy?}]}],"total":N}`
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/trackers_board_api_handler.go`, `internal/plugins/trackers/model.go`)
 
+### What players have worked out (Mysteries)
+
+#### GET /worked-out?user=<chronicleUserId>
+Owner or co-DM key only (403). `user` is required (400). Exactly what Chronicle's "What we've
+worked out" block shows that member, by their own role.
+
+`{"data":[{"heading", "lines":[{"body", "page"?, "at"}]}]}`
+
+- `page` is a page's name, and only when that member can open it.
+- 404 for anyone who is not a member, and when the Mysteries add-on is off; an older
+  Chronicle answers 404 too. The module clears the player's panel on any of them.
+- There is no count of what is still hidden, and the module must not invent one.
+- For a player, the GM's client asks for the member the sender is matched to and seals the
+  answer to that player's one-off key. It is kept in memory only.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/worked_out_api_handler.go`, `internal/app/sync_worked_out.go`)
+
 ### Montage tests
 
 Montages run in Foundry against a Tests block on a page (`scripts/montage.mjs`). Owner or
@@ -2043,6 +2060,7 @@ are whispers to the GMs, never public.
 | `quest.updated` | `{version}`; `resourceId` is the quest page | Everyone, or DM for a DM-only change |
 | `notice_boards.updated` | `{home}` (`page` or `category`); `resourceId` is the page or type id | As above |
 | `trackers.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
+| `worked_out.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
 | `decks.changed` | none | Everyone, named players and Directors, or DM; relayed the same way |
 | `homebrew.ask` | `{id, state}`, `state` being `waiting` or `roll` | DM and the asker |
 | `homebrew.answered` | `{id, state}`: `yes`, `no`, `other`, `taken_back`, `rolled`, `missed` or `set_aside` | As above |

@@ -28,7 +28,10 @@ import { showCutscenesTab } from './_satchel.mjs';
 import { calendarView } from './calendar-bar.mjs';
 import { formatDate, formatTime } from './_calendar-view-model.mjs';
 import { mountDiceMat } from './dice-mat.mjs';
-import { rollTest } from './hero-tests.mjs';
+import { isShopJournal } from './_shop-journal.mjs';
+import { openShopFromJournal } from './shop-room-window.mjs';
+import { WORKED_OUT_HOOK, watchWorkedOut, workedOut } from './worked-out-relay.mjs';
+import { countLines } from './_worked-out-relay.mjs';
 import { shortOf } from './_rule-cards.mjs';
 import { abilityButton, once, resourceOf, useAbility } from './screen-player-turn.mjs';
 import { abilityList, findRules, winded } from './_screen-player.mjs';
@@ -274,7 +277,7 @@ export const dicePanel = {
       }).join('');
       row.addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-k]');
-        if (b) rollTest(actor, b.dataset.k, '', 0).catch((err) => log.warn('A test from the dice panel failed', err));
+        if (b) once(`test:${actor.id}`, () => actor.system.rollCharacteristic?.(b.dataset.k)).catch((err) => log.warn('A test from the dice panel failed', err));
       });
       root.append(row);
     }
@@ -283,13 +286,62 @@ export const dicePanel = {
   },
 };
 
+// ---- Shops ----------------------------------------------------------------------------
+
+/** The shops this player can walk into: the journals whose own door would open for them. */
+function shops() {
+  return (game.journal?.contents ?? [...(game.journal ?? [])])
+    .filter((j) => isShopJournal(j, FLAG_SCOPE) && j.testUserPermission(game.user, 'OBSERVER') && !j.testUserPermission(game.user, 'OWNER'))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const SHOP_HOOKS = ['createJournalEntry', 'updateJournalEntry', 'deleteJournalEntry'];
+const shopsPanel = {
+  id: 'shops', who: 'player', name: 'CHRONICLE.Table.Player.Shops', icon: 'fa-solid fa-store', width: 360, full: 'right', hooks: SHOP_HOOKS,
+  has: () => shops().length > 0,
+  chip: () => `<span>${esc(t('Shops'))}</span>`,
+  line: () => shops().map((j) => j.name).join(', '),
+  mount: (el) => live(el, {
+    cls: 'cs-sp-shops', hooks: SHOP_HOOKS,
+    html: () => shops().map((j) => `<div class="cs-sp-row"><span>${esc(j.name)}</span>${word('shop', t('GoIn'), ` data-id="${esc(j.getFlag(FLAG_SCOPE, 'entityId'))}" aria-label="${esc(t('GoInTo', { shop: j.name }))}"`)}</div>`).join(''),
+    press: (b) => {
+      const j = shops().find((x) => x.getFlag(FLAG_SCOPE, 'entityId') === b.dataset.id);
+      return j ? once(`shop:${b.dataset.id}`, () => openShopFromJournal(b.dataset.id, j.name, { enter: true })) : null;
+    },
+  }),
+};
+
+// ---- Mysteries ------------------------------------------------------------------------
+
+const workedOutLine = () => {
+  const n = countLines(workedOut());
+  return n ? t(n === 1 ? 'WorkedOutOne' : 'WorkedOut', { n }) : '';
+};
+
+/** Only the lines the Director has shown, and no count of what is still hidden. */
+const mysteriesPanel = {
+  id: 'mysteries', who: 'player', name: 'CHRONICLE.Table.Player.Mysteries', icon: 'fa-solid fa-magnifying-glass', width: 380, full: 'right', hooks: [WORKED_OUT_HOOK],
+  has: () => workedOut().length > 0,
+  chip: () => `<span>${esc(workedOutLine())}</span>`,
+  line: workedOutLine,
+  mount(el) {
+    const stop = watchWorkedOut();
+    const off = live(el, {
+      cls: 'cs-sp-myst', hooks: [WORKED_OUT_HOOK],
+      html: () => workedOut().map((g) => `<section>${g.heading ? `<h4>${esc(g.heading)}</h4>` : ''}${g.lines.map((l) => `<p>${esc(l.body)}${l.page ? `<span class="cs-sp-mut">${esc(t('FromPage', { page: l.page }))}</span>` : ''}</p>`).join('')}</section>`).join('')
+        || `<p class="cs-sp-mut">${esc(t('NothingWorkedOut'))}</p>`,
+    });
+    return () => { stop(); off(); };
+  },
+};
+
 // ---- The Satchel's parts ---------------------------------------------------------------
 
 /** A panel drawn by the Satchel's own tab. */
-function satchelPanel(id, tab, icon, { width = 480, full = 'right', has, hooks = [] }) {
+function satchelPanel(id, tab, icon, { width = 480, full = 'right', tall = false, has, hooks = [] }) {
   const key = `CHRONICLE.Satchel.Tab.${tab}`;
   return {
-    id, who: 'player', name: key, icon, width, full, hooks, has,
+    id, who: 'player', name: key, icon, width, full, tall, hooks, has,
     chip: () => `<span>${esc(game.i18n.localize(key))}</span>`,
     line: () => '',
     mount(el, ctx) {
@@ -305,9 +357,11 @@ export const panels = [
   partyPanel,
   satchelPanel('quest', 'quests', 'fa-solid fa-thumbtack', { width: 620, has: notebookAvailable }),
   // The notebook is a whole Chronicle page, so it asks for more room.
-  satchelPanel('notes', 'notebook', 'fa-solid fa-book', { width: 700, has: notebookAvailable }),
+  satchelPanel('notes', 'notebook', 'fa-solid fa-book', { width: 700, tall: true, has: notebookAvailable }),
   satchelPanel('stash', 'stash', 'fa-solid fa-box-open', { width: 560, has: () => stashesAvailable() }),
   satchelPanel('craft', 'crafting', 'fa-solid fa-flask', { width: 560, has: () => craftingAvailable() }),
+  shopsPanel,
+  mysteriesPanel,
   satchelPanel('trk', 'trackers', 'fa-solid fa-gauge', { width: 360, has: notebookAvailable }),
   rulesPanel,
   satchelPanel('cuts', 'cutscenes', 'fa-solid fa-film', {

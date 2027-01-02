@@ -94,6 +94,7 @@ import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
+import { WorkedOutRelay, registerWorkedOut } from './worked-out-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
 import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
 import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
@@ -317,6 +318,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
   syncManager.registerModule(new TrackersRelay());
+  syncManager.registerModule(new WorkedOutRelay());
   syncManager.registerModule(new DecksRelay());
   syncManager.registerModule(new HomebrewAsks());
 
@@ -436,6 +438,7 @@ Hooks.once('ready', async () => {
     registerTrackers();
     registerDecks();
     registerHomebrewAsksChat();
+    registerWorkedOut();
   } catch (err) {
     console.warn('Chronicle Sync | Trackers and asks unavailable', err);
   }

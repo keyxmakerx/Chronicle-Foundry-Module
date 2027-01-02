@@ -1,10 +1,10 @@
 /**
  * Chronicle Sync - what is asked of a player, on their own screen
  *
- * Two things hang from the screen until they are answered: the Director
- * asking this player to draw a card (Chronicle's own asks, which the hand of
- * cards already reads), and, in a fight, a triggered ability that may answer
- * a hero being hurt. The second is offered only when the ability's own
+ * What hangs from the screen until it is answered: the Director asking this
+ * player to draw a card (Chronicle's own asks, which the hand of cards
+ * already reads) or to roll a test (roll-ask.mjs), and, in a fight, a triggered ability that may answer
+ * a hero being hurt. The last is offered only when the ability's own
  * trigger speaks of it and it reaches; its words are shown, and the player
  * judges. An offer goes when it is used, waved away, or the turn moves on.
  */
@@ -18,7 +18,8 @@ import { reaches } from './aim.mjs';
 import { DECK_ASKS_HOOK, askCardBack, drawForAsk, openDeckAsks } from './card-hand.mjs';
 import { answersTo } from './_screen-player.mjs';
 import { fightTabOn, unitsOf } from './fight-tab.mjs';
-import { resourceOf, triggerUsed, useAbility } from './screen-player-turn.mjs';
+import { ROLL_ASK_HOOK, answerRoll, askWords, registerRollAsks, waitingRolls } from './roll-ask.mjs';
+import { once, resourceOf, triggerUsed, useAbility } from './screen-player-turn.mjs';
 
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.Table.Player.${key}`, data)
@@ -29,18 +30,27 @@ export const ASKS_HOOK = 'chroniclePlayerAsksChanged';
 
 /** @type {{key: string, actorId: string, itemId: string, name: string, trigger: string, cost: number, who: string, img: string, self: boolean}|null} */
 let hurt = null;
-/** Deck asks waved away here; the pile itself stays lit in the hand. */
+/** An asked roll put off comes back after this long; it has no other place to be made. */
+const LATER_MS = 2 * 60 * 1000;
+/** Asks waved away here. A deck's pile itself stays lit in the hand. */
 const later = new Set();
 
 const changed = () => Hooks.callAll(ASKS_HOOK);
 
 function list() {
   const out = openDeckAsks().filter((a) => !later.has(a.key)).map((a) => ({ kind: 'draw', ...a }));
+  out.unshift(...waitingRolls().filter((a) => !later.has(a.key)).map((a) => ({ kind: 'roll', ...a })));
   if (hurt) out.unshift({ kind: 'hurt', ...hurt });
   return out;
 }
 
 function askHtml(a) {
+  if (a.kind === 'roll') {
+    return `<div class="cs-sp-ask" role="status"><span aria-hidden="true"><i class="fa-solid fa-dice"></i></span><div><b>${esc(a.own ? t('AskedToRoll') : t('AskedToRollFor', { hero: a.hero }))}</b>`
+      + `<span>${esc(askWords(a, game.actors?.get(a.actorId)))}</span></div>`
+      + `<div class="cs-sp-words"><button type="button" class="cs-sp-go" data-ask="roll" data-key="${esc(a.key)}">${esc(t('Roll'))}</button>`
+      + `<button type="button" class="cs-sp-word" data-ask="later" data-key="${esc(a.key)}">${esc(t('Later'))}</button></div></div>`;
+  }
   if (a.kind === 'draw') {
     return `<div class="cs-sp-ask" role="status"><span class="cs-sp-back dark" aria-hidden="true">${askCardBack(a.key)}</span>`
       + `<div><b>${esc(t('AskedToDraw'))}</b><span>${esc(a.hero ? t('FromDeckFor', { deck: a.deck, hero: a.hero }) : a.deck)}</span></div>`
@@ -62,7 +72,7 @@ export const asksPanel = {
   name: 'CHRONICLE.Table.Player.Asks',
   icon: 'fa-solid fa-bell',
   width: 640,
-  hooks: [ASKS_HOOK, DECK_ASKS_HOOK],
+  hooks: [ASKS_HOOK, DECK_ASKS_HOOK, ROLL_ASK_HOOK],
   has: () => list().length > 0,
   chip: () => '',
   line: () => '',
@@ -75,7 +85,16 @@ export const asksPanel = {
       const b = ev.target.closest('[data-ask]');
       if (!b) return;
       if (b.dataset.ask === 'draw') drawForAsk(b.dataset.key);
-      else if (b.dataset.ask === 'later') { later.add(b.dataset.key); changed(); }
+      else if (b.dataset.ask === 'roll') {
+        const a = waitingRolls().find((x) => x.key === b.dataset.key);
+        if (a) once(`roll:${a.key}`, () => answerRoll(a)).catch((err) => log.warn('A roll that was asked for failed', err));
+      }
+      else if (b.dataset.ask === 'later') {
+        const { key } = b.dataset;
+        later.add(key);
+        if (waitingRolls().some((a) => a.key === key)) setTimeout(() => { later.delete(key); changed(); }, LATER_MS);
+        changed();
+      }
       else {
         const was = hurt;
         hurt = null;
@@ -119,6 +138,7 @@ function onHurt(actor, change, options) {
 
 /** Every player calls this at ready. */
 export function registerPlayerAskStrip() {
+  registerRollAsks();
   if (game.user.isGM || !fightTabOn()) return;
   Hooks.on('updateActor', (actor, change, options) => {
     try { onHurt(actor, change, options); } catch (err) { log.debug('A triggered ability could not be offered', err); }

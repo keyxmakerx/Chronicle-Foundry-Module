@@ -5,7 +5,7 @@
  * imports nothing from the screen: it is handed a context and an element.
  *
  * @typedef {object} PanelContext
- * @property {'bar'|'side'|'win'|'full'} size
+ * @property {'bar'|'side'|'loose'|'full'} size
  * @property {User} user
  * @property {Actor|null} actor the player's hero
  * @property {Combat|null} combat the started fight on their scene
@@ -20,6 +20,7 @@
  * @property {string} icon
  * @property {number} width
  * @property {boolean} [hang] shown by itself whenever `has` says so, never picked from a list
+ * @property {boolean} [tall] needs a fixed height, as a whole page does
  * @property {'left'|'right'} [full]
  * @property {string[]} hooks Foundry hooks after which `has`, `chip` and `line` may differ
  * @property {(ctx: PanelContext) => boolean} has
@@ -30,12 +31,13 @@
 
 import { asksPanel, registerPlayerAskStrip } from './screen-player-asks.mjs';
 import { dicePanel, mountPlayerFront, panels } from './screen-player-panels.mjs';
+import { askRollPanel } from './roll-ask.mjs';
 import { registerPlayerTurn, turnPanel } from './screen-player-turn.mjs';
 
 /** @type {Panel[]} */
 export const playerPanels = [turnPanel, asksPanel, ...panels];
 
-export { dicePanel, mountPlayerFront };
+export { askRollPanel, dicePanel, mountPlayerFront };
 
 /** Wire the notes and offers behind the panels. Every client calls this at ready. */
 export function registerPlayerScreen() {

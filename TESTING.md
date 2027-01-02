@@ -945,6 +945,15 @@ As a player with a hero in a started fight on a square grid:
 - The Director asks you to draw from a deck: the ask hangs from the screen, and
   Draw sends the card into your hand.
 - The party panel shows another hero's Stamina only if you can open that hero.
+- The Director opens Ask for a roll, picks a test, a skill, a question and who
+  rolls, and presses Ask them. Each of those players sees the ask hang from the
+  screen and in the chat; Roll rolls it, the ask goes, and the Director's list
+  shows the total. Nobody else sees the ask. Stop asking takes it away.
+- Shops lists the shops whose journal the player can see, and no others. Go in
+  walks into the shop.
+- Mysteries (needs the Chronicle add-on and a matched player) lists only what
+  the Director has shown. Take a line back in Chronicle: it goes from the
+  player's screen. Hide the page a line came from: its name goes within seconds.
 - Open Dice: the mat holds its size from the start and nothing runs off screen.
 
 ## Companions and riding (Draw Steel)
