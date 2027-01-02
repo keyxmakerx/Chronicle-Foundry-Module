@@ -1623,6 +1623,9 @@ export class SyncManager {
    */
   async _runWaitingPass() {
     await this.fetchAndCacheMembers().catch(() => {});
+    // The campaign's looks and table rules are settings, not synced pages, so
+    // a held pull still reads them: Mount must follow the table's rule.
+    await this.fetchEffectLooks();
     for (const hook of ['onInitialSync', 'onPostInitialSync']) {
       for (const mod of this._modules) {
         if (typeof mod[hook] !== 'function' || this.pullGateFor(mod) !== 'apply') continue;
