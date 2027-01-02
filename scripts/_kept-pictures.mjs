@@ -58,16 +58,39 @@ export function shownAgain(changes, applied, flag) {
 }
 
 /**
- * Blank the world files of copies an actor wore before its picture was kept.
+ * Blank the world files the actor's own note says sync wrote. A copy the actor
+ * only shows, with no note of it, may be the GM's doing and is left.
  * @param {{before: object|null, wore?: string[], pictures: {retire: Function}, inUse: (id: string) => boolean}} p
- *   `wore`: paths the actor showed itself, whatever its flag said
+ *   `before`: the note; `wore`: paths the actor showed itself
  * @returns {Promise<boolean>} false when a copy is still there
  */
 export async function retireWorn({ before, wore = [], pictures, inUse }) {
-  let gone = true;
-  const paths = new Set([...COPY_PATHS.map((k) => before?.[k]), ...wore].filter((p) => p && copyIdOf(p)));
-  for (const path of paths) {
+  const ours = new Set(COPY_PATHS.map((k) => before?.[k]).filter((p) => p && copyIdOf(p)));
+  let gone = !wore.some((p) => p && copyIdOf(p) && !ours.has(p));
+  for (const path of ours) {
     if (inUse(copyIdOf(path)) || !(await pictures.retire(path))) gone = false;
   }
   return gone;
+}
+
+/** How long the rest of the world gets to let go of a withdrawn picture. */
+const SETTLE_MS = 5000;
+
+/**
+ * Blank now, and once more after a moment for a file something else was still
+ * letting go of, such as a hero's token on a map. Only then is the GM told.
+ * @param {() => Promise<boolean>} retire - true when no copy is left
+ * @param {() => void} tell
+ * @param {number} [wait]
+ */
+export async function retireOrTell(retire, tell, wait = SETTLE_MS) {
+  if (await retire()) return;
+  setTimeout(async () => {
+    try {
+      if (!(await retire())) tell();
+    } catch (err) {
+      console.warn('Chronicle: could not blank a stored picture', err);
+      tell();
+    }
+  }, wait);
 }

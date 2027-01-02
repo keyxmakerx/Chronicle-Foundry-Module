@@ -23,6 +23,7 @@ import {
   applyReveals, carryReveals, revealableSecrets, hasSecretBlock, piecesOwnedBy,
   hideWhole, wholePlaceholder,
 } from './_gm-secrets.mjs';
+import { retireOrTell } from './_kept-pictures.mjs';
 import { keptParts, keepsUnknown, sameParts, readKeptPages } from './_kept-parts.mjs';
 import { watchGMSecrets } from './gm-secret-view.mjs';
 import { newJournalSheetFlags } from './chronicle-sheet.mjs';
@@ -1183,6 +1184,7 @@ export class JournalSync {
     }
 
     const copies = newlyKept.length ? this._copiesInText(journal) : [];
+    const ours = new Set(copies.length ? this._ourCopiesInText(journal, entity) : []);
 
     // Split entity content into pages and sync them.
     await this._syncPagesToJournal(journal, await this._pullHtml(entity.id, entity.entry_html, kept.includes('words')), entity.id);
@@ -1195,7 +1197,7 @@ export class JournalSync {
       await journal.update({ [`flags.${FLAG_SCOPE}.${KEPT_FLAG}`]: kept }, syncOptions());
     }
     if (newlyKept.length) {
-      await this._retireTextCopies(journal, copies);
+      await this._retireTextCopies(journal, copies, ours);
       this._tellKept(journal, 'TakenOut');
     }
 
@@ -1213,6 +1215,18 @@ export class JournalSync {
     if (kept.includes('picture')) await this._syncImagePage(journal, entity);
   }
 
+  /**
+   * The copies in the journal's text that sync wrote: in a page its own note
+   * lists, or the player notes page, and of a picture Chronicle's text names.
+   * @private
+   */
+  _ourCopiesInText(journal, entity) {
+    const noted = journal.getFlag(FLAG_SCOPE, SYNCED_PAGES_FLAG) || [];
+    const pages = [...journal.pages].filter((p) => noted.includes(p.id) || p.getFlag(FLAG_SCOPE, 'isPlayerNotes'));
+    const named = _sanitizeIncomingHTML([entity.entry_html, entity.player_notes_html].join('')).toLowerCase();
+    return this._copiesInText({ pages }).filter((src) => named.includes(copyIdOf(src)));
+  }
+
   /** World copies of Chronicle pictures the journal's text shows. @private */
   _copiesInText(journal) {
     const out = new Set();
@@ -1223,14 +1237,20 @@ export class JournalSync {
     return [...out];
   }
 
-  /** Blank the copies text shown to players no longer names. @private */
-  async _retireTextCopies(journal, copies) {
-    let stays = false;
-    for (const src of copies) {
-      if (this._copiesInText(journal).includes(src)) continue;
-      if (!(await this._retireImageCopy({ src }))) stays = true;
-    }
-    if (stays) this._tellKept(journal, 'CopyStays');
+  /** Blank the copies text shown to players no longer names; one sync has no note of is left. @private */
+  async _retireTextCopies(journal, copies, ours) {
+    const gone = copies.filter((src) => !this._copiesInText(journal).includes(src));
+    await retireOrTell(async () => {
+      let all = true;
+      for (const src of gone) if (!ours.has(src) || !(await this._retireKeptCopy({ src }))) all = false;
+      return all;
+    }, () => this._tellKept(journal, 'CopyStays'));
+  }
+
+  /** Blank a copy of a kept picture, unless anything at all in the world still names it. @private */
+  async _retireKeptCopy(gone) {
+    const id = copyIdOf(gone.src);
+    return !id || (!this.pictureInUse(id) && await this._retireImageCopy(gone));
   }
 
   /**
@@ -3420,7 +3440,10 @@ export class JournalSync {
     const ours = flagged ?? (kept && existing && copyIdOf(existing.src) === mediaId(entity.image_path) ? existing : null);
     if (ours && !wanted) {
       await journal.deleteEmbeddedDocuments('JournalEntryPage', [ours.id], syncOptions());
-      if (!(await this._retireImageCopy(ours)) && kept) this._tellKept(journal, 'CopyStays');
+      if (!kept) { await this._retireImageCopy(ours); return; }
+      // Without the mark there is no note that sync wrote the file.
+      const noted = !!flagged && copyIdOf(ours.src) === mediaId(entity.image_path);
+      await retireOrTell(async () => !copyIdOf(ours.src) || (noted && this._retireKeptCopy(ours)), () => this._tellKept(journal, 'CopyStays'));
     }
   }
 

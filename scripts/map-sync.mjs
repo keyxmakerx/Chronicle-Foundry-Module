@@ -39,7 +39,8 @@ import {
 } from './_map-player-image.mjs';
 import { PictureStore, SIGNED_LINK_TTL_MS } from './picture-store.mjs';
 import { mediaId } from './_creature-pictures.mjs';
-import { PICTURE_DIR_NAME } from './_inline-pictures.mjs';
+import { retireOrTell } from './_kept-pictures.mjs';
+import { PICTURE_DIR_NAME, copyIdOf } from './_inline-pictures.mjs';
 import { mapsToRefresh } from './_map-feed.mjs';
 import {
   playerSafeMapItems,
@@ -1561,7 +1562,7 @@ export class MapSync {
     }
     const before = write.drawings ? page.getFlag(FLAG_SCOPE, 'chronicleDrawings') || [] : [];
     if (Object.keys(updates).length) await page.update(updates);
-    if (write.tokens) await this._retirePlacedPictures(tokensBefore, updates[`flags.${FLAG_SCOPE}.chronicleTokens`]);
+    if (write.tokens) await this._retireTokenPictures(page, tokensBefore, updates[`flags.${FLAG_SCOPE}.chronicleTokens`]);
     // Only Chronicle's own answer says a picture was taken from players; a
     // failed one just leaves it out until the next refresh.
     if (write.drawings && Array.isArray(players?.drawings)) {
@@ -1667,6 +1668,29 @@ export class MapSync {
         message: `Could not blank the stored picture ${path}; anyone with its address can still open it.`,
       });
     }
+  }
+
+  /**
+   * Blank the files of token pictures players may no longer see. The paths are
+   * the page's own note of what sync wrote; a file in use elsewhere is left,
+   * and the GM is told.
+   * @private
+   */
+  async _retireTokenPictures(page, before, after) {
+    const paths = (list) => new Set((list || []).map((t) => t?.picture_src).filter((p) => p && copyIdOf(p)));
+    const shown = paths(after);
+    const gone = [...paths(before)].filter((p) => !shown.has(p));
+    if (!gone.length) return;
+    this._pictures ??= new PictureStore({ api: this._api });
+    await retireOrTell(async () => {
+      const now = paths(page.getFlag(FLAG_SCOPE, 'chronicleTokens'));
+      let all = true;
+      for (const path of gone) {
+        if (now.has(path)) continue;
+        if (this._syncManager?.pictureInUse?.(copyIdOf(path)) !== false || !(await this._pictures.retire(path))) all = false;
+      }
+      return all;
+    }, () => ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Kept.CopyStays', { name: noticeText(page.name) })));
   }
 
   /**
@@ -1884,7 +1908,7 @@ export class MapSync {
         const before = page.getFlag(FLAG_SCOPE, 'chronicleTokens') || [];
         const after = await this._withTokenPictures(page, tokens);
         await page.update({ [`flags.${FLAG_SCOPE}.chronicleTokens`]: after });
-        await this._retirePlacedPictures(before, after);
+        await this._retireTokenPictures(page, before, after);
       } catch (err) {
         console.warn(`Chronicle: token positions not saved for map ${mapId}`, err);
       }

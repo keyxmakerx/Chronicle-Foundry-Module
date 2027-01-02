@@ -2,7 +2,7 @@
 /** An actor whose page keeps its picture from players: scripts/_kept-pictures.mjs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keepsPicture, keptPicturePlan, shownAgain, retireWorn } from '../scripts/_kept-pictures.mjs';
+import { keepsPicture, keptPicturePlan, shownAgain, retireWorn, retireOrTell } from '../scripts/_kept-pictures.mjs';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const COPY = `worlds/w/chronicle-media/${ID}.png`;
@@ -47,4 +47,22 @@ test('the files worn before are blanked, and one still in use is reported', asyn
   assert.deepEqual(await run(false), [true, [COPY]]);
   assert.deepEqual(await run(true), [false, []]);
   assert.deepEqual(await run(false, async () => null), [false, [COPY]]);
+});
+
+test('a copy the actor wears with no note that sync wrote it is left, and reported', async () => {
+  const got = [];
+  const gone = await retireWorn({ before: { kept: false }, wore: [COPY], pictures: { retire: async (p) => got.push(p) }, inUse: () => false });
+  assert.deepEqual([gone, got], [false, []]);
+});
+
+test('the GM is told only when a second try still finds the file', async () => {
+  const run = async (answers) => {
+    let told = 0;
+    await retireOrTell(async () => answers.shift(), () => { told += 1; }, 1);
+    await new Promise((r) => setTimeout(r, 20));
+    return told;
+  };
+  assert.equal(await run([true]), 0);
+  assert.equal(await run([false, true]), 0);
+  assert.equal(await run([false, false]), 1);
 });

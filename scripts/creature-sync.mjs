@@ -51,7 +51,7 @@ import { undoesLinkChangeHere } from './_change-author.mjs';
 import { touchesLinkFlags } from './_set-aside.mjs';
 import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
-import { keepsPicture, keptPicturePlan, shownAgain, retireWorn } from './_kept-pictures.mjs';
+import { keepsPicture, keptPicturePlan, shownAgain, retireWorn, retireOrTell } from './_kept-pictures.mjs';
 import { readKeptPages } from './_kept-parts.mjs';
 import { GENERIC_TOKEN, figurePath, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
 import {
@@ -909,8 +909,12 @@ export class CreatureSync {
   async _retireKeptPicture(actor, { before, wore }) {
     if (before?.kept || !actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.kept) return;
     this._pictures ??= new PictureStore({ api: this._api });
-    const gone = await retireWorn({ before, wore, pictures: this._pictures, inUse: (id) => this._syncManager?.pictureInUse?.(id) !== false });
-    if (!gone) ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Kept.CopyStays', { name: noticeText(actor.name) }));
+    await retireOrTell(
+      // Shown again meanwhile: the file is wanted.
+      async () => !actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.kept
+        || retireWorn({ before, wore, pictures: this._pictures, inUse: (id) => this._syncManager?.pictureInUse?.(id) !== false }),
+      () => ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Kept.CopyStays', { name: noticeText(actor.name) })),
+    );
   }
 
   _statePath(entityId, key) {

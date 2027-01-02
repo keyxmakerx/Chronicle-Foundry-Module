@@ -66,7 +66,7 @@ import { repaintPlacedTokens, restancePlacedTokens } from './placed-tokens.mjs';
 import { stanceField, dispositionFor, stanceFor, startingDisposition, startingNameplate, nameplateChange } from './_npc-stance.mjs';
 import { heroChoice, heroPictureIds, heroLoopIds, heroUpToDate, heroPicturePlan, HERO_PICTURES_FLAG, TOKEN_LOOK_FLAG, tokenLookOf, tokenLookChanged } from './_hero-pictures.mjs';
 import { TOKEN_FIELD, MOTION_FIELD } from './_creature-pictures.mjs';
-import { keepsPicture, keptPicturePlan, shownAgain, retireWorn } from './_kept-pictures.mjs';
+import { keepsPicture, keptPicturePlan, shownAgain, retireWorn, retireOrTell } from './_kept-pictures.mjs';
 import { readKeptPages } from './_kept-parts.mjs';
 import { EFFECT_LOOKS_FLAG, pageLooksChange } from './_condition-variants.mjs';
 import { PICTURES_CHANGED, changesPictures, picturesToPush, sendablePicture, pictureName, sentFlag, tokenPushFields, isWorldFile, sameOriginUrl } from './_hero-picture-push.mjs';
@@ -1534,8 +1534,12 @@ export class ActorSync {
   async _retireKeptPicture(actor, { before, wore }) {
     if (before?.kept || !actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.kept) return;
     this._pictures ??= new PictureStore({ api: this._api });
-    const gone = await retireWorn({ before, wore, pictures: this._pictures, inUse: (id) => this._syncManager?.pictureInUse?.(id) !== false });
-    if (!gone) ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Kept.CopyStays', { name: noticeText(actor.name) }));
+    await retireOrTell(
+      // Shown again meanwhile: the file is wanted.
+      async () => !actor.getFlag(FLAG_SCOPE, HERO_PICTURES_FLAG)?.kept
+        || retireWorn({ before, wore, pictures: this._pictures, inUse: (id) => this._syncManager?.pictureInUse?.(id) !== false }),
+      () => ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Kept.CopyStays', { name: noticeText(actor.name) })),
+    );
   }
 
   /**
