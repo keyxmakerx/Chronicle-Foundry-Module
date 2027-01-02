@@ -12,7 +12,7 @@
  * never sent to Chronicle.
  */
 
-import { cleanLook } from './_dice-engine.mjs';
+import { cleanLook, hasLook } from './_dice-engine.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { practiceMessage } from './_fight-practice.mjs';
 import { escapeHtml } from './_escape-html.mjs';
@@ -21,6 +21,9 @@ import { critTagsFor } from './_crit-rule.mjs';
 export const ROLL_MESSAGE_TYPE = 'roll.made';
 /** Flag key under the module scope: `{id, origin}`, with `bent` once a fate card changed the roll. */
 export const ROLL_FLAG = 'roll';
+
+/** Flag key for Chronicle's settled dice on a Foundry roll's message, by roll index. */
+export const PICK_FLAG = 'dicePick';
 
 const MIN_SIDES = 2;
 const MAX_SIDES = 1000;
@@ -74,6 +77,32 @@ function keptDice(dice) {
 export function chronicleThrowFlag(payload) {
   const crits = keptDice(payload?.dice).map((d) => (d.crit === 'succ' || d.crit === 'fail' ? d.crit : ''));
   return { look: cleanLook(payload?.rollerDice), crits };
+}
+
+/**
+ * Chronicle's echo of a Foundry roll: which message and roll it was, and the
+ * dice Chronicle settled for it. Chronicle picks a themed set's crits at
+ * random, so this is the only way Foundry can play the same one.
+ * @param {object} payload - a `roll.made` payload
+ * @returns {{messageId: string, index: number, look: object}|null}
+ */
+export function pickOf(payload) {
+  if (payload?.origin !== 'foundry' || typeof payload.originId !== 'string') return null;
+  const m = /^([A-Za-z0-9]{1,32})(?::(\d{1,2}))?$/.exec(payload.originId);
+  const look = cleanLook(payload.rollerDice);
+  if (!m || !hasLook(look)) return null;
+  return { messageId: m[1], index: Number(m[2] ?? 0), look };
+}
+
+/** The dice Chronicle settled for a message's rolls, by roll index. */
+export function picksOf(message) {
+  const flag = message?.flags?.[FLAG_SCOPE]?.[PICK_FLAG];
+  return flag && typeof flag === 'object' ? flag : {};
+}
+
+/** The roll indexes of a message that will be sent to Chronicle, so it will answer for them. */
+export function sharedRolls(message, ctx) {
+  return postBodies(message, ctx).map((b) => Number(b.originId.split(':')[1] ?? 0));
 }
 
 /**

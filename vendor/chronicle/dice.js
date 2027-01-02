@@ -46,7 +46,8 @@
  *   Chronicle.diceTable        optional { set, colour, succ, fail, quality (a string), crits }: the look of
  *                     this person's own rolls on the page, set by the Table tab. An empty or missing
  *                     name means the default. crits: false is the person's "Crit animations: Off":
- *                     no die of any roll on the page plays a crit, even one marked by the server.
+ *                     no die of any roll on the page plays a crit, even one marked by the server,
+ *                     nor the small show a d10 gets on landing 10 or 1.
  *   Chronicle.dice.stop(host)   clear the page's table, or the dice thrown into host
  *   Chronicle.dice.portrait({ set, colour, value, px }) -> Promise<data URL>   a still picture of one
  *                     d20 of that set and colour, value up, drawn by the same engine as a throw, for
@@ -145,6 +146,27 @@
         return values[di] === 20 ? 'succ' : values[di] === 1 ? 'fail' : null;
       });
     });
+  }
+
+  // The engine's small show for a d10 landing on 10 or 1 is a crit animation too, so the person's
+  // "Crit animations: Off" turns it off, whatever the roll's own dice say.
+  function flourishOn(opts) { return !opts.critsOff; }
+
+  // An advantage roll: a group of exactly two d20s where one counts and beats the other. Gives their places among all the
+  // roll's dice, or null. No duel on a roll with a crit, or with crits turned off.
+  function duelOf(groups, out, opts) {
+    if (opts.critsOff || opts.crits === false || out.some(function (r) { return r.crits.some(Boolean); })) return null;
+    var found = null, base = 0;
+    groups.forEach(function (g, gi) {
+      var at = [];
+      g.dice.forEach(function (d, di) { if (isD20(d)) at.push(di); });
+      if (!found && at.length === 2 && !g.dice[at[0]].counts !== !g.dice[at[1]].counts) {
+        var win = g.dice[at[0]].counts ? at[0] : at[1], lose = win === at[0] ? at[1] : at[0];
+        if (out[gi].values[win] > out[gi].values[lose]) found = { win: base + win, lose: base + lose };
+      }
+      base += g.dice.length;
+    });
+    return found;
   }
 
   // ---------- Where and how to draw ----------
@@ -301,19 +323,19 @@
       engine().then(function (E) {
         var dice = engineDice(E, groups, out, opts);
         var succ = E.hasCrit(opts.succ, 'succ') ? opts.succ : DEFAULTS.succ, fail = E.hasCrit(opts.fail, 'fail') ? opts.fail : DEFAULTS.fail;
-        var crits = [];
+        var crits = [], duel = still ? null : duelOf(groups, out, opts);
         if (dice.some(function (d) { return d.crit; })) {
           crits = [succ, fail];
           dice.forEach(function (d) { if (d.crit === 'succ' && d.succFx) crits.push(d.succFx); if (d.crit === 'fail' && d.failFx) crits.push(d.failFx); });
         }
-        return Promise.all([E.ready(), E.loadSets(dice.map(function (d) { return d.kind; }), dice), E.loadCrits(crits)]).then(function () {
+        return Promise.all([E.ready(), E.loadSets(dice.map(function (d) { return d.kind; }), dice), E.loadCrits(crits), duel ? E.loadDuel() : null]).then(function () {
           clearTimeout(timer);
           // Too late, or a newer roll took over: this one goes on without its dice.
           if (late || me !== seq) { end(); return; }
           return E.roll({
-            dice: dice, succFx: succ, failFx: fail, quality: opts.quality || { mode: DEFAULTS.quality },
+            dice: dice, duel: duel, succFx: succ, failFx: fail, quality: opts.quality || { mode: DEFAULTS.quality },
             from: from, padTop: host ? 0 : topClear(), still: still, skippable: opts.skippable !== false,
-            host: host || undefined, keep: !!(host && opts.keep), onSettle: settle
+            host: host || undefined, keep: !!(host && opts.keep), flourish: flourishOn(opts), onSettle: settle
           }).then(function () { end(); measureLater(E, opts.quality); });
         });
       }).catch(function () { clearTimeout(timer); end(); });
@@ -350,6 +372,6 @@
     portrait: portrait,
     defaults: Object.assign({}, DEFAULTS),
     // Exposed for test/js/dice.test.mjs.
-    _internal: { engineSrc: function () { return ENGINE_SRC; }, decide: decide, critsOf: critsOf, forceCrit: forceCrit, engineDice: engineDice, withTable: withTable }
+    _internal: { engineSrc: function () { return ENGINE_SRC; }, decide: decide, critsOf: critsOf, duelOf: duelOf, forceCrit: forceCrit, engineDice: engineDice, withTable: withTable, flourishOn: flourishOn }
   };
 })();

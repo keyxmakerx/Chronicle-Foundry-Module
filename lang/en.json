@@ -492,6 +492,11 @@
       "Flash": "Flash when the weather changes",
       "FlashFull": "Once, softly, never a strobe.",
       "FlashCalm": "With Calm motion, a still dot instead.",
+      "Label": "Weather window",
+      "Fold": "Fold to the weather\u2019s name",
+      "Unfold": "Open the weather window",
+      "ChipTitle": "{weather}. Click to open the weather window again.",
+      "PutAwayDone": "Weather window put away. The Widgets drawer brings it back.",
       "WindowLabel": "{weather}: weather at the edges",
       "WindowOn": "{weather}. Weather at the edges is on: click to turn it off.",
       "WindowOff": "{weather}. Weather at the edges is off: click to turn it on.",
@@ -581,6 +586,10 @@
       "CalendarStrip": {
         "Name": "Show Chronicle's calendar",
         "Hint": "Chronicle's date and weather on the table, as a strip or a Sky Clock (pick below). For you only."
+      },
+      "WeatherWindow": {
+        "Name": "Weather window",
+        "Hint": "Show today\u2019s weather in a small round window on your table. While the calendar shows as the globe or hourglass, it is a small badge on its rim instead."
       },
       "CardHand": {
         "Name": "Cards on the table",
@@ -1461,14 +1470,16 @@
         "ribbon": "Tracker ribbon",
         "jot": "Jot notes",
         "cards": "Cards",
-        "turns": "Turn ribbon"
+        "turns": "Turn ribbon",
+        "weather": "Weather window"
       },
       "Sub": {
         "calendar": "Today\u2019s date, as a strip or the Sky Clock",
         "ribbon": "Your trackers in one row",
         "jot": "Quick notes, kept in Chronicle",
         "cards": "Your hand of cards, and the decks to draw from",
-        "turns": "Whose turn it is, over the map during a fight"
+        "turns": "Whose turn it is, over the map during a fight",
+        "weather": "Today\u2019s weather; on the globe or hourglass it is a badge on the rim"
       },
       "PutAway": "Put away",
       "PutOn": "Put on table",
@@ -2889,7 +2900,7 @@
       "Failed": "Chronicle's 3D dice couldn't start. Rolls still show in chat.",
       "Crits": {
         "Name": "Crit animations",
-        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Only with Chronicle's dice."
+        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Also a small flourish when any d10 lands on 10 and a small fumble when one lands on 1, just for show. Only with Chronicle's dice."
       }
     },
     "Moments": {

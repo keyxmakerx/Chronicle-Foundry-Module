@@ -651,10 +651,22 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `L
 ### Shared rolls
 
 #### GET /rolls/settings
-The campaign's dice pick: `{"diceSet":"<slug>","diceColour":"<colour id>"}`.
+The campaign's dice:
+`{"diceSet":"<slug>","diceColour":"<colour id>","critSucc":"<crit id>","critFail":"<crit id>"}`.
+A crit kept to another set's theme reads empty. An older Chronicle answers only the
+first two.
 
-**Used by:** `dice-look-sync.mjs`, active GM only, for the "Sync with Chronicle"
-dice in Dice So Nice
+**Used by:** `dice-look-sync.mjs`, active GM only: the look for a roller with none
+of their own
+
+#### GET /rolls/dice
+The members who picked their own dice, a bare array (`{"data":[…]}` is read too):
+`[{"userId":"<Chronicle user id>","set":"","colour":"","critSucc":"","critFail":""}]`.
+A member not listed throws the campaign's. A 404 (older Chronicle) leaves the module
+using the look learned from each player's rolls.
+
+**Used by:** `dice-look-sync.mjs`, active GM only, on connect and every 5 minutes;
+`userId` is matched to a Foundry user through `userMappings`
 
 #### POST /rolls
 Records a roll made in Foundry chat so Chronicle shows it. One request per roll,
@@ -686,7 +698,8 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
 
 Answers 201 `{"id", "duplicate": false}`, or 200 `{"id", "duplicate": true}` when
 that `originId` is already recorded, so a replay is harmless. A 400 is logged and
-never retried. A 404 stops rolls for the session.
+never retried. A 404 stops rolls for the session. The answer carries no dice look:
+the module takes that from the `roll.made` Chronicle then sends.
 
 #### WebSocket `roll.made`
 
@@ -712,6 +725,10 @@ never retried. A 404 stops rolls for the session.
 - `characterId` comes only on a roll of a hero's own numbers, after Chronicle checked
   that the roller claimed that hero or is a Director and, for a public roll, that
   every player may see the page. It is not in the roll log.
+- `rollerDice` is on every roll, whichever app made it, when Chronicle can read the
+  campaign's dice. A themed set's crits (Vampire, Singularity) are picked at random
+  once, when the roll is made, unless the roller picked their own; the Vampire crits
+  come only with set `vampire`.
 - Rolls are not in the change feed, so a reconnect never replays them.
 
 **In Foundry.** The active GM's client posts a roll with `origin` `chronicle`, not `hidden`
@@ -720,7 +737,12 @@ again. A fate card that changes a roll sends it again under the same id with `be
 that chat message is updated. `gm` is whispered to the GMs and the roller, `blind` to the
 GMs only. Only a `public` roll also goes to players' Dice mats, which take it only from a GM.
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`)
+For a roll with `origin` `foundry`, the module relies on `originId` (as it sent it)
+and `rollerDice`: the GM's client writes the look on that chat message, and every
+client throws a crit roll in it, waiting up to 2.5 seconds. The GM's socket must get
+the `roll.made` for every roll the module posts.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`, `CampaignDice`, `MembersDice`)
 
 ### Fight records
 

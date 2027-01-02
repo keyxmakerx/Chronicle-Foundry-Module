@@ -3,7 +3,8 @@
  * Chronicle's own 3D dice in Foundry (scripts/_dice-engine.mjs,
  * scripts/chronicle-dice.mjs): the engine's same-origin URLs, the dice a
  * chat roll carries, the look and crits a roll is thrown with (Draw
- * Steel's main-action crit included), and the wiring that keeps an installed
+ * Steel's main-action crit included, and the off switch reaching the d10
+ * flourish), and the wiring that keeps an installed
  * Dice So Nice from throwing the same roll twice.
  *
  * Run: node --test tools/test-chronicle-dice.mjs
@@ -12,14 +13,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { webcrypto } from 'node:crypto';
+import vm from 'node:vm';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DICE_ENGINE_SOURCES, DICE_MODES, cleanLook, cleanMode, defaultMode, engineUrls, groupsFromRolls,
-  readLooks, rememberLook, tableFor,
+  readLooks, rememberLook, tableFor, critRolls,
 } from '../scripts/_dice-engine.mjs';
 import { dieVerdicts } from '../scripts/_crit-rule.mjs';
-import { buildChatData, buildRollData, chronicleThrowFlag } from '../scripts/_roll-relay.mjs';
+import {
+  buildChatData, buildRollData, chronicleThrowFlag, pickOf, picksOf, sharedRolls,
+} from '../scripts/_roll-relay.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -119,10 +124,54 @@ test('a die Chronicle\'s engine can\'t throw never shifts the crits onto another
   assert.deepEqual(groups.flatMap((g) => g.dice.map((d) => [d.sides, d.crit])), [[20, 'succ'], [6, 'none']]);
 });
 
+test('Chronicle\'s echo of a Foundry roll names its message, roll and dice', () => {
+  const rollerDice = { set: 'vampire', colour: 'ruby', critSucc: 'bloodcrown', critFail: 'coffin' };
+  const look = { set: 'vampire', colour: 'ruby', succ: 'bloodcrown', fail: 'coffin' };
+  assert.deepEqual(pickOf({ origin: 'foundry', originId: 'abc123', rollerDice }), { messageId: 'abc123', index: 0, look });
+  assert.equal(pickOf({ origin: 'foundry', originId: 'abc123:2', rollerDice }).index, 2);
+  assert.equal(pickOf({ origin: 'chronicle', originId: 'abc123', rollerDice }), null);
+  assert.equal(pickOf({ origin: 'foundry', originId: 'a.b', rollerDice }), null);
+  assert.equal(pickOf({ origin: 'foundry', originId: 'abc123' }), null);
+  assert.deepEqual(picksOf({ flags: { 'chronicle-sync': { dicePick: { 0: look } } } }), { 0: look });
+  assert.deepEqual(picksOf({}), {});
+});
+
+test('each roll of a message plays its own crit effect', () => {
+  const d20 = (result) => ({ terms: [{ faces: 20, results: [{ result, active: true }] }] });
+  const rolls = [d20(20), d20(7), d20(1)];
+  const groups = groupsFromRolls(rolls, undefined, { 0: { succ: 'bloodcrown' }, 2: { fail: 'coffin' } });
+  assert.deepEqual(groups.map((g) => [g.dice[0].succ, g.dice[0].fail]), [['bloodcrown', undefined], [undefined, undefined], [undefined, 'coffin']]);
+  assert.deepEqual(critRolls(rolls), [0, 2]);
+  // With verdicts (Draw Steel) they alone decide, never the d20 rule.
+  assert.deepEqual(critRolls(rolls, ['none', 'succ', 'none']), [1]);
+});
+
+test('only a roll Chronicle will be sent is waited for', () => {
+  const roll = { formula: '1d20', total: 20, dice: [{ faces: 20, results: [{ result: 20, active: true }] }] };
+  const ctx = { isGM: (id) => id === 'gm', foundryUserId: 'p1' };
+  const message = { id: 'm1', author: { id: 'p1' }, rolls: [roll, roll] };
+  assert.deepEqual(sharedRolls(message, ctx), [0, 1]);
+  assert.deepEqual(sharedRolls({ ...message, whisper: ['p1'] }, ctx), []);
+});
+
 test('a look keeps only plain ids, so a bad value means the default, never a bad import', () => {
   assert.deepEqual(cleanLook({ set: '../../evil', colour: 'Fire', succ: 'godlight' }), { set: '', colour: '', succ: 'godlight', fail: '' });
   assert.deepEqual(tableFor({ set: 'opal', colour: '' }), { set: 'opal' });
   assert.deepEqual(tableFor({ set: 'opal' }, { crits: false }), { set: 'opal', crits: false });
+});
+
+test('the Crit animations setting also turns off the vendored engine\'s d10 flourish', async () => {
+  const window = { crypto: webcrypto, Chronicle: {} };
+  vm.runInNewContext(read('vendor/chronicle/dice.js'), { window, Uint32Array, Promise, setTimeout });
+  const I = window.Chronicle.dice._internal;
+  const on = (crits) => I.flourishOn(I.withTable({ table: tableFor({ set: 'opal' }, { crits }) }));
+  assert.equal(on(true), true);
+  assert.equal(on(false), false);
+  // The engine decides which dice from the die alone: a d10's 10 and 1, never the percentile tens die.
+  const E = await import(join(ROOT, 'vendor/chronicle/dice/engine.js'));
+  const dice = [{ sides: 10, value: 10 }, { sides: 10, value: 1 }, { sides: 100, value: 10 }, { sides: 20, value: 1 }];
+  assert.deepEqual(E.flourishes(dice, {}).map((x) => x.kind), ['ten', 'one']);
+  assert.deepEqual(E.flourishes(dice, { flourish: false }), []);
 });
 
 test('the GM remembers each player\'s Chronicle dice, writing only a change', () => {
@@ -152,4 +201,7 @@ test('wiring: every client throws, Dice So Nice is told to skip in both its hook
   assert.match(src, /throwMessage\(message\)\.catch\(warnOnce\)/);
   assert.match(src, /diceMode\(\) === 'off' \|\| throwsHere/);
   assert.match(src, /await engine\.libs\(\)/);
+  assert.match(src, /await waitForPicks\(message, waiting\)/);
+  assert.match(src, /setTimeout\(done, PICK_WAIT_MS\)/);
+  assert.match(read('scripts/roll-relay.mjs'), /origin === 'foundry'\) return this\._keepPick/);
 });

@@ -60,6 +60,8 @@ again.
 - [ ] Roll `/r 2d10` as GM and as a player -> Chronicle's dice fly across the screen in your Chronicle set, and Dice So Nice throws nothing for that roll
 - [ ] In a Draw Steel world, roll until the two d10 show a natural 19 or 20 -> the crit effect plays. Turn "Crit animations" off -> it doesn't
 - [ ] Roll from Chronicle's Table -> Foundry throws it in the roller's set, with the crit Chronicle showed
+- [ ] As a matched player, pick your own dice in Chronicle (My dice), reload Foundry as the GM, then roll as that player -> their own set and colour. A player with no pick gets the campaign's
+- [ ] Set the campaign's dice to Vampire and roll in Foundry until an ability crits -> the crit plays after a short pause at most, and it is the same one Chronicle's open Table plays as the roll arrives there. With Chronicle stopped, the dice still fly within about 3 seconds
 - [ ] Whisper a roll to the GM -> the GM sees dice, another player sees none. Pick "No 3D dice" -> only the chat card, and Dice So Nice throws nothing either
 - [ ] In Chronicle pick Polished stones, then Spellglass, and roll in Foundry -> painted stone, then a flame inside, never a plain colour. The Dice mat on Detailed throws 3D dice too
 - [ ] Turn hardware acceleration off in Chrome and roll -> one toast says Chronicle's 3D dice couldn't start, once per session, and rolls still show in chat
@@ -259,7 +261,10 @@ Needs a Chronicle with weather by place, a place page with its own climate, and 
 - [ ] Thunderstorm on High -> now and then a forked bolt and a double flash, never behind the sidebar or scene controls. On Low or Calm -> neither
 - [ ] In Chronicle, Calendar settings → Your own weather → a weather → More → On Foundry maps, tick **Lightning** and **Darker light** -> that weather gets bolts and a darker frame here
 - [ ] Configure Settings → **Weather quality** High, Medium, Low -> each is thinner than the one before. **Weather at the edges** off -> nothing shows. Motion on Calm -> it looks like Low; Off -> only a tinted edge
-- [ ] Click the small round weather window beside the sidebar -> the edges clear and it gets a ring; click again -> they come back. Its arrow -> on/off, quality, reach and flash. A scene with no Chronicle weather -> no window. Collapse the sidebar -> the window stays beside it
+- [ ] Calendar as the strip: click the small round weather window beside the sidebar -> the edges clear and it gets a ring; click again -> they come back. Its arrow -> on/off, quality, reach and flash. A scene with no Chronicle weather -> no window. Collapse the sidebar -> the window stays beside it
+- [ ] Drag the window onto the map -> it stays there after a reload. Point at it -> lock, fold and × fan out. Fold -> a small chip with the weather's name; click the chip -> the window again. Lock -> it no longer drags. × -> gone, and the Widgets drawer's Weather window row puts it back. Make the browser small -> the window stays on screen. Motion on Calm -> point at the window and the ×, fold and lock are still reachable
+- [ ] Calendar as the globe or hourglass -> no window; a small weather badge on its rim, with the arrow beside it. Click it -> the edges turn off and it rings; Tab to it and press Enter -> the same. Drag the globe -> the badge comes along. Point at the globe -> its buttons fan out on the other side from the badge. Shrink the globe -> the badge sits just beside it. Hourglass: shrink it from its fan, then drag the small globe -> the badge comes along. Put the calendar away -> the window comes back
+- [ ] A foggy day with the strip -> the window's glass is misted over woods, with beads of water and a wiped streak; on Calm it holds still. Broken: a plain grey circle
 - [ ] Change the weather in Chronicle -> the window rings once and a label names it. On Calm -> a still dot until you hover it. With the flash off -> nothing
 - [ ] Give "Turn the weather at the edges on or off" a key -> it flips the weather on the map; typed in chat it does nothing
 - [ ] View a covered floor of a building -> no weather; its top floor -> weather. Move a token into a Suppress Weather region -> the weather fades, and returns when it leaves
