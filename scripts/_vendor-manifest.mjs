@@ -487,5 +487,5 @@ export const VENDOR_MANIFEST = Object.freeze({
   "decks_card.css": { engine: "decks", source: "static/css/decks_card.css", digest: "a3cdfed6fd67" },
   "npc_talk_view.js": { engine: "talks", source: "static/js/widgets/npc_talk_view.js", digest: "4511b6b043bb" },
   "hovercard.js": { engine: "talks", source: "static/js/hovercard.js", digest: "353d0e441b85" },
-  "npc_talk.css": { engine: "talks", source: "static/css/npc_talk.css", digest: "0dd9e30dc42b" },
+  "npc_talk.css": { engine: "talks", source: "static/css/npc_talk.css", digest: "449d84160d94" },
 });

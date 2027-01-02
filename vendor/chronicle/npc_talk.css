@@ -236,6 +236,8 @@ body:has(> .tks-stage) .dms-dock { z-index: calc(var(--z-scrim) - 2); }
   .tks .tks-mks .tks-tl:nth-child(n) { margin-inline: 0; }
 }
 /* Less wide than the candle and what stands in the middle need side by side. */
+/* A long row of heroes wraps before it reaches the candle. */
+@container tks (min-width: 601px) { .tks-dir .tks-foot { padding-inline: 76px; } }
 @container tks (min-width: 601px) and (max-width: 860px) {
   .tks-rolling .tks-candle { display: none; }
   .tks-foot > p > .tks-long { display: none; }
