@@ -8,6 +8,7 @@
 
 import { escapeHtml } from './_escape-html.mjs';
 import { castAction, sceneCast } from './npc-presence.mjs';
+import { TALKS_HOOK, talks } from './_npc-talk-open.mjs';
 
 const REDRAW_DELAY_MS = 60;
 
@@ -48,6 +49,7 @@ export class CastPane {
     const onScene = (doc) => { if (!doc?.parent || doc.parent.id === canvas?.scene?.id) redraw(); };
     for (const [name, fn] of [
       ['createToken', onScene], ['updateToken', onScene], ['deleteToken', onScene], ['canvasReady', redraw],
+      [TALKS_HOOK, redraw],
     ]) {
       this._hooks.push([name, Hooks.on(name, fn)]);
     }
@@ -61,6 +63,7 @@ export class CastPane {
       return;
     }
     const rows = sceneCast();
+    const canTalk = talks.can();
     if (!rows.length) {
       root.innerHTML = `<div class="cs-state"><i class="fa-solid fa-masks-theater" aria-hidden="true"></i>
         <b>${escapeHtml(t('EmptyTitle'))}</b><p>${escapeHtml(t('Empty'))}</p></div>`;
@@ -73,6 +76,7 @@ export class CastPane {
           ${r.typeName ? `<span class="dms-small">${escapeHtml(r.typeName)}</span>` : ''}
         </span>
         <span class="dms-cast-btns">
+          ${canTalk ? `<button type="button" data-cast="open" data-id="${escapeHtml(r.entityId)}">${escapeHtml(game.i18n.localize('CHRONICLE.Talk.Open'))}</button>` : ''}
           <button type="button" data-cast="spotlight" data-id="${escapeHtml(r.id)}">${escapeHtml(t('Spotlight'))}</button>
           <button type="button" data-cast="talk" data-id="${escapeHtml(r.id)}" aria-pressed="${r.talking}">${escapeHtml(r.talking ? t('TalkStop') : t('Talk'))}</button>
           <button type="button" data-cast="page" data-id="${escapeHtml(r.id)}">${escapeHtml(t('Page'))}</button>
@@ -85,7 +89,8 @@ export class CastPane {
     if (!btn || !this._root?.contains(btn)) return;
     btn.disabled = true;
     try {
-      await castAction(btn.dataset.id, btn.dataset.cast);
+      if (btn.dataset.cast === 'open') await talks.open(btn.dataset.id, btn.closest('.dms-cast-row')?.querySelector('.dms-cast-who > span')?.firstChild?.textContent?.trim());
+      else await castAction(btn.dataset.id, btn.dataset.cast);
     } finally {
       btn.disabled = false;
     }

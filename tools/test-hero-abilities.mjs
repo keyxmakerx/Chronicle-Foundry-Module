@@ -119,6 +119,8 @@ test('Draw Steel\'s window counts as a choice only for a real choice', () => {
   assert.equal(dialogNeedsChoice(fakeWindow({ match: ['checkbox'] })), true, 'a resource to spend once');
   assert.equal(dialogNeedsChoice(fakeWindow({ selects: ['damage-selection'] })), true, 'a damage type');
   assert.equal(dialogNeedsChoice(fakeWindow({ submit: false })), true, 'no Roll button to press');
+  assert.equal(dialogNeedsChoice(fakeWindow({ match: ['placeTemplate'] })), true, 'an area nobody has placed');
+  assert.equal(dialogNeedsChoice(fakeWindow({ match: ['placeTemplate', 'data-token-uuid'] })), false, 'an area whose targets are picked');
   assert.equal(dialogNeedsChoice(null), true);
 });
 

@@ -1,13 +1,13 @@
 /**
  * The pictures of the board's moves: one sprite shader that draws every piece
  * (a painted mask, a soft light or shadow, a broken ring, torn smoke, a plain
- * field) and the filter that bends the map for a roar. The pieces are mixed in
+ * field, a broken-off piece of the map itself) and the filter that bends the map for a roar. The pieces are mixed in
  * linear light and written out as the screen's own colours, since Foundry's
  * canvas is drawn that way.
  */
 
 /** Which piece a sprite is, by its `k`. */
-export const KIND = Object.freeze({ mask: 0, soft: 2, ring: 4, field: 5, smoke: 6, face: 7 });
+export const KIND = Object.freeze({ mask: 0, soft: 2, ring: 4, field: 5, smoke: 6, face: 7, floor: 8 });
 
 export const SPRITE_VERT = `#version 300 es
 precision highp float;
@@ -25,7 +25,7 @@ void main(){
 export const SPRITE_FRAG = `#version 300 es
 precision highp float;
 in vec2 v; in vec2 wp; out vec4 o;
-uniform sampler2D uTex, uNoise; uniform vec4 uCell, uCh; uniform vec3 uTint, uTint2;
+uniform sampler2D uTex, uNoise, uFloor; uniform vec4 uFloorAt; uniform vec4 uCell, uCh; uniform vec3 uTint, uTint2;
 uniform float uA, uE, uSoft, uAdd, uLo, uKind, uMode, uF1, uF2, uF3, uF4;
 float N(vec2 p){ return texture(uNoise,p).g; }
 vec3 scr(vec3 c){ c=max(c,0.); c=c/(1.+max(c-.62,vec3(0.))*.9); return pow(c,vec3(.4545)); }
@@ -43,6 +43,13 @@ void main(){
   } else if(uKind<4.5){
     vec2 d=v*2.-1.; float r=length(d), n=N(d*.16+uF4), n2=N(vec2(atan(d.y,d.x)*.4,uF4)), w=uF2*(.5+n2);
     al*=smoothstep(w,0.,abs(r-uF1-(n-.5)*.12))*step(r,1.)*smoothstep(uF3,uF3+.25,n2+.25);
+  } else if(uKind>7.5){
+    // A piece of the floor wherever it has been carried: cut by a painted mask, showing the map from where it was
+    // (centre uF1 and uF2, half size uF3, turn uF4).
+    float m=dot(texture(uTex,mix(uCell.xy,uCell.zw,v)),uCh); vec2 q=(v*2.-1.)*uF3, g=vec2(uF1,uF2)+vec2(q.x*cos(uF4)-q.y*sin(uF4),q.x*sin(uF4)+q.y*cos(uF4));
+    al*=smoothstep(0.,uSoft,m-uE);
+    vec3 map=pow(texture(uFloor,clamp((g-uFloorAt.xy)/uFloorAt.zw,0.,1.)).rgb,vec3(2.2));
+    col=mix(uTint2,map*uTint*(uLo+(1.-uLo)*m*1.6),smoothstep(.1,.45,m));
   } else if(uKind>6.5){
     // A token's own picture, or one of its seven pieces (uF3), greying (uF2), darkening (uF1) and eaten away (uE).
     vec2 d=v*2.-1.; float n=N(v*.3+uF4);

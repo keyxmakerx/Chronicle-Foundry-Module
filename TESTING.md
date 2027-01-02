@@ -405,6 +405,7 @@ Draw Steel's sheet stays the world's default.
 - [ ] Click a characteristic -> a small panel under it, such as "Might test", with the three results, a Skill list, **Edges and odds** and a Roll button. Escape, × or a click elsewhere closes it
 - [ ] Pick a skill there -> the bonus goes up by 2. Open Edges and odds and step toward edge or bane -> each result shows its chance. Roll -> the test is in chat with that skill and edge, and Draw Steel's window shows only when it has something left to ask
 - [ ] Abilities tab: **Roll** (or **Use**) on a row -> the ability is used. Click a name -> it opens in place with its text, Story, and Edges and odds; opening another closes the first. The three-dot menu, right click and dragging to reorder work
+- [ ] Abilities tab: with nobody targeted, Roll on an area ability (a burst, cube or line) -> Draw Steel's own window opens so you can place the area first. Broken: a roll lands in chat before anything was placed. Target a creature first and Roll -> it rolls straight away
 - [ ] Type a new Stamina, temporary Stamina, recoveries, heroic resource or surges -> it saves; the bar turns amber at or under the winded figure and red at 0 or less. The hero token, recovery, surge, Take Respite and Level up buttons work
 - [ ] Rest the pointer on one of those numbers -> a − and + appear. Press + three times quickly -> the number moves at once and one line at the foot says, for example, "Piety 0 → 3" with Undo, which puts it back
 - [ ] After a run of presses, look at the hero's page in Chronicle -> the number matches, and its History has one change for the run
@@ -581,6 +582,21 @@ Needs a GM and a player client on the same scene, and an NPC page synced as a jo
 - [ ] Draw Steel: on the NPC's Chronicle page add a motivation and a pitfall without marking them found -> the actor's sheet does not list them, so a player with Limited can't read them. Mark one found -> it appears. Interest and patience arrive only after **Show to players**. Edits on the Foundry sheet are not sent back
 - [ ] On the NPC's Chronicle page press **Show in Foundry** -> both clients play the same spotlight. With no token on the GM's scene, or only a hidden one -> only the GM gets a notice
 
+## A talk with an NPC (Draw Steel)
+
+Needs a Chronicle that has talks, and a player signed in on a second computer or browser whose
+Foundry user is matched to their Chronicle account and owns a hero there.
+
+- [ ] Open an NPC's sheet, tab Talk -> "The talk" with **Open the talk**, and no "New argument" form. The Chronicle screen's Cast panel has the same button on each NPC
+- [ ] Press it -> a window with the NPC's picture, the two meters and **Start the talk**. Press Start -> the NPC stands over the map on both screens; the chat sidebar still works, and the Chronicle screen's bar stays on top
+- [ ] The player's screen shows the picture, the candle, how the NPC seems and "Raise your hand to speak" -> no meter, no motivation and no link anywhere
+- [ ] The player raises a hand -> "hand up" on their hero on the Director's screen
+- [ ] Drag that hero onto a subject, then **Ask … to roll** -> the player's screen offers the roll; they roll -> the dice land on theirs and the result shows on the Director's
+- [ ] The player steps away -> "Back to the talk" above the hotbar. Ask them for a roll -> the talk comes back by itself
+- [ ] Change the picture, or what moves them, on the NPC's page in Chronicle while the talk is on -> the picture never blinks unless it changed
+- [ ] End the talk -> it leaves every screen; a roll still on show stays until its player closes it
+- [ ] Connect an older Chronicle -> the Talk tab has its "New argument" form as before, and no talk is offered
+
 ## Chronicle screen
 
 Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync → Settings → Players.
@@ -722,6 +738,11 @@ Same scene and settings as the spell effects above, Motion on **Full**, a player
 
 - [ ] Use an ability called a leap or a charge, then move its token -> it flies or runs there and the floor cracks; the token stands exactly where it was put. Use one on someone beside it -> it plays at once
 - [ ] A roar, a summons and a villain action -> the floor bends, hands open the floor, and a shadow with the action's name. Afterwards every token looks as it did and the map is not darker
+- [ ] A villain's three actions, one after another -> a black sun rises with the action's name, then its chains take hold, then it falls. In Customize → **Tokens and effects** → Abilities, give one of them another look -> that look plays instead
+- [ ] Give an ability **Torn up with the floor** -> the piece that rises looks like the map under the target. On a scene with no picture -> grey stone. Try it on an upper floor of a scene with levels -> that floor's picture
+- [ ] During **The black sun takes hold**, drag a hero somewhere else -> the chain follows and the hero ends exactly where you put them
+- [ ] An ability that turns a monster invisible, then hide the monster -> the player sees three of it fade alike, with nothing to say where it went
+- [ ] **The plan on the floor** or **A gale** with a hidden monster near -> no arrow, wind or shadow touches it on the player's screen
 - [ ] A move behind a wall or in fog -> the player sees none of it
 - [ ] Place an area that lasts from an acid, web or fire ability -> the ground stays in exactly its squares, under the tokens (fog lies over them), until the area is removed. Move the area -> the ground follows
 - [ ] Leave the board alone for ten seconds -> the ground stops moving and stays visible

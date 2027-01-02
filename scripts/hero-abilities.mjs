@@ -92,7 +92,9 @@ export function refreshOdds(li) {
  * window itself so it follows whatever Draw Steel version draws it: the
  * melee-or-ranged switch, a resource spend, a damage type or any other
  * picker. Edges, banes and bonuses (number boxes or their drop-downs) and the
- * per-target modifiers are not choices; they are already set.
+ * per-target modifiers are not choices; they are already set. An area with
+ * nobody targeted yet is a choice: sending the window then would roll before
+ * the area could be placed.
  * @param {ParentNode} root  the window's element
  * @param {{settled?: string[]}} [opts]  pickers the sheet already set, such as the skill
  * @returns {boolean}
@@ -101,6 +103,7 @@ export function dialogNeedsChoice(root, { settled = [] } = {}) {
   if (!root?.querySelector) return true;
   if (!root.querySelector('button[type="submit"]')) return true;
   if (root.querySelector('[data-action="swapMeleeRanged"], range-picker, input[type="checkbox"], input[type="radio"]')) return true;
+  if (root.querySelector('[data-action="placeTemplate"]') && !root.querySelector('.target[data-token-uuid]')) return true;
   for (const select of root.querySelectorAll('select')) {
     const name = select.getAttribute('name') ?? '';
     if (!/^(modifiers|targets)\./.test(name) && !settled.includes(name)) return true;

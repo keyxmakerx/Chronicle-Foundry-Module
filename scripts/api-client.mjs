@@ -106,6 +106,8 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   // answered (the run id and state only): screens read the lists again.
   'trackers.',
   'worked_out.',
+  // A talk with an NPC looks different to someone (no payload): each screen reads its own side.
+  'talk.',
   // A player's hand went up or came down (member id, up, go).
   'hand.',
   'homebrew.',

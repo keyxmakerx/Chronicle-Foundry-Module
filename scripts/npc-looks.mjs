@@ -35,6 +35,7 @@ import * as hallNpc from './_npc-look-hall.mjs';
 import * as glassNpc from './_npc-look-glass.mjs';
 import * as gildedNpc from './_npc-look-gilded.mjs';
 import * as skyNpc from './_npc-look-sky.mjs';
+import { talks } from './_npc-talk-open.mjs';
 import {
   NPC_MOVE_MS, NPC_ONLY, SHAPE_FLAG, SHAPES, VILLAIN_FLAG,
   allNpcLookTemplates, hasStatBlock, impressionShown, negotiationView, npcChanges, npcLook, npcLookTemplate, npcPageId, npcParts, onlyYouView,
@@ -122,6 +123,7 @@ export function makeChronicleNpcSheet(Base) {
         csOpenPage: ChronicleNpcSheet.#onOpenPage,
         csToggleLog: ChronicleNpcSheet.#onToggleLog,
         csOnlyYou: ChronicleNpcSheet.#onOnlyYou,
+        csOpenTalk: ChronicleNpcSheet.#onOpenTalk,
         csArgPick: ChronicleNpcSheet.#onArgPick,
         csArgTier: ChronicleNpcSheet.#onArgTier,
         csArgToggle: ChronicleNpcSheet.#onArgToggle,
@@ -507,6 +509,7 @@ export function makeChronicleNpcSheet(Base) {
       const linked = shape === 'npc' && !!pageId;
       if (linked && isGM && !actor.limited) await this.#loadLive(pageId);
       const live = linked && isGM ? this.#live : null;
+      const openTalk = shape === 'npc' && linked && isGM && talks.can() ? pageId : null;
 
       const motivations = globalThis.ds?.CONFIG?.negotiation?.motivations ?? {};
       const labelOf = (key) => {
@@ -582,7 +585,9 @@ export function makeChronicleNpcSheet(Base) {
         },
         people: live ? peopleRows(live.relations, pageId) : [],
         onlyYou: shape === 'npc' ? onlyYouView({ isGM, live: !!live, secrets: page.secrets, negotiation }) : null,
-        argue: shape === 'npc' && isGM && live ? this.#argueView(live.gm) : null,
+        openTalk,
+        // The talk records arguments itself; a Chronicle without talks keeps the form.
+        argue: shape === 'npc' && isGM && live && !openTalk ? this.#argueView(live.gm) : null,
         pageUrl: isGM && pageId ? chroniclePageUrl({ apiUrl: setting('apiUrl', ''), campaignId: setting('campaignId', ''), entityId: pageId }) : null,
         shapes: SHAPES.map((id) => ({ id, label: `CHRONICLE.NpcSheet.Shape.${id}`, checked: id === shape })),
         canShape: !!actor.isOwner,
@@ -671,6 +676,11 @@ export function makeChronicleNpcSheet(Base) {
     static #onOpenPage() {
       const url = this.#model?.pageUrl;
       if (url) globalThis.window?.open(url, 'chronicle-page', 'popup,noopener,width=1100,height=850');
+    }
+
+    /** Open the NPC's talk, which Chronicle runs. */
+    static #onOpenTalk() {
+      if (this.#model?.openTalk) talks.open(this.#model.openTalk, this.document?.name ?? '');
     }
 
     /** Open or close the Director's "Only you" drawer. */

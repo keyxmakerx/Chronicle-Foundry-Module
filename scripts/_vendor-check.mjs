@@ -9,7 +9,7 @@
 import { VENDOR_MANIFEST } from './_vendor-manifest.mjs';
 
 /** The engines in the order the Health pane names them. */
-export const ENGINES = ['cutscenes', 'effects', 'shop', 'sky', 'crafting', 'dice', 'maps', 'decks'];
+export const ENGINES = ['cutscenes', 'effects', 'shop', 'sky', 'crafting', 'dice', 'maps', 'decks', 'talks'];
 
 export const VENDOR_ASSETS_PATH = '/vendored-assets';
 
