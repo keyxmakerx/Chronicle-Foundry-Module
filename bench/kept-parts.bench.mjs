@@ -135,6 +135,25 @@ test('a GM edit of a journal whose words are kept gives Chronicle its text back 
   assert.equal(told(world, 'CHRONICLE.Kept.TextGone').length, 1);
 }));
 
+test('a picture in kept words is blanked, but not while a page the GM made shows it', () => scenario('kept-text-picture', async ({ seed, world }) => {
+  const type = (await seed.chronicle.entityTypes())[0];
+  const ids = [await uploadPicture(seed, PNGS[0]), await uploadPicture(seed, PNGS[1])];
+  const e = await seed.chronicle.post('/entities', { name: 'Duke', entity_type_id: type.id, is_private: false });
+  await seed.chronicle.put(`/entities/${e.id}`, { entry: `<p>Arms.</p>${ids.map((id) => `<figure class="ce-img ce-img--w40"><img src="/media/${id}" alt="Crest"></figure>`).join('')}` });
+  await layout(seed, type.id, []);
+  await openWorld(world);
+  await resync(world);
+  for (const id of ids) assert.equal((await filesHolding(world, id)).length, 1, 'copied while shown');
+  const path = [...world.files.keys()].find((f) => f.includes(ids[1]));
+  await JournalEntry.create({ name: 'Handout', pages: [{ name: 'Handout', type: 'image', src: path }], flags: { [FLAG]: { syncExcluded: true } } });
+
+  await layout(seed, type.id, ['words']);
+  await waitFor(() => !sent(world).includes(ids[0]), 15000, 'the words to leave');
+  await waitFor(() => told(world, 'CHRONICLE.Kept.CopyStays').length === 1, 15000, 'the GM to be told of the one that stays');
+  assert.deepEqual(await filesHolding(world, ids[0]), []);
+  assert.deepEqual(await filesHolding(world, ids[1]), [path], 'the GM\'s own page still shows its picture');
+}));
+
 test('a hero and a token whose picture is kept show the stock picture and the letter', () => scenario('kept-actor', async ({ seed, world }) => {
   const type = (await seed.chronicle.entityTypes()).find((t) => t.slug === 'character');
   const pic = await uploadPicture(seed, PNGS[0]);
