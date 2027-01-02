@@ -232,6 +232,9 @@ export class ActorSync {
     return this._adapter?.actorType || 'character';
   }
 
+  /** The actor type of a hero, for the Actors tab's "Build your hero". */
+  get heroActorType() { return this._actorType; }
+
   /**
    * Initialize the actor sync module.
    * Loads the appropriate system adapter and registers hooks.
