@@ -1011,6 +1011,16 @@ Two browsers: a GM and a player who owns a hero.
 - [ ] A player on another computer -> the painted camp instead of a picture
 - [ ] End a night by mistake -> **Keep playing after all** takes it away for everyone
 
+### The evening panel
+
+Needs a game night today in Chronicle, and a fight played or a test rolled since noon.
+- [ ] GM: **The evening** on the DM Screen -> the fight and the test stand on a line in order, each asking how it went. In the side panel the line stands up
+- [ ] Answer one -> the next is asked. Press a moment, **Leave it out of the recap** -> it is struck through. Reload -> both are kept
+- [ ] **End the night** with nowhere written -> it asks for the place. Write it and end -> everyone's map is a picture, and Chronicle's calendar shows the night played. A weekly night has one next night, not two
+- [ ] **Keep playing after all**, on the panel or the picture -> the picture goes and the panel asks again
+- [ ] **Just mark it played** -> played in Chronicle, and no picture
+- [ ] No game night today -> the panel says so and still offers just the picture
+
 ## The respite round the fire
 
 Needs a game system with a respite (Draw Steel) and heroes in Chronicle's party.

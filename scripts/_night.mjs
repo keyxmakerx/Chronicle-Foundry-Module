@@ -11,14 +11,18 @@ import { cleanText } from './_montage.mjs';
 export const MAX_TITLE = 100;
 export const MAX_LINE = 240;
 
-/** The Director's words at the end of a night, or null with no title. */
-export function endNight({ id, n, when, title, line, opens }) {
+/**
+ * The Director's words at the end of a night, or null with no title. `night`
+ * names the game night Chronicle has it under, when it was ended there too.
+ */
+export function endNight({ id, n, when, title, line, opens, night }) {
   const head = cleanText(title, MAX_TITLE);
   if (!head || typeof id !== 'string' || !id) return null;
-  const night = Math.round(Number(n));
+  const number = Math.round(Number(n));
   return {
-    v: 1, id, n: Number.isFinite(night) && night > 0 ? Math.min(night, 9999) : 0,
+    v: 1, id, n: Number.isFinite(number) && number > 0 ? Math.min(number, 9999) : 0,
     when: cleanText(when, 80), title: head, line: cleanText(line, MAX_LINE), open: true, opens: opens !== false,
+    ...(typeof night === 'string' && night ? { night: night.slice(0, 80) } : {}),
   };
 }
 

@@ -1,0 +1,75 @@
+/* The evening on a line (screen-night.mjs). It stands up in a narrow panel
+   and lies across a wide one; the script says which, because only it knows
+   whether the moments fit. */
+.cs-ev { color: var(--cs-text); font-size: 13px; line-height: 1.4; }
+.cs-ev button { box-sizing: border-box; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; color: inherit; font: inherit; line-height: inherit; text-align: inherit; text-shadow: none; cursor: pointer; }
+.cs-ev :is(button, input):focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
+.cs-ev :is(p, ol) { margin: 0; padding: 0; }
+.cs-ev-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.cs-ev-big { font-size: 19px; font-weight: 600; line-height: 1.25; }
+.cs-ev-mut { color: var(--cs-text-muted); font-size: 12.5px; }
+.cs-ev-empty { padding: 14px 0 6px; }
+.cs-ev-ws { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 6px; }
+.cs-ev .cs-ev-w { color: var(--cs-accent); white-space: nowrap; }
+.cs-ev .cs-ev-w:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cs-ev .cs-ev-w[aria-pressed="true"] { color: var(--cs-text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--cs-accent); text-underline-offset: 5px; }
+.cs-ev .cs-ev-o { color: var(--cs-text-muted); font-size: 12.5px; }
+
+/* ---- Standing ---- */
+.cs-ev .cs-ev-line { position: relative; margin: 8px 0 4px; list-style: none; }
+.cs-ev-line::before { content: ""; position: absolute; left: 6px; top: 14px; bottom: 16px; width: 1px; background: var(--cs-text-muted); opacity: .45; }
+.cs-ev-m { margin: 0; }
+.cs-ev .cs-ev-b { position: relative; display: grid; grid-template-columns: 13px 62px minmax(0, 1fr); gap: 0 8px; align-items: baseline; width: 100%; padding: 7px 0; }
+.cs-ev-b i { position: relative; z-index: 1; justify-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--cs-text-muted); }
+.is-q .cs-ev-b i { background: var(--cs-accent); }
+.is-open .cs-ev-b i { background: var(--cs-surface); box-shadow: 0 0 0 1.5px var(--cs-warn); }
+.cs-ev-b time { color: var(--cs-text-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-ev-b b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.cs-ev-b:hover b { text-decoration: underline; text-decoration-color: var(--cs-text-muted); text-underline-offset: 3px; }
+.cs-ev-b em { display: block; font-style: normal; font-size: 12.5px; color: var(--cs-text-muted); }
+.is-open .cs-ev-b em { color: var(--cs-warn); }
+.is-out .cs-ev-b b { font-weight: 400; color: var(--cs-text-muted); text-decoration: line-through; }
+.is-out .cs-ev-b i { opacity: .35; }
+.cs-ev:not(.is-wide) .is-open.is-on .cs-ev-b em { display: none; }
+.cs-ev-ask.is-in { padding-left: 91px; }
+.cs-ev-ask.is-in + .cs-ev-o { margin: 6px 0 10px 91px; }
+
+/* ---- Lying across ---- */
+.is-wide .cs-ev-line { height: 156px; margin: 10px 0 0; }
+.is-wide .cs-ev-line::before { left: 0; right: 0; top: 74px; bottom: auto; width: auto; height: 1px; }
+.is-wide .cs-ev-m { position: absolute; top: 0; width: var(--w); height: 74px; margin-left: calc(var(--w) / -2); }
+.is-wide .cs-ev-m.is-down { top: 74px; height: 82px; }
+.cs-ev.is-wide .cs-ev-b { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; height: 100%; padding: 0 2px 10px; line-height: 1.25; text-align: center; }
+.cs-ev.is-wide .is-down .cs-ev-b { justify-content: flex-start; padding: 12px 2px 0; }
+.is-wide .cs-ev-b i { position: absolute; left: calc(50% - 4.5px); bottom: -5px; }
+.is-wide .is-down .cs-ev-b i { top: -4px; bottom: auto; }
+.is-wide .cs-ev-b b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.is-wide .is-on .cs-ev-b b { text-decoration: underline; text-decoration-color: var(--cs-accent); text-underline-offset: 4px; }
+.cs-ev-under { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-height: 44px; padding: 8px 0 6px; }
+.cs-ev-ask.is-under { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.is-under .cs-ev-ws { margin: 0; }
+
+/* ---- The end ---- */
+.cs-ev-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.cs-ev-f label { display: flex; align-items: baseline; gap: 10px; }
+.cs-ev-f span { min-width: 92px; white-space: nowrap; color: var(--cs-text-muted); }
+.cs-ev .cs-ev-f input { flex: 1; box-sizing: border-box; width: auto; min-width: 0; height: auto; padding: 3px 0 6px; border: 0; border-bottom: 1px solid var(--cs-line); border-radius: 0; background: none; box-shadow: none; color: var(--cs-text); font: inherit; }
+.cs-ev .cs-ev-f input::placeholder { color: var(--cs-text-muted); opacity: 1; }
+.cs-ev-go-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 13px; }
+.cs-ev-go-row > .cs-ev-mut, .cs-ev-c { flex: 0 0 100%; }
+.cs-ev-c { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.cs-ev-c input { margin: 0; accent-color: var(--cs-accent); }
+.cs-ev .cs-ev-go { padding: 5px 14px; border-radius: 6px; background: var(--cs-accent); color: var(--cs-on-accent); font-weight: 600; white-space: nowrap; }
+.cs-ev .cs-ev-go:hover { filter: brightness(1.1); }
+.is-broad .cs-ev-f { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.is-broad .cs-ev-f span { min-width: 0; }
+.is-broad .cs-ev-go-row > .cs-ev-mut { flex: 0 1 auto; order: 1; }
+.is-roomy .cs-ev-c { flex: 0 0 auto; order: 2; margin-left: auto; }
+
+@media (pointer: coarse) {
+  .cs-ev .cs-ev-b { min-height: 48px; padding: 12px 0; }
+  .cs-ev .cs-ev-w { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
+  .cs-ev .cs-ev-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; font-size: 15px; }
+  .cs-ev .cs-ev-f input { min-height: 44px; font-size: 16px; }
+  .cs-ev-c { min-height: 44px; }
+}

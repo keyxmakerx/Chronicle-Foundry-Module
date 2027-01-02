@@ -778,6 +778,28 @@ Answers `{"id", "status"}`.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/encounters/fight_record.go`, `internal/plugins/syncapi/encounter_api_handler.go`)
 
+### Ending a game night
+
+Owner or co-DM keys only, always as the key's own user; the campaign needs the
+Calendar and Game nights switched on. An older Chronicle answers 404. Every
+change answers `{"evening": …}` as it now is.
+
+#### GET /evening
+
+The night under way: `{"evening": null}` when there is none today, else
+`sessionId`, `date`, `name`, `number`, `endedAt` (left out while open), `open`
+(how many moments have no answer), `rolls`, `where`, `forNextTime` and
+`moments`, in order: `key`, `kind` (`fight`, `test` or `lines`), `name`, `at`,
+`to`, `choices`, `answer`, `count` (for `lines`) and `leftOut`. A moment
+without `choices` asks nothing.
+
+#### /game-nights/:sessionId/evening
+
+- `GET ?date=` reads one night; `PUT {date, leftOut?, where?, forNextTime?}` changes only what it names
+- `POST …/answer {date, key, answer}`: one of the moment's `choices`, or `""` to take it back
+- `POST …/end {date}` marks the night played and makes a series' next night. Safe to repeat: `already` is true when it had ended before
+- `POST …/keep-playing {date}` opens the evening again. The night stays played, because its series has gone on
+
 ### Sync Mappings
 
 Everything under `/sync` needs a key with the `sync` permission. The change feed,
