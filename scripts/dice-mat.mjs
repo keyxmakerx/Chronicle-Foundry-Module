@@ -39,8 +39,6 @@ let art = null;
 // Everyone's own tower or bowl, on their Foundry user so every client draws it.
 const SHAPE_FLAG = 'diceShape';
 const KEEP = 10;
-// The mat holds ten dice, so a pool from the mat holds no more.
-const POOL_MAX = 10;
 const t = (key) => game.i18n.localize(`CHRONICLE.DiceMat.${key}`);
 
 /** The latest rolls, each with its roller's Foundry user, so a panel opened after a roll still shows it. */
@@ -134,10 +132,6 @@ function remember(view, foundryId) {
 /** Whose characteristics and token a roll speaks for: the user's own hero, else the token they control. */
 function rollingActor() {
   return game.user?.character ?? canvas?.tokens?.controlled?.[0]?.actor ?? null;
-}
-
-function diceIn(p) {
-  return Object.values(p.counts).reduce((n, c) => n + c, 0);
 }
 
 /** A hex colour the tray's art can mix, from any computed CSS colour. */
@@ -287,8 +281,17 @@ class MatView {
     less.textContent = '\u2212';
     less.setAttribute('aria-label', game.i18n.localize('CHRONICLE.DiceTray.Less'));
     less.addEventListener('click', () => this._setPool(setModifier(pool, pool.modifier - 1)));
-    const mv = document.createElement('span');
+    const mv = document.createElement('input');
+    mv.type = 'number';
     mv.className = 'cs-mat-mv';
+    mv.setAttribute('aria-label', game.i18n.localize('CHRONICLE.DiceTray.Modifier'));
+    mv.addEventListener('change', () => this._setPool(setModifier(pool, mv.value)));
+    mv.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      this._setPool(setModifier(pool, mv.value));
+      this._roll();
+    });
     const more = document.createElement('button');
     more.type = 'button';
     more.textContent = '+';
@@ -312,7 +315,6 @@ class MatView {
   }
 
   _setPool(next) {
-    if (diceIn(next) > POOL_MAX) return;
     pool = next;
     eachMat((m) => m._paintPool());
   }
@@ -322,7 +324,7 @@ class MatView {
     if (!row) return;
     const f = formulaOf(pool);
     row.querySelector('.cs-mat-expr').textContent = f || game.i18n.localize('CHRONICLE.DiceTray.Empty');
-    row.querySelector('.cs-mat-mv').textContent = pool.modifier < 0 ? `\u2212${Math.abs(pool.modifier)}` : `+${pool.modifier}`;
+    row.querySelector('.cs-mat-mv').value = String(pool.modifier);
     row.querySelector('.cs-mat-go').disabled = !f || this._busy;
     row.querySelector('[data-mat-clear]').hidden = poolIsEmpty(pool) && !pool.modifier;
     for (const b of row.querySelectorAll('.cs-mat-die')) {

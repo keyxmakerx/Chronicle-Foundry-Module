@@ -11,6 +11,7 @@
  */
 
 import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
+import { getHeroRequests } from './hero-requests.mjs';
 import { WaitingPane } from './dm-waiting.mjs';
 import { notebookAvailable } from './player-notebook.mjs';
 import { cleanLines, cleanPreview, lineHtml, pageOf, putBackOf } from './_screen-waiting.mjs';
@@ -33,7 +34,8 @@ const t = (key, data) => (data ? game.i18n.format(`CHRONICLE.Table.Screen.${key}
 /** `state`: 'new' until the first answer, then 'ok', 'none' (an older Chronicle) or 'failed'. */
 let list = { state: 'new', lines: [] };
 
-const asksCount = () => getHomebrewAsks()?.asks.length ?? 0;
+/** Questions answered in their own pane; hero picks too, where this Chronicle has no list that names them. */
+const asksCount = () => (getHomebrewAsks()?.asks.length ?? 0) + (list.state === 'none' ? getHeroRequests()?.requests.length ?? 0 : 0);
 
 /** How many things wait for the Director. */
 export const waitingCount = () => list.lines.reduce((n, l) => n + l.count, 0) + asksCount();

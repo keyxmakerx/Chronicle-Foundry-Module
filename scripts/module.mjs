@@ -40,14 +40,14 @@ import { registerStashButton } from './stash-window.mjs';
 import { bindDebugHub, registerDebugHub } from './debug-hub.mjs';
 import { SyncDashboard } from './sync-dashboard.mjs';
 import { MapViewerSheet } from './map-viewer.mjs';
-import { openDMScreen } from './dm-screen.mjs';
+import { openTableTools } from './table-tools.mjs';
 import { openScreenTab, registerScreenTab } from './chronicle-screen.mjs';
 import { initEncounterHooks } from './encounters.mjs';
 import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.mjs';
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
 import { registerAim } from './aim.mjs';
-import { registerScreenSwitch, toggleNewScreen } from './screen-switch.mjs';
+import { SCREEN_HOOK, registerScreenSwitch, screenLive, toggleNewScreen } from './screen-switch.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -473,7 +473,7 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
   }
   try {
-    // The new screen, for whoever has turned it on; off, only its switch is here.
+    // The one screen, for everyone; the older pieces stand in when it can't run.
     registerScreenSwitch(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | The screen is unavailable', err);
@@ -705,7 +705,7 @@ async function _runtimeValidateDescriptor() {
   }
 }
 
-/** The screen's button and key: the new screen, shown or folded away, or the old one. */
+/** The screen's button and key: the one screen, shown or folded away, or the page that stands in for it. */
 function screenButton() {
   if (!toggleNewScreen()) openScreenTab();
 }
@@ -735,14 +735,14 @@ async function syncEverythingNow() {
 }
 
 /**
- * The Encounters button: Table tools on its Encounters tab, which places a
- * planned fight's creatures on the scene. The list is read with this GM's own
- * key, so without one Chronicle's Fight card opens instead.
+ * The Encounters button, there when the one screen could not run: Table tools
+ * on its Encounters tab, which places a planned fight's creatures on the
+ * scene. The list is read with this GM's own key, so without one Chronicle's
+ * Fight card opens instead.
  */
 function openEncounters() {
   if (syncManager?.api && getSetting('apiUrl') && getSetting('campaignId') && getSetting('apiKey')) {
-    if (getSetting('screenOn') && fightTabOn()) openScreenTab({ section: 'fight' });
-    else openDMScreen(() => syncManager?.api ?? null, { tab: 'encounters' });
+    openTableTools(() => syncManager?.api ?? null, 'encounters');
   } else {
     openScreenTab({ section: 'fight' });
   }
@@ -750,8 +750,8 @@ function openEncounters() {
 
 /**
  * Add Chronicle's groups to Foundry's scene controls: for a GM, Chronicle Sync
- * (the dashboard's sections) and Director (the DM Screen, Table tools and the
- * on-table tools); for a player, one Chronicle group with their screen and the
+ * (the dashboard's sections) and Director (the DM Screen and the on-table
+ * tools); for a player, one Chronicle group with their screen and the
  * on-table tools.
  */
 Hooks.on('getSceneControlButtons', (controls) => {
@@ -761,6 +761,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
     isGM: game.user.isGM,
     notebook: notebookAvailable(),
     link: linkToolWanted(),
+    oneScreen: screenLive(),
     run: {
       dashboard: () => { openDashboard('overview'); },
       syncNow: () => { syncEverythingNow(); },
@@ -770,7 +771,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       encounters: openEncounters,
       screen: screenButton,
       findRule,
-      tableTools: () => { openDMScreen(() => syncManager?.api ?? null); },
+      tableTools: () => { openTableTools(() => syncManager?.api ?? null); },
       satchel: () => { openSatchel(); },
       calendar: () => { openCalendarWindow(); },
       diceMat: () => { openDiceMat(); },
@@ -810,6 +811,9 @@ Hooks.on('getSceneControlButtons', (controls) => {
     },
   });
 });
+
+// The buttons the one screen made needless come back with the older pieces.
+Hooks.on(SCREEN_HOOK, () => ui.controls?.render?.({ reset: true }));
 
 /**
  * Clean up when the module is deactivated.

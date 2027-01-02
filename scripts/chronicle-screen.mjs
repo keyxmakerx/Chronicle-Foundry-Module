@@ -14,13 +14,14 @@
  * grant and Allow flow are the notebook's (FrameHost in player-notebook.mjs),
  * never a second copy.
  *
- * While the one screen (screen-shell.mjs) is on, the tab is that screen's side
- * size instead: it holds a plain box the screen draws in, and the page opens
- * in its window only.
+ * The one screen (screen-shell.mjs) uses the tab as its side size: it holds a
+ * plain box that screen draws in, and the page opens only in its window, for a
+ * card that asks for more room. The page is in the tab only when that screen
+ * could not run (screen-switch.mjs).
  */
 
 import { setSetting, getSetting } from './settings.mjs';
-import { switchScreen } from './screen-switch.mjs';
+import { SCREEN_HOOK, screenLive } from './screen-switch.mjs';
 import { chronicle, connect, FrameHost, storedGrant } from './player-notebook.mjs';
 import { calendarWindowSize, windowPlace } from './_calendar-window.mjs';
 import { PULL_START, dropPlace, sidebarBefore, tabsWithScreen } from './_screen-tab.mjs';
@@ -43,7 +44,7 @@ let screenWindow = null;
 let pendingCard = null;
 
 /**
- * The one screen's hold on the tab, or null while it is off: what to do when
+ * The one screen's hold on the tab, or null while it does not run: what to do when
  * the tab is shown, when the screen is asked for and when the tab is popped out.
  * @type {{shown: () => void, open: (card: object|null) => void, loose: () => void}|null}
  */
@@ -102,7 +103,7 @@ class ScreenWindow extends ApplicationV2 {
     classes: ['chronicle-notebook', 'chronicle-screen-window', 'cs-borderless'],
     window: { title: 'CHRONICLE.Screen.Title', icon: 'fa-solid fa-dice-d20', resizable: true },
     position: { width: 760, height: 640 },
-    actions: { screenDock: ScreenWindow._onDock, screenTryNew: ScreenWindow._onTryNew },
+    actions: { screenDock: ScreenWindow._onDock },
   };
 
   constructor(options = {}) {
@@ -116,16 +117,8 @@ class ScreenWindow extends ApplicationV2 {
   async _renderFrame(options) {
     const frame = await super._renderFrame(options);
     const close = frame.querySelector('[data-action="close"]');
-    if (close) {
-      const tryNew = document.createElement('button');
-      tryNew.type = 'button';
-      tryNew.className = 'header-control chronicle-screen-try';
-      tryNew.textContent = t('TryNew');
-      tryNew.dataset.action = 'screenTryNew';
-      tryNew.dataset.tooltip = t('TryNewHint');
-      close.before(tryNew);
-    }
-    if (close && hasSidebarTab()) {
+    // The one screen has the sidebar; there is no page to put back there.
+    if (close && hasSidebarTab() && !screenLive()) {
       const dock = document.createElement('button');
       dock.type = 'button';
       dock.className = 'header-control icon fa-solid fa-table-columns';
@@ -135,11 +128,6 @@ class ScreenWindow extends ApplicationV2 {
       close.before(dock);
     }
     return frame;
-  }
-
-  static async _onTryNew() {
-    await this.close();
-    await switchScreen(true);
   }
 
   static async _onDock() {
@@ -304,6 +292,7 @@ async function popOut(place = null) {
  */
 export async function openScreenTab(card = null) {
   if (side) { side.open(card); return true; }
+  if (screenLive()) return false;
   const tab = globalThis.ui?.[SCREEN_TAB];
   const sidebar = globalThis.ui?.sidebar;
   // Already out on the table: come forward there, never a second copy.
@@ -360,15 +349,8 @@ function makeScreenTab(Base) {
         b.addEventListener('click', run);
         return b;
       };
-      const tryNew = document.createElement('button');
-      tryNew.type = 'button';
-      tryNew.className = 'chronicle-screen-try';
-      tryNew.textContent = t('TryNew');
-      tryNew.dataset.tooltip = t('TryNewHint');
-      tryNew.addEventListener('click', () => { switchScreen(true); });
       head.append(
         title,
-        tryNew,
         button('fa-arrow-up-right-from-square', t('PopOut'), () => { popOut(); }),
         button('fa-xmark', t('Close'), () => { closeScreenTab(); }),
       );
@@ -387,10 +369,11 @@ function makeScreenTab(Base) {
     /** Show the one screen's box, or Chronicle's page with its title row. */
     _dress() {
       if (!this._box) return;
-      this._head.hidden = !!side;
-      this._box.hidden = !!side;
-      this._side.hidden = !side;
-      if (side) { this.host?.destroy(); this.host = null; } else if (this.active) this._start();
+      const page = !side && !screenLive();
+      this._head.hidden = !page;
+      this._box.hidden = !page;
+      this._side.hidden = page;
+      if (!page) { this.host?.destroy(); this.host = null; } else if (this.active) this._start();
     }
 
     /** @override */
@@ -408,6 +391,8 @@ function makeScreenTab(Base) {
     _start() {
       if (!this._box) return;
       if (side) { side.shown(); return; }
+      // The one screen is still on its way here.
+      if (screenLive()) return;
       if (this.host?.frame) {
         // Already showing: a card asked for now goes straight to it.
         if (pendingCard) {
@@ -466,6 +451,7 @@ export function registerScreenTab() {
     };
     document.addEventListener('pointerdown', note, true);
     document.addEventListener('keydown', note, true);
+    Hooks.on(SCREEN_HOOK, () => globalThis.ui?.[SCREEN_TAB]?._dress?.());
     return true;
   } catch (err) {
     // A missing tab must never stop the module loading; the window still works.

@@ -9,10 +9,10 @@
  * the decks changed, and copies nothing into Foundry documents.
  */
 
-import { getSetting } from './settings.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { cardHtml, cleanScreen } from './_deck-view.mjs';
 import { deckErrorFrom } from './_decks-relay.mjs';
+import { workshopUrl } from './cards-director.mjs';
 import { DECKS_CHANGED_HOOK } from './decks-relay.mjs';
 
 const REFETCH_DELAY_MS = 300;
@@ -20,14 +20,6 @@ const REFETCH_DELAY_MS = 300;
 const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.Decks.${key}`, data)
   : game.i18n.localize(`CHRONICLE.Decks.${key}`));
-
-/** Chronicle's deck workshop, or '' when the address is not a web address. */
-function workshopUrl() {
-  const base = String(getSetting('apiUrl') ?? '').replace(/\/+$/, '');
-  const camp = String(getSetting('campaignId') ?? '');
-  if (!/^https?:\/\//i.test(base) || !/^[A-Za-z0-9_-]+$/.test(camp)) return '';
-  return `${base}/campaigns/${camp}/decks/workshop`;
-}
 
 export class CardsPane {
   /** @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi */

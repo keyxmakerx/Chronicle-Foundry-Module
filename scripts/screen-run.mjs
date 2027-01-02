@@ -1,8 +1,8 @@
 /**
  * Chronicle Sync - the one screen, started and stopped as a whole
  *
- * screen-switch.mjs loads this file only once a person has turned the screen
- * on, so with it off none of its code is even read.
+ * screen-switch.mjs loads this file once Foundry is ready, so nothing the
+ * module starts with waits for it, and an error in it stays here.
  */
 
 import { makeLife } from './_screen-life.mjs';

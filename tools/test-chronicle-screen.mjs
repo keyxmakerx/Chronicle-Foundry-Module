@@ -62,14 +62,14 @@ test('GMs get the screen and Table tools; players get their screen and never Tab
   assert.deepEqual(toolNames(off), []);
 });
 
-test('the screen buttons and key show the one screen, or the sidebar tab with it off; Table tools opens the old window', async () => {
+test('the screen buttons and key show the one screen, or the sidebar tab where it could not run', async () => {
   const mod = await read('scripts/module.mjs');
   for (const name of ['openDMScreen', 'dmScreen', 'screen']) assert.match(mod, new RegExp(`\\b${name}: screenButton,`));
   assert.match(mod, /function screenButton\(\) \{\s+if \(!toggleNewScreen\(\)\) openScreenTab\(\);/);
   assert.match(mod, /openScreenTab\(\{ section: 'rules', focus: 'search' \}\)/);
   assert.doesNotMatch(mod, /openScreenWindow/, 'the window is only the tab\'s pop-out and fallback');
   assert.match(mod, /registerFindRuleKey\(game\.keybindings/);
-  assert.match(mod, /tableTools: \(\) => \{ openDMScreen\(/);
+  assert.match(mod, /tableTools: \(\) => \{ openTableTools\(/);
   // Foundry builds ui[tab] from CONFIG.ui after init, so the tab must be added there.
   const init = mod.slice(mod.indexOf("Hooks.once('init'"), mod.indexOf("Hooks.once('init'") + 2000);
   assert.match(init, /registerScreenTab\(\);/);
@@ -164,7 +164,7 @@ test('Encounters opens the module\'s own list, or Chronicle\'s Fight card withou
   const body = fn.slice(0, fn.indexOf('\n}\n'));
   const [connected, without] = body.split('} else {');
   assert.match(connected, /getSetting\('apiKey'\)/, 'the list is read with this GM\'s own key');
-  assert.match(connected, /openDMScreen\(.*\{ tab: 'encounters' \}\)/);
+  assert.match(connected, /openTableTools\(.*, 'encounters'\)/);
   assert.match(without, /openScreenTab\(\{ section: 'fight' \}\)/);
 });
 
@@ -190,7 +190,7 @@ test('the dropped window sits under the pointer and stays on screen', () => {
 
 test('the window can go back to the sidebar, and the screen never opens twice', async () => {
   const src = await read('scripts/chronicle-screen.mjs');
-  assert.match(src, /actions: \{ screenDock: ScreenWindow\._onDock, screenTryNew: ScreenWindow\._onTryNew \}/);
+  assert.match(src, /actions: \{ screenDock: ScreenWindow\._onDock \}/);
   assert.match(src, /if \(screenWindow\?\.rendered\) return openScreenWindow\(card\);/);
   const lang = JSON.parse(await read('lang/en.json')).CHRONICLE.Screen;
   assert.ok(lang.Pull && lang.Close && lang.Dock);

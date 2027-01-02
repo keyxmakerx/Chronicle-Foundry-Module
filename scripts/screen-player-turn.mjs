@@ -293,7 +293,7 @@ export const turnPanel = {
   },
 };
 
-/** Note each ability this player's hero uses. Runs while the new screen is on. */
+/** Note each ability this player's hero uses. Runs while the one screen does. */
 export function registerPlayerTurn(life) {
   recall();
   life.hook('ds.useAbility', (item, message) => {

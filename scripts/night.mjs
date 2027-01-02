@@ -132,6 +132,9 @@ export async function showNight(words) {
   return shows;
 }
 
+/** Whether a night's picture is still up, so the Director can go back to it. */
+export const nightUp = () => { const s = store.read(); return !!s?.open && s.opens !== false; };
+
 /** Whether the picture on show is this game night's. */
 export const nightShowing = (night) => { const s = store.read(); return !!s?.open && s.night === night; };
 

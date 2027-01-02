@@ -1,6 +1,6 @@
 /**
- * Everything the one screen starts, so that all of it stops when a person goes
- * back to the old screen. Each part is handed one of these and registers
+ * Everything the one screen starts, so that all of it stops when a part breaks
+ * and the older pieces take over. Each part is handed one of these and registers
  * through it; nothing in those parts calls Hooks.on for good by itself.
  *
  * @typedef {object} Life

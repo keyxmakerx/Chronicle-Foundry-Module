@@ -13,6 +13,9 @@ export const SYNC_GROUP = 'chronicle-sync';
 export const DIRECTOR_GROUP = 'chronicle-director';
 export const PLAYER_GROUP = 'chronicle';
 
+/** Planned fights, the camp fire, the night's end, Table tools, the dice and the rule search are panels of the one screen. */
+const ON_SCREEN = ['encounters', 'respite', 'night', 'tableTools', 'diceMat', 'findRule'];
+
 const tool = (name, title, icon, fn) => ({ name, title, icon, button: true, run: fn });
 
 /**
@@ -24,10 +27,12 @@ const tool = (name, title, icon, fn) => ({ name, title, icon, button: true, run:
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
+ * @param {boolean} [opts.oneScreen] - the one screen runs, so what its panels do has no button of its own
  * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, montage?: Function, respite?: Function, night?: Function, storm?: Function, wagon?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, shops?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
  * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, montage?: string, respite?: string, night?: string, storm?: string, wagon?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, shops?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
  */
-export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
+export function addChronicleControls(controls, { isGM, notebook, link = false, oneScreen = false, run: all, titles }) {
+  const run = oneScreen ? Object.fromEntries(Object.entries(all).filter(([name]) => !ON_SCREEN.includes(name))) : all;
   // The on-table tools work only once the world is connected to Chronicle.
   // Order follows the signed layout: widgets drawer, calendar, dice mat, then
   // the shop street and the rule search.
