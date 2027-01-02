@@ -3160,7 +3160,15 @@
       "UseAsWagon": "Use this token as a wagon",
       "NotWagon": "This token is a wagon: click to stop",
       "NotPlaced": "The wagon couldn't be placed on this scene.",
-      "Stuck": "{wagon} can't follow {mount} there (a wall, or another floor or height), so it stopped and came unhitched."
+      "Stuck": "{wagon} can't follow {mount} there (a wall, or another floor or height), so it stopped and came unhitched.",
+      "NoGM": "A GM needs to be connected to climb down from the wagon.",
+      "Aboard": "Aboard ({n})",
+      "AboardTitle": "Aboard the wagon",
+      "AboardCount": "{n} aboard. The first six sit in the bed; the rest ride on the count at the back.",
+      "StepOff": "Step off the wagon",
+      "StepOffName": "Step off: {name}",
+      "StepOffCounted": "Step off: {name} (on the count)",
+      "Close": "Close"
     },
     "Riding": {
       "Mount": "Mount {mount}",
