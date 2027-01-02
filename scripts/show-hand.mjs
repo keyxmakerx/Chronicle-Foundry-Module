@@ -61,7 +61,7 @@ function land(tokenId) {
   off(tokenId);
   if (!hand || !token) return;
   const g = grid(), on = (tk) => hand.squares.some((q) => q.x * g > tk.document.x && q.x * g < tk.document.x + tk.w && q.y * g > tk.document.y && q.y * g < tk.document.y + tk.h);
-  const targets = canvas.tokens.placeables.filter((tk) => tk !== token && tk.visible && !tk.document.isSecret && tk.document.disposition !== token.document.disposition && on(tk));
+  const targets = canvas.tokens.placeables.filter((tk) => tk !== token && tk.actor && tk.visible && !tk.document.isSecret && tk.document.disposition !== token.document.disposition && on(tk));
   queueShown({ move: 'land', caster: token, targets, cells: hand.squares });
 }
 
