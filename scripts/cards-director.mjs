@@ -190,6 +190,7 @@ export class DirectorCards {
       case 'revealall': this._revealAll(); return;
       case 'unask': this._run(async (api) => { await api.delete(`/decks/${b.dataset.deck}/ask/${v}`); return ''; }); return;
       case 'gather': this._sure = !this._sure; break;
+      case 'room': this._run(async (api) => { await api.put('/decks/room', { sameRoom: !this._board.sameRoom }); return ''; }); return;
       case 'gathergo': this._gather(); return;
       default: return;
     }
@@ -273,6 +274,8 @@ export class DirectorCards {
       + `<div class="cs-dc-words"><button type="button" class="cs-dc-word" data-dc="gather" aria-expanded="${this._sure}" ${out ? '' : 'disabled'}>${esc(t('Gather'))}</button></div>`
       + (this._sure ? `<div class="cs-dc-sure"><p>${esc(t('GatherSure'))}</p><button type="button" class="cs-dc-go" data-dc="gathergo">${esc(t('GatherYes'))}</button>`
         + `<button type="button" class="cs-dc-word" data-dc="gather">${esc(t('GatherNo'))}</button></div>` : '')
+      + (this._board.peeks ? `<div class="cs-dc-words"><button type="button" class="cs-dc-room" role="switch" data-dc="room" aria-checked="${this._board.sameRoom}"><i class="fa-regular ${this._board.sameRoom ? 'fa-square-check' : 'fa-square'}" aria-hidden="true"></i> ${esc(t('SameRoom'))}</button>`
+        + `<small>${esc(t(this._board.sameRoom ? 'SameRoomOn' : 'SameRoomOff'))}</small></div>` : '')
       + `<p class="cs-dc-news" role="status">${esc(this._news)}</p>${this._error ? `<p class="cs-dc-err" role="alert">${esc(this._error)}</p>` : ''}`;
   }
 

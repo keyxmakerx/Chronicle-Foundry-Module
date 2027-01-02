@@ -41,6 +41,9 @@ export function cleanBoard(body) {
       cards: list(a?.cards).slice(0, OFFER).map(cleanFace).filter(Boolean),
     })).filter((a) => a.deckId && a.userId && a.words),
     out,
+    // `peeks` is whether any deck lets players peek, so the room matters.
+    peeks: body?.peeks === true,
+    sameRoom: body?.sameRoom === true,
   };
 }
 
