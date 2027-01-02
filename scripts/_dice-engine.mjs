@@ -11,7 +11,7 @@ export const DICE_SET_FILES = Object.freeze([
   'agate', 'amber', 'arcana', 'bone', 'botanical', 'cage', 'clockwork', 'cloisonne', 'damascus',
   'dichroic', 'gem', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
   'nebula', 'neon', 'oak', 'obsidian', 'opal', 'relic', 'runestone', 'rutile', 'scale',
-  'singularity', 'spellglass', 'stones', 'vampire',
+  'singularity', 'spellglass', 'stones',
 ]);
 
 /**
@@ -21,8 +21,8 @@ export const DICE_SET_FILES = Object.freeze([
 export const DICE_CRIT_FILES = Object.freeze([
   'anvil', 'blackhole', 'bodies', 'brokentable', 'candles', 'chains', 'constellation', 'dragoneye',
   'duel', 'feybloom', 'fx3d', 'geode', 'godlight', 'goldhoard', 'halo', 'hawking', 'holeout', 'kit',
-  'maelstrom', 'medusa', 'ones', 'pit', 'rift', 'rot', 'seal', 'silk', 'stage3d', 'thunder',
-  'twenties', 'void', 'voidhunger', 'whitehole', 'wilt', 'wyrm',
+  'maelstrom', 'ones', 'pit', 'rift', 'rot', 'seal', 'silk', 'stage3d', 'thunder', 'twenties', 'void',
+  'voidhunger', 'whitehole', 'wilt', 'wyrm',
 ]);
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
