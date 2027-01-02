@@ -70,6 +70,7 @@ import { refollowBorrowers, registerNpcStatBlockDrop } from './npc-stat-block.mj
 import { registerTokenSizes } from './token-size.mjs';
 import { registerCompanions } from './companions.mjs';
 import { registerRiding } from './riding.mjs';
+import { placeWagon, registerWagons } from './wagon.mjs';
 import { registerAskerNotices } from './asker-notice.mjs';
 import { registerNegotiationArguments } from './negotiation-argument.mjs';
 import { registerTableView } from './table-view.mjs';
@@ -246,6 +247,7 @@ Hooks.once('init', () => {
   try {
     registerCompanions();
     registerRiding();
+    registerWagons();
     registerAskerNotices();
   } catch (err) {
     console.warn('Chronicle Sync | companions and riding unavailable', err);
@@ -706,6 +708,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
       montage: isDrawSteel() ? () => { openMontage(); } : undefined,
+      wagon: () => { placeWagon(); },
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
@@ -716,6 +719,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       screen: game.i18n.localize('CHRONICLE.SceneControl.Screen'),
       tableTools: game.i18n.localize('CHRONICLE.SceneControl.TableTools'),
       montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
+      wagon: game.i18n.localize('CHRONICLE.SceneControl.Wagon'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),

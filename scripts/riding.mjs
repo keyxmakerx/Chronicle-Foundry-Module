@@ -36,11 +36,11 @@ function t(key, data) {
   return data ? game.i18n.format(`CHRONICLE.Riding.${key}`, data) : game.i18n.localize(`CHRONICLE.Riding.${key}`);
 }
 
-function isActiveGM() {
+export function isActiveGM() {
   return !!game.user?.isGM && game.users?.activeGM?.id === game.user.id;
 }
 
-function gridOf(scene) {
+export function gridOf(scene) {
   return sceneGrid(scene.dimensions, scene.grid?.size);
 }
 
@@ -57,13 +57,13 @@ function ridingOf(tokenDoc) {
  * actor, so the mark holds on every token of it, whatever the token's own
  * copy of the actor says.
  */
-function isMarked(tokenDoc) {
+export function isMarked(tokenDoc) {
   const actor = tokenDoc?.baseActor ?? tokenDoc?.actor;
   return actor?.getFlag?.(FLAG_SCOPE, RIDEABLE_FLAG) === true;
 }
 
 /** A token as the riding rules read it. */
-function shape(tokenDoc) {
+export function shape(tokenDoc) {
   return {
     id: tokenDoc.id, x: tokenDoc.x, y: tokenDoc.y, width: tokenDoc.width, height: tokenDoc.height,
     elevation: Number(tokenDoc.elevation) || 0, level: tokenDoc.level ?? null,
@@ -192,7 +192,7 @@ async function onDeleteToken(doc) {
   for (const rider of riders) await rider.update(onFoot(rider), syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
 }
 
-function hudButton(col, tag, { icon, label, tooltip, active, onClick }) {
+export function hudButton(col, tag, { icon, label, tooltip, active, onClick }) {
   const el = document.createElement(tag);
   if (tag === 'button') el.type = 'button';
   el.className = `control-icon chronicle-ride-hud${active ? ' active' : ''}`;

@@ -1,0 +1,104 @@
+/**
+ * Hitching a wagon to a mount, as plain geometry. A hitched wagon turns to
+ * face its mount and trails it at a set distance, like a real cart: its front
+ * always points at the mount, and two shafts and a rope knot join them. Pure,
+ * so the placement can be tested without Foundry.
+ */
+
+/** Token flag: this token is a wagon that can be hitched. */
+export const WAGON_FLAG = 'wagon';
+/** Token flag on a hitched wagon: `{mount: tokenId}`. */
+export const HITCH_FLAG = 'hitch';
+/** Write option on a wagon moved because its mount moved. */
+export const HITCH_FOLLOW_OPTION = 'chronicleHitchFollow';
+/** The wagon's picture, shipped with the module. */
+export const WAGON_SRC = 'modules/chronicle-sync/assets/wagon.svg';
+/** The gap the shafts span between the mount's edge and the wagon's front, in squares. */
+const SHAFT = 0.35;
+/** How far past the hitching distance a dropped wagon still catches its mount, in squares. */
+const REACH = 1.2;
+
+function sizeOf(grid) { return Number(grid?.size) || 100; }
+
+/** A token's centre in scene pixels. */
+export function centreOf(tk, grid) {
+  const s = sizeOf(grid);
+  return { x: tk.x + (Number(tk.width) || 1) * s / 2, y: tk.y + (Number(tk.height) || 1) * s / 2 };
+}
+
+/** Degrees clockwise from straight up, as Foundry turns a token, from a to b. */
+export function heading(a, b) {
+  return Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI;
+}
+
+/** The rotation nearest `from` that faces the same way as `to`, so a turn never spins the long way round. */
+export function nearTurn(from, to) {
+  const f = Number(from) || 0;
+  return f + ((((to - f) % 360) + 540) % 360 - 180);
+}
+
+/** Centre-to-centre distance while hitched. */
+export function hitchDistance(wagon, mount, grid) {
+  const s = sizeOf(grid);
+  const mountR = Math.min(Number(mount.width) || 1, Number(mount.height) || 1) * s / 2;
+  return mountR + SHAFT * s + (Number(wagon.height) || 1) * s / 2;
+}
+
+/**
+ * Where a hitched wagon stands for its mount: facing it, the hitching
+ * distance behind it, turned from where it faced before.
+ * @returns {{x: number, y: number, rotation: number}} top-left and rotation
+ */
+export function trailPlace(wagon, mount, grid) {
+  const s = sizeOf(grid);
+  const w = centreOf(wagon, grid);
+  const m = centreOf(mount, grid);
+  const face = heading(w, m);
+  const d = hitchDistance(wagon, mount, grid);
+  const r = face * Math.PI / 180;
+  const cx = m.x - Math.sin(r) * d;
+  const cy = m.y + Math.cos(r) * d;
+  return {
+    x: Math.round(cx - (Number(wagon.width) || 1) * s / 2),
+    y: Math.round(cy - (Number(wagon.height) || 1) * s / 2),
+    rotation: Math.round(nearTurn(wagon.rotation, face) * 10) / 10,
+  };
+}
+
+/**
+ * The marked mount a wagon let go beside would hitch to: the nearest within
+ * reach, on the same floor and height. Only marked mounts pull wagons.
+ * @param {object} wagon - {id, x, y, width, height, elevation?, level?}
+ * @param {Array<object>} tokens - the same, each with `marked`
+ */
+export function hitchTarget(wagon, tokens, grid) {
+  const s = sizeOf(grid);
+  const w = centreOf(wagon, grid);
+  const same = (tk) => (Number(tk.elevation) || 0) === (Number(wagon.elevation) || 0) && (tk.level ?? null) === (wagon.level ?? null);
+  let best = null;
+  let bestD = Infinity;
+  for (const tk of tokens) {
+    if (!tk.marked || tk.id === wagon.id || !same(tk)) continue;
+    const c = centreOf(tk, grid);
+    const d = Math.hypot(c.x - w.x, c.y - w.y);
+    if (d <= hitchDistance(wagon, tk, grid) + REACH * s && d < bestD) { best = tk; bestD = d; }
+  }
+  return best;
+}
+
+/**
+ * The two shafts and the knot, in scene pixels, for a wagon whose centre is
+ * `wc` turned `rotation`, pulled by a mount centred on `mc`.
+ * @returns {{shafts: Array<[number, number, number, number]>, knot: {x: number, y: number}}}
+ */
+export function shaftLines(wc, rotation, wagonSize, mc, mountR) {
+  const r = (Number(rotation) || 0) * Math.PI / 180;
+  const ux = Math.sin(r);
+  const uy = -Math.cos(r);
+  const front = { x: wc.x + ux * wagonSize.h * 0.47, y: wc.y + uy * wagonSize.h * 0.47 };
+  const d = Math.hypot(mc.x - front.x, mc.y - front.y) || 1;
+  const knot = { x: mc.x - (mc.x - front.x) / d * mountR * 0.95, y: mc.y - (mc.y - front.y) / d * mountR * 0.95 };
+  const half = wagonSize.w * 0.18;
+  const shafts = [-half, half].map((o) => [front.x - uy * o, front.y + ux * o, knot.x, knot.y]);
+  return { shafts, knot };
+}

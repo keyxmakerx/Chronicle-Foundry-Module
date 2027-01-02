@@ -1418,6 +1418,7 @@
     },
     "SceneControl": {
       "Montage": "Run a montage",
+      "Wagon": "Place a wagon",
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
@@ -2955,6 +2956,15 @@
       "TuckAway": "Tuck away {name}",
       "NoRoom": "There is no free square near the hero for {name}.",
       "NoGM": "A GM needs to be connected to bring out a companion."
+    },
+    "Wagon": {
+      "Name": "Wagon",
+      "Hitch": "Hitch to {mount}",
+      "Unhitch": "Unhitch from {mount}",
+      "UnhitchWagon": "Unhitch {wagon}",
+      "UseAsWagon": "Use this token as a wagon",
+      "NotWagon": "This token is a wagon: click to stop",
+      "NotPlaced": "The wagon couldn't be placed on this scene."
     },
     "Riding": {
       "Mount": "Mount {mount}",
