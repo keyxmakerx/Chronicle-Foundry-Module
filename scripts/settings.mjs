@@ -418,12 +418,12 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
   });
 
-  // The turn ribbon shows during a fight under Draw Steel; on unless this person puts it away.
+  // Whether the turn ribbon shows in a fight when the one screen, which has the turn order, could not run.
   game.settings.register(MODULE_ID, 'turnRibbon', {
     name: game.i18n.localize('CHRONICLE.Fight.Ribbon.SettingName'),
     hint: game.i18n.localize('CHRONICLE.Fight.Ribbon.SettingHint'),
     scope: 'client',
-    config: game.system?.id === 'draw-steel',
+    config: false,
     type: Boolean,
     default: true,
     onChange: () => Hooks.callAll('chronicleTurnRibbonChanged'),

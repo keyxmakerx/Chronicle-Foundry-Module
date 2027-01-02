@@ -1,5 +1,5 @@
 /**
- * Chronicle Sync - Encounters (a tab of Table tools, and of the Combat tab when no fight runs)
+ * Chronicle Sync - Encounters (the Fight panel, the Combat tab when no fight runs, and the older Table tools)
  *
  * The GM loads a fight planned in Chronicle and runs it as a roster: one row
  * per creature, its planned start, and its live state read from the current
@@ -261,6 +261,12 @@ export class EncountersPane {
     }
     this._loadingOpen = false;
     this._draw();
+  }
+
+  /** Open the fight whose creatures already stand on this scene, if there is one. */
+  openPlaced() {
+    const ref = sceneTokens().find((k) => k.ref)?.ref;
+    if (ref && !this._open && !this._loadingOpen) this._openEncounter(ref.encounterId);
   }
 
   // ---- Drawing ----------------------------------------------------------

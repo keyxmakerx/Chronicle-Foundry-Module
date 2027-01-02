@@ -9,7 +9,7 @@
  */
 
 import { dateLine, isActiveGM } from './moments.mjs';
-import { NIGHT_RESUMED, nightShowing, openNight, opensNext, resumeNight, showNight } from './night.mjs';
+import { NIGHT_RESUMED, nightShowing, nightUp, openNight, opensNext, resumeNight, showNight } from './night.mjs';
 import { isRouteMissing } from './_roll-relay.mjs';
 import { ROOMY_FROM, WIDE_FROM, askedNext, askedNow, asks, layAcross, openCount, unanswered } from './_screen-night.mjs';
 import { getSetting } from './settings.mjs';
@@ -139,6 +139,9 @@ export function nightPanel(getApi, life) {
 
   const field = (key, name, hint) => `<label><span>${esc(t(name))}</span><input type="text" data-field="${key}" maxlength="${MAX[key]}" value="${esc(typed[key] ?? ev[key] ?? '')}" placeholder="${esc(t(hint))}"></label>`;
 
+  /** Back to a picture the Director closed on their own screen. */
+  const seeWord = () => (nightUp() ? `<button type="button" class="cs-ev-w" data-act="picture">${esc(t('SeePicture'))}</button>` : '');
+
   function html(width, chosen) {
     if (!ev) {
       const say = why === 'none' ? 'None' : why === 'old' ? 'Old' : why === 'error' ? 'Error' : 'Loading';
@@ -149,7 +152,7 @@ export function nightPanel(getApi, life) {
     if (ev.endedAt) {
       return `<div class="cs-ev-big">${esc(t('Played', { n: ev.number }))}</div>
         <p class="cs-ev-mut">${esc(pictured || nightShowing(`${ev.sessionId}:${ev.date}`) ? t('AfterPicture') : t('After'))}</p>
-        <div class="cs-ev-ws"><button type="button" class="cs-ev-w" data-act="page">${esc(t('OpenPage'))}</button><button type="button" class="cs-ev-w" data-act="keep">${esc(game.i18n.localize('CHRONICLE.Night.KeepPlaying'))}</button></div>`;
+        <div class="cs-ev-ws"><button type="button" class="cs-ev-w" data-act="page">${esc(t('OpenPage'))}</button><button type="button" class="cs-ev-w" data-act="keep">${esc(game.i18n.localize('CHRONICLE.Night.KeepPlaying'))}</button>${seeWord()}</div>`;
     }
     const ms = ev.moments;
     const across = layAcross(ms, width);
@@ -162,7 +165,7 @@ export function nightPanel(getApi, life) {
       <div class="cs-ev-go-row"><span class="cs-ev-mut">${esc(openCount(ms) ? t('LeftOpen', { n: openCount(ms) }) : ms.some(asks) ? t('AllAnswered') : '')}</span>
         <label class="cs-ev-c"><input type="checkbox" data-opens${opens ?? opensNext() ? ' checked' : ''}>${esc(t('Opens'))}</label>
         <button type="button" class="cs-ev-go" data-act="end">${esc(game.i18n.localize('CHRONICLE.Night.End.Go'))}</button>
-        <button type="button" class="cs-ev-w" data-act="skip">${esc(t('Skip'))}</button></div>`;
+        <button type="button" class="cs-ev-w" data-act="skip">${esc(t('Skip'))}</button>${seeWord()}</div>`;
   }
 
   /** What had focus, so a redraw gives it back; an answer that moved on to the next question goes to its first choice. */

@@ -3,7 +3,7 @@
  *
  * Everything the Director's bar, side and full screen can hold. What acts on
  * this Foundry world (encounters, the scene's cast, tables, trackers, what is
- * waiting) uses the same panes as Table tools; the party, whoever is hurt,
+ * waiting) uses the same panes as the older Table tools; the party, whoever is hurt,
  * the world and the rules are drawn here from what this world already knows;
  * reveals, notes, adventures, the world turn and mysteries are Chronicle's
  * own DM Screen on that card, so they never fall behind the site. A panel is
@@ -19,8 +19,10 @@ import { CALENDAR_HOOK, calendarView, stepCalendar } from './calendar-bar.mjs';
 import { formatTime, monthName } from './_calendar-view-model.mjs';
 import { adjustPool, circlesFor, endFight, fightTabOn, heroSheet, mountFightSetup } from './fight-tab.mjs';
 import { hostTurnOrder, renderTurnRibbon, screenFight, turnOrder, turnStripHtml } from './turn-ribbon.mjs';
-import { FrameHost, chronicle, connect, notebookAvailable, openCalendarWindow, storedGrant } from './player-notebook.mjs';
+import { notebookAvailable, openCalendarWindow } from './player-notebook.mjs';
 import { openScreenWindow } from './chronicle-screen.mjs';
+import { framePanel } from './screen-frame.mjs';
+import { EncountersPane } from './encounters.mjs';
 import { mountQuestBoard } from './satchel.mjs';
 import { openRespite } from './respite.mjs';
 import { askRollPanel } from './screen-player.mjs';
@@ -41,8 +43,6 @@ import { nightPanel } from './screen-night.mjs';
 const ACTOR_HOOKS = ['updateActor', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect', 'updateUser', 'canvasReady'];
 const FIGHT_HOOKS = ['createCombat', 'updateCombat', 'deleteCombat', 'createCombatant', 'deleteCombatant', 'updateCombatant', 'updateSetting'];
 const REFETCH_MS = 300;
-/** Fired once this person's Chronicle screen may be shown. */
-const CONNECTED = 'chronicleScreenConnected';
 
 const t = (key, data) => (data ? game.i18n.format(`CHRONICLE.Table.Screen.${key}`, data) : game.i18n.localize(`CHRONICLE.Table.Screen.${key}`));
 
@@ -124,41 +124,6 @@ function pane(make) {
   };
 }
 
-/** One card of Chronicle's own DM Screen. */
-function framePanel(id, icon) {
-  return {
-    id, who: 'gm', name: `CHRONICLE.Table.Screen.Panel.${id}`, icon, width: 460, hooks: [], tall: true,
-    has: () => notebookAvailable(),
-    chip: () => `<span>${esc(t(`Panel.${id}`))}</span>`,
-    line: () => t('Line.chronicle'),
-    mount(el) {
-      let host = null;
-      const show = () => {
-        if (host) return;
-        if (!storedGrant(chronicle())) {
-          el.innerHTML = muted(t('Connect.why')) + words(word(t('Connect.go'), { connect: '1' }));
-          return;
-        }
-        el.classList.add('scr-frame');
-        el.innerHTML = `<div class="chronicle-notes-host"></div>${words(word(t('OwnWindow'), { own: id }))}`;
-        host = new FrameHost('screen', el.firstElementChild);
-        host.start();
-        host.home = id;
-        host.openSection(id);
-      };
-      const click = async (ev) => {
-        if (ev.target.closest('[data-own]')) openScreenWindow({ section: id });
-        // One Allow connects every card at once.
-        else if (ev.target.closest('[data-connect]') && await connect(chronicle())) Hooks.callAll(CONNECTED);
-      };
-      el.addEventListener('click', click);
-      const on = Hooks.on(CONNECTED, show);
-      show();
-      return () => { Hooks.off(CONNECTED, on); el.removeEventListener('click', click); host?.destroy(); el.classList.remove('scr-frame'); };
-    },
-  };
-}
-
 // ---- The panels ------------------------------------------------------------------
 
 /** "9 Frostfall, 18:10", or its parts. */
@@ -221,7 +186,7 @@ const party = {
     const click = (ev) => {
       const p = ev.target.closest('[data-person]');
       if (p) ctx.open(`person:${p.dataset.person}`);
-      else if (ev.target.closest('[data-grow]')) openScreenWindow({ section: 'party' });
+      else if (ev.target.closest('[data-grow]')) ctx.open('growth');
       else if (ev.target.closest('[data-respite]')) openRespite();
     };
     el.addEventListener('click', click);
@@ -309,8 +274,17 @@ export const fightPanel = (getApi) => ({
   mount(el, ctx) {
     let setup = null;
     let hosted = false;
+    /** The planned fights, where the setup doesn't hold them: the fight runs already, or Foundry's own tracker does. */
+    let plans = null;
+    const showPlans = (box) => {
+      box.innerHTML = '<div class="chronicle-dm-screen"><div class="dms"></div></div>';
+      plans = new EncountersPane(getApi);
+      plans.mount(box.querySelector('.dms'));
+    };
+    const shutPlans = () => { plans?.destroy(); plans = null; };
     const close = () => {
       setup?.destroy(); setup = null;
+      shutPlans();
       if (hosted) hostTurnOrder(null);
       hosted = false;
     };
@@ -321,7 +295,7 @@ export const fightPanel = (getApi) => ({
       if (model) {
         if (!el.querySelector('[data-live]')) {
           close();
-          el.innerHTML = `<div data-live>${faces ? '<div class="scr-turns is-wrap" data-strip></div><div class="scr-drops" data-drop></div>' : ''}${game.user.isGM ? `<div data-pools></div>${words(word(t('Fight.End'), { end: '1' }, 'is-off'))}` : ''}</div>`;
+          el.innerHTML = `<div data-live>${faces ? '<div class="scr-turns is-wrap" data-strip></div><div class="scr-drops" data-drop></div>' : ''}${game.user.isGM ? `<div data-pools></div>${words(word(t('Fight.Plans'), { plans: '1' }), word(t('Fight.End'), { end: '1' }, 'is-off'))}<div data-plan hidden></div>` : ''}</div>`;
           if (faces) { hosted = true; hostTurnOrder({ strip: el.querySelector('[data-strip]'), drop: el.querySelector('[data-drop]') }); }
         }
         const box = el.querySelector('[data-pools]');
@@ -332,20 +306,31 @@ export const fightPanel = (getApi) => ({
       if (fightTabOn()) {
         if (setup) { setup.draw(); return; }
         close();
-        el.innerHTML = '<div class="scr-setup"></div>';
+        el.innerHTML = `<div class="scr-setup"></div>${elsewhere()}`;
         setup = mountFightSetup(el.firstElementChild, getApi);
         return;
       }
+      if (plans) return;
       close();
       // Without Chronicle's Combat tab, Foundry's own tracker runs the fight.
-      el.innerHTML = game.system?.id === 'draw-steel'
-        ? `<p>${esc(t('Fight.Off'))}</p>${words(word(t('Fight.TurnOn'), { turnon: '1' }))}` : muted(t('Fight.Foundry'));
+      el.innerHTML = (game.system?.id === 'draw-steel'
+        ? `<p>${esc(t('Fight.Off'))}</p>${words(word(t('Fight.TurnOn'), { turnon: '1' }))}` : muted(t('Fight.Foundry')))
+        + `<div data-plan></div>${elsewhere()}`;
+      showPlans(el.querySelector('[data-plan]'));
     };
+    // The planned fights are read with this Director's own key; without one Chronicle's page still has them.
+    const elsewhere = () => (notebookAvailable() && !getSetting('apiKey') ? words(word(t('Fight.InChronicle'), { chronicle: '1' })) : '');
     const click = async (ev) => {
-      const b = ev.target.closest('[data-pool], [data-end], [data-turnon]');
+      const b = ev.target.closest('[data-pool], [data-end], [data-turnon], [data-plans], [data-chronicle]');
       if (!b) return;
       if (b.dataset.pool) await adjustPool(b.dataset.pool, Number(b.dataset.d));
-      else if (b.dataset.end) { const c = screenFight(); if (c) await endFight(c); }
+      else if (b.dataset.chronicle) openScreenWindow({ section: 'fight' });
+      else if (b.dataset.plans) {
+        const box = el.querySelector('[data-plan]');
+        box.hidden = !box.hidden;
+        b.setAttribute('aria-expanded', String(!box.hidden));
+        if (box.hidden) { shutPlans(); box.replaceChildren(); } else { showPlans(box); plans.openPlaced(); }
+      } else if (b.dataset.end) { const c = screenFight(); if (c) await endFight(c); }
       else { await setSetting('fightTab', true); foundry.applications.settings?.SettingsConfig?.reloadConfirm?.({ world: true }); }
     };
     el.addEventListener('click', click);
@@ -494,6 +479,7 @@ export function directorPanels({ getApi, redraw, life }) {
       plain('tables', 'fa-table-list', 360, 'tables', pane(() => new TablesPane(getApi)), () => notebookAvailable()),
       cast, nightPanel(getApi, life), plain('stashes', 'fa-box-open', 340, 'stashes', pane(() => new PartyPane()), () => notebookAvailable()), waitingPanel(getApi, life), quests,
       framePanel('adventures', 'fa-scroll'), framePanel('worldturn', 'fa-hourglass-half'), framePanel('mysteries', 'fa-magnifying-glass'),
+      framePanel('growth', 'fa-seedling', { card: 'party' }), framePanel('benches', 'fa-hammer'),
       framePanel('homebrew', 'fa-flask'), askRollPanel, actingPanel,
     ],
     extra: trackers.extra,

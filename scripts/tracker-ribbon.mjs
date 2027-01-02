@@ -23,9 +23,10 @@ import { loadBoard } from './trackers-store.mjs';
 import { RIBBON_HOOK, getPins } from './tracker-ribbon-pins.mjs';
 import { waitingCount } from './hero-requests.mjs';
 import { ASKS_HOOK } from './homebrew-asks.mjs';
-import { openDMScreen } from './dm-screen.mjs';
 import { openSatchel } from './satchel.mjs';
+import { openScreenTab } from './chronicle-screen.mjs';
 import { openQuickRoll, closeQuickRoll, quickRollOpen } from './tracker-quick-roll.mjs';
+import { openTableTools } from './table-tools.mjs';
 import { screenLive } from './screen-switch.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
@@ -223,7 +224,7 @@ function onDragEnd(ev) {
 }
 
 function openTrackers() {
-  if (game.user.isGM) openDMScreen(getApi, { tab: 'trackers' });
+  if (game.user.isGM) openTableTools(getApi, 'trackers');
   else openSatchel('trackers');
 }
 
@@ -235,7 +236,7 @@ function onClick(ev) {
   if (!btn) return;
   switch (btn.dataset.rib) {
     case 'open': openTrackers(); break;
-    case 'asks': openDMScreen(getApi, { tab: 'waiting' }); break;
+    case 'asks': openTableTools(getApi, 'waiting'); break;
     case 'roll': toggleQuickRoll(); break;
     case 'grow': savePlace({ mini: false }); break;
   }
@@ -258,8 +259,9 @@ export function toggleQuickRoll() {
   return true;
 }
 
-/** Switch the ribbon on or off for this person (the unbound shortcut). */
+/** The trackers, for the unbound shortcut: their panel on the one screen, or the ribbon switched on or off. */
 export async function toggleTrackerRibbon() {
+  if (screenLive()) { openScreenTab({ section: game.user.isGM ? 'trackers' : 'trk' }); return; }
   try {
     await setSetting('trackerRibbon', !getSetting('trackerRibbon'));
   } catch (err) {

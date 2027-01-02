@@ -105,7 +105,9 @@ test('nothing the module starts with reaches the screen\'s own files', () => {
   walk('module.mjs');
   assert.ok(seen.has('screen-switch.mjs'));
   const late = ['screen-run.mjs', 'screen-shell.mjs', 'screen-hands.mjs', 'screen-director.mjs', 'screen-player.mjs', 'screen-player-asks.mjs',
-    'screen-player-turn.mjs', 'screen-player-panels.mjs', 'screen-cards.mjs', 'screen-full.mjs', 'screen-sky.mjs', 'screen-night.mjs', 'roll-ask.mjs', 'worked-out-relay.mjs'];
+    'screen-player-turn.mjs', 'screen-player-panels.mjs', 'screen-cards.mjs', 'screen-full.mjs', 'screen-sky.mjs', 'screen-night.mjs', 'roll-ask.mjs', 'worked-out-relay.mjs', 'screen-frame.mjs',
+    // The older pieces whose work it does.
+    'dm-screen.mjs', 'dm-cards.mjs'];
   assert.deepEqual(late.filter((f) => seen.has(f)), []);
 });
 
@@ -152,4 +154,31 @@ test('every part registers through the life it is handed', () => {
     const body = read(f).split(`export function ${fn}(life)`)[1];
     assert.ok(body && !/\bHooks\.on\(/.test(body), f);
   }
+});
+
+test('each older piece asks whether the one screen runs, and comes back when it stops', () => {
+  const has = (f, re) => assert.match(readFileSync(new URL(`../scripts/${f}`, import.meta.url), 'utf8'), re, f);
+  has('dice-tray.mjs', /function wanted\(\) \{[^}]*if \(screenLive\(\)\) return false;/);
+  has('dice-tray.mjs', /Hooks\.on\(SCREEN_HOOK, \(\) => placeButtons\(\)\);/);
+  has('widget-drawer.mjs', /\(key === 'ribbon' \|\| key === 'turns'\) && screenLive\(\)\) return false;/);
+  has('widget-drawer.mjs', /of \[SCREEN_HOOK, /);
+  has('module.mjs', /oneScreen: screenLive\(\),/);
+  has('module.mjs', /Hooks\.on\(SCREEN_HOOK, \(\) => ui\.controls\?\.render\?\.\(\{ reset: true \}\)\);/);
+  has('tracker-ribbon.mjs', /if \(screenLive\(\)\) \{ openScreenTab\(\{ section: game\.user\.isGM \? 'trackers' : 'trk' \}\); return; \}/);
+  const settings = readFileSync(new URL('../scripts/settings.mjs', import.meta.url), 'utf8');
+  assert.match(settings, /register\(MODULE_ID, 'turnRibbon', \{[^}]*config: false/);
+  has('dice-tray.mjs', /config: false/);
+});
+
+test('each panel that took over from a page or a window is on the screen and named', () => {
+  const lang = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8')).CHRONICLE.Table.Screen;
+  const gm = readFileSync(new URL('../scripts/screen-director.mjs', import.meta.url), 'utf8');
+  const player = readFileSync(new URL('../scripts/screen-player-panels.mjs', import.meta.url), 'utf8');
+  for (const id of ['growth', 'benches', 'adventures', 'worldturn', 'mysteries', 'homebrew']) {
+    assert.ok(gm.includes(`framePanel('${id}'`), id);
+    assert.ok(lang.Panel[id], id);
+  }
+  assert.ok(player.includes("framePanel('tonight'") && lang.Panel.tonight);
+  assert.match(gm, /new EncountersPane\(getApi\)/, 'the planned fight is there during the fight too');
+  for (const k of ['Plans', 'InChronicle']) assert.ok(lang.Fight[k], k);
 });

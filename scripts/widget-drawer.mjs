@@ -1,13 +1,13 @@
 /**
  * Chronicle Sync - the widgets drawer
  *
- * One place for Chronicle's on-table widgets (the calendar, the tracker
- * ribbon, the jot tab, the hand of cards and, with Chronicle's Combat tab on,
- * the turn ribbon). A Widgets button in the Chronicle tools opens a drawer
- * beside the scene controls; each person drags a widget onto the table,
- * anywhere, and puts it away with the × on the widget's own rail
- * (widget-rail.mjs) or the drawer's Put away. Each person keeps their own
- * table.
+ * One place for Chronicle's on-table widgets: the calendar, the jot tab, the
+ * hand of cards and the weather, and, when the one screen could not run, the
+ * tracker ribbon and (with Chronicle's Combat tab on) the turn ribbon. A
+ * Widgets button in the Chronicle tools opens a drawer beside the scene
+ * controls; each person drags a widget onto the table, anywhere, and puts it
+ * away with the × on the widget's own rail (widget-rail.mjs) or the drawer's
+ * Put away. Each person keeps their own table.
  *
  * The GM can also save their table as a default for this scene, or for any
  * fight. When a scene opens or a fight starts or ends, a player's client
@@ -18,6 +18,7 @@
 import { fightTabOn } from './fight-tab.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { getSetting, setSetting } from './settings.mjs';
+import { SCREEN_HOOK, screenLive } from './screen-switch.mjs';
 import { currentMotion } from './motion.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { clampBox, parsePlacement, withPlacement } from './_jot-placement.mjs';
@@ -66,6 +67,8 @@ function isOn(key) {
 
 /** Whether this person has any use for a widget (the jot tab needs the notebook, the calendar a synced calendar). */
 function offered(key) {
+  // The one screen shows the trackers and the turn order itself.
+  if ((key === 'ribbon' || key === 'turns') && screenLive()) return false;
   if (key === 'jot') return notebookAvailable();
   if (key === 'calendar') return !!getSetting('syncEnabled') && !!getSetting('syncCalendar');
   if (key === 'turns') return fightTabOn();
@@ -426,7 +429,7 @@ export function registerWidgetDrawer() {
     if (scene?.id === canvas?.scene?.id && change?.flags?.[MODULE_ID] && Object.hasOwn(change.flags[MODULE_ID], FLAG)) applyDefaults();
     if (drawer) redraw();
   });
-  for (const hook of ['chronicleTrackerRibbonChanged', 'chronicleSyncCalendarSnapshot', JOT_TAB_HOOK]) {
+  for (const hook of [SCREEN_HOOK, 'chronicleTrackerRibbonChanged', 'chronicleSyncCalendarSnapshot', JOT_TAB_HOOK]) {
     Hooks.on(hook, () => { if (drawer) { redraw(); } });
   }
   window.addEventListener('resize', () => { if (drawer) placeDrawer(drawerState().pos); });

@@ -476,6 +476,8 @@
           "MaliceLess": "One Malice less",
           "MaliceMore": "One Malice more",
           "End": "End the fight",
+          "Plans": "The planned fight",
+          "InChronicle": "Planned fights in Chronicle",
           "Off": "Turn order, Malice and planned fights live here once Chronicle runs the Combat tab.",
           "TurnOn": "Turn it on",
           "Foundry": "Fights run in Foundry's own Combat tab."
@@ -518,7 +520,10 @@
           "adventures": "Adventures",
           "worldturn": "World turn",
           "mysteries": "Mysteries",
-          "homebrew": "Homebrew"
+          "growth": "Victories and growth",
+          "benches": "At the benches",
+          "homebrew": "Homebrew",
+          "tonight": "Shown tonight"
         },
         "Line": {
           "cards": "Draw, deal or ask",
@@ -1750,7 +1755,7 @@
       },
       "OpenDMScreen": {
         "Name": "Open the DM Screen",
-        "Hint": "GM only. Opens Chronicle's DM Screen in the sidebar. Works once the world is connected to Chronicle."
+        "Hint": "GM only. Shows your DM Screen, or folds it away. Works once the world is connected to Chronicle."
       },
       "OpenSatchel": {
         "Name": "Open my Satchel",
@@ -1761,8 +1766,8 @@
         "Hint": "Works once the world is connected to Chronicle."
       },
       "ToggleTrackerRibbon": {
-        "Name": "Show or hide the tracker ribbon",
-        "Hint": "Switches the slim bar of trackers. Just for you."
+        "Name": "Open the trackers",
+        "Hint": "Opens the trackers on your Chronicle screen."
       },
       "ToggleEdgeWeather": {
         "Name": "Turn the weather at the edges on or off",
@@ -1770,7 +1775,7 @@
       },
       "QuickRoll": {
         "Name": "Quick roll a table",
-        "Hint": "GM only. Opens the box that rolls a rolling table by name, while the tracker ribbon is shown. Ignored while you are typing in a field."
+        "Hint": "GM only. Opens the box that rolls a rolling table by name. Ignored while you are typing in a field."
       },
       "ToggleHoverArt": {
         "Name": "Show or hide token art on hover",
@@ -1778,7 +1783,7 @@
       },
       "FindRule": {
         "Name": "Find a rule",
-        "Hint": "Opens the Chronicle screen on its Rules card with the cursor in the rule search. Ignored while you are typing in a field, and while the GM's tracker ribbon uses \"/\" for quick roll."
+        "Hint": "Opens your Chronicle screen on Rules, with the cursor in the rule search. Ignored while you are typing in a field. For a GM the \"/\" key is quick roll first."
       }
     },
     "SceneControl": {
@@ -1857,7 +1862,7 @@
       },
       "BackToBoard": "Back to the board",
       "StashGMTitle": "Your stash lives on a character",
-      "StashGM": "The party's shared stashes are in Table tools, on the Party tab.",
+      "StashGM": "The party's shared stashes are on your DM Screen, under Stashes.",
       "StashOffTitle": "Stashes are off",
       "StashOff": "This campaign doesn't use stashes in Chronicle.",
       "StashNoCharacterTitle": "No character yet",
@@ -2289,7 +2294,7 @@
         "LayoutKeeps": "Players don't see this: the page's layout keeps it"
       },
       "ChangeInChronicle": "Change in Chronicle",
-      "PinToRibbon": "Keep on my ribbon",
+      "PinToRibbon": "Keep in view",
       "GMEmpty": "No page has a tracker yet. Add one on a page in Chronicle.",
       "LoadingTitle": "Loading trackers",
       "Loading": "Asking your GM's Foundry for your trackers.",
@@ -2619,7 +2624,7 @@
         "Heading": "Stages",
         "Title": "Stage {n}",
         "Due": "Due",
-        "DueNotice": "Stage {n} of {name} is due. Start it in Table tools, on the Encounters tab.",
+        "DueNotice": "Stage {n} of {name} is due. Start it under its creatures, in the planned fight.",
         "WhenManual": "When you start it",
         "WhenStamina": "When {name} is at or below {p}% Stamina",
         "WhenRound": "At the start of round {n}",
@@ -3541,6 +3546,7 @@
       "AllAnswered": "Everything answered",
       "After": "The evening is kept as it was. You can still answer it from the game night's page.",
       "AfterPicture": "Everyone's map is a picture now.",
+      "SeePicture": "See the picture again",
       "OpenPage": "Open the game night's page",
       "Loading": "Looking up tonight…",
       "None": "No game night is on today in Chronicle.",

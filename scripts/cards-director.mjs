@@ -4,7 +4,7 @@
  * The same form as Chronicle's Card decks section: pick a deck, who draws and
  * which card, and one button does it. Above it the cards only the Director
  * sees, below it every card that is out, to turn over for everyone or take
- * back. Table tools keeps its own plainer pane (dm-cards.mjs). Chronicle
+ * back. The older Table tools keeps its own plainer pane (dm-cards.mjs). Chronicle
  * decides every move; nothing is kept in a Foundry document.
  */
 
@@ -14,10 +14,19 @@ import { calls, cleanBoard, cleanChooser, settle, ways, wording } from './_cards
 import { deckErrorFrom } from './_decks-relay.mjs';
 import { DECKS_CHANGED_HOOK } from './decks-relay.mjs';
 import { ensureCards } from './card-hand.mjs';
+import { getSetting } from './settings.mjs';
 
 const REFETCH_DELAY_MS = 300;
 const t = (key, data) => (data ? game.i18n.format(`CHRONICLE.Decks.Dir.${key}`, data) : game.i18n.localize(`CHRONICLE.Decks.Dir.${key}`));
 const td = (key) => game.i18n.localize(`CHRONICLE.Decks.${key}`);
+
+/** Chronicle's deck workshop, or '' when the address is not a web address. */
+export function workshopUrl() {
+  const base = String(getSetting('apiUrl') ?? '').replace(/\/+$/, '');
+  const camp = String(getSetting('campaignId') ?? '');
+  if (!/^https?:\/\//i.test(base) || !/^[A-Za-z0-9_-]+$/.test(camp)) return '';
+  return `${base}/campaigns/${camp}/decks/workshop`;
+}
 
 /** The picture of the hero's actor here, or ''. */
 function heroPicture(heroId) {
@@ -234,13 +243,13 @@ export class DirectorCards {
       root.innerHTML = `<p class="cs-dc-dim">${esc(td(this._off || 'Failed'))}</p>${this._off === 'Failed' ? `<button type="button" class="cs-dc-word" data-dc="retry">${esc(td('TryAgain'))}</button>` : ''}`;
       return;
     }
-    if (!this._board.decks.length) { root.innerHTML = `<p class="cs-dc-dim">${esc(td('GMEmpty'))}</p>`; return; }
+    if (!this._board.decks.length) { root.innerHTML = `<p class="cs-dc-dim">${esc(td('GMEmpty'))}</p>${this._workshopHtml()}`; return; }
     this._pick = settle(this._board, this._pick);
     if (this._pick.how === 'one') this._openDeck(this._pick.deck);
     const a = document.activeElement;
     const key = root.contains(a) && a.dataset.dc ? [a.dataset.dc, a.dataset.v ?? ''] : null;
     const top = root.querySelector('.cs-dc-grid')?.scrollTop ?? 0;
-    root.innerHTML = this._decksHtml() + this._heldHtml() + this._formHtml() + this._outHtml();
+    root.innerHTML = this._decksHtml() + this._heldHtml() + this._formHtml() + this._outHtml() + this._workshopHtml();
     root.toggleAttribute('data-busy', this._busy);
     const grid = root.querySelector('.cs-dc-grid');
     if (grid) grid.scrollTop = top;
@@ -248,6 +257,12 @@ export class DirectorCards {
       const same = [...root.querySelectorAll(`[data-dc="${key[0]}"]`)].find((n) => (n.dataset.v ?? '') === key[1] && !n.disabled);
       (same ?? root.querySelector('[data-dc="go"]'))?.focus({ preventScroll: true });
     }
+  }
+
+  /** Making decks and their rules stays in Chronicle, one link away. */
+  _workshopHtml() {
+    const link = workshopUrl();
+    return link ? `<p class="cs-dc-dim"><a href="${esc(link)}" target="_blank" rel="noopener">${esc(td('OpenWorkshop'))}</a></p>` : '';
   }
 
   _card(deckId, face, size = 'hand') {

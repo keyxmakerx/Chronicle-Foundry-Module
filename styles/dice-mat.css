@@ -72,7 +72,11 @@
 .chronicle-dice-mat .cs-mat-pool { display: flex; align-items: center; gap: 10px; }
 .chronicle-dice-mat .cs-mat-expr { flex: 1; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--cs-text); }
 .chronicle-dice-mat .cs-mat-step { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.chronicle-dice-mat .cs-mat-mv { min-width: 2.2em; text-align: center; color: var(--cs-text); }
+.chronicle-dice-mat input.cs-mat-mv {
+  width: 3.2em; height: 28px; margin: 0; padding: 0 2px; text-align: center; color: var(--cs-text);
+  background: transparent; border: 1px solid var(--cs-line); border-radius: 6px; appearance: textfield; -moz-appearance: textfield;
+}
+.chronicle-dice-mat input.cs-mat-mv::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .chronicle-dice-mat .cs-mat-hint { margin: 0; font-size: 0.75rem; color: var(--cs-text-muted); }
 .chronicle-dice-mat .cs-mat-die,
 .chronicle-dice-mat .cs-mat-step button {

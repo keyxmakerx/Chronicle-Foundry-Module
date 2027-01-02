@@ -49,7 +49,7 @@ flowchart LR
     </td>
     <td width="50%" valign="top">
       <b>DM Screen, notebook and NPCs</b><br>
-      Chronicle's own DM Screen and players' screen, in a sidebar tab or their own window. Table tools for encounters and the scene. A notebook for each player. Spotlight, a talking glow and the Chronicle page for NPC tokens, a token's full art when you rest the cursor on it, and Change form for creatures with more than one form.
+      Chronicle's own DM Screen and players' screen, in a sidebar tab or their own window. Encounters and the scene on that same screen. A notebook for each player. Spotlight, a talking glow and the Chronicle page for NPC tokens, a token's full art when you rest the cursor on it, and Change form for creatures with more than one form.
     </td>
   </tr>
 </table>

@@ -531,7 +531,7 @@ Needs Draw Steel in both Chronicle and Foundry. **Creatures** is on by default
 - [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero" opens the hero maker in a window. Make one -> with a GM connected it appears, is theirs, and the button goes
 - [ ] Two players building at once -> a strip across the top shows both heroes and what each has left to pick, on every screen. It goes when both are done
 - [ ] Repeat the first and last in Firefox with its strictest tracking protection
-- [ ] Mark a class "Ask first" in Chronicle, then a player picks it for a new hero -> within seconds Table tools → **Waiting** says who asks for what. **Allow** puts it on the hero; **Suggest another** sends the note the player reads in Chronicle
+- [ ] Mark a class "Ask first" in Chronicle, then a player picks it for a new hero -> within seconds the DM Screen's **Waiting for you** says who asks for what. **Allow** puts it on the hero; **Suggest another** sends the note the player reads in Chronicle
 - [ ] Switch creature sync off and reload -> "Build a monster" is gone. A player with a hero, or not matched -> no "Build your hero"
 
 ## Token Art on Hover
@@ -589,7 +589,7 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 - [ ] A player who never pressed Allow opens it -> "Your Chronicle screen isn't connected to Foundry yet" and **Connect to Chronicle** -> Chronicle's Allow window -> Allow fills the tab with the players' screen, no border around it. A player who already connected the notebook skips this. The GM sees Chronicle's DM Screen, as on the website
 - [ ] GM scene controls: two groups, **Chronicle Sync** (Open Chronicle Sync, Sync everything now, problems, settings) and **Director** (DM Screen, Encounters, Table tools and the rest). A player has one **Chronicle** group and neither of those. Broken: a button that looks pressed, or an empty slot. **Sync everything now** -> "Chronicle: synced. Nothing is waiting.", or that some changes are still waiting
 - [ ] Sidebar folded away, press **Open the DM Screen** (player: **Open the players' screen**) -> the sidebar opens on the tab, not a floating window. Foundry v12 has no tab, so the buttons open a window
-- [ ] **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
+- [ ] **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM "/" is quick roll while the screen's bar shows; the Rules panel has the search
 - [ ] Switch Foundry between light and dark, or narrow the sidebar fully -> the screen follows, and keeps its icon bar down the side
 - [ ] The pop-out icon, or a right-click on the sidebar tab -> the screen in its own window, edge to edge. Move and resize it, close it, reload, open it -> same place and size, for this person only
 - [ ] Drag the **DM Screen** title row out over the map -> an outline follows the pointer, and the window opens where you let go. Let go over the sidebar, or press Escape -> nothing opens. Broken: the page inside takes the drag, or the outline stays behind
@@ -599,7 +599,11 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 
 ## Table tools
 
-GM only. The window for the tabs that act on Foundry's scenes and tokens.
+GM only. The window for the tabs that act on Foundry's scenes and tokens. It is
+the stand-in where the one screen could not run, so there is no button for it
+in a normal game: check the same things in the screen's panels (Fight, Who is
+here, Stashes, Rolling tables, Trackers, Waiting for you, Cards). To see the
+window itself, block `screen-run.mjs` in the browser's Network tools and reload.
 
 - [ ] The Director group has a **Table tools** button (a rook); a player has none. Click it -> a d20 rolls out and the window rises on its **Encounters** tab, with seven tabs in one row; a click or Escape skips that
 - [ ] **DM Screen**, at the end of the tab row -> the sidebar opens on Chronicle's DM Screen, which has the world, the party, rules and reveals. Broken: any of those four still drawn in Table tools
@@ -642,23 +646,27 @@ Needs Card decks on in Chronicle, an event deck, a hero deck with a few cards in
 
 ### Tracker ribbon
 
+The stand-in where the one screen could not run (see Table tools for how to see
+it). In a normal game there is no ribbon and no tile for one, and the key opens
+the screen's Trackers.
+
 Needs the setup above, a waiting Homebrew ask, and a GM and a linked player on two browsers.
 
-- [ ] Off at first for both. The **Tracker ribbon** tile in the Widgets drawer, or a key bound to **Show or hide the tracker ribbon**, turns it on for that person only. With no GM in, a player's reads "Trackers show while your GM is in the game"
+- [ ] Off at first for both. The **Tracker ribbon** tile in the Widgets drawer, or a key bound to **Open the trackers**, turns it on for that person only. With no GM in, a player's reads "Trackers show while your GM is in the game"
 - [ ] It rises in above the hotbar. Drag it, shrink it to a pill, reload -> it is as you left it, on screen, and the other person's has not moved. Motion **Off** -> no animation
 - [ ] GM: one chip per tracker, the Director-only one with an amber edge; resting on it shows its name and meaning. Mira: only trackers she may see, no die and no asks chip. Change one in Chronicle -> both ribbons follow within a second
 - [ ] More trackers than fit -> the last chip reads **+N**. Any chip opens Table tools → **Trackers** for the GM and the Satchel's **Trackers** for a player
 - [ ] Shrink the ribbon, then click the small round pill, unlocked -> the ribbon opens again. Drag the pill -> it moves and stays small
-- [ ] Pin two trackers with **Keep on my ribbon** in either Trackers tab -> only those two show, for you alone; unpin both -> all show
+- [ ] Pin two trackers with **Keep in view** in either Trackers tab -> only those two show, for you alone; unpin both -> all show
 - [ ] GM: a waiting ask adds a chip with its count; it opens Table tools → **Waiting**, and goes once answered
 - [ ] GM: the die, or "/" while not typing, opens quick roll. Type to narrow; **Enter** rolls for everyone; **Shift+Enter** only for the GM, as does any Director-only table; **Esc** closes it. A player gets none
 
-## Encounters (Table tools)
+## Encounters (the Fight panel)
 
 GM only. Needs a key for the campaign owner or a co-GM, creature sync on, and a scene with a grid. Plan one fight in Chronicle with a creature of count 3, one planned hidden, one planned seen and one that arrives later.
 
-- [ ] Director group → **Encounters**, with Table tools closed, then open on another tab -> Table tools shows its Encounters tab. A GM with no API key on this computer -> the button opens the Fight card
-- [ ] Table tools → **Encounters**: fights marked Ready come first; **Search planned encounters** finds others. A player's key -> a plain message
+- [ ] DM Screen → **Fight** with no fight running -> the planned fights are listed. During a fight, **The planned fight** under the turn order opens the same list on the fight whose creatures are on this scene, with its arrivals and stages; pressed again it folds away. A GM with no API key on this computer -> **Planned fights in Chronicle** opens the Fight card
+- [ ] **Fight**: fights marked Ready come first; **Search planned encounters** finds others. A player's key -> a plain message
 - [ ] Open the fight -> one row per copy ("Hobgoblin Soldier 1", "2", "3") with its group and planned start, all **Not placed**. A creature with no actor, page or compendium namesake -> "Not in Foundry yet" and Place greyed out
 - [ ] A row naming a Chronicle page never used in Foundry -> Place works: it makes the page's actor in "Chronicle: Creatures" with its stat block and puts the token down
 - [ ] **Set up the start**, click the scene -> seen and hidden creatures land on free squares round the click; the later ones stay off. A player sees no hidden token. Each token is named like its row, and damage to one leaves the others alone
@@ -672,7 +680,7 @@ GM only. Needs a key for the campaign owner or a co-GM, creature sync on, and a 
 Stages. Needs an encounter with stages and a creature with a second form.
 
 - [ ] Damage the creature past half -> its "half Stamina" stage reads **Due**, with one notice. **Not yet** puts it off until the tracker's next round. A "round 3" stage is due at the start of round 3; a manual one never is, but starts any time
-- [ ] **Start stage N** -> the creature changes form as the stage says, then one click on the scene lands the arrivals. The stage reads **Started**, also after Table tools is reopened
+- [ ] **Start stage N** -> the creature changes form as the stage says, then one click on the scene lands the arrivals. The stage reads **Started**, also after the panel is reopened
 
 ## Spell effects (Draw Steel)
 
@@ -868,7 +876,7 @@ Needs Chronicle's Cut scenes add-on with one saved scene, a GM client, two linke
 
 Needs a synced calendar, a GM and a linked player (Mira) on two browsers, and two scenes.
 
-- [ ] Everyone has a **Widgets drawer** button in their Chronicle tools. It opens beside the tools with tiles for Calendar, Tracker ribbon, Jot notes and Cards, and Turn ribbon where Chronicle's Combat tab is on. With calendar sync off there is no Calendar tile. The button again, the X or Escape closes it; Escape while typing in chat does not. A world not connected to Chronicle has none
+- [ ] Everyone has a **Widgets drawer** button in their Chronicle tools. It opens beside the tools with tiles for Calendar, Jot notes, Cards and Weather. A Tracker ribbon or Turn ribbon tile in a normal game is wrong: the screen has both. With calendar sync off there is no Calendar tile. The button again, the X or Escape closes it; Escape while typing in chat does not. A world not connected to Chronicle has none
 - [ ] Drag a tile onto the table, or press **Put on table** -> the widget lands there for this person only. **Put away** takes it off. The drawer drags by its title bar and reopens where you left it
 - [ ] Point at each widget -> round buttons fan out into the open table: lock, shrink (not on the small globe, the jot icon or a pill), × and, on the calendar, its look. Move onto a button -> the fan stays; move away -> it folds. At each screen edge it opens the other way.
 - [ ] Lock -> the widget no longer drags; unlock -> it does. Locks and places survive a reload, per person. × -> it goes, and the drawer brings it back where it was
@@ -881,7 +889,7 @@ Needs a synced calendar, a GM and a linked player (Mira) on two browsers, and tw
 ## Satchel and notebook
 
 - [ ] Players have an **Open my Satchel** button (a briefcase). The GM opens it with a key bound to "Open my Satchel" in Configure Controls, or a hero sheet's **Crafting** button. It opens on the tab it was last on
-- [ ] A player's **Stash** tab shows their character's Stashes. With no Chronicle character it says so; for the GM it points to Table tools' Party tab
+- [ ] A player's **Stash** tab shows their character's Stashes. With no Chronicle character it says so; for the GM it points to the DM Screen's Stashes
 - [ ] **Notebook**, first time: **Connect to Chronicle** → Allow -> the player's own Journal appears. A player who isn't linked reads "hasn't matched your Foundry login"; one who allows with another account reads "isn't the one your GM matched". Disconnect the player in Chronicle -> "no longer accepts this connection" with a Connect button
 - [ ] Jot notes is a round pen icon near the bottom right. Click it -> the notes open and close. Drag it quickly, and the open panel by its top bar -> each stays under the pointer, and both are where you left them after a reload
 - [ ] With no sheet open and no token selected -> "Jot on <hero>, your hero". Select a synced creature's token -> it names the creature, "your selected token". Open a linked journal -> that page, "the open sheet". Close it -> back to the token
@@ -1004,6 +1012,14 @@ and copy the red lines for us. A reload tries the screen again.
 
 Needs Draw Steel for the fight parts. Do it once as the Director and once as a player.
 
+- Gone from a normal game, for the Director and for players: the dice button by
+  the chat, the tracker ribbon, the turn ribbon (it floats only while the screen
+  is in the sidebar behind another tab), and in the Director group Encounters,
+  Respite, Night, Table tools, the dice mat and Find a rule. Broken: any of them
+  still there, or the job of one not found on the screen.
+- DM Screen → **The party** → **Victories and growth**, and the piece **At the
+  benches** -> Chronicle's own cards open in the panel. A player's piece **Shown
+  tonight** -> what was revealed this evening.
 - A bar with a few pieces floats over the map. Press a piece: its
   panel hangs under it, and pressing away closes it. Press a second piece: the
   first closes.
