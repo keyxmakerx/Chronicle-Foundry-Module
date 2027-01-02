@@ -71,8 +71,16 @@ const HostedBoard = class extends hosted(QuestBoardWindow) {
     this.satchel?.showQuest(id);
   }
 };
+const HostedQuests = hosted(QuestBoardWindow);
 const HostedSheet = hosted(QuestSheetWindow);
 const HostedStash = hosted(StashesWindow);
+
+/** The notice board drawn into `pane`, for the one screen; a notice opens in its own window. */
+export function mountQuestBoard(pane) {
+  const win = inPane(HostedQuests, [{ id: 'chronicle-screen-quests' }], pane, null);
+  win.render({ force: true }).catch((err) => console.warn('Chronicle: the notice board could not be drawn', err));
+  return { destroy: () => { win.close({ animate: false }).catch(() => {}); } };
+}
 
 /** The last tab shown, so reopening the Satchel lands where the player left. */
 let lastTab = 'notebook';

@@ -19,7 +19,7 @@
 .cs-sp button.cs-sp-go { padding: 6px 14px; background: var(--cs-accent); color: var(--cs-on-accent); font-weight: 600; }
 .cs-sp button.cs-sp-go:hover { background: var(--cs-accent-strong); }
 .cs-sp-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; }
-.cs-sp button.cs-sp-ab { display: flex; gap: 10px; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; text-align: left; }
+.cs-sp button.cs-sp-ab { display: flex; justify-content: flex-start; gap: 10px; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; text-align: left; }
 .cs-sp button.cs-sp-ab:hover { background: var(--cs-accent-soft); }
 .cs-sp-ab span { min-width: 0; overflow-wrap: anywhere; }
 .cs-sp-ab em { flex: none; margin-left: auto; font-style: normal; font-size: 12.5px; line-height: 1.5; color: var(--cs-text-2); }

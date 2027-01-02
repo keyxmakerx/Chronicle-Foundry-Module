@@ -925,6 +925,33 @@ History) and Settings.
 - [ ] Player: **Your tray** on **Bowl**, then roll publicly -> the GM's mat shows a bowl in their colour. **Others' dice** off -> only your own seat and dice show
 - [ ] Type "r" in the chat box -> nothing rolls. Click a die on the mat and press R -> it rolls
 
+## The one screen
+
+Needs Draw Steel for the fight parts. Do it once as the Director and once as a player.
+
+- After updating, a bar with a few pieces floats over the map. Press a piece: its
+  panel hangs under it, and pressing away closes it. Press a second piece: the
+  first closes.
+- The icons at its right end swap the bar, the side and the full screen. The line
+  folds it to a small pill; press the pill and it is back. Drag the bar by its
+  dots, the pill, and the side panel by its sky: out onto the map, and back over
+  the sidebar.
+- At the side, press a line: its panel folds out over the map. "Keep open in the
+  list" puts it inside the list instead.
+- Start a fight with the Combat tab on: the bar turns to the turn order, as wide
+  as before, and two arrows appear. Press a face, its effects and its actions, as
+  on the old turn strip. End the fight: the arrows go.
+- Press the pencil: pieces can be taken off, added and dragged, and a palette
+  appears. Try each way to fill the bar, each full screen and each look. Another
+  person's screen does not change. Reload: everything is as you left it.
+- As a player, raise your hand in and out of a fight. A small hand rises on your
+  token for everyone, and the Director sees your face with a hand, even with the
+  screen at the side behind the chat (a notice then). Go ahead tells you so.
+- As a player, look for anything that is the Director's: a hidden foe's name, a
+  Director-only tracker, another hero's Stamina you can't open. None may show.
+- "Go back to the old screen" in the palette brings back the separate strips and
+  the Chronicle tab. Settings turn the new one on again.
+
 ## The players' screen (Draw Steel)
 
 As a player with a hero in a started fight on a square grid:

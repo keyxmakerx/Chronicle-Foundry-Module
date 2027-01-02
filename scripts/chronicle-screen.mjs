@@ -13,6 +13,10 @@
  * has no sidebar tab API, so there only the window is offered. The frame,
  * grant and Allow flow are the notebook's (FrameHost in player-notebook.mjs),
  * never a second copy.
+ *
+ * While the one screen (screen-shell.mjs) is on, the tab is that screen's side
+ * size instead: it holds a plain box the screen draws in, and the page opens
+ * in its window only.
  */
 
 import { setSetting, getSetting } from './settings.mjs';
@@ -37,11 +41,39 @@ let screenWindow = null;
  */
 let pendingCard = null;
 
+/**
+ * The one screen's hold on the tab, or null while it is off: what to do when
+ * the tab is shown, when the screen is asked for and when the tab is popped out.
+ * @type {{shown: () => void, open: (card: object|null) => void, loose: () => void}|null}
+ */
+let side = null;
+
 /** What the sidebar showed before the screen's tab; × goes back to it. */
 let before = { tab: 'chat', folded: false };
 
 function noteSidebar() {
   before = sidebarBefore(globalThis.ui?.sidebar, SCREEN_TAB, before);
+}
+
+/** Give the tab to the one screen, or back to Chronicle's page with null. */
+export function setSideScreen(next) {
+  side = next;
+  globalThis.ui?.[SCREEN_TAB]?._dress?.();
+}
+
+/** Where the one screen draws its side size, or null without the tab. */
+export function sideScreenBox() {
+  return side && hasSidebarTab() ? globalThis.ui[SCREEN_TAB]._side ?? null : null;
+}
+
+/** Bring the tab forward for the one screen; false where there is none. */
+export function showSideTab() {
+  if (!sideScreenBox()) return false;
+  const { sidebar } = globalThis.ui;
+  noteSidebar();
+  if (sidebar.expanded === false) sidebar.expand?.();
+  sidebar.changeTab(SCREEN_TAB, 'primary');
+  return true;
 }
 
 /** Start a screen frame, handing it any card that was asked for. */
@@ -250,6 +282,7 @@ async function popOut(place = null) {
  * @returns {Promise<boolean>} whether the screen is showing
  */
 export async function openScreenTab(card = null) {
+  if (side) { side.open(card); return true; }
   const tab = globalThis.ui?.[SCREEN_TAB];
   const sidebar = globalThis.ui?.sidebar;
   // Already out on the table: come forward there, never a second copy.
@@ -314,8 +347,22 @@ function makeScreenTab(Base) {
       armPull(head, content);
       const box = document.createElement('div');
       box.className = 'chronicle-notes-host';
-      content.replaceChildren(head, box);
+      const own = document.createElement('div');
+      own.className = 'chronicle-screen-side';
+      content.replaceChildren(head, box, own);
+      this._head = head;
       this._box = box;
+      this._side = own;
+      this._dress();
+    }
+
+    /** Show the one screen's box, or Chronicle's page with its title row. */
+    _dress() {
+      if (!this._box) return;
+      this._head.hidden = !!side;
+      this._box.hidden = !!side;
+      this._side.hidden = !side;
+      if (side) { this.host?.destroy(); this.host = null; } else if (this.active) this._start();
     }
 
     /** @override */
@@ -332,6 +379,7 @@ function makeScreenTab(Base) {
 
     _start() {
       if (!this._box) return;
+      if (side) { side.shown(); return; }
       if (this.host?.frame) {
         // Already showing: a card asked for now goes straight to it.
         if (pendingCard) {
@@ -350,7 +398,7 @@ function makeScreenTab(Base) {
      * place instead.
      */
     async renderPopout() {
-      await openScreenWindow();
+      if (side) side.loose(); else await openScreenWindow();
       return this;
     }
 
@@ -359,6 +407,7 @@ function makeScreenTab(Base) {
       this.host?.destroy();
       this.host = null;
       this._box = null;
+      this._side = null;
       super._onClose?.(options);
     }
   };

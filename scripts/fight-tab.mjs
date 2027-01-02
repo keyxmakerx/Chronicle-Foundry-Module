@@ -258,7 +258,8 @@ function goNextList(combat, units, fight) {
 
 // ---- The view model ----------------------------------------------------------
 
-function heroSheet(actor) {
+/** A hero's numbers a fight turns on, or null for anything that is not a Draw Steel hero. */
+export function heroSheet(actor) {
   const s = actor?.system;
   if (actor?.type !== 'hero' || !s?.hero) return null;
   return {
@@ -817,7 +818,8 @@ async function beginFight(combat) {
   await combat.startCombat();
 }
 
-async function endFight(combat) {
+/** End the fight for everyone, once the Director has said yes. */
+export async function endFight(combat) {
   const practice = fightOf(combat).practice && combat.started;
   // Only the browser that began a practice holds what to put back; ending
   // it anywhere else would leave the sheets as the practice left them.
@@ -960,6 +962,44 @@ function setStrip(strip, open) {
   strip.querySelector('.cs-fmn-fold')?.setAttribute('aria-expanded', String(open));
   const body = strip.querySelector('.cs-fmn-body');
   if (body) body.inert = !open;
+}
+
+/** The Director gives or takes back a hero token, or adds or spends Malice. */
+export async function adjustPool(pool, d) {
+  if (!game.user?.isGM || !Number.isFinite(d)) return;
+  const key = pool === 'malice' ? 'malice' : 'heroTokens';
+  const now = Number(game.actors?.[key]?.value);
+  if (!Number.isFinite(now)) return;
+  await game.settings.set(DS, key, { value: Math.max(0, now + d) });
+}
+
+/** The fight the Combat tab is on, started or not. */
+const viewedFight = () => globalThis.ui?.combat?.viewed ?? game.combats?.viewed ?? game.combats?.active ?? null;
+
+/**
+ * What the Combat tab shows before a fight starts (sudden, practice, the
+ * planned ones, and getting one ready), drawn into `root` with its own
+ * clicks, for the one screen. Draw it again when a fight changes.
+ * @returns {{draw: () => void, destroy: () => void}}
+ */
+export function mountFightSetup(root, getApi) {
+  const app = { get viewed() { return viewedFight(); }, _csGetApi: getApi, _csEncounters: null };
+  const click = (ev) => onClick(app, ev);
+  const change = (ev) => onChange(app, ev);
+  root.classList.add('cs-fight');
+  root.addEventListener('click', click);
+  root.addEventListener('change', change);
+  const redraw = () => draw(app, root);
+  redraw();
+  return {
+    draw: redraw,
+    destroy() {
+      root.removeEventListener('click', click);
+      root.removeEventListener('change', change);
+      app._csEncounters?.destroy?.();
+      app._csEncounters = null;
+    },
+  };
 }
 
 /** − and + on a hero's own numbers write straight to their sheet, which they own. */

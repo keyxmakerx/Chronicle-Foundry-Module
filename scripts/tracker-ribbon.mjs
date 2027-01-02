@@ -120,7 +120,8 @@ function html(c, place) {
 
 /** Draw (or remove) the ribbon from what is known now. */
 export function renderRibbon() {
-  const c = getSetting('trackerRibbon') ? content() : null;
+  // The one screen shows the trackers itself.
+  const c = getSetting('trackerRibbon') && !getSetting('screenOn') ? content() : null;
   // A GM with no Chronicle key has nothing to show or roll.
   if (!c || (game.user.isGM && !getApi())) {
     wid?.remove(); wid = null;
@@ -237,15 +238,18 @@ function onClick(ev) {
 
 /** What the "/" shortcut needs to know. */
 export function ribbonState() {
-  return { shown: !!wid && !wid.classList.contains('is-mini'), gm: game.user.isGM, open: quickRollOpen() };
+  return { shown: (!!wid && !wid.classList.contains('is-mini')) || !!screenEl(), gm: game.user.isGM, open: quickRollOpen() };
 }
 
+/** The one screen as it stands, which the quick die opens from while the ribbon is put away. */
+const screenEl = () => (wid || !getSetting('screenOn') ? null : document.querySelector('.scr-bar, .scr-pill, .scr-side, .scr-full'));
+
 export function toggleQuickRoll() {
-  if (!game.user.isGM || !wid) return false;
+  if (!game.user.isGM || !(wid || screenEl())) return false;
   if (quickRollOpen()) { closeQuickRoll(); return true; }
   // The die lives on the full ribbon; from the pill, grow it first.
-  if (savedPlace().mini) savePlace({ mini: false });
-  openQuickRoll({ getApi, anchor: () => wid, onClosed: () => wid?.querySelector('[data-rib="roll"]')?.focus() });
+  if (wid && savedPlace().mini) savePlace({ mini: false });
+  openQuickRoll({ getApi, anchor: () => wid ?? screenEl(), onClosed: () => wid?.querySelector('[data-rib="roll"]')?.focus() });
   return true;
 }
 

@@ -358,6 +358,175 @@
       }
     },
     "Table": {
+      "Screen": {
+        "Name": "DM Screen",
+        "NamePlayer": "My screen",
+        "Failed": "That didn't work. Try it once more.",
+        "Winded": "Winded",
+        "OwnWindow": "Open in a window",
+        "Connect": {
+          "why": "This comes from Chronicle. Connect once and Chronicle asks you to press Allow.",
+          "go": "Connect"
+        },
+        "Edit": "Change what is here",
+        "Done": "Done",
+        "Fold": "Fold away",
+        "Unfold": "Show the screen",
+        "Drag": "Drag to move",
+        "Dock": "Put back in the sidebar",
+        "More": "More",
+        "Close": "Close",
+        "Add": "Add",
+        "TakeOff": "Take off {name}",
+        "KeepInList": "Keep open in the list",
+        "NotInList": "{n} more",
+        "ToBar": "Show the bar",
+        "ToTurns": "Show the turn order",
+        "Size": {
+          "label": "Size",
+          "bar": "Bar",
+          "side": "Side",
+          "full": "Full screen"
+        },
+        "Hand": {
+          "IsUp": "{name} has a hand up",
+          "GoAheadToYou": "Go ahead, the Director is listening",
+          "Raise": "Raise your hand",
+          "Lower": "Lower your hand",
+          "Up": "Hands up: {names}",
+          "Row": "{name} has a hand up",
+          "GoAhead": "Go ahead",
+          "LowerIt": "Lower",
+          "None": "Nobody has a hand up"
+        },
+        "Palette": {
+          "label": "How it fills and looks",
+          "bar": "The bar",
+          "full": "The full screen",
+          "look": "The look",
+          "see": "See it",
+          "yours": "These are yours alone; nobody else's screen changes.",
+          "old": "Go back to the old screen"
+        },
+        "Fill": {
+          "auto": "Fills itself",
+          "autoHint": "Shows what matters right now, and what you add.",
+          "template": "From a template",
+          "templateHint": "A ready-made set that stays put.",
+          "hand": "By hand",
+          "handHint": "Only what you put there, in your order.",
+          "startFrom": "Start again from"
+        },
+        "Template": {
+          "table": "At the table",
+          "fights": "Fights",
+          "exploring": "Exploring",
+          "talking": "Talking",
+          "hero": "My hero",
+          "between": "Between adventures"
+        },
+        "Full": {
+          "dial": "Dial",
+          "horizon": "Horizon",
+          "leaves": "Folding screen"
+        },
+        "Look": {
+          "quiet": "Quiet",
+          "glass": "Glass",
+          "leather": "Leather"
+        },
+        "Tray": {
+          "auto": "The bar fills itself. What you add always shows, and what you take off stays off.",
+          "all": "Everything there is, is here already.",
+          "list": "Everything is in the list.",
+          "full": "Nothing is taken off."
+        },
+        "Tab": {
+          "now": "Now",
+          "play": "Cards and dice",
+          "world": "The world"
+        },
+        "World": {
+          "Hour": "+1 hour",
+          "Hours": "+8 hours",
+          "Day": "Next day",
+          "Open": "Open the calendar",
+          "None": "No calendar to show"
+        },
+        "Party": {
+          "Grow": "Victories and growth"
+        },
+        "Hurt": {
+          "None": "Nobody is badly hurt"
+        },
+        "Person": {
+          "Surges": "Surges",
+          "Recoveries": "Recoveries",
+          "Victories": "Victories",
+          "Sheet": "Open the sheet",
+          "Find": "Show on the map"
+        },
+        "Fight": {
+          "Round": "Round {n}",
+          "Tokens": "Hero tokens",
+          "Malice": "Malice",
+          "TokenLess": "One hero token less",
+          "TokenMore": "One hero token more",
+          "MaliceLess": "One Malice less",
+          "MaliceMore": "One Malice more",
+          "End": "End the fight",
+          "Off": "Turn order, Malice and planned fights live here once Chronicle runs the Combat tab.",
+          "TurnOn": "Turn it on",
+          "Foundry": "Fights run in Foundry's own Combat tab."
+        },
+        "Rules": {
+          "Find": "Find a rule",
+          "NoMatch": "No rule by that name",
+          "Start": "Type to find a rule. In a fight, the conditions in play wait here."
+        },
+        "Waiting": {
+          "Chip": "Waiting"
+        },
+        "Panel": {
+          "world": "Date and weather",
+          "party": "The party",
+          "hurt": "Who is hurt",
+          "fight": "Fight",
+          "trackers": "Trackers",
+          "acting": "Acting now",
+          "rules": "Rules",
+          "reveal": "Show the players",
+          "notes": "Notes",
+          "cards": "Cards",
+          "tables": "Rolling tables",
+          "cast": "Who is here",
+          "stashes": "Stashes",
+          "waiting": "Waiting for you",
+          "quests": "Quests",
+          "adventures": "Adventures",
+          "worldturn": "World turn",
+          "mysteries": "Mysteries",
+          "homebrew": "Homebrew"
+        },
+        "Line": {
+          "cards": "Draw, deal or ask",
+          "chronicle": "From Chronicle",
+          "on": "{name}: {what}",
+          "party": "{n} heroes, all well",
+          "fight": "Plan or start one",
+          "fightReady": "Ready to start",
+          "rules": "{names}",
+          "find": "Find one",
+          "waiting": "{n} to answer",
+          "nothing": "Nothing",
+          "nobody": "Nobody yet",
+          "cast": "{name} and {n} more",
+          "quests": "The board",
+          "trackers": "None yet",
+          "tables": "Roll one",
+          "stashes": "Shared and hidden"
+        }
+      },
       "Player": {
         "Turn": "My turn",
         "Me": "My hero",
@@ -690,6 +859,10 @@
       "CardHand": {
         "Name": "Cards on the table",
         "Hint": "Show your cards from Chronicle's card decks fanned above the hotbar, with the decks you may draw from beside them. It shows only when you hold a card or may draw. Card pictures show in Chronicle only, not here."
+      },
+      "ScreenOn": {
+        "Name": "One screen in three sizes",
+        "Hint": "The DM Screen, or your own screen as a player, as a bar over the map, at the side or filling the window. Off brings back the separate strips and the Chronicle tab. For you only."
       },
       "TrackerRibbon": {
         "Name": "Show the tracker ribbon",
