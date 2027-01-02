@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FULLS, LISTS, TEMPLATES, addPiece, asideAt, cleanScreen, dialSpots, fitCount, fullColumns, handsUp, hangAt, isHurt, leafAt, mostHurt, moveTo, onBar, removePiece, restOf, rightNow, setFill, setTemplate, sideList, swapTabs,
+  FULLS, LISTS, TEMPLATES, addPiece, askSpot, asideAt, cleanScreen, dialSpots, fitCount, fullColumns, handsUp, hangAt, isHurt, leafAt, mostHurt, moveTo, onBar, removePiece, restOf, rightNow, setFill, setTemplate, sideList, swapTabs,
 } from '../scripts/_screen-shell.mjs';
 
 const ALL = [...new Set([...LISTS.gm, 'world', 'hurt', 'quests'])];
@@ -97,6 +97,14 @@ test('what is asked of a player stands beside the open panel, never over it whil
   assert.deepEqual(asideAt({ panel: { left: 300, top: 60, width: 320 }, ...size }), { x: 628, y: 60 });
   assert.deepEqual(asideAt({ panel: { left: 700, top: 760, width: 500 }, ...size }), { x: 352, y: 672 });
   assert.deepEqual(asideAt({ panel: { left: 200, top: 60, width: 900 }, ...size, left: 50, right: 1250 }), { x: 480, y: 656 });
+});
+
+test('an ask on the map keeps clear of the floating turn order', () => {
+  const size = { width: 340, height: 120, view: { width: 1300, height: 800 }, right: 980 };
+  assert.deepEqual(askSpot({ ribbon: null, ...size }), { x: 632, y: 60 });
+  assert.deepEqual(askSpot({ ribbon: { left: 320, right: 960, top: 50, bottom: 170 }, ...size }), { x: 632, y: 178 });
+  assert.deepEqual(askSpot({ ribbon: { left: 20, right: 400, top: 50, bottom: 170 }, ...size }), { x: 632, y: 60 });
+  assert.deepEqual(askSpot({ ribbon: { left: 320, right: 960, top: 150, bottom: 700 }, ...size }), { x: 632, y: 22 });
 });
 
 test('a line folds out over the map, or to the right when the panel stands at the left edge', () => {

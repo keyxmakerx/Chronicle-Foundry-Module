@@ -571,6 +571,7 @@
           "Question": "What it is for",
           "QuestionHint": "Who hears the bell?",
           "QuestionNote": "Keep secrets out of it: Foundry only hides a whisper from the others.",
+          "OldScreen": "A player still on the old screen gets the ask in the chat and rolls from their sheet. Their result shows in the chat, not here.",
           "Who": "Who rolls",
           "Nobody": "No hero belongs to a player yet",
           "Send": "Ask them",

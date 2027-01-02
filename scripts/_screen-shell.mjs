@@ -202,6 +202,16 @@ export function asideAt({ panel, width, height, view, left = 0, right = view.wid
   return { x: Math.round(clamp((left + right - width) / 2, left + 8, right - width - 8)), y: Math.round(Math.max(8, view.height - height - 24)) };
 }
 
+/** Where an ask stands on the map by itself: in the top right, and clear of the turn order floating there. */
+export function askSpot({ ribbon, width, height, view, right = view.width }) {
+  const x = Math.round(right - width - 8);
+  const y = 60;
+  const over = ribbon && ribbon.left < x + width && ribbon.right > x && ribbon.top < y + height + 8 && ribbon.bottom > y - 8;
+  if (!over) return { x, y };
+  const below = ribbon.bottom + 8;
+  return { x, y: Math.round(below + height + 8 <= view.height ? below : Math.max(8, ribbon.top - height - 8)) };
+}
+
 /**
  * The faces round the dial: whoever acts stands at the top, and the rest
  * follow clockwise. Out of a fight the heroes sit across the upper half.

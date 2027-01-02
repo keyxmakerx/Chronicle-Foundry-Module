@@ -134,7 +134,7 @@ export const askRollPanel = {
     root.className = 'cs-sp cs-sp-askroll';
     root.innerHTML = `<div class="cs-sp-picks" role="group" aria-label="${esc(t('Test'))}">${TESTS.map((k) => pick('test', k, testName(k), k === state.test)).join('')}</div>`
       + `<label><span>${esc(t('Skill'))}</span><select data-ra-skill><option value="">${esc(t('NoSkill'))}</option>${skills.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></label>`
-      + `<label><span>${esc(t('Question'))}</span><input type="text" maxlength="${QUESTION_MAX}" data-ra-question placeholder="${esc(t('QuestionHint'))}"></label><p class="cs-sp-mut">${esc(t('QuestionNote'))}</p>`
+      + `<label><span>${esc(t('Question'))}</span><input type="text" maxlength="${QUESTION_MAX}" data-ra-question placeholder="${esc(t('QuestionHint'))}"></label><p class="cs-sp-mut">${esc(t('QuestionNote'))} ${esc(t('OldScreen'))}</p>`
       + `<div class="cs-sp-picks" role="group" aria-label="${esc(t('Who'))}">${[...mains, ...rest].map((a) => pick('hero', a.id, a.name, state.heroes.has(a.id))).join('') || `<span class="cs-sp-mut">${esc(t('Nobody'))}</span>`}</div>`
       + `<div class="cs-sp-words"><button type="button" class="cs-sp-go" data-ra="send">${esc(t('Send'))}</button></div><div data-ra-results></div>`;
     el.append(root);

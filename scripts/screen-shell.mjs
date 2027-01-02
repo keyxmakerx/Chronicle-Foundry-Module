@@ -24,7 +24,7 @@ import { currentMotion } from './motion.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { icon } from './_screen-icons.mjs';
 import {
-  FILLS, FULLS, LOOKS, TEMPLATES, addPiece, asideAt, cleanScreen, fitCount, fullColumns, hangAt, leafAt, moveTo, onBar, removePiece,
+  FILLS, FULLS, LOOKS, TEMPLATES, addPiece, askSpot, asideAt, cleanScreen, fitCount, fullColumns, hangAt, leafAt, moveTo, onBar, removePiece,
   restOf, roleOf, setFill, setTemplate, sideList, swapTabs, mostHurt,
 } from './_screen-shell.mjs';
 import { clampPlace } from './_calendar-view-model.mjs';
@@ -528,7 +528,7 @@ function seatHung() {
     const r = shown === 'full' ? { left: 0, right: view().width } : room();
     const open = hang ?? (drops && !drops.hidden ? drops : null);
     const size = { width: hung.offsetWidth, height: hung.offsetHeight };
-    const at = open ? asideAt({ panel: open.getBoundingClientRect(), ...size, view: view(), ...r }) : { x: r.right - size.width - 8, y: 60 };
+    const at = open ? asideAt({ panel: open.getBoundingClientRect(), ...size, view: view(), ...r }) : askSpot({ ribbon: document.getElementById('chronicle-turn-ribbon')?.getBoundingClientRect() ?? null, ...size, view: view(), right: r.right });
     Object.assign(hung.style, { left: `${at.x}px`, top: `${at.y}px`, bottom: '', maxHeight: '' });
     hung.classList.remove('is-up');
     return;
