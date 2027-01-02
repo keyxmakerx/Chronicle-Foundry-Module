@@ -27,6 +27,18 @@
   }
   function stepKind(lib, k) { return find(lib.steps, k); }
   function benchKind(lib, k) { return find(lib.benchKinds, k); }
+  /* What a step is called at a bench: a forge hammers where a loom weaves
+     (library.go stepName says the same). */
+  function stepName(lib, k, bench) {
+    var B = benchKind(lib, bench);
+    return (B && (k.key === 'shape' && B.shape || k.key === 'pour' && B.pour)) || k.name;
+  }
+  /* Where an ingredient goes, as a bench says it: "into the mortar", and
+     "to the metal" at a bench with one place to work. */
+  function intoWords(lib, r, to) {
+    var B = benchKind(lib, r.bench);
+    return to === 'flask' && B && !B.rooms && B.work ? 'to the ' + B.work : 'into the ' + to;
+  }
   function toolName(lib, k) { var t = find(lib.tools, k); return t ? t.label : k; }
 
   /* A material's tags: a tag slot's own, or the Armory item's crafting tags. */
@@ -71,10 +83,10 @@
       if (k.accepts && k.accepts.length) {
         if (!tags.length) return {warn: true, msg: name + ' has no crafting tag yet. Give it one under Materials.'};
         if (!tags.some(function (t) { return k.accepts.indexOf(t) >= 0; })) {
-          return {warn: true, msg: k.name + ' takes ' + orList(lib, k.accepts) + '. ' + name + ' is ' + a(tagLabel(lib, tags[0])) + '.'};
+          return {warn: true, msg: stepName(lib, k, r.bench) + ' takes ' + orList(lib, k.accepts) + '. ' + name + ' is ' + a(tagLabel(lib, tags[0])) + '.'};
         }
       }
-      if (s.t === 'add') return {msg: name + ' goes into the ' + s.to + '.'};
+      if (s.t === 'add') return {msg: name + ' goes ' + intoWords(lib, r, s.to) + '.'};
       return {msg: name + (tags.length ? ' is ' + a(tagLabel(lib, tags[0])) + ', so it fits.' : ' fits.')};
     }
     if (s.t === 'grind' || s.t === 'tip') {
@@ -125,12 +137,17 @@
   function methodLine(lib, r, s, items) {
     var n = stepMat(lib, r, s, items);
     switch (s.t) {
-      case 'add': return 'Put ' + n + ' in the ' + (s.to || 'mortar') + '.';
+      case 'add':
+        var B = benchKind(lib, r.bench);
+        return s.to === 'flask' && B && !B.rooms && B.work ? 'Add ' + n + ' to the ' + B.work + '.' : 'Put ' + n + ' in the ' + (s.to || 'mortar') + '.';
       case 'grind': return 'Grind it, ' + num(s.turns) + ' turns.';
       case 'tip': return 'Tip the paste into the flask.';
-      case 'pour': return 'Pour ' + n + ' to the line.';
-      case 'simmer': return s.secs >= 10 ? 'Keep the heat steady for a long while.' : 'Keep the heat steady.';
-      case 'strike': return s.n > 1 ? 'Catch the moment, ' + num(s.n) + ' times.' : 'Catch the moment.';
+      case 'shape': return stepName(lib, stepKind(lib, 'shape'), r.bench) + ', ' + num(s.turns) + (s.turns === 1 ? ' round.' : ' rounds.');
+      case 'pour':
+        var pn = stepName(lib, stepKind(lib, 'pour'), r.bench);
+        return pn === 'Pour to the line' ? 'Pour ' + n + ' to the line.' : pn + ' with ' + n + '.';
+      case 'simmer': return s.secs >= 10 ? 'Hold the heat for a long while, as long as you dare.' : 'Hold the heat as long as you dare.';
+      case 'strike': return s.n > 1 ? 'Let it kick ' + num(s.n) + ' times, then catch the moment.' : 'Let it kick once, then catch the moment.';
     }
     return '';
   }
@@ -247,7 +264,7 @@
       r.materials.forEach(function (m, i) { if (idx < 0 && (!k.accepts || matTags(m, items).some(function (t) { return k.accepts.indexOf(t) >= 0; }))) idx = i; });
       if (idx >= 0) s.material = idx;
     }
-    if (k.into) s.to = k.into[0];
+    if (k.into) { var nb = benchKind(lib, r.bench); s.to = nb && nb.tools.indexOf(k.into[0]) < 0 ? k.into[1] : k.into[0]; }
     if (k.option) s[k.option.key] = k.option['default'];
     return s;
   }
@@ -292,15 +309,47 @@
     if (x && x.picture && x.picture.picture) return {picture: x.picture.picture, tint: x.picture.tint};
     return x && x.tags && x.tags.length ? matPicture(lib, x.tags[0]) : {picture: '', tint: '#8a8a8a'};
   }
-  /* The brew's colours when a recipe names none. */
+  /* The work's colours when a recipe names none: a brew's, and each other
+     craft's own, so steel isn't dyed like a potion. */
   var BENCH_COLORS = {base: '#cfe3f2', paste: '#7e1a2a', mid: '#a63a4a', final: '#ff4d6d'};
+  var CRAFT_COLORS = {
+    forge: ['#9aa4ac', '#8d7a6a', '#c98a4a', '#dfe6ee'], kitchen: ['#8a6a3a', '#7a4a22', '#a8642a', '#d08a3a'], jeweller: ['#d8c8c0', '#a03020', '#d84a28', '#ff7a3a'],
+    runes: ['#7a8894', '#4a90a8', '#58c0d8', '#7cecff'], wood: ['#c8a070', '#9a6a3a', '#8a5426', '#b8742e'], leather: ['#c8a078', '#9a5a30', '#7a3c20', '#a04a24'],
+    loom: ['#d8ccb8', '#a04038', '#8a2c30', '#c04a3a'], brewer: ['#d8c8a0', '#b88a3a', '#c8862a', '#e0a030'], grove: ['#a8c0a0', '#5a8a3a', '#6aa84a', '#a8e06a'],
+    star: ['#3a4468', '#3a3a80', '#4a58b0', '#8fb0ff'], arcane: ['#4a3a78', '#7a4ac0', '#a060f0', '#d8a0ff']
+  };
+  var COLOR_KEYS = ['base', 'paste', 'mid', 'final'];
+  function colorsOf(r) {
+    var own = r.colors || {}, set = Object.prototype.hasOwnProperty.call(CRAFT_COLORS, r.bench) ? CRAFT_COLORS[r.bench] : null, out = {};
+    COLOR_KEYS.forEach(function (k, i) { out[k] = own[k] || (set ? set[i] : BENCH_COLORS[k]); });
+    return out;
+  }
+  /* Colours for a generated recipe, from what goes into it: the strongest
+     hue has the say. Grey materials say nothing, and the craft's own stand. */
+  function colorsFrom(tints) {
+    var best = null;
+    (tints || []).forEach(function (t) {
+      if (!/^#[0-9a-f]{6}$/i.test(t)) return;
+      var c = [1, 3, 5].map(function (i) { return parseInt(t.slice(i, i + 2), 16) / 255; }), hi = Math.max.apply(null, c), lo = Math.min.apply(null, c), d = hi - lo;
+      if (d < 0.14 || (best && d <= best.d)) return;
+      best = {d: d, h: (hi === c[0] ? (c[1] - c[2]) / d + 6 : hi === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4) % 6};
+    });
+    if (!best) return {};
+    function tone(s, l) {
+      return '#' + [0, 4, 2].map(function (o) {
+        var k = Math.max(0, Math.min(1, Math.abs((best.h + o) % 6 - 3) - 1)), v = l + s * (1 - Math.abs(2 * l - 1)) * (k - 0.5);
+        return ('0' + Math.round(v * 255).toString(16)).slice(-2);
+      }).join('');
+    }
+    return {base: '#cfe3f2', paste: tone(0.55, 0.26), mid: tone(0.5, 0.42), final: tone(0.85, 0.62)};
+  }
 
   /* A recipe a hero knows (the server's CraftRecipe) as the bench engine
      plays it: each material an ingredient keyed by its item or tag, wearing
      the picture the server worked out for it, and the brew's colours.
      start is the project's points. */
-  function benchRecipe(r, hero, start) {
-    var items = {}, keyOf = [], col = r.colors || {};
+  function benchRecipe(r, hero, start, layers) {
+    var items = {}, keyOf = [], col = colorsOf(r);
     (r.needs || []).forEach(function (m, i) {
       var k = m.itemId ? 'i' + m.itemId.replace(/[^a-zA-Z0-9]/g, '') : 't' + m.tag, pic = m.picture || {};
       if (!items[k]) items[k] = {name: m.tag ? m.name.charAt(0).toUpperCase() + m.name.slice(1) : m.name, color: pic.tint || '#8a8a8a', picture: pic.picture || '', desc: m.tag ? 'Your pick from the pack.' : (m.qty > 1 ? m.qty + ' from your pack.' : 'From your pack.')};
@@ -308,7 +357,8 @@
     });
     var stat = String(r.roll || '').split(' + ')[1] || '';
     return {items: items, recipe: {name: r.name, kind: r.kind, who: hero, stat: stat, mod: r.statValue || 0, goal: r.goal, start: start || 0,
-      base: col.base || BENCH_COLORS.base, paste: col.paste || BENCH_COLORS.paste, mid: col.mid || BENCH_COLORS.mid, final: col.final || BENCH_COLORS.final,
+      bench: r.bench || '', layers: layers || [], look: r.look || null,
+      base: col.base, paste: col.paste, mid: col.mid, final: col.final,
       steps: (r.steps || []).map(function (s) {
         var o = {t: s.t};
         if (s.material != null && keyOf[s.material]) o.item = keyOf[s.material];
@@ -331,8 +381,8 @@
       prerequisite: r.prerequisite, source: r.source, cost: r.cost, who: r.who, known: r.known, colors: r.colors, version: r.version};
   }
 
-  window.CraftingLib = {esc: esc, clone: clone, find: find, num: num, tagLabel: tagLabel, matTags: matTags, matName: matName, stepKind: stepKind, benchKind: benchKind,
+  window.CraftingLib = {esc: esc, clone: clone, find: find, num: num, tagLabel: tagLabel, matTags: matTags, matName: matName, stepKind: stepKind, stepName: stepName, benchKind: benchKind,
     toolName: toolName, stepTool: stepTool, stepCheck: stepCheck, checks: checks, methodLine: methodLine, rollWords: rollWords, templateName: templateName,
     book: book, bookHTML: bookHTML, ruleSentence: ruleSentence, money: money, applyTemplate: applyTemplate, newStep: newStep, removeMaterial: removeMaterial, followMaterials: followMaterials, input: input,
-    matPicture: matPicture, BENCH_COLORS: BENCH_COLORS, benchRecipe: benchRecipe, progress: progress};
+    matPicture: matPicture, BENCH_COLORS: BENCH_COLORS, colorsOf: colorsOf, colorsFrom: colorsFrom, benchRecipe: benchRecipe, progress: progress};
 })();

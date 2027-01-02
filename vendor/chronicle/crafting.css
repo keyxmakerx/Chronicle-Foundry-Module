@@ -635,6 +635,9 @@ html[data-motion="off"] .crw, html[data-motion="off"] .crw-sheet { transition: n
   .crw .crp-fold:has(> .crp-bench) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 8px 14px; padding: 8px 10px; }
   .crw .crp-fold > .crp-bench { grid-row: 1 / -1; width: min(calc((100dvh - 16px) * 1.71), 74vw); }
   .crw .crp-fold:has(> .crp-bench) > h4 { padding: 8px 44px 0 0; }
+  /* Beside a tall result the bench keeps its own height, or its frame stands empty */
+  .crw .crp-fold > .crp-bench[data-laid] { align-self: start; width: min(calc((100dvh - 16px) * 1.71), 58vw); }
+  .crw .crp-bench[data-laid] ~ .crp-result { grid-template-columns: minmax(0, 1fr); }
   .crw .crp-foot { flex-direction: column; align-items: flex-start; }
   .crw .crp-foot .btn { min-height: 44px; }
   .crw-x { width: 44px; height: 44px; }
@@ -643,6 +646,8 @@ html[data-motion="off"] .crw, html[data-motion="off"] .crw-sheet { transition: n
   .crw-sheet { display: flex; flex-direction: column; }
   .crw-sheet:has(.crp-bench) { justify-content: center; }
   .crw-sheet:has(.crp-bench) .crw-turn { display: block; }
+  /* The workshop draws itself upright on a phone. */
+  .crw-sheet:has(.cws-near) .crw-turn { display: none; }
 }
 @media (max-width: 640px) {
   .crw { padding: 0; }

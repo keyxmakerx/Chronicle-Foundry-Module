@@ -126,13 +126,17 @@
     return h;
   }
   /* The bench's look for a player: the one they switched to, else the
-     Journal on a narrow screen, where the Desk is too small to work, and the
-     Director's look anywhere wider. */
-  function pickSkin(saved, narrow, director) {
-    if (saved === 'desk' || saved === 'journal') return saved;
-    if (narrow) return 'journal';
-    return director === 'journal' ? 'journal' : 'desk';
+     Director's. The desk is too small to work on a narrow screen, so the
+     journal stands in there, and only the workshop has every craft's bench. */
+  function pickSkin(saved, narrow, director, rooms) {
+    if (rooms === false) return 'workshop';
+    if (saved === 'workshop' || saved === 'desk' || saved === 'journal') return saved;
+    if (director === 'desk' && narrow) return 'journal';
+    return director === 'desk' || director === 'journal' ? director : 'workshop';
   }
+  /* The desk and the journal draw only this bench (BenchKind.Rooms). */
+  function hasRooms(kind) { return kind === 'apothecary'; }
+  var SKIN_WORD = {workshop: 'the workshop', desk: 'the desk', journal: 'the journal'};
   /* A ready roll held by the recipe's rule, said in full. */
   function waitText(p, today) {
     var w = trimDot(p.waits);
@@ -160,7 +164,7 @@
   function mount(el, cfg) {
     var cid = String(cfg.campaignId || ''), eid = String(cfg.entityId || '');
     var base = '/campaigns/' + encodeURIComponent(cid) + '/crafting';
-    var D = null, open = null, pick = {}, use = {}, last = null, got = null, busy = false, dead = false, benchEl = null, toastT = 0, momentT = 0, said = '', skinPick = '', lookEl = null, turning = null;
+    var D = null, open = null, pick = {}, use = {}, last = null, got = null, busy = false, dead = false, benchEl = null, toastT = 0, momentT = 0, said = '', skinPick = '', lookEl = null, laid = false, turning = null;
     // got is the harvest or study whose result is unfolded; open.kind says which.
     // tpicks is what goes into a try, by item; tried and broke the last try
     // and break-down; copy the copy picked to break; play says a moment is
@@ -327,7 +331,9 @@
       var b = bench(r.bench), E = D.edge, B = D.bane;
       return '<div class="crp-fold"><h4>' + esc(p.name) + (b ? ' at ' + esc(b.name) : ' at the bench') + '</h4>' +
         '<div class="crp-bench" data-bench></div>' +
-        '<p class="crp-look"><button type="button" class="cra-link" data-act="skin" data-id="' + esc(p.id) + '">' + (skinNow() === 'journal' ? 'Switch to the desk' : 'Switch to the journal') + '</button></p>' +
+        (hasRooms(r.bench) ? '<p class="crp-look">Switch to ' + Object.keys(SKIN_WORD).filter(function (k) { return k !== skinNow(r.bench) && !(k === 'desk' && narrow()); }).map(function (k) {
+          return '<button type="button" class="cra-link" data-act="skin" data-id="' + esc(p.id) + '" data-v="' + k + '">' + SKIN_WORD[k] + '</button>';
+        }).join(' or ') + '</p>' : '') +
         '<div class="crp-foot"><p class="cra-fine">Clean work earns an edge (' + signed(E) + '). ' +
         (D.settings.bane ? 'Botched work gives a bane (' + signed(B) + ').' : 'Botched work makes a plain roll, because banes are off.') +
         ' Putting the bench away keeps the roll for later.</p>' +
@@ -358,7 +364,7 @@
     function resultFold(p, who) {
       who = who || hero();
       var R = last, rows = T.terms(R), h = '<div class="crp-fold" aria-live="polite"><h4>Project roll: ' + esc(p.name) + '</h4>' +
-        (lookEl ? '<div data-look></div>' : '') + '<div class="crp-result">' +
+        (laid ? '<div class="crp-bench" data-laid></div>' : lookEl ? '<div data-look></div>' : '') + '<div class="crp-result">' +
         (R.dice.length ? '<div class="crp-dice" aria-label="The dice show ' + esc(R.dice.join(' and ')) + '">' + R.dice.map(function (d) { return '<span class="crp-die">' + d + '</span>'; }).join('') + '</div>' : drawnCard(R.card)) +
         '<ul class="crp-terms">' + rows.map(function (t) { return '<li><span>' + esc(t.text) + '</span><span>' + esc(t.n) + '</span></li>'; }).join('') +
         '<li class="is-tot"><span>Project points</span><span>' + signed(R.total) + '</span></li></ul>' +
@@ -412,10 +418,12 @@
       el.innerHTML = '<div class="cra crp crp-only">' + h + '<div class="cra-toast" role="status" hidden></div></div>';
       if (said && open) showToast();
       if (isOpen('bench', only)) mountBench(only);
+      seatBench();
       seatLook();
       seatCard();
     }
     function render() {
+      if (laid && !(open && open.kind === 'result')) laid = false;
       unmountBench();
       if (only) return renderOnly();
       var ready = 0, waiting = T.count(D.spoils), unknown = T.locked(D.spoils);
@@ -435,6 +443,7 @@
       showToast();
       if (open && open.kind === 'bench') mountBench(open.id);
       if (play && moment) mountMoment();
+      seatBench();
       seatLook();
       seatCard();
     }
@@ -461,7 +470,7 @@
       if (!l || !l.spots || !Object.keys(l.spots).length || still()) return null;
       var n = document.createElement('div');
       n.setAttribute('data-widget', 'craft_moment_look');
-      n._look = {spots: l.spots, words: l.words || '', makes: !!(res.finished && res.made), liquid: r && r.colors && r.colors.final};
+      n._look = {spots: l.spots, words: l.words || '', makes: !!(res.finished && res.made), liquid: r ? L.colorsOf(r).final : '', bench: r && r.bench};
       return n;
     }
 
@@ -490,21 +499,35 @@
 
     /* A player's switch is kept in this browser per campaign (pickSkin);
        where storage is blocked it holds until the page closes. */
-    var LOOK_KEY = 'chronicle.crafting.look.' + cid;
-    function skinNow() {
+    var LOOK_KEY = 'chronicle.crafting.bench.' + cid;
+    function narrow() { return !!(window.matchMedia && matchMedia('(max-width: 640px)').matches); }
+    function skinNow(kind) {
       var v = '';
       try { v = window.localStorage.getItem(LOOK_KEY) || ''; } catch (e) { v = ''; }
-      return pickSkin(v || skinPick, !!(window.matchMedia && matchMedia('(max-width: 640px)').matches), D.settings.skin);
+      return pickSkin(v || skinPick, narrow(), D.settings.skin, hasRooms(kind));
     }
-    function switchSkin(pid) {
-      var to = skinNow() === 'journal' ? 'desk' : 'journal';
+    function switchSkin(pid, to) {
+      if (!SKIN_WORD[to]) return;
       try { window.localStorage.setItem(LOOK_KEY, to); } catch (e) { /* not kept; it still switches for now */ }
       skinPick = to;
       render();
       focus('[data-act="skin"][data-id="' + pid + '"]');
     }
+    /* The painted bench stays over its result, so the roll is seen settling
+       into the work; it moves to its place in each redraw. */
+    function seatBench() {
+      var slot = laid && el.querySelector('[data-laid]');
+      if (slot) { slot.appendChild(benchEl); return; }
+      if (laid) { laid = false; unmountBench(); }
+    }
+    function layRoll(res) {
+      var b = benchEl && benchEl._crb;
+      if (!b || !b.settle || benchEl.getAttribute('data-skin') !== 'workshop') return false;
+      b.settle({points: res.to - res.from, finished: res.finished, look: res.look || null});
+      return true;
+    }
     function unmountBench() {
-      if (!benchEl) return;
+      if (!benchEl || laid) return;
       if (Chronicle.destroyWidget) Chronicle.destroyWidget(benchEl);
       benchEl.remove(); benchEl = null;
     }
@@ -514,10 +537,11 @@
     function mountBench(pid) {
       var p = project(pid), r = p && recipe(p.recipeId), box = el.querySelector('[data-bench]');
       if (!p || !r || !box || !window.Chronicle.mountWidget) return;
-      var b = bench(r.bench), skin = skinNow(), data = L.benchRecipe(r, hero(), p.points);
+      var b = bench(r.bench), skin = skinNow(r.bench), data = L.benchRecipe(r, hero(), p.points, p.layers);
       benchEl = document.createElement('div');
       benchEl.setAttribute('data-widget', 'craft_bench');
       benchEl.setAttribute('data-skin', skin);
+      benchEl.setAttribute('data-kind', r.bench);
       if (D.calendarId) { benchEl.setAttribute('data-campaign-id', cid); benchEl.setAttribute('data-calendar-id', D.calendarId); }
       benchEl.innerHTML = '<p class="cra-fine" role="status">Loading the bench…</p>';
       benchEl._craftApp = {state: b && b[skin] && typeof b[skin] === 'object' ? b[skin] : null, recipes: {work: data.recipe}, items: data.items, recipe: 'work',
@@ -561,10 +585,11 @@
     function mountMoment() {
       var box = el.querySelector('[data-moment]'), m = moment;
       if (!box || !m) return;
-      var b = (m.kind && bench(m.kind)) || D.benches[0] || null, skin = skinNow();
+      var b = (m.kind && bench(m.kind)) || D.benches[0] || null, kind = m.kind || b && b.kind || 'apothecary', skin = skinNow(kind);
       benchEl = document.createElement('div');
       benchEl.setAttribute('data-widget', 'craft_bench');
       benchEl.setAttribute('data-skin', skin);
+      benchEl.setAttribute('data-kind', kind);
       if (D.calendarId) { benchEl.setAttribute('data-campaign-id', cid); benchEl.setAttribute('data-calendar-id', D.calendarId); }
       benchEl._craftApp = {state: b && b[skin] && typeof b[skin] === 'object' ? b[skin] : null, recipes: {m: m.book}, items: {}, recipe: 'm',
         settings: {difficulty: D.settings.difficulty, bane: D.settings.bane, skip: false},
@@ -618,7 +643,8 @@
         D.projects = D.projects.map(function (x) { return x.id === pid ? res.project : x; });
         open = {kind: 'result', id: pid};
         dropLook();
-        lookEl = lookFor(res, recipe(p.recipeId));
+        laid = layRoll(res);
+        lookEl = laid ? null : lookFor(res, recipe(p.recipeId));
         render();
         if (only) el.dispatchEvent(new CustomEvent('crafting:turn-rolled', {bubbles: true}));
         throwDice(res, p.name);
@@ -834,7 +860,7 @@
           }
           if (isOpen('bench', id)) { open = null; leaveBench(); } else open = {kind: 'bench', id: id};
           render(); break;
-        case 'skin': switchSkin(id); break;
+        case 'skin': switchSkin(id, b.getAttribute('data-v')); break;
         case 'plain': roll(id, 'skipped', ''); break;
         case 'close':
           if (open && open.kind === 'helped') { open = null; last = null; play = false; moment = null; load().catch(fail); break; }
@@ -884,7 +910,7 @@
       open = project(only) ? {kind: 'bench', id: only} : null;
       render();
     }).catch(fail);
-    return {destroy: function () { leaveBench(); dead = true; if (sheet) sheet.close(); clearTimeout(toastT); clearTimeout(momentT); unmountBench(); dropLook(); el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); document.removeEventListener('click', outside); document.removeEventListener('keydown', onKey); el.innerHTML = ''; }};
+    return {destroy: function () { leaveBench(); dead = true; if (sheet) sheet.close(); clearTimeout(toastT); clearTimeout(momentT); laid = false; unmountBench(); dropLook(); el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); document.removeEventListener('click', outside); document.removeEventListener('keydown', onKey); el.innerHTML = ''; }};
   }
 
   function narrow() { return !!(window.matchMedia && matchMedia('(max-width: 640px)').matches); }
