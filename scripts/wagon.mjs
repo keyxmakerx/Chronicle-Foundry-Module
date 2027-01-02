@@ -12,7 +12,7 @@
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { noticeText } from './_escape-html.mjs';
-import { gridOf, hudButton, isActiveGM, isMarked, shape } from './riding.mjs';
+import { gridOf, hudButton, isActiveGM, isMarked, ridingOf, shape } from './riding.mjs';
 import {
   ABOARD_FLAG, ABOARD_OPTION, HITCH_FLAG, HITCH_FOLLOW_OPTION, SEATS_SHOWN, WAGON_FLAG, WAGON_SRC, centreOf, inWagon, seatPlace, crossesWall, hitchTarget, shaftLines, startTrail, stillAtMount, trackPlace, trailPlace,
 } from './_wagon.mjs';
@@ -38,8 +38,20 @@ const ID = /^[A-Za-z0-9]{16}$/;
 function aboardOf(doc) { return doc?.getFlag?.(FLAG_SCOPE, ABOARD_FLAG) ?? null; }
 /** The wagon's riders, in the order they climbed in. */
 function ridersOf(wagon) {
+  // GM-hidden riders sit last, so they fall on the count rather than take a seat players see.
   return (wagon.parent?.tokens.filter((tk) => aboardOf(tk)?.wagon === wagon.id) ?? [])
-    .sort((a, b) => (Number(aboardOf(a).at) || 0) - (Number(aboardOf(b).at) || 0));
+    .sort((a, b) => (Number(!!a.hidden) - Number(!!b.hidden)) || ((Number(aboardOf(a).at) || 0) - (Number(aboardOf(b).at) || 0)));
+}
+/** What a rider looked like before it climbed in. */
+function ownLook(flag) {
+  const look = { alpha: Number(flag.alpha) || 1, 'texture.scaleX': Number(flag.scaleX) || 1, 'texture.scaleY': Number(flag.scaleY) || 1 };
+  if (Number.isFinite(Number(flag.sort))) look.sort = Number(flag.sort);
+  return look;
+}
+/** Tokens that pull, carry or ride something else never climb into a wagon. */
+function mayClimbIn(doc) {
+  return !isWagon(doc) && !!doc.actor && !isMarked(doc) && !wagonsOf(doc).length && !ridingOf(doc)
+    && !doc.parent?.tokens.some((tk) => ridingOf(tk)?.mount === doc.id);
 }
 /** A player boards a token they own onto a wagon they can see; the GM any token. */
 function mayBoard(user, rider, wagon) {
@@ -59,6 +71,8 @@ async function seatRiders(wagon) {
     const at = seatPlace(wagonShape(wagon), i, riders.length, shape(r), grid, flag.scaleX);
     return {
       _id: r.id, x: at.x, y: at.y, alpha: at.shown ? (Number(flag.alpha) || 1) : 0,
+      elevation: Number(wagon.elevation) || 0, sort: (Number(wagon.sort) || 0) + 1,
+      ...(wagon.level != null ? { level: wagon.level } : {}),
       'texture.scaleX': Math.sign(Number(flag.scaleX) || 1) * at.scale,
       'texture.scaleY': Math.sign(Number(flag.scaleY) || 1) * at.scale,
     };
@@ -67,10 +81,10 @@ async function seatRiders(wagon) {
 }
 
 async function board(rider, wagon) {
-  if (aboardOf(rider) || isWagon(rider)) return;
+  if (aboardOf(rider) || !mayClimbIn(rider)) return;
   await rider.update({
     [`flags.${FLAG_SCOPE}.${ABOARD_FLAG}`]: {
-      wagon: wagon.id, at: Date.now(), alpha: Number(rider.alpha) || 1,
+      wagon: wagon.id, at: Date.now(), alpha: Number(rider.alpha) || 1, sort: Number(rider.sort) || 0,
       scaleX: Number(rider.texture?.scaleX) || 1, scaleY: Number(rider.texture?.scaleY) || 1,
     },
   }, syncOptions({ [ABOARD_OPTION]: true }));
@@ -100,8 +114,7 @@ async function stepOff(rider, at = null) {
   const wagon = rider.parent?.tokens.get(flag.wagon);
   const place = at ?? (wagon ? besideWagon(wagon, rider) : {});
   await rider.update({
-    ...place, ...flagRemoval(FLAG_SCOPE, ABOARD_FLAG), alpha: Number(flag.alpha) || 1,
-    'texture.scaleX': Number(flag.scaleX) || 1, 'texture.scaleY': Number(flag.scaleY) || 1,
+    ...place, ...flagRemoval(FLAG_SCOPE, ABOARD_FLAG), ...ownLook(flag),
   }, syncOptions({ [ABOARD_OPTION]: true }));
   if (wagon) await seatRiders(wagon);
 }
@@ -116,14 +129,15 @@ function askStepOff(rider) {
 
 /** The list of everyone aboard, with Step off beside each, from the wagon's token menu. */
 async function showAboard(wagon) {
-  const riders = ridersOf(wagon).filter((r) => game.user.isGM || r.isOwner || !r.hidden);
+  const riders = ridersOf(wagon).map((r, i) => ({ r, counted: i >= SEATS_SHOWN }))
+    .filter(({ r }) => game.user.isGM || r.isOwner || !r.hidden);
   const V2 = foundry.applications?.api?.DialogV2;
   if (!V2 || !riders.length) return;
-  const esc = foundry.utils.escapeHTML ?? ((x) => noticeText(x));
-  const content = `<p>${esc(t('AboardCount', { n: riders.length }))}</p>`;
-  const buttons = riders.map((r, i) => ({
+  const content = `<p>${noticeText(t('AboardCount', { n: riders.length }))}</p>`;
+  // Labels are drawn as HTML and a token's name is anyone's text, so it is escaped.
+  const buttons = riders.map(({ r, counted }) => ({
     action: r.id,
-    label: t(i < SEATS_SHOWN ? 'StepOffName' : 'StepOffCounted', { name: r.name }),
+    label: t(counted ? 'StepOffCounted' : 'StepOffName', { name: noticeText(r.name) }),
     disabled: !(game.user.isGM || r.isOwner),
   }));
   buttons.push({ action: 'close', label: t('Close'), default: true });
@@ -231,9 +245,11 @@ async function onMoveToken(doc, movement, operation, user) {
     if (wagon && inWagon(wagonShape(wagon), centreOf(shape(doc), grid), grid)) return seatRiders(wagon);
     return stepOff(doc, { x: doc.x, y: doc.y });
   }
-  if (!isWagon(doc) && movement?.method === 'dragging' && doc.actor) {
-    const at = centreOf(shape(doc), grid);
-    const wagon = scene.tokens.find((tk) => isWagon(tk) && tk.id !== doc.id && inWagon(wagonShape(tk), at, grid));
+  if (movement?.method === 'dragging' && mayClimbIn(doc)) {
+    const me = shape(doc);
+    const at = centreOf(me, grid);
+    const wagon = scene.tokens.find((tk) => isWagon(tk) && tk.id !== doc.id && inWagon(wagonShape(tk), at, grid)
+      && (Number(tk.elevation) || 0) === me.elevation && (tk.level ?? null) === me.level);
     if (wagon && mayBoard(user, doc, wagon)) return board(doc, wagon);
   }
   if (isWagon(doc)) {
@@ -272,9 +288,10 @@ function onUpdateTokenDrawing(doc, change) {
 async function onDeleteToken(doc) {
   if (!isActiveGM() || !doc.parent) return;
   // A deleted wagon leaves nothing on its mount to clear; its riders climb down where they sit.
-  for (const r of doc.parent.tokens.filter((tk) => aboardOf(tk)?.wagon === doc.id)) {
-    await r.update({ ...flagRemoval(FLAG_SCOPE, ABOARD_FLAG), alpha: Number(aboardOf(r).alpha) || 1, 'texture.scaleX': Number(aboardOf(r).scaleX) || 1, 'texture.scaleY': Number(aboardOf(r).scaleY) || 1 }, syncOptions({ [ABOARD_OPTION]: true }));
-  }
+  // One write, and only for riders still on the map: a rider deleted with its wagon is skipped.
+  const down = doc.parent.tokens.filter((tk) => aboardOf(tk)?.wagon === doc.id)
+    .map((r) => ({ _id: r.id, ...flagRemoval(FLAG_SCOPE, ABOARD_FLAG), ...ownLook(aboardOf(r)) }));
+  if (down.length) await doc.parent.updateEmbeddedDocuments('Token', down, syncOptions({ [ABOARD_OPTION]: true }));
   const left = aboardOf(doc) ? doc.parent.tokens.get(aboardOf(doc).wagon) : null;
   if (left) await seatRiders(left);
   for (const w of wagonsOf(doc)) await unhitch(w);
@@ -333,7 +350,7 @@ function onRenderHud(hud, html) {
     });
   }
   // Any token without an actor can be used as a wagon, for a table with its own cart art.
-  if (game.user.isGM && !hitchOf(doc) && !wagonsOf(doc).length && (!doc.actor || isWagon(doc))) {
+  if (game.user.isGM && !hitchOf(doc) && !wagonsOf(doc).length && !ridersOf(doc).length && (!doc.actor || isWagon(doc))) {
     const on = isWagon(doc);
     hudButton(col, tag, {
       icon: 'fa-trailer', active: on,
@@ -386,7 +403,9 @@ function drawShafts(token) {
 
 /** The "+2" on the back of a wagon carrying more riders than its bed shows. */
 function drawCount(token) {
-  const extra = isWagon(token.document) && !token.isPreview ? ridersOf(token.document).length - SEATS_SHOWN : 0;
+  const seen = isWagon(token.document) && !token.isPreview
+    ? ridersOf(token.document).filter((r) => game.user.isGM || !r.hidden || r.isOwner).length : 0;
+  const extra = seen - SEATS_SHOWN;
   if (extra <= 0) {
     if (token[COUNT] && !token[COUNT].destroyed) token[COUNT].destroy();
     token[COUNT] = null;
@@ -413,6 +432,9 @@ function drawCount(token) {
 
 function onRefreshToken(token) {
   try {
+    // A player's own hero riding on the count shows faintly to them alone, so they can still pick it to step off.
+    const doc = token.document;
+    if (aboardOf(doc) && Number(doc.alpha) === 0 && doc.isOwner && !game.user.isGM && token.mesh) token.mesh.alpha = 0.35;
     if (isWagon(token.document)) { drawShafts(token); drawCount(token); }
     // A moving mount drags its wagons' shafts along between their own refreshes.
     for (const w of wagonsOf(token.document)) { const wt = canvas.tokens?.get(w.id); if (wt) drawShafts(wt); }
