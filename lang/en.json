@@ -1431,6 +1431,7 @@
       "Montage": "Run a montage",
       "Respite": "Take a respite round the fire",
       "Night": "End the night, or go back to its picture",
+      "Storm": "Place the storm: pin today's funnel to a spot on the map",
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
@@ -2966,6 +2967,15 @@
         "NotYours": "This letter isn't in your hands any more.",
         "NotSecure": "Letters open only when Foundry's address starts with https, so nobody else can read them. Ask your Director."
       }
+    },
+    "StormSpot": {
+      "Arm": "Click the map where the funnel should stand. Right-click lets it drift along the edges again. Esc cancels.",
+      "Pinned": "Spot saved. The funnel stands there for everyone until you move it, whenever the weather has one.",
+      "OffMap": "That is off the map. Click on the scene itself.",
+      "Drifting": "The funnel drifts along the edges again.",
+      "Cancelled": "Placing the storm cancelled.",
+      "NoScene": "Open a scene to place the storm on.",
+      "Failed": "The storm's spot could not be saved."
     },
     "Night": {
       "Label": "The night's picture",
