@@ -419,6 +419,11 @@ test('weathers whose main feature is a shape get it on the map; sky-only shapes 
   assert.equal(edgePlan(recipe('tornado'), null, 'low').shapes[0].lite, true, 'Low keeps the funnel with fewer pieces');
   assert.equal(edgePlan(recipe('leviathans'), null, 'high').empty, false);
   assert.deepEqual(shapesOf(null), []);
+  // The waterspout is drawn as its own picture (spray, rings), never as a tornado.
+  const spout = (id) => edgePlan(recipe(id), null, 'high').shapes.find((x) => x.kind === 'funnel');
+  assert.equal(spout('waterspout').water, true, 'waterspout is drawn over water');
+  assert.equal(spout('tornado').water, false, 'tornado keeps the dark funnel');
+  assert.equal(spout('dust-devil').water, false, 'dust devil keeps the dark funnel');
   assert.deepEqual(shapesOf({ funnel: { c: 'not a colour' }, shapes: [{ s: 'rift' }] }), [], 'bad colours draw nothing');
   // Every built-in weather's recipe: any shape the map can show is planned.
   for (const id of Object.keys(L.PRESET_EFFECT)) {

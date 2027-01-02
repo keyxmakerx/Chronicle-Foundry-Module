@@ -94,6 +94,7 @@ export function funnelCentre(s, t, w, h) {
  * shrinks away.
  */
 function funnel(g, s, t, w, h, fade, sprite, art) {
+  if (s.water) { waterspout(g, s, t, w, h, fade, art); return; }
   const R = Math.min(w, h) * (0.14 + 0.1 * s.w) * (0.35 + 0.65 * fade);
   const [cx, cy] = funnelCentre(s, t, w, h);
   const spin = t * (1.1 + 0.9 * s.w);
@@ -102,13 +103,14 @@ function funnel(g, s, t, w, h, fade, sprite, art) {
   // dark funnel still shows on a dark map.
   const arm = mix(s.rgb, [214, 210, 204], 0.5);
   glow(g, cx, cy, R * 1.25, R * 1.25, 0, s.rgb, 0.5 * k);
-  const tex = art ? art('vortex', mix(s.rgb, [232, 230, 226], 0.62)) : null;
+  // Only lightly lit: a storm's funnel is dark cloud, and a pale one glares on a dark map.
+  const tex = art ? art('vortex', mix(s.rgb, [196, 192, 186], 0.32)) : null;
   if (tex) {
     // Two copies of the painted vortex, the inner one smaller and turning
     // faster, so the bands shear against each other as a real one does and
     // the paint never reads as one stamp going round.
-    stamp(g, tex, cx, cy, R * 2.5, R * 2.5, -spin * 0.55 + hash(s.seed, 3) * TAU, k);
-    if (!s.lite) stamp(g, tex, cx, cy, R * 1.6, R * 1.6, -spin * 1.1 + 2.1, 0.7 * k);
+    stamp(g, tex, cx, cy, R * 2.5, R * 2.5, -spin * 0.55 + hash(s.seed, 3) * TAU, 0.85 * k);
+    if (!s.lite) stamp(g, tex, cx, cy, R * 1.6, R * 1.6, -spin * 1.1 + 2.1, 0.6 * k);
     funnelCore(g, s, cx, cy, R, spin, k);
     return;
   }
@@ -149,6 +151,48 @@ function funnel(g, s, t, w, h, fade, sprite, art) {
     }
   }
   funnelCore(g, s, cx, cy, R, spin, k);
+}
+
+/**
+ * A waterspout seen from above: a tight, fast blue-green column over water,
+ * a skirt of white spray where it meets the sea, rings spreading out on the
+ * water, and spray flung off instead of debris. Tighter and wetter than a
+ * tornado, so the two never read as the same thing.
+ */
+function waterspout(g, s, t, w, h, fade, art) {
+  const R = Math.min(w, h) * (0.09 + 0.06 * s.w) * (0.35 + 0.65 * fade);
+  const [cx, cy] = funnelCentre(s, t, w, h);
+  const spin = t * 2.4;
+  const k = s.k * fade;
+  const sea = mix(s.rgb, [24, 44, 52], 0.5);
+  const foam = [196, 220, 226];
+  glow(g, cx, cy, R * 2.6, R * 2.6, 0, sea, 0.45 * k);
+  // Rings on the water, spreading and fading, one after another.
+  g.lineWidth = Math.max(1, R * 0.04);
+  for (let i = 0; i < (s.lite ? 2 : 4); i++) {
+    const p = (t * 0.22 + i / 4 + hash(s.seed, 300 + i) * 0.1) % 1;
+    g.strokeStyle = rgba(foam, 0.32 * (1 - p) * k);
+    g.beginPath();
+    g.arc(cx, cy, R * (0.9 + 1.9 * p), 0, TAU);
+    g.stroke();
+  }
+  // The spray skirt: a soft pale ring round the foot of the column.
+  glow(g, cx, cy, R * 1.25, R * 1.25, 0, foam, 0.3 * k);
+  const tex = art ? art('vortex', mix(s.rgb, [150, 190, 200], 0.35)) : null;
+  if (tex) {
+    stamp(g, tex, cx, cy, R * 1.9, R * 1.9, -spin * 0.8 + hash(s.seed, 3) * TAU, 0.8 * k);
+    if (!s.lite) stamp(g, tex, cx, cy, R * 1.15, R * 1.15, -spin * 1.5 + 1.3, 0.6 * k);
+  }
+  glow(g, cx, cy, R * 0.35, R * 0.35, 0, mix(s.rgb, [10, 24, 30], 0.6), 0.8 * k);
+  // Spray flung off the skirt, pale flecks that stream outward as they turn.
+  g.fillStyle = rgba(foam, 0.7 * k);
+  const bits = s.lite ? 20 : 40;
+  for (let i = 0; i < bits; i++) {
+    const r = R * (0.7 + ((hash(s.seed, 10 + i) + t * 0.3) % 1) * 1.1);
+    const a = hash(s.seed, 70 + i) * TAU + spin * (R / r) * 0.9;
+    const z = 1 + hash(s.seed, 130 + i) * 1.6;
+    g.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z, z);
+  }
 }
 
 /** The funnel's dark eye and the debris flung round it. */
@@ -403,8 +447,8 @@ function aurora(g, s, t, w, h, fade, sprite, art) {
         }
       }
     };
-    pass(a0, Math.max(420, w * 0.42), 9, 0, 0.9, 0.3);
-    pass(a1, Math.max(520, w * 0.55), -6, 230, 0.6, 0.2);
+    pass(a0, Math.max(420, w * 0.42), 9, 0, 0.65, 0.3);
+    pass(a1, Math.max(520, w * 0.55), -6, 230, 0.45, 0.2);
     if (layer) {
       d.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = 1;

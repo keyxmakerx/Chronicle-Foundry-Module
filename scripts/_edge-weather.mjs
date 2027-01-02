@@ -118,7 +118,9 @@ export function shapesOf(R, lite = false) {
   if (!R) return out;
   const f = R.funnel;
   const fc = f && hexRgb(f.c);
-  if (fc) out.push({ kind: 'funnel', rgb: fc, debris: fc.map((v) => Math.round(v * 0.55)), k: clamp01(f.k ?? 1), w: clamp01(f.w ?? 0.5), lite });
+  // A blue-green funnel is a waterspout: over water it throws spray and rings, not debris.
+  const water = !!fc && fc[2] > fc[0] + 25 && fc[1] > fc[0] + 15;
+  if (fc) out.push({ kind: 'funnel', rgb: fc, debris: fc.map((v) => Math.round(v * 0.55)), k: clamp01(f.k ?? 1), w: clamp01(f.w ?? 0.5), lite, water });
   for (const sh of Array.isArray(R.shapes) ? R.shapes : []) {
     const c = hexRgb(sh?.c);
     if (!c) continue;
