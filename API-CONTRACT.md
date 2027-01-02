@@ -1759,6 +1759,8 @@ The DM Screen's respite, taken from Foundry (`scripts/respite.mjs`). Owner or co
 | GET | `/dm-screen/respite` | What it would do: `{"heroes":[{id,name,changes:[string]}],"projects":N,"has_projects":bool,"days":N,"date_label"}`. `changes` are lines for the GM, such as `Stamina 12→34` |
 | POST | `/dm-screen/respite` | `{"leave":["<hero id>"],"moveDate":bool}`. Answers what happened: `message`, `rested` (names), `failed`, `warnings`, `undo`. Not safe to repeat: projects get their roll and the date moves each time, so the module never queues or resends it |
 | POST | `/dm-screen/respite/undo` | `{"undo":[…]}` exactly as the POST above answered it. A value changed since is left alone |
+| GET | `/dm-screen/hands` | The raised hands, oldest first: `{"hands":[{userId,name,hero,heroId,portrait,at}]}`. Kept in memory, two hours at most |
+| PUT | `/dm-screen/hands/:userID` | `{"up":bool,"go":bool}`: a player's hand moved here; `go` with a lowered one tells them to go ahead. Saying what is already so changes nothing and sends no message |
 
 Re-verify by: 2027-03-30 (Chronicle `internal/plugins/syncapi/dm_screen_api.go`, `internal/plugins/dmscreen/respite.go`)
 
@@ -2095,6 +2097,7 @@ are whispers to the GMs, never public.
 | `quest.updated` | `{version}`; `resourceId` is the quest page | Everyone, or DM for a DM-only change |
 | `notice_boards.updated` | `{home}` (`page` or `category`); `resourceId` is the page or type id | As above |
 | `trackers.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
+| `hand.changed` | `{userId, up, go}` | DM and that player; the active GM's client moves the same hand here |
 | `worked_out.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
 | `decks.changed` | none | Everyone, named players and Directors, or DM; relayed the same way |
 | `homebrew.ask` | `{id, state}`, `state` being `waiting` or `roll` | DM and the asker |

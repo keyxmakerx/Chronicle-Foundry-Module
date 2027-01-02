@@ -8,13 +8,19 @@
  * kept together: the turn starting lowers both. A small hand rises on the
  * hero's token for everyone; the Director's screen shows who, with Go ahead
  * and Lower it. Nothing is written to an actor, a token or a scene.
+ *
+ * A hand raised in Chronicle is the same hand: the active GM's client keeps
+ * the two in step (_screen-hands.mjs). A player who is in Chronicle and not
+ * in this world is shown to the Director by name.
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
 import { handsUp } from './_screen-shell.mjs';
 import { HAND_STROKES } from './_screen-icons.mjs';
-import { getSetting } from './settings.mjs';
+import { getSetting, getUserMappings } from './settings.mjs';
+import { HAND_WS, cleanHands, handFromChronicle, handsForChronicle } from './_screen-hands.mjs';
+import { isAnsweringGM } from './_stash-relay.mjs';
 import { ask, fightOf, ownsUnit, unitsOf } from './fight-tab.mjs';
 import { screenFight } from './turn-ribbon.mjs';
 import { screenTabInSight } from './chronicle-screen.mjs';
@@ -36,6 +42,10 @@ export function heroOf(user) {
   return own.find((a) => a.type === 'hero') ?? (own.length === 1 ? own[0] : null);
 }
 
+/** Members with a hand up in Chronicle who are not in this world now, for the Director. @type {Map<string, {member: string, name: string, heroId: string, at: number}>} */
+const away = new Map();
+let tellChronicle = async () => {};
+
 const flagOf = (user) => user?.getFlag?.(FLAG_SCOPE, FLAG) ?? null;
 
 /** Heroes whose hand is up in the running fight, with their unit. */
@@ -56,7 +66,11 @@ export function raisedHands() {
     const actor = h.actorId ? game.actors?.get(h.actorId) : null;
     const user = h.userId ? game.users.get(h.userId) : null;
     return { ...h, name: actor?.name ?? user?.name ?? '', img: actor?.img ?? user?.avatar ?? '' };
-  });
+  }).concat([...away.values()].map((m) => {
+    const actor = m.heroId ? game.actors?.find((a) => a.getFlag?.(FLAG_SCOPE, 'entityId') === m.heroId) : null;
+    const user = game.users?.get(getUserMappings()[m.member] ?? '');
+    return { key: `c:${m.member}`, userId: null, actorId: actor?.id ?? null, name: actor?.name ?? (m.name || user?.name || ''), img: actor?.img ?? user?.avatar ?? 'icons/svg/mystery-man.svg' };
+  }));
 }
 
 /** Whether this person's own hand is up. */
@@ -90,6 +104,7 @@ export async function answerHand(key, { go = false } = {}) {
   if (!game.user.isGM) return;
   const h = raisedHands().find((x) => x.key === key);
   if (!h) return;
+  if (key.startsWith('c:')) { await tellChronicle({ member: key.slice(2), up: false, go }); return; }
   const user = h.userId ? game.users.get(h.userId) : (game.users?.contents ?? []).find((u) => u.active && !u.isGM && heroOf(u)?.id === h.actorId);
   if (user) await user.setFlag(FLAG_SCOPE, FLAG, { at: 0, go: go ? Date.now() : 0 });
   const inFight = fightHands().find((f) => f.actorId === h.actorId);
@@ -207,8 +222,70 @@ function screenInSight() {
   return !!el && (!el.closest('.chronicle-screen-side') || screenTabInSight());
 }
 
+// ---- With Chronicle -------------------------------------------------------------
+
+/** Whose hands are up in this world, by user. */
+const usersUp = () => new Set(raisedHands().filter((h) => !h.key.startsWith('c:'))
+  .map((h) => h.userId ?? (game.users?.contents ?? []).find((u) => u.active && !u.isGM && heroOf(u)?.id === h.actorId)?.id).filter(Boolean));
+
+/** One hand in Chronicle and here, kept by the GM's client that answers for the others. */
+function keepWithChronicle(life, getApi, look) {
+  const api = getApi();
+  if (!api) return;
+  const inCharge = () => isAnsweringGM(game.user, game.users?.activeGM);
+  const isHere = (id) => !!game.users.get(id)?.active;
+  /** A Chronicle from before the raised hand has no such page; it is not asked again. */
+  let missing = false;
+  const call = async (run, path) => {
+    if (missing) return null;
+    try { return await run(); } catch (err) {
+      if (err?.status === 404 && !/hands\/./.test(path)) missing = true;
+      if (err?.status === 404 || err?.status === 403) api.dropLastErrorLogEntry?.({ path, status: err.status });
+      console.debug('Chronicle Sync | a raised hand did not reach Chronicle', err?.message);
+      return null;
+    }
+  };
+  const list = async () => cleanHands(await call(() => api.get('/dm-screen/hands'), '/dm-screen/hands'));
+  tellChronicle = async ({ member, up, go }) => {
+    const path = `/dm-screen/hands/${encodeURIComponent(member)}`;
+    await call(() => api.put(path, { up, go }), path);
+  };
+
+  const hear = async (said) => {
+    const d = handFromChronicle(said, { mappings: getUserMappings(), isHere, isUp: (id) => usersUp().has(id) });
+    if (!d) return;
+    if (d.act === 'show') {
+      const row = (await list()).find((h) => h.member === d.member);
+      if (row) away.set(d.member, row);
+    } else if (d.act === 'hide') away.delete(d.member);
+    else if (inCharge()) {
+      if (d.act === 'raise') await game.users.get(d.user)?.setFlag(FLAG_SCOPE, FLAG, { at: Date.now() });
+      else {
+        const h = raisedHands().find((x) => x.userId === d.user);
+        if (h) await answerHand(h.key, { go: d.go }); else if (d.go) await game.users.get(d.user)?.setFlag(FLAG_SCOPE, FLAG, { at: 0, go: Date.now() });
+      }
+    }
+    look();
+  };
+  const read = async () => { for (const h of await list()) await hear({ userId: h.member, up: true }); };
+
+  let was = usersUp();
+  life.hook(HANDS_HOOK, () => {
+    const now = usersUp();
+    const say = handsForChronicle(was, now, { mappings: getUserMappings(), isHere, wentAt: (id) => Number(flagOf(game.users.get(id))?.go) || 0 });
+    was = now;
+    if (inCharge()) for (const s of say) tellChronicle(s);
+  });
+  const onMessage = (msg) => { if (msg?.type === HAND_WS) hear(msg.payload).catch((err) => console.debug('Chronicle Sync | a raised hand was not taken in', err?.message)); };
+  const onState = (state) => { if (state === 'connected') read().catch(() => {}); };
+  api.on('*', onMessage);
+  api.onStateChange(onState);
+  life.atEnd(() => { api.off('*', onMessage); api.offStateChange(onState); tellChronicle = async () => {}; });
+  if (api.state === 'connected') onState('connected');
+}
+
 /** Wire the raised hands while this person has the new screen. */
-export function registerHands(life) {
+export function registerHands(life, getApi) {
   let was = new Set(raisedHands().map((h) => h.key));
   let wasActors = new Set(raisedHands().map((h) => h.actorId));
   const look = () => safely(() => {
@@ -223,6 +300,7 @@ export function registerHands(life) {
     // With the screen off, or at the side behind the chat, nothing else would say so.
     if (fresh && game.user.isGM && !screenInSight()) ui.notifications?.info(t('IsUp', { name: fresh.name }));
   });
+  if (game.user.isGM) keepWithChronicle(life, getApi, look);
   // A hand left up when this player last closed Foundry is long answered.
   if (!game.user.isGM && myHandUp()) game.user.setFlag(FLAG_SCOPE, FLAG, { at: 0 }).catch(() => {});
 
@@ -253,6 +331,7 @@ export function registerHands(life) {
   safely(() => drawBadges());
   life.atEnd(() => {
     teardown();
+    away.clear();
     if (!game.user.isGM && myHandUp()) raiseMyHand(false).catch(() => {});
   });
 }

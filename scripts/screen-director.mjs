@@ -36,6 +36,7 @@ import { isHurt, mostHurt } from './_screen-shell.mjs';
 import { counter, figures, findRules, muted, person, plainRule, rule, word, words } from './_screen-parts.mjs';
 import { getSetting, setSetting } from './settings.mjs';
 import { escapeHtml as esc } from './_escape-html.mjs';
+import { nightPanel } from './screen-night.mjs';
 
 const ACTOR_HOOKS = ['updateActor', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect', 'updateUser', 'canvasReady'];
 const FIGHT_HOOKS = ['createCombat', 'updateCombat', 'deleteCombat', 'createCombatant', 'deleteCombatant', 'updateCombatant', 'updateSetting'];
@@ -502,7 +503,7 @@ export function directorPanels({ getApi, redraw, life }) {
       world, party, hurt, fightPanel(getApi), trackers.main, rules,
       framePanel('reveal', 'fa-eye'), framePanel('notes', 'fa-note-sticky'),
       plain('tables', 'fa-table-list', 360, 'tables', pane(() => new TablesPane(getApi)), () => notebookAvailable()),
-      cast, plain('stashes', 'fa-box-open', 340, 'stashes', pane(() => new PartyPane()), () => notebookAvailable()), waiting, quests,
+      cast, nightPanel(getApi, life), plain('stashes', 'fa-box-open', 340, 'stashes', pane(() => new PartyPane()), () => notebookAvailable()), waiting, quests,
       framePanel('adventures', 'fa-scroll'), framePanel('worldturn', 'fa-hourglass-half'), framePanel('mysteries', 'fa-magnifying-glass'),
       framePanel('homebrew', 'fa-flask'), askRollPanel, actingPanel,
     ],

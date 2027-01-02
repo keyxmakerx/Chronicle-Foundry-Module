@@ -33,7 +33,7 @@ export const TEMPLATES = Object.freeze({
 
 /** What the side list starts with, in order; the rest waits under More. */
 export const LISTS = Object.freeze({
-  gm: Object.freeze(['party', 'fight', 'trackers', 'rules', 'reveal', 'notes', 'cards', 'dice', 'askroll', 'tables', 'cast', 'stashes', 'waiting', 'adventures', 'worldturn', 'mysteries']),
+  gm: Object.freeze(['party', 'fight', 'trackers', 'rules', 'reveal', 'notes', 'cards', 'dice', 'askroll', 'tables', 'cast', 'stashes', 'waiting', 'night', 'adventures', 'worldturn', 'mysteries']),
   player: Object.freeze(['fight', 'me', 'abil', 'party', 'cards', 'dice', 'quest', 'notes', 'letters', 'stash', 'craft', 'trk', 'rules', 'shops', 'mysteries', 'cuts']),
 });
 

@@ -932,11 +932,42 @@ History) and Settings.
 - [ ] Player: **Your tray** on **Bowl**, then roll publicly -> the GM's mat shows a bowl in their colour. **Others' dice** off -> only your own seat and dice show
 - [ ] Type "r" in the chat box -> nothing rolls. Click a die on the mat and press R -> it rolls
 
+## The new screen in ten minutes
+
+Do this before the players arrive, on the computer you run the game from. Each
+person turns it on for themselves, and nobody else's screen changes.
+
+1. **Nothing changed by itself.** After updating and reloading, your table looks
+   as it did. If a new bar floats over the map already, that is wrong.
+2. **Turn it on.** Press the Chronicle tab in the sidebar on the right (the open
+   book), then **Try the new screen** at its top. A bar appears over the map with
+   the date, your trackers and a few pieces, and the sidebar goes back to chat.
+3. **The three sizes.** At the bar's right end, press the second small icon (at
+   the side), then the third (the full screen), then the first (the bar). Press
+   the line to fold it to a pill and the pill to bring it back.
+4. **Open things.** Press the dice piece: the mat hangs under the bar. Press the
+   map: it closes.
+5. **A fight.** Put three tokens in a fight and press Begin. The bar turns to the
+   turn order, and two arrows at its right swap between the two. Press a face,
+   then End turn. End the fight: the arrows go. With Chronicle's Combat tab off,
+   the bar has no turn order; that is a separate setting.
+6. **A player.** In a second browser, join as a player and do step 2. Press the
+   hand at the bar's right end. On your screen their face shows with a hand and a
+   small hand rises on their token. Press the face, then **Go ahead**: they are
+   told so.
+7. **Go back.** Press the pencil, the palette beside it, then **Go back to the
+   old screen**. Your strips and the Chronicle tab are as before.
+
+If the new screen ever breaks, your old one comes back by itself with one line
+at the top. Then press F12, open Console and copy the red lines for us.
+Not good enough for tonight? Do step 7 and play on; nothing is lost.
+
 ## The one screen
 
-Needs Draw Steel for the fight parts. Do it once as the Director and once as a player.
+Needs Draw Steel for the fight parts. Do it once as the Director and once as a player,
+with the new screen on (**Try the new screen**, at the top of the Chronicle tab).
 
-- After updating, a bar with a few pieces floats over the map. Press a piece: its
+- A bar with a few pieces floats over the map. Press a piece: its
   panel hangs under it, and pressing away closes it. Press a second piece: the
   first closes.
 - The icons at its right end swap the bar, the side and the full screen. The line
@@ -957,7 +988,10 @@ Needs Draw Steel for the fight parts. Do it once as the Director and once as a p
 - As a player, look for anything that is the Director's: a hidden foe's name, a
   Director-only tracker, another hero's Stamina you can't open. None may show.
 - "Go back to the old screen" in the palette brings back the separate strips and
-  the Chronicle tab. Settings turn the new one on again.
+  the Chronicle tab. **Try the new screen** there turns it on again.
+- With Chronicle open in a browser as the same player, press the hand there: it
+  rises on their token here. Press Go ahead here: Chronicle says so too. Close
+  the player's Foundry and raise it in Chronicle: you still see who.
 
 ## The players' screen (Draw Steel)
 

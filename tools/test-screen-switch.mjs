@@ -80,7 +80,7 @@ test('nothing the module starts with reaches the new screen\'s own files', () =>
   walk('module.mjs');
   assert.ok(seen.has('screen-switch.mjs'));
   const late = ['screen-run.mjs', 'screen-shell.mjs', 'screen-hands.mjs', 'screen-director.mjs', 'screen-player.mjs', 'screen-player-asks.mjs',
-    'screen-player-turn.mjs', 'screen-player-panels.mjs', 'screen-cards.mjs', 'screen-full.mjs', 'screen-sky.mjs', 'roll-ask.mjs', 'worked-out-relay.mjs'];
+    'screen-player-turn.mjs', 'screen-player-panels.mjs', 'screen-cards.mjs', 'screen-full.mjs', 'screen-sky.mjs', 'screen-night.mjs', 'roll-ask.mjs', 'worked-out-relay.mjs'];
   assert.deepEqual(late.filter((f) => seen.has(f)), []);
 });
 

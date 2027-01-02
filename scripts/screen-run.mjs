@@ -24,7 +24,7 @@ export function startScreen(getApi, broke) {
   try {
     if (isDrawSteel()) registerPlayerScreen(life);
     registerWorkedOut(getApi, life);
-    registerHands(life);
+    registerHands(life, getApi);
     registerScreen(getApi, { life, broke });
   } catch (err) {
     life.end();

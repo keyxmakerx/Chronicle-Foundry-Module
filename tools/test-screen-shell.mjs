@@ -158,7 +158,7 @@ test('every word the screen asks for exists in English', () => {
 });
 
 test('every panel the lists, templates and full screens name is one somebody draws', () => {
-  const source = ['screen-director', 'screen-player-panels', 'screen-player-turn', 'screen-player-asks', 'screen-cards', 'roll-ask']
+  const source = ['screen-director', 'screen-player-panels', 'screen-player-turn', 'screen-player-asks', 'screen-cards', 'screen-night', 'roll-ask']
     .map((f) => read(`scripts/${f}.mjs`)).join('\n');
   const drawn = new Set([...source.matchAll(/\bid: '(\w+)'/g), ...source.matchAll(/(?:framePanel|plain|satchelPanel)\('(\w+)'/g)].map((m) => m[1]));
   const named = [...LISTS.gm, ...LISTS.player, ...TEMPLATES.gm.flatMap((x) => x.ids), ...TEMPLATES.player.flatMap((x) => x.ids)];

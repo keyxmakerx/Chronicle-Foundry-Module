@@ -436,6 +436,12 @@ function wanted() {
   return p ? { key: `panel:${live.pop}`, panel: p, title: nameOf(p), width: p.width ?? 320 } : null;
 }
 
+/** A fold-out as wide as it asks, or as the map beside the panel leaves it. */
+function leafWidth(wish) {
+  const p = root.getBoundingClientRect();
+  return Math.min(wish, Math.max(300, p.left - room().left - 16, view().width - p.right - 16));
+}
+
 function drawHang() {
   const w = wanted();
   if (!w) { unhang(); return; }
@@ -447,7 +453,7 @@ function drawHang() {
     hang.className = `scr scr-pop ${side ? 'scr-leaf' : ''} ${shown === 'full' ? 'is-over' : ''} ${w.cls ?? ''}`;
     hang.setAttribute('role', 'dialog');
     hang.setAttribute('aria-label', w.title ?? screenName());
-    hang.style.width = `${Math.min(w.width, view().width - 16)}px`;
+    hang.style.width = `${Math.min(side ? leafWidth(w.width) : w.width, view().width - 16)}px`;
     const head = side && w.title ? `<div class="scr-lh"><b>${esc(w.title)}</b>${w.panel && !w.panel.title && w.panel.id !== 'world' && !screen.open.includes(w.panel.id) ? word(t('KeepInList'), { act: `keep:${w.panel.id}` }) : ''}${ib('shut', 'close', t('Close'))}</div>` : '';
     hang.innerHTML = `${head}<div class="scr-body${w.panel?.tall ? ' is-tall' : ''}"></div>`;
     document.body.append(hang);

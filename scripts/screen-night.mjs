@@ -25,8 +25,11 @@ const t = (key, data) => (data ? game.i18n.format(`CHRONICLE.Evening.${key}`, da
 const clock = (iso) => new Date(iso).toLocaleTimeString(game.i18n.lang, { hour: 'numeric', minute: '2-digit' });
 const nameOf = (m) => (m.kind === 'lines' ? t(m.count === 1 ? 'OneLine' : 'Lines', { n: m.count }) : m.name);
 
-/** @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi */
-export function nightPanel(getApi) {
+/**
+ * @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi
+ * @param {import('./_screen-life.mjs').Life} life
+ */
+export function nightPanel(getApi, life) {
   /** Tonight as Chronicle has it; null with none. */
   let ev = null;
   /** '', 'none' (no game night today), 'old' (this Chronicle can't) or 'error'. */
@@ -98,7 +101,7 @@ export function nightPanel(getApi) {
   });
 
   // The picture's own button: the same change of mind, made from the other side.
-  Hooks.on(NIGHT_RESUMED, async (night) => {
+  life.hook(NIGHT_RESUMED, async (night) => {
     if (!isActiveGM() || !night) return;
     if (!ev) await load();
     if (ev?.endedAt && night === `${ev.sessionId}:${ev.date}`) keepPlaying();
