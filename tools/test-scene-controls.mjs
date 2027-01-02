@@ -63,6 +63,16 @@ test('a player gets one Chronicle group, their screen first, and never a GM grou
   assert.ok(!(SYNC_GROUP in obj) && !(DIRECTOR_GROUP in obj));
 });
 
+test('while the one screen runs, what its panels do has no button; the rest stays', () => {
+  const full = { ...run, encounters() {}, tableTools() {}, widgets() {}, findRule() {}, screen() {}, shops() {}, wagon() {} };
+  const gm = {};
+  addChronicleControls(gm, { isGM: true, notebook: true, oneScreen: true, run: full, titles });
+  assert.deepEqual(groups(gm)[DIRECTOR_GROUP], ['dm-screen', 'montage', 'storm', 'wagon', 'widgets', 'calendar', 'shops']);
+  const player = {};
+  addChronicleControls(player, { isGM: false, notebook: true, oneScreen: true, run: full, titles });
+  assert.deepEqual(groups(player)[PLAYER_GROUP], ['screen', 'satchel', 'widgets', 'calendar', 'shops']);
+});
+
 test('v12 tools use onClick; v13 tools use onChange and name an activeTool', () => {
   const arr = [];
   addChronicleControls(arr, { isGM: false, notebook: true, run, titles });

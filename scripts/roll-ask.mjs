@@ -178,7 +178,7 @@ export const askRollPanel = {
   },
 };
 
-/** Tell this client's screens when an ask or an answer lands. Runs while the new screen is on. */
+/** Tell this client's screens when an ask or an answer lands. Runs while the one screen does. */
 export function registerRollAsks(life) {
   const tell = (message) => {
     const f = message?.flags?.[MODULE_ID];

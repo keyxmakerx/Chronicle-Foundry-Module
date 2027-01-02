@@ -2013,7 +2013,7 @@ must never use the GM's sync key.
 | `chronicle:jots-page` | module to frame | `entityId`, the page in view |
 | `chronicle:jot-target` | module to frame | `entityId`, `source` (`sheet`, `token`, `scene`, `hero`, or both empty): where a new jot goes |
 | `chronicle:theme` | module to screen frame | `dark`, a boolean. Until it arrives the frame is dark |
-| `chronicle:screen-open` | module to screen frame | `section` (`^[a-z-]{1,32}$`), `focus?: "search"` |
+| `chronicle:screen-open` | module to screen frame | `section` (`^[a-z-]{1,32}$`), `focus?: "search"`, `alone?: boolean` (that card fills the frame; an older Chronicle ignores it) |
 
 The builder frames add these:
 
