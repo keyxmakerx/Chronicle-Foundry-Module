@@ -813,6 +813,7 @@ Needs a fight, a player in their own browser with a hero on the scene, and a foe
 
 - [ ] Player, on your turn: open the ability strip, press an ability and hold, then pull it onto the map -> a small card follows the pointer. Over a foe it turns and shows the chance, the dice and why ("Edge: above them"). Let go -> it is used on that foe. Broken: nothing follows, or the whole strip moves
 - [ ] Pull one out and let go on the strip, or press Escape -> nothing is used and nothing is spent
+- [ ] The same from the full screen, and from a hero sheet lying over the foe -> the screen or sheet fades while you hold the card, and letting go on the foe uses it. Director on the full screen -> a player's ask shows in the bottom right corner
 - [ ] Press an ability instead of pulling it -> the foes in reach light up; resting on one shows the same card, a click uses it
 - [ ] Phone or tablet: the first tap on a foe shows the card, the second uses it
 - [ ] Hide a foe beside a ranged hero (Director), then the player points at another foe -> the player's card says nothing of it. After the roll, only the Director's chat line says a hidden creature changed it

@@ -194,14 +194,18 @@ function letGo() {
 function onUp(ev) {
   if (!press) return;
   const { held } = press;
-  letGo();
-  if (!held) return;
+  if (!held) { letGo(); return; }
   // The press that began the drag must not also click what it is let go on.
   clickAfter = true;
   setTimeout(() => { clickAfter = false; }, 0);
-  if (ev.type === 'pointercancel') answerAim('cancel');
-  else dropPlay(ev.clientX, ev.clientY);
-  draw();
+  try {
+    if (ev.type === 'pointercancel') answerAim('cancel');
+    else dropPlay(ev.clientX, ev.clientY);
+  } finally {
+    // After the drop: what it came off stays out of the way of the map until then.
+    letGo();
+    draw();
+  }
 }
 
 function onClick(ev) {
