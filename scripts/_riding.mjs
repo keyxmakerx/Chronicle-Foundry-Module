@@ -64,14 +64,37 @@ export function canRide(rider, mount, grid, rules = {}) {
   return { ok: true };
 }
 
+/** The two riding rules, as the module's setting stores them. */
+export const RIDE_CHOICE = Object.freeze({ BOOK: 'book', SAME: 'same' });
+
 /**
- * The house rules canRide takes, from the world copy of Chronicle's
- * `table_rules`. Anything unreadable is the book's rules.
- * @param {object|null|undefined} kept
+ * The setting's value for Chronicle's `table_rules`. Anything unreadable is
+ * the book's rule.
+ * @param {object|null|undefined} tableRules
+ * @returns {'book'|'same'}
+ */
+export function rideChoiceOf(tableRules) {
+  return tableRules && typeof tableRules === 'object' && tableRules.ride_same_size === true ? RIDE_CHOICE.SAME : RIDE_CHOICE.BOOK;
+}
+
+/**
+ * Whether a change to the riding setting goes back to Chronicle: only from
+ * the active GM, only a real choice, and never the value Chronicle just sent
+ * (which would echo it back).
+ * @param {{activeGM: boolean, value: unknown, fromChronicle?: string}} at
+ */
+export function shouldSaveRideRule({ activeGM, value, fromChronicle }) {
+  return !!activeGM && (value === RIDE_CHOICE.BOOK || value === RIDE_CHOICE.SAME) && value !== fromChronicle;
+}
+
+/**
+ * The house rules canRide takes, from the setting's value. Anything but
+ * "same" is the book's rule.
+ * @param {unknown} choice
  * @returns {{sameSize: boolean}}
  */
-export function rideRules(kept) {
-  return { sameSize: !!(kept && typeof kept === 'object' && kept.ride_same_size === true) };
+export function rideRules(choice) {
+  return { sameSize: choice === RIDE_CHOICE.SAME };
 }
 
 /** How much smaller the rider's picture is drawn while it sits on its mount. */

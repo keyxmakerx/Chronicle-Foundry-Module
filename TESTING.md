@@ -930,7 +930,8 @@ Needs a creature page that players can see, owned by a player with a hero, its a
 - [ ] GM: the companion's Chronicle sheet -> a line "Spends <hero>'s Recoveries", and no EV or Malice. A creature that is no companion has EV and Malice and no such line
 - [ ] Stand next to the size 2 mount and right-click -> "Mount <name>". Press it -> your token sits smaller on the mount's top-left square, above it. Move the mount -> the rider goes with it, on every client
 - [ ] Right-click either -> "Dismount <name>" puts the rider beside the mount at full size. Dragging the rider off does the same. Delete the mount -> the rider stays on the map
-- [ ] In Chronicle, Game & features > Table rules > Riding, pick "A mount can be the same size as its rider, or bigger". Reload Foundry as the GM (it reads the rule when it connects). A hero next to a creature of their own size now gets "Mount <name>"; a smaller creature still doesn't. Set it back to the book's rule, reload, and the button is gone again
+- [ ] In Chronicle, Game & features > Table rules > Riding, pick "A mount can be the same size as its rider, or bigger", with Foundry open as the GM. Without reloading, a hero next to a creature of their own size now gets "Mount <name>"; a smaller creature still doesn't. Foundry's Configure Settings > Chronicle Sync > Riding shows the same choice
+- [ ] In Foundry, set Riding back to the book's rule and save. Reload Chronicle's Game & features page: Table rules shows the book's rule, and the Mount button for the same-size creature is gone
 
 ## Montages (Draw Steel)
 

@@ -13,17 +13,18 @@ import { sceneGrid } from './_companions.mjs';
 import { tellAsker } from './asker-notice.mjs';
 import { noticeText } from './_escape-html.mjs';
 import {
-  RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction, rideRules,
+  RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction, rideRules, RIDE_CHOICE,
 } from './_riding.mjs';
 
 const CHANNEL = `module.${MODULE_ID}`;
 
 /**
- * World copy of Chronicle's `table_rules` (Game & features > Table rules).
- * The GM's sync writes it on connect; every client reads it, so the Mount
- * button a player sees and the GM's check agree.
+ * The table's riding rule, shared with Chronicle's Game & features > Table
+ * rules: the GM's sync copies Chronicle's rule in, and a GM's change here is
+ * saved back to Chronicle. Every client reads it, so the Mount button a
+ * player sees and the GM's check agree.
  */
-export const TABLE_RULES_SETTING = 'tableRules';
+export const RIDE_RULE_SETTING = 'rideRule';
 const MSG = Object.freeze({ MOUNT: 'ride:mount', DISMOUNT: 'ride:dismount' });
 const ID = /^[A-Za-z0-9]{16}$/;
 const NO_KEY = Object.freeze({
@@ -44,7 +45,7 @@ function gridOf(scene) {
 }
 
 function rules() {
-  try { return rideRules(game.settings.get(MODULE_ID, TABLE_RULES_SETTING)); } catch { return rideRules(null); }
+  try { return rideRules(game.settings.get(MODULE_ID, RIDE_RULE_SETTING)); } catch { return rideRules(null); }
 }
 
 function ridingOf(tokenDoc) {
@@ -200,7 +201,18 @@ function onRenderHud(hud, html) {
 
 /** Hooks for every client. */
 export function registerRiding() {
-  game.settings.register(MODULE_ID, TABLE_RULES_SETTING, { scope: 'world', config: false, type: Object, default: {} });
+  game.settings.register(MODULE_ID, RIDE_RULE_SETTING, {
+    name: 'CHRONICLE.Riding.Rule.Name',
+    hint: 'CHRONICLE.Riding.Rule.Hint',
+    scope: 'world',
+    config: true,
+    type: String,
+    choices: { [RIDE_CHOICE.BOOK]: 'CHRONICLE.Riding.Rule.Book', [RIDE_CHOICE.SAME]: 'CHRONICLE.Riding.Rule.Same' },
+    default: RIDE_CHOICE.BOOK,
+    // Fires on every client; only the active GM's sync saves it to Chronicle,
+    // and it skips a value that came from Chronicle in the first place.
+    onChange: (value) => game.modules.get(MODULE_ID)?.api?.syncManager?.saveRideRule?.(value),
+  });
   Hooks.on('renderTokenHUD', onRenderHud);
   Hooks.on('updateToken', (doc, change, options) => {
     onUpdateToken(doc, change, options).catch((err) => console.warn('Chronicle Sync | riding', err));

@@ -23,7 +23,8 @@ import { memberKey } from './_member-mapping.mjs';
 import { planMemberMatches } from './_member-match.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { EFFECT_LOOKS_SETTING, EFFECT_LOOKS_WS } from './condition-looks.mjs';
-import { TABLE_RULES_SETTING } from './riding.mjs';
+import { RIDE_RULE_SETTING } from './riding.mjs';
+import { rideChoiceOf, shouldSaveRideRule } from './_riding.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { LINK_FLAGS } from './_set-aside.mjs';
 import LinkRecord from './link-record.mjs';
@@ -524,16 +525,39 @@ export class SyncManager {
 
   /**
    * Copy the campaign's table rules (house rules such as riding size) into
-   * the world, read by every client's Mount button. A Chronicle too old to
-   * send `table_rules` leaves the last copy, so the book's rule stays.
+   * the world setting every client's Mount button reads. A Chronicle too old
+   * to send `table_rules` leaves the setting as it is. The value is noted as
+   * Chronicle's first, so the setting's onChange does not send it back.
    */
   async _keepTableRules(campaign) {
     const rules = campaign?.table_rules;
     if (!rules || typeof rules !== 'object') return;
-    const next = { ride_same_size: rules.ride_same_size === true };
+    const next = rideChoiceOf(rules);
+    this._rideRuleFromChronicle = next;
     let kept = null;
-    try { kept = game.settings.get(MODULE_ID, TABLE_RULES_SETTING); } catch { return; }
-    if (JSON.stringify(kept ?? {}) !== JSON.stringify(next)) await game.settings.set(MODULE_ID, TABLE_RULES_SETTING, next);
+    try { kept = game.settings.get(MODULE_ID, RIDE_RULE_SETTING); } catch { return; }
+    if (kept !== next) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, next);
+  }
+
+  /**
+   * Save a GM's change to the riding rule in Foundry's settings back to
+   * Chronicle, so the rule reads the same on both sides. Only the active GM
+   * sends it, and a value Chronicle already holds is not sent. A refusal puts
+   * the setting back to Chronicle's rule and says so.
+   * @param {string} value
+   */
+  async saveRideRule(value) {
+    const activeGM = !!game.user?.isGM && game.users?.activeGM?.id === game.user.id;
+    if (!shouldSaveRideRule({ activeGM, value, fromChronicle: this._rideRuleFromChronicle })) return;
+    try {
+      const saved = await this.api.put('/table-rules', { ride_same_size: value === 'same' });
+      this._rideRuleFromChronicle = rideChoiceOf(saved);
+    } catch (err) {
+      console.warn('Chronicle: could not save the riding rule', err);
+      ui.notifications?.warn(game.i18n.localize('CHRONICLE.Riding.Rule.NotSaved'));
+      const back = this._rideRuleFromChronicle;
+      if (back && back !== value) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, back);
+    }
   }
 
   /**
@@ -1233,7 +1257,7 @@ export class SyncManager {
   _routeMessage(msg) {
     // The looks are read again whatever the sync directions: they only change
     // how conditions are drawn, as on connect.
-    if (msg?.type === EFFECT_LOOKS_WS) { this.fetchEffectLooks(); return; }
+    if (msg?.type === EFFECT_LOOKS_WS || msg?.type === 'table_rules.changed') { this.fetchEffectLooks(); return; }
     const started = Date.now();
     const runs = [];
     let waiting = false;

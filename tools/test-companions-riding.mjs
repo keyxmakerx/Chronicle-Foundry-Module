@@ -12,7 +12,7 @@ import {
   COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid,
 } from '../scripts/_companions.mjs';
 import {
-  canRide, dismountPlace, followPlace, footScale, mayMount, mountedPlace, rideReaction, rideRules, RIDER_SCALE, sizeRank, touching,
+  canRide, dismountPlace, followPlace, footScale, mayMount, mountedPlace, rideChoiceOf, rideReaction, rideRules, RIDER_SCALE, shouldSaveRideRule, sizeRank, touching,
 } from '../scripts/_riding.mjs';
 
 const grid = { size: 100, originX: 0, originY: 0 };
@@ -84,14 +84,18 @@ test('a rider climbs onto a bigger mount it touches', () => {
 test('the table rule from Chronicle lets a same-size mount carry its rider', () => {
   const orrin = { id: 'o', ...at(4, 4), size: { value: 1, letter: 'M' } };
   const goat = { id: 'g', ...at(5, 4), size: { value: 1, letter: 'M' } };
-  const same = rideRules({ ride_same_size: true });
+  const same = rideRules(rideChoiceOf({ ride_same_size: true }));
   assert.equal(canRide(orrin, goat, grid).code, 'too_small', 'the book: a mount must be bigger');
   assert.deepEqual(canRide(orrin, goat, grid, same), { ok: true });
   assert.equal(canRide(orrin, { ...goat, size: { value: 1, letter: 'S' } }, grid, same).code, 'too_small', 'a smaller mount still cannot carry');
   assert.equal(canRide({ ...orrin, ...at(1, 1) }, goat, grid, same).code, 'too_far', 'it still has to touch');
-  for (const kept of [null, undefined, {}, { ride_same_size: 'yes' }, 'x', { ride_same_size: false }]) {
-    assert.deepEqual(rideRules(kept), { sameSize: false }, `${JSON.stringify(kept)} reads as the book`);
+  for (const sent of [null, undefined, {}, { ride_same_size: 'yes' }, 'x', { ride_same_size: false }]) {
+    assert.equal(rideChoiceOf(sent), 'book', `${JSON.stringify(sent)} from Chronicle reads as the book`);
   }
+  for (const kept of [undefined, null, '', 'book', 'SAME', true]) {
+    assert.deepEqual(rideRules(kept), { sameSize: false }, `setting ${JSON.stringify(kept)} reads as the book`);
+  }
+  assert.deepEqual(rideRules('same'), { sameSize: true });
 });
 
 test('the rider sits on the mount and follows it by its offset', () => {
@@ -159,4 +163,12 @@ test('who may climb onto a mount', () => {
   assert.equal(mayMount({ ...player, mountFriendly: false }), false, 'hostile mount');
   assert.equal(mayMount({ ...player, ownsRider: false }), false, 'rider not theirs');
   assert.equal(mayMount({ isGM: true, mountHidden: true }), true, 'a GM always');
+});
+
+test('a riding change goes back to Chronicle only from the active GM, and never as an echo', () => {
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'same', fromChronicle: 'book' }), true);
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'same' }), true, 'before the first connect it still tries');
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'same', fromChronicle: 'same' }), false, 'Chronicle sent it');
+  assert.equal(shouldSaveRideRule({ activeGM: false, value: 'same', fromChronicle: 'book' }), false, 'other clients stay quiet');
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'huge', fromChronicle: 'book' }), false);
 });
