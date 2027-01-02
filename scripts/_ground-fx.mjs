@@ -10,8 +10,8 @@ import { cell, eo, mix, puff, rnd, sg } from './_move-fx-parts.mjs';
 export const GROUNDS = Object.freeze(['acid', 'thorns', 'fog', 'fire', 'ice', 'dark', 'rubble']);
 /** How long ground takes to arrive and to go, in seconds. */
 export const GROUND_IN = 0.9, GROUND_OUT = 0.8;
-/** The most squares one area draws; a larger one is drawn thinner. */
-export const MAX_SQUARES = 90;
+/** The most pieces one area is drawn in; past it, blocks of squares share a larger one. */
+export const MAX_PIECES = 50;
 
 const KINDS = [
   ['acid', /\bacid\w*|\bcaustic\b|\bslime\b|\booz\w*|\bsludge\b|\bbile\b/i],
@@ -42,7 +42,9 @@ export function groundFor({ name = '', text = '', damageTypes = [] } = {}) {
 }
 
 /**
- * The middles of the squares an area covers, in grid squares.
+ * The pieces an area is drawn in, by their middles in grid squares: one a
+ * square, or for a large area a bigger one (`n` squares across) wherever a
+ * whole block is inside, so its edge stays true. Never more than MAX_PIECES.
  * @param {{x: number, y: number, width: number, height: number}} bounds  in pixels
  * @param {number} grid
  * @param {(p: {x: number, y: number}) => boolean} inside
@@ -52,8 +54,19 @@ export function squaresIn(bounds, grid, inside) {
   const x0 = Math.floor(bounds.x / grid), y0 = Math.floor(bounds.y / grid), x1 = Math.ceil((bounds.x + bounds.width) / grid), y1 = Math.ceil((bounds.y + bounds.height) / grid);
   if (!Number.isFinite(x0 + y0 + x1 + y1) || (x1 - x0) * (y1 - y0) > 4000) return out;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (inside({ x: (x + 0.5) * grid, y: (y + 0.5) * grid })) out.push({ x: x + 0.5, y: y + 0.5 });
-  const step = Math.ceil(out.length / MAX_SQUARES);
-  return step > 1 ? out.filter((_, i) => i % step === 0) : out;
+  let pieces = out;
+  for (let n = 2; pieces.length > MAX_PIECES && n <= 8; n++) pieces = blocks(out, n);
+  return pieces.slice(0, MAX_PIECES);
+}
+
+function blocks(squares, n) {
+  const groups = new Map(), x0 = Math.min(...squares.map((q) => q.x)), y0 = Math.min(...squares.map((q) => q.y));
+  for (const q of squares) {
+    const key = `${Math.floor((q.x - x0) / n)},${Math.floor((q.y - y0) / n)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(q);
+  }
+  return [...groups.values()].flatMap((g) => (g.length === n * n ? [{ x: g[0].x + (n - 1) / 2, y: g[0].y + (n - 1) / 2, n }] : g));
 }
 
 /** One square of each kind: q the square, i its number, k how far it has arrived, t the loop's clock. */
@@ -121,6 +134,12 @@ function told(K, squares, age, gone, t, turn) {
   });
 }
 
+/** The same frame, drawing everything about a point `n` times as large. */
+function larger(K, q) {
+  const size = (v) => (v === undefined ? undefined : v * q.n);
+  return { d: (o) => K.d({ ...o, x: q.x + (o.x - q.x) * q.n, y: q.y + (o.y - q.y) * q.n, s: size(o.s), w: size(o.w), h: size(o.h) }) };
+}
+
 /** The kinds that hang in the air over the tokens rather than lie under them. */
 export const OVERHEAD = Object.freeze(['fog']);
 
@@ -139,6 +158,6 @@ export function drawGround(K, kind, squares, age, gone, t, turn = 0) {
   const last = Math.max(1, squares.length - 1);
   squares.forEach((q, i) => {
     const k = eo(sg(age, 0.25 * (i / last), GROUND_IN));
-    if (k > 0) PATCH[kind]?.(K, q, i, k, t, gone);
+    if (k > 0) PATCH[kind]?.(q.n ? larger(K, q) : K, q, i, k, t, gone);
   });
 }

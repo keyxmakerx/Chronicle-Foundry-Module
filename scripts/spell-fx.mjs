@@ -36,11 +36,11 @@ import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
 import SpellStrike from './spell-fx-strike.mjs';
 import { spellImpact } from './hit-feel.mjs';
-import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowHitAt, blowProgram, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
+import { BLOWS, BLOW_KEY, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowHitAt, blowProgram, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
 import { BLOW_PREFIX, LEVEL1_PREFIX } from './_spell-fx-strike-shader.mjs';
-import { ALLY_LOOKS, LEVEL1_CLOCKS, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
+import { ALLY_LOOKS, LEVEL1_CLOCKS, LEVEL1_KEY, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
 import { namedLook } from './_spell-fx-named.mjs';
-import { OWN_MOVES, TRAVEL_MOVES, borrowed, clearSpot, moveFor, pickMove } from './_move-fx.mjs';
+import { MOVE_KEY, OWN_MOVES, TRAVEL_MOVES, borrowed, clearSpot, moveFor, pickMove } from './_move-fx.mjs';
 import { playMoveCast } from './move-fx.mjs';
 import { CUTTING, OWN_FLAG, lendsAStrike, madeFor, swingLine } from './_own-moves.mjs';
 import { ALL_LOOKS, SPELL_KEY, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, MATTER_HIT, areaAim, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt, turnFade, turnSpan } from './_spell-fx.mjs';
@@ -370,7 +370,8 @@ function queueOwn(item, caster, targets, motion, campaign) {
 
 /** Whether the Director picked any look for this ability in Chronicle. */
 function directed(name, campaign) {
-  return Object.keys(campaign?.abilities?.[abilityLookKey(name)] ?? {}).length > 0;
+  const looks = campaign?.abilities?.[abilityLookKey(name)];
+  return [SPELL_KEY, BLOW_KEY, LEVEL1_KEY, MOVE_KEY].some((k) => !!looks?.[k]);
 }
 
 /**

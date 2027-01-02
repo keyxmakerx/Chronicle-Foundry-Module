@@ -22,6 +22,8 @@ export const OWN_MOVES = Object.freeze(['roar', 'rise', 'wave']);
 /** The key a move pick is kept under in a look map. */
 export const MOVE_KEY = 'move';
 
+/** A pick that says to draw no move at all. */
+export const NO_MOVE = 'none';
 /** How an enemy can go when a hero drops it (endings.mjs). */
 export const ENDINGS = Object.freeze(['stone', 'under', 'ash']);
 
@@ -97,7 +99,7 @@ export function borrowed(damageTypes = []) {
  */
 export function pickMove(base, { abilityNames = [], caster = null, campaign = null } = {}) {
   const out = { move: MOVES.includes(base) ? base : null, picked: false };
-  const take = (v) => { if (MOVES.includes(v)) { out.move = v; out.picked = true; } };
+  const take = (v) => { if (MOVES.includes(v)) { out.move = v; out.picked = true; } else if (v === NO_MOVE) { out.move = null; out.picked = false; } };
   const keys = abilityNames.map(abilityLookKey).filter(Boolean);
   for (const key of keys) take(campaign?.abilities?.[key]?.[MOVE_KEY]);
   const own = caster?.looks && typeof caster.looks === 'object' ? caster.looks : null;

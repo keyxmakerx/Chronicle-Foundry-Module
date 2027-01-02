@@ -22,6 +22,8 @@ const PICTURES = ['marks-a', 'marks-b', 'area-a', 'area-b', 'level-one', 'painte
 const NOISE = 'painted-a';
 /** How long a move waits for its pictures the first time. */
 const PICTURE_WAIT_MS = 900;
+/** The most targets one move is drawn on, the nearest first: a crowd past it would slow the map. */
+const MOST_TARGETS = 12;
 /** Points along a stroke. */
 const STEPS = 26;
 const CHANNEL = { r: [1, 0, 0, 0], g: [0, 1, 0, 0], b: [0, 0, 1, 0], a: [0, 0, 0, 1] };
@@ -191,7 +193,8 @@ class Playing extends Easel {
     this.tokens = new Map();
     const side = (token, centre) => this.token(token, centre);
     this.a = side(cast.caster, cast.to);
-    this.bs = cast.targets.map((t) => side(t));
+    const off = (t) => Math.hypot(t.center.x - cast.caster.center.x, t.center.y - cast.caster.center.y);
+    this.bs = [...cast.targets].sort((a, b) => off(a) - off(b)).slice(0, MOST_TARGETS).map((t) => side(t));
     this.squad = (cast.squad ?? []).map((t) => side(t));
     this.foe = cast.foe ? side(cast.foe) : null;
     this.from = cast.from ? this.squares(cast.from) : this.a;

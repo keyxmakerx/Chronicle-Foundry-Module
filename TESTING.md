@@ -680,6 +680,22 @@ Hero styles and shapes. Needs a hero linked to a Chronicle page. The campaign se
 - [ ] Offer only Ember and Void in the campaign while the hero has Wild -> the hero plays an offered style. Stop offering a shape -> a hero who never chose plays the first one still offered. Monsters always play the campaign's style
 - [ ] Give an ability one spell pick in Chronicle for the campaign and another on the creature's page -> the creature's wins. A hero's own pick plays only if the campaign offers it to players
 
+
+## Moves on the board (Draw Steel)
+
+Same scene and settings as the spell effects above, Motion on **Full**, a player on a second computer.
+
+- [ ] Use an ability called a leap or a charge, then move its token -> it flies or runs there and the floor cracks; the token stands exactly where it was put. Use one on someone beside it -> it plays at once
+- [ ] A roar, a summons and a villain action -> the floor bends, hands open the floor, and a shadow with the action's name. Afterwards every token looks as it did and the map is not darker
+- [ ] A move behind a wall or in fog -> the player sees none of it
+- [ ] Place an area that lasts from an acid, web or fire ability -> the ground stays in exactly its squares, under the tokens (fog lies over them), until the area is removed. Move the area -> the ground follows
+- [ ] Leave the board alone for ten seconds -> the ground stops moving and stays visible
+- [ ] Right-click a monster → **Show your hand**, drag over squares, **Show the table** -> the player sees them. **Let it land** -> the blow falls on all of them. Mark again and end that monster's turn -> the marks go. Do it for a hidden monster -> only the Director sees them
+- [ ] A player drops an enemy -> **How does it end?** with three choices on that player's screen only; everyone sees the one picked. Press nothing -> one plays by itself after six seconds. The enemy is at 0 as usual either way. Turn off "Heroes choose how an enemy goes" -> none of this
+- [ ] A player right-clicks their hero → **Make this hero's own moves**, draws a line, **Try it on the map** -> the blade follows the line. Use a weapon ability beside an enemy -> everyone sees that line. Build a move for an ability and use it -> that move and its words
+- [ ] A hero's ability gives an ally a strike, and that ally strikes an enemy near both -> the two play it as one, with both names
+- [ ] Motion **Calm** or **Off** -> no moves, endings or swings; ground is a still picture; shown squares still show
+
 ## Conditions on tokens (Draw Steel)
 
 On a Draw Steel scene with a hero and a monster, as the GM, with a player on a second browser. Turn conditions on from the token's right-click condition menu.

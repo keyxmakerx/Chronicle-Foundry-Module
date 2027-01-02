@@ -1,7 +1,7 @@
 /** Ground that stays: which abilities leave any, the squares it covers, and that every kind draws. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GROUNDS, MAX_SQUARES, drawGround, groundFor, squaresIn } from '../scripts/_ground-fx.mjs';
+import { GROUNDS, MAX_PIECES, drawGround, groundFor, squaresIn } from '../scripts/_ground-fx.mjs';
 
 test('an area that lasts leaves ground by its name, then its damage', () => {
   const stays = 'The area is difficult terrain until the end of the encounter.';
@@ -19,10 +19,13 @@ test('an area that only strikes, or whose words name no ground, leaves nothing',
   assert.equal(groundFor(), null);
 });
 
-test('squares are those whose middle is inside, thinned when there are too many', () => {
+test('squares are those whose middle is inside, in larger pieces when there are many', () => {
   assert.deepEqual(squaresIn({ x: 100, y: 100, width: 200, height: 100 }, 100, () => true), [{ x: 1.5, y: 1.5 }, { x: 2.5, y: 1.5 }]);
   assert.equal(squaresIn({ x: 0, y: 0, width: 200, height: 100 }, 100, (p) => p.x < 100).length, 1);
-  assert.ok(squaresIn({ x: 0, y: 0, width: 3000, height: 3000 }, 100, () => true).length <= MAX_SQUARES);
+  const big = squaresIn({ x: 0, y: 0, width: 1100, height: 1100 }, 100, () => true);
+  assert.ok(big.length <= MAX_PIECES);
+  assert.equal(big.reduce((n, q) => n + (q.n ?? 1) ** 2, 0), 121, 'every square is still covered once');
+  assert.ok(squaresIn({ x: 0, y: 0, width: 3000, height: 3000 }, 100, () => true).length <= MAX_PIECES);
   assert.deepEqual(squaresIn({ x: NaN, y: 0, width: 1, height: 1 }, 100, () => true), []);
 });
 

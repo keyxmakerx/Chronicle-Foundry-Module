@@ -41,6 +41,8 @@ test('a pick for the ability wins, a hero\'s only when offered', () => {
   assert.deepEqual(pickMove('leap', { ...names, campaign }), { move: 'charge', picked: true });
   const caster = { hero: true, looks: { pounce: { [MOVE_KEY]: 'roar' } } };
   assert.equal(pickMove('leap', { ...names, campaign, caster }).move, 'roar');
+  const key = Object.keys(campaign.abilities)[0];
+  assert.deepEqual(pickMove('leap', { ...names, campaign: { abilities: { [key]: { [MOVE_KEY]: 'none' } } } }), { move: null, picked: false }, 'a Director can turn a move off');
   assert.equal(pickMove('leap', { ...names, campaign: { ...campaign, offered: { [MOVE_KEY]: ['leap'] } }, caster }).move, 'charge');
   assert.equal(pickMove('leap', { ...names, campaign: { abilities: { pounce: { [MOVE_KEY]: 'moonwalk' } } } }).move, 'leap', 'a typo plays nothing new');
 });
