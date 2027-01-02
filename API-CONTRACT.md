@@ -1842,10 +1842,12 @@ must never use the GM's sync key.
 
 | Page | Address |
 |---|---|
-| Allow window | `/campaigns/:id/notes/allow-app?origin=<Foundry origin>`: a pop-up where the signed-in player presses Allow |
+| Allow window | `/campaigns/:id/notes/allow-app?origin=<Foundry origin>`: a pop-up where the signed-in player presses Allow. `&build=1` asks for a grant that may also build; it ends that player's older grants at this origin |
 | Notebook | `/embed/campaigns/:id/notes/journal` |
 | Jot notes | `/embed/campaigns/:id/notes/jots` |
 | Calendar | `/embed/campaigns/:id/notes/calendar`, the default calendar as this player sees it |
+| Monster builder | `/embed/campaigns/:id/notes/monster`, for the owner and co-DMs |
+| Hero builder | `/embed/campaigns/:id/notes/hero` |
 | Screen | `/embed/campaigns/:id/screen`, the Director's or the players' screen, chosen by Chronicle from the grant holder's live role |
 
 - The origin must be on Chronicle's allowed list (see "CORS Requirements"), both to get a
@@ -1857,21 +1859,38 @@ must never use the GM's sync key.
 
 | Message | From, to | Fields |
 |---|---|---|
-| `chronicle:notes-grant` | Allow window to module | `token` (starts `cnt_`), `userId`, `campaignId` |
+| `chronicle:notes-grant` | Allow window to module | `token` (starts `cnt_`), `userId`, `campaignId`. `mayBuild` is sent too and not read: the frame says `build-needed` |
 | `chronicle:notes-grant-declined` | Allow window to module | none |
 | `chronicle:embed-ready` | frame to module | `mode`; answered with the token |
 | `chronicle:grant-rejected` | frame to module | none; the stored grant is dropped |
 | `chronicle:open-note` | both ways | `noteId` |
-| `chronicle:notes-token` | module to frame | `token`, `entityId?` |
+| `chronicle:notes-token` | module to frame | `token`, `entityId?`; `view: "pieces"` for the builder's list of parts alone |
 | `chronicle:jots-page` | module to frame | `entityId`, the page in view |
 | `chronicle:jot-target` | module to frame | `entityId`, `source` (`sheet`, `token`, `scene`, `hero`, or both empty): where a new jot goes |
 | `chronicle:theme` | module to screen frame | `dark`, a boolean. Until it arrives the frame is dark |
 | `chronicle:screen-open` | module to screen frame | `section` (`^[a-z-]{1,32}$`), `focus?: "search"` |
 
+The builder frames add these:
+
+| Message | From, to | Fields |
+|---|---|---|
+| `chronicle:build-needed` | frame to module | none; the grant may not build, so the window asks for one that may |
+| `chronicle:built` | frame to module | `kind`, `entityId`, `name` |
+| `chronicle:build-dirty` | frame to module | `dirty`, whether closing would lose work |
+| `chronicle:build-close` | frame to module | none |
+| `chronicle:hero-draft` | frame to module | `name`, `picks: [{key, label, name, hidden}]`, `knows`, `left`, `picture` (a small `data:` picture) |
+| `chronicle:piece` | frame to module | `phase` (`lift`, `move`, `drop`, `cancel`, `plus`), `id`, `name`, `kind`, `from`, `picture`, `x`, `y` in the frame's own pixels |
+| `chronicle:build-ask` | module to frame | `key`, `act`: `save`, `for {entityId}`, `fit {piece, entityId}`, `give {piece, entityId}`, `undo {of}` |
+| `chronicle:build-answer` | frame to module | `key`, `ok`, `text`, and the act's own fields (`save`: `entityId`, `name`; `fit`: `figures`; `give`: `written`) |
+
+`from` says where the part's words are: `{book: slug}` in the system's ability list,
+`{book, field, name, nth}` for a book monster's own part, or `{page, field, name, nth,
+print}` on a campaign page, where `print` is a checksum of the words the GM saw.
+
 The module keeps a grant only when `campaignId` matches and the GM has matched the
 returned `userId` to this Foundry login (Chronicle Sync → Settings → Players).
 
-Re-verify by: 2027-03-22 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `routes.go`, `allow_app.templ`; `static/js/notes_embed.js`; `internal/plugins/dmscreen/app_routes.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `routes.go`, `allow_app.templ`; `static/js/notes_embed.js`; `internal/plugins/dmscreen/app_routes.go`; `internal/systems/build_handler.go`; `internal/plugins/syncapi/build_handler.go`)
 
 ---
 

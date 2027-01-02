@@ -22,7 +22,7 @@ test('the screen frame is Chronicle\'s screen page, outside /notes, sub-path kep
 
 test('the notes frames keep their addresses; an unknown mode makes none', () => {
   assert.equal(embedUrl('https://c.example', CID, 'calendar'), `https://c.example/embed/campaigns/${CID}/notes/calendar`);
-  assert.deepEqual([...FRAME_MODES], ['journal', 'jots', 'calendar', 'screen']);
+  assert.deepEqual([...FRAME_MODES], ['journal', 'jots', 'calendar', 'screen', 'monster', 'hero']);
   assert.equal(embedUrl('https://c.example', CID, '../admin'), '');
   assert.equal(embedUrl('https://c.example', CID, undefined), '');
 });
@@ -114,8 +114,8 @@ test('every new string is in lang/en.json', async () => {
 test('a screen frame that never says ready says Chronicle needs updating, not a blank frame', async () => {
   const src = await read('scripts/player-notebook.mjs');
   assert.match(src, /export const SCREEN_READY_MS = \d+;/);
-  assert.match(src, /if \(this\.mode === 'screen'\) \{[\s\S]*?frame\.addEventListener\('load'/);
-  assert.match(src, /if \(!this\.ready && this\.frame === frame\) this\._showMessage\(t\('ScreenNeedsUpdate'\), false\);/);
+  assert.match(src, /this\.follows = this\.builds \|\| mode === 'screen';[\s\S]*?if \(this\.follows\) \{[\s\S]*?frame\.addEventListener\('load'/);
+  assert.match(src, /if \(!this\.ready && this\.frame === frame\) this\._showMessage\(t\(this\.builds \? 'BuildNeedsUpdate' : 'ScreenNeedsUpdate'\), false\);/);
   assert.match(src, /chronicle:embed-ready'\) \{\n\s+this\.ready = true;\n\s+clearTimeout\(this\._readyTimer\);/);
   const lang = JSON.parse(await read('lang/en.json'));
   assert.match(lang.CHRONICLE.Notebook.ScreenNeedsUpdate, /Chronicle needs updating/);
@@ -147,7 +147,7 @@ test('the screen takes the theme of the Foundry box it sits in', () => {
 
 test('the screen frame gets its theme and any asked-for card once it is ready, after the token', async () => {
   const src = await read('scripts/player-notebook.mjs');
-  assert.match(src, /this\._post\(\{ type: 'chronicle:notes-token'[\s\S]*?this\._postTheme\(\);\n\s+this\._postCard\(\);/);
+  assert.match(src, /this\._giveToken\(grant\);[\s\S]{0,300}?this\._postTheme\(\);\n\s+this\._postCard\(\);/);
   assert.match(src, /type: 'chronicle:theme', dark: foundryIsDark\(this\.container\)/);
   assert.match(src, /type: 'chronicle:screen-open', section: this\.card\.section/);
   assert.match(src, /this\._theme\?\.disconnect\(\);/);
