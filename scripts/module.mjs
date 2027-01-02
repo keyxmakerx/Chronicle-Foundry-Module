@@ -58,6 +58,9 @@ import { fightRecorder } from './fight-record.mjs';
 import { registerMapSheetItems } from './map-sheet-items.mjs';
 import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './hover-art.mjs';
 import { registerCreatureForms } from './creature-forms.mjs';
+import { registerPieces, setBuildSources } from './build-windows.mjs';
+import { registerHeroParty } from './hero-party.mjs';
+import { registerPieceDrop } from './piece-drop.mjs';
 import { publishHeroMaking, refreshBuildButtons, registerBuildButtons } from './build-buttons.mjs';
 import { surfaceManifestRecoveryIfNeeded } from './update-info.mjs';
 import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-window.mjs';
@@ -526,6 +529,12 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Creature forms unavailable', err);
   }
   try {
+    setBuildSources({ creatures: () => creatureSync });
+    registerHeroParty();
+    if (game.user.isGM) {
+      registerPieces();
+      registerPieceDrop({ api: () => syncManager?.api ?? null, creatures: () => creatureSync });
+    }
     registerBuildButtons({ creatureTypeId: () => creatureSync.pageTypeId });
     refreshBuildButtons();
   } catch (err) {
