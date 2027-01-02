@@ -40,7 +40,7 @@ import { BLOWS, BLOW_KEY, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFram
 import { BLOW_PREFIX, LEVEL1_PREFIX } from './_spell-fx-strike-shader.mjs';
 import { ALLY_LOOKS, LEVEL1_CLOCKS, LEVEL1_KEY, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
 import { namedLook } from './_spell-fx-named.mjs';
-import { MOVE_KEY, OWN_MOVES, TRAVEL_MOVES, borrowed, clearSpot, moveFor, pickMove } from './_move-fx.mjs';
+import { FOE_MOVES, FRIEND_MOVES, MOVE_KEY, OWN_MOVES, TRAVEL_MOVES, borrowed, clearSpot, moveFor, pickMove, sunFor, swarmKind, villainAct } from './_move-fx.mjs';
 import { playMoveCast } from './move-fx.mjs';
 import { CUTTING, OWN_FLAG, lendsAStrike, madeFor, swingLine } from './_own-moves.mjs';
 import { ALL_LOOKS, SPELL_KEY, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, MATTER_HIT, areaAim, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt, turnFade, turnSpan } from './_spell-fx.mjs';
@@ -196,20 +196,25 @@ function onMessage(message) {
   };
   const damageTypes = damageTypesIn(item.system);
   const friend = (t) => t !== caster && t.document?.disposition === caster.document?.disposition;
-  const { move, picked } = pickMove(moveFor({ name: item.name, text, distanceType: item.system?.distance?.type, damageTypes, type: item.system?.type, onAlly: targets.some(friend) }), from);
+  const foes = targets.filter((t) => t !== caster && !friend(t)).length;
+  const { move: chosen, picked } = pickMove(moveFor({ name: item.name, text, distanceType: item.system?.distance?.type, damageTypes, type: item.system?.type, onAlly: targets.some(friend), keywords: [...(item.system?.keywords ?? [])], foes, rolled: Object.keys(system?.power?.effects ?? {}).length > 0 }), from);
+  // Someone who picked the shadow gets the shadow; a villain nobody picked for gets its own three acts.
+  const move = chosen === 'shadow' && !picked ? villainAct((owner.itemTypes?.ability ?? []).filter((i) => i.system?.type === 'villain'), item.id, foes) : chosen;
   const moved = () => queueMove(item, move, caster, targets, motion);
   if (picked && moved()) return;
   if (queueOwn(item, caster, targets, motion, from.campaign)) return;
   if (owner.type === 'hero' && lendsAStrike(text)) for (const t of targets.filter(friend)) lent.set(t.id, { by: caster, until: Date.now() + LENT_MS });
   const named = namedLook(item.name, from);
+  const isSwarm = foes > 0 && creatureWords(owner).includes('swarm') && creatureWords(owner).includes('animal');
   if (named && queueLevel1(item, named, caster, targets, motion, level)) return;
   // A psionic strike of psychic damage is a mind spike, not the shadow comet its damage type would draw.
   if (guess === 'mind') return named ? undefined : queueLevel1(item, guess, caster, targets, motion, level);
   if (!base) {
+    if (isSwarm && !named && !picked && queueMove(item, 'swarm', caster, targets, motion)) return;
     if (queueMob(item, caster, targets, motion, text)) return;
     return queueBlow(item, caster, targets, motion, level) || (!named && queueLevel1(item, guess, caster, targets, motion, level)) || moved();
   }
-  // Holy and sonic have no spell of their own, so the move made for them comes first unless someone chose a spell.
+  // Holy, sonic, acid and poison have no spell of their own, so the move made for them comes first unless someone chose a spell.
   if (borrowed(damageTypes) && !choseSpell(item.name, from) && moved()) return;
   const { shape, element } = base;
   const ownArea = shape === 'ring' || shape === 'aura';
@@ -233,6 +238,9 @@ function choseSpell(name, { caster, campaign }) {
   const key = abilityLookKey(name);
   return !!(campaign?.abilities?.[key]?.[SPELL_KEY] || caster?.looks?.[key]?.[SPELL_KEY]);
 }
+
+/** What kind of creature this is, in Draw Steel's words: undead, demon, swarm. */
+const creatureWords = (actor) => [...(actor?.system?.monster?.keywords ?? [])].map((k) => String(k).toLowerCase());
 
 /** Every token on the map this person can see but these. */
 const seenBut = (...not) => (canvas.tokens?.placeables ?? []).filter((t) => shown(t) && !not.includes(t));
@@ -273,7 +281,31 @@ function queueMove(item, move, caster, targets, motion) {
   }
   // The glass comes down on an enemy, never on a friend it heals.
   if (move === 'window') cast.targets = others.filter((t) => t.document?.disposition !== caster.document?.disposition);
-  if (move === 'shadow') cast.words = item.name;
+  const friendly = (t) => t.document?.disposition === caster.document?.disposition;
+  if (FOE_MOVES.includes(move)) cast.targets = others.filter((t) => !friendly(t));
+  if (FRIEND_MOVES.includes(move)) cast.targets = others.filter(friendly);
+  if (move === 'cups' || move === 'sundial') {
+    // Drawn on whoever it happens to, who may be the friend it was given to.
+    const who = targets.includes(caster) ? caster : others.find(friendly) ?? caster;
+    Object.assign(cast, { caster: who, targets: [] });
+    if (move === 'cups') cast.vanish = /\binvisible\b|\bhidden\b|\bhides?\b/i.test(abilityText(item.system?.toObject?.() ?? item.system));
+  }
+  const enemies = () => seenBut(caster).filter((t) => !friendly(t));
+  if (move === 'plan') cast.foes = enemies();
+  if (move === 'aside' || move === 'sundial') {
+    const nearest = enemies().reduce((a, b) => (a && gapBetween(cast.caster, a) <= gapBetween(cast.caster, b) ? a : b), null);
+    if (move === 'aside') { cast.targets = others.filter((t) => !friendly(t)); cast.foe = nearest; }
+    else if (nearest) cast.way = Math.atan2(nearest.center.y - cast.caster.center.y, nearest.center.x - cast.caster.center.x);
+  }
+  if (move === 'answer') {
+    // The card may name only who strikes back; the one struck is then the enemy nearest them, if it is close.
+    cast.caster = others.find(friendly) ?? caster;
+    const nearest = enemies().filter((t) => gapBetween(cast.caster, t) < 3).reduce((a, b) => (a && gapBetween(cast.caster, a) <= gapBetween(cast.caster, b) ? a : b), null);
+    if (!cast.targets.length && nearest) cast.targets = [nearest];
+  }
+  if (move === 'swarm') cast.kind = swarmKind(item.name, item.actor.name);
+  if (/^sun\d$/.test(move)) Object.assign(cast, { sun: sunFor(creatureWords(item.actor)), all: seenBut(caster) });
+  if (move === 'shadow' || move === 'sun1') cast.words = item.name;
   else if (!cast.targets.length && !OWN_MOVES.includes(move)) return false;
   queue([cast]);
   return true;
