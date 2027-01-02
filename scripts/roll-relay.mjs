@@ -14,6 +14,7 @@
 
 import { log } from './logger.mjs';
 import { inPracticeFight } from './_fight-practice.mjs';
+import { tierOf } from './_fight-record.mjs';
 import { FLAG_SCOPE, syncOptions } from './constants.mjs';
 import { findLinked } from './_link-fence.mjs';
 import {
@@ -31,7 +32,7 @@ import {
   rollMessage,
 } from './_roll-relay.mjs';
 import { feedDiceMat } from './dice-mat.mjs';
-import { abilityActionType } from './crit-rule.mjs';
+import { abilityActionType, abilityName } from './crit-rule.mjs';
 import { learnRollerLook } from './chronicle-dice.mjs';
 
 /** True on the one client that should relay: the active GM. */
@@ -45,6 +46,16 @@ function practiceSpeaker(message) {
     return !!actor && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE, { setUp: true });
   } catch {
     return false;
+  }
+}
+
+/** The name of the hero a message speaks for, or '' for anyone else: a monster's token may be renamed to hide what it is. */
+function heroNameOf(message) {
+  try {
+    const actor = message?.speakerActor ?? ChatMessage.getSpeakerActor?.(message?.speaker);
+    return actor?.type === 'hero' || actor?.type === 'character' ? String(actor.name ?? '') : '';
+  } catch {
+    return '';
   }
 }
 
@@ -170,6 +181,9 @@ export const rollRelay = {
       foundryUserId: userId,
       userName: author?.name ?? '',
       abilityTypeOf: abilityActionType,
+      abilityNameOf: abilityName,
+      heroName: heroNameOf(message),
+      tierFor: game.system?.id === 'draw-steel' ? tierOf : undefined,
     });
     for (const body of bodies) {
       if (this._routeMissing) return;

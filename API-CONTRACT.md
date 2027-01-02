@@ -665,9 +665,9 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
 
 ```json
 { "originId": "<chat message id>", "foundryUserId": "<Foundry user id of the roller>",
-  "rollerName": "<speaker alias or user name>", "label": "<flavor, may be empty>",
+  "rollerName": "<hero, speaker alias or user name>", "label": "<ability or test name, then any flavor; may be empty>",
   "formula": "<roll.formula>", "dice": [{"sides": 20, "value": 14}],
-  "total": 17, "mode": "public", "critTags": ["main-action"] }
+  "total": 17, "mode": "public", "critTags": ["main-action"], "outcome": "Tier 3" }
 ```
 
 - `originId` is required, at most 80 characters. A message with several rolls sends
@@ -683,6 +683,9 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
   sends it only for a Draw Steel ability roll whose ability is a main action.
   Chronicle's crit rule judges the natural 19 or 20 itself. A lowered crit number
   (a strained talent's 17) is not sent. Without tags the roll is judged untagged.
+- `outcome` is the result in the game system's words, cut at 160 characters. The module
+  sends it for a Draw Steel roll of two d10. Blind rolls hide it with the total. A
+  Chronicle that doesn't know the field ignores it.
 - Chronicle maps `foundryUserId` to a member through `POST /sync/players`.
 
 Answers 201 `{"id", "duplicate": false}`, or 200 `{"id", "duplicate": true}` when
