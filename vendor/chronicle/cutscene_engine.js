@@ -31,6 +31,10 @@
  * {line, from}, for a few seconds before the scene goes on. opts.released
  * lists moments already let go, so the scene plays past them.
  *
+ * scene.from starts the scene that many seconds in, with everything before it
+ * already arrived: a split timeline carries on as a new scene from the moment
+ * it split.
+ *
  * onClose(why) gets 'tap', 'auto', 'wait', 'escape' or 'stopped'. With
  * contained: true the scene fills `host` instead of the window and leaves
  * focus and the page alone: the Director's preview and the sign-off mockups
@@ -385,6 +389,9 @@
     // A tap scene keeps its wait only when it was given and differs from the
     // default, so a scene written before it existed normalises unchanged.
     else if (typeof e.wait === 'number' && isFinite(e.wait) && num(e.wait, 0, WAIT_MAX, WAIT_DEFAULT) !== WAIT_DEFAULT) out.ending.wait = num(e.wait, 0, WAIT_MAX, WAIT_DEFAULT);
+    // Only a scene carrying on from a split starts partway.
+    var from = num(s.from, 0, 120, 0);
+    if (from > 0) out.from = from;
     return out;
   }
 
@@ -1751,13 +1758,17 @@
     v.load();
     if (v.parentNode) v.parentNode.removeChild(v);
   };
-  // show is called every frame of the film's turn; t is the wall clock.
-  Film.prototype.show = function (t, dt) {
+  // show is called every frame of the film's turn; t is the wall clock, and
+  // into how far the scene already is past the film's start.
+  Film.prototype.show = function (t, dt, into) {
     var self = this, v = this.video, first = this.begun === null;
     if (first) this.begun = t;
     if (!v) { if (first) this.showStill(); return; }
     if (first || (v.ended && this.set.loop && !this.covered)) {
       if (!first) v.currentTime = this.set.loop;
+      // A scene carrying on from a split picks the film up where it was; a
+      // film already over goes to its last frame.
+      else if (into > 0.5) v.currentTime = into;
       var p = v.play();
       if (p && p.catch) p.catch(function () { if (self.video && first) self.toStill(); });
       return;
@@ -3205,7 +3216,7 @@
     // t is the wall clock, which drives what only flickers and drifts; tc is
     // the scene's clock, which stops while a moment holds. Without a moment
     // the two are the same.
-    var t = 0, tc = 0, prev = null, raf = 0, done = false, resting = false, grainOn = false;
+    var t = 0, tc = scene.from || 0, prev = null, raf = 0, done = false, resting = false, grainOn = false;
     var moments = scene.moments || [], held = -1, released = moments.map(function () { return false; });
     (Array.isArray(opts.released) ? opts.released : []).forEach(function (i) { if (i >= 0 && i < moments.length) released[i] = true; });
     // What this screen already sent at each moment, the quiet line under
@@ -3249,7 +3260,7 @@
         if (since >= 0 && builtLag[act[i].index] == null) builtLag[act[i].index] = t - tc;
         if (builtLag[act[i].index] != null) since += t - tc - builtLag[act[i].index];
         if (layers[act[i].index] instanceof Film) {
-          if (!(fx && change && bgp < 1)) layers[act[i].index].show(t, dt);
+          if (!(fx && change && bgp < 1)) layers[act[i].index].show(t, dt, tc - ov.at);
           continue;
         }
         // Under reduced motion a layer simply fades in over its build-up.
@@ -3706,7 +3717,7 @@
     if (!boxed) el.focus({ preventScroll: true });
     layout();
     sized = true;
-    var first = due(0);
+    var first = due(tc);
     if (first >= 0) holdAt(first);
     draw(0);
     raf = window.requestAnimationFrame(frame);

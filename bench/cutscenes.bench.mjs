@@ -210,3 +210,47 @@ test('a moment end to end: a Foundry player and a Chronicle player answer, the D
   await settle();
   assert.equal(plays.length, 0, 'the GM is not a viewer, so nothing played on the GM\'s screen');
 }));
+
+test('a scene that splits carries on in Foundry from the split, and never says there were other ways', () => scenario('fvtt-cutscene-split', async ({ seed, world }) => {
+  await seed.enableAddon('cutscenes');
+  const ana = await seed.addPlayer('Ana');
+  const { emits } = watch(world);
+  await openWorld(world, MODULES);
+  await world.asPlayer(async () => {});
+  world.game.users.get(PLAYER).active = true;
+  await world.game.settings.set('chronicle-sync', 'userMappings', JSON.stringify({ [ana.userId]: PLAYER }));
+
+  const C = `/campaigns/${seed.campaignId}`;
+  let res = await seed.web.post(`${C}/cutscenes`, { name: 'The well' });
+  const sid = (res.headers.get('location') || '').match(/cutscenes\/([0-9a-f-]{36})/)?.[1];
+  assert.ok(sid, `scene created: ${res.status}`);
+  res = await seed.web.post(`${C}/cutscenes/${sid}`, [
+    ['name', 'The well'], ['bg_kind', 'black'], ['end_kind', 'tap'],
+    ['mo_key', 'm'], ['mo_at', '2'], ['mo_ask', 'How do you get down?'], ['mo_ways', 'write'], ['mo_to', ''], ['mo_note', ''],
+    ['pa_key', 'a'], ['pa_mo', 'm'], ['pa_label', 'By the rope'], ['pa_then', 'on'],
+    ['tx_way', 'a'], ['tx_say', 'The rope holds.'], ['tx_at', '1'], ['tx_seconds', '3'], ['tx_style', 'plain'],
+    ['pa_key', 'b'], ['pa_mo', 'm'], ['pa_label', 'WAY-SECRET jump'], ['pa_then', 'end'],
+    ['tx_way', 'b'], ['tx_say', 'WAY-SECRET cold water.'], ['tx_at', '1'], ['tx_seconds', '3'], ['tx_style', 'plain'],
+  ]);
+  assert.ok(res.status < 400, `scene saved: ${res.status}`);
+  res = await seed.web.post(`${C}/cutscenes/${sid}/show`, [['to', ana.userId]]);
+  assert.equal(res.status, 200, 'shown');
+  await waitFor(() => sentTo(emits, CUTSCENE_MSG.KNOCK, PLAYER).length === 1, 10000, 'knocked');
+  const first = sentTo(emits, CUTSCENE_MSG.KNOCK, PLAYER)[0].showingId;
+  const before = await askAsPlayer(world, emits, CUTSCENE_MSG.FETCH, CUTSCENE_MSG.PLAY, world.cutscenes.handleFetch, { showingId: first });
+  assert.equal(before.ok, true);
+
+  res = await seed.web.post(`${C}/cutscenes/showings/${first}/moments/0/go`, { path: '0' });
+  assert.equal(res.status, 200, 'the Director took a way');
+  await waitFor(() => sentTo(emits, CUTSCENE_MSG.KNOCK, PLAYER).length === 2, 10000, 'knocked again');
+  const second = sentTo(emits, CUTSCENE_MSG.KNOCK, PLAYER)[1].showingId;
+  assert.notEqual(second, first);
+  const after = await askAsPlayer(world, emits, CUTSCENE_MSG.FETCH, CUTSCENE_MSG.PLAY, world.cutscenes.handleFetch, { showingId: second });
+  assert.equal(after.showing.scene.from, 2);
+  assert.equal(after.showing.replaces, first);
+  assert.deepEqual(after.showing.scene.text.map((l) => l.say), ['The rope holds.']);
+  assert.equal(JSON.stringify([before, after]).includes('WAY-SECRET'), false, 'the other way reached a player');
+  assert.equal(sentTo(emits, CUTSCENE_MSG.STOP, PLAYER).length, 0, 'the first screen is taken over, not closed');
+  const again = await askAsPlayer(world, emits, CUTSCENE_MSG.FETCH, CUTSCENE_MSG.PLAY, world.cutscenes.handleFetch, { showingId: first });
+  assert.equal(again.ok, false, 'the first showing is over');
+}));
