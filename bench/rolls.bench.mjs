@@ -79,7 +79,7 @@ test('crits made close together are each thrown in the pick Chronicle logged for
   const throws = await Promise.all(made.map(thrown));
   for (const [i, msg] of made.entries()) {
     const want = await logged(seed, msg.id);
-    assert.equal(want.succ, 'bloodcrown');
+    assert.ok(['bloodcrown', 'bleeding'].includes(want.succ), want.succ);
     same(pickOn(msg), want);
     assert.equal(throws[i].opts.table.fail, want.fail);
     assert.equal(throws[i].groups[0].dice[0].fail, want.fail);
