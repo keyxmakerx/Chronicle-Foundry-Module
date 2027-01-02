@@ -137,6 +137,8 @@ export function cleanScene(scene) {
     const moments = scene.moments.filter(plainObject).map(({ note: _note, ...m }) => m);
     if (moments.length) out.moments = moments;
   }
+  // Where a split timeline carries on; the engine clamps it.
+  if (Number.isFinite(scene.from) && scene.from > 0) out.from = scene.from;
   return out;
 }
 
@@ -148,6 +150,7 @@ export function cleanScene(scene) {
  * @property {number} shownAt
  * @property {number} rewatchUntil
  * @property {object} scene
+ * @property {string} [replaces] the showing this one carries on from
  */
 
 /**
@@ -171,7 +174,20 @@ export function cleanShowing(raw, fallbackShownAt = Date.now()) {
     shownAt: Number.isFinite(shown) ? shown : fallbackShownAt,
     rewatchUntil,
     scene,
+    // The showing this one carries on from, which is then over.
+    ...(showingIdOf(raw.replaces) ? { replaces: showingIdOf(raw.replaces) } : {}),
   };
+}
+
+/**
+ * A showing as it is watched again: from its start, not from where a split
+ * timeline carried on.
+ * @param {Showing} showing
+ * @returns {Showing}
+ */
+export function fromTheStart(showing) {
+  const { from: _from, ...scene } = showing.scene;
+  return { ...showing, scene };
 }
 
 /**

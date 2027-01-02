@@ -2234,7 +2234,7 @@ feed. `viewers` are Chronicle user ids.
 
 | Type | Payload | Meaning |
 |---|---|---|
-| `cutscene.foundry` | `{showingId, viewers, scene, rewatchUntil}` | The Director showed a scene to these members |
+| `cutscene.foundry` | `{showingId, viewers, scene, rewatchUntil, replaces?}` | The Director showed a scene to these members. `replaces` is the showing it carries on from after a split, which is then over; `scene.from` is the second the screens carry on at |
 | `cutscene.foundry_stop` | `{showingId}` | The showing was stopped; it can still be watched again |
 | `cutscene.foundry_preview` | `{previewId, director, scene}` | Play it on the one Director's own screen. Never pass it to other clients |
 | `cutscene.foundry_answering` | `{showingId, moment, userId, name, viewers}` | A viewer is answering. Never the answer's words |

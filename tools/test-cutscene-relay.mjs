@@ -29,6 +29,7 @@ import {
   cleanShowing,
   cleanShowingList,
   cutscenesVerdict,
+  fromTheStart,
   isCutsceneMessage,
   isHolding,
   lateJoinShowings,
@@ -98,6 +99,17 @@ test('moments are kept without the Director\'s note, and a scene without them ge
   assert.equal('moments' in cleanScene({ name: 'x', moments: [] }), false);
   // A preview plays the moments too, with the GM's own Continue.
   assert.deepEqual(parseFoundryPreview({ previewId: 'pv-2', director: 'm9', scene: { moments: [{ at: 1, ask: 'Q', note: 'n' }] } }).scene.moments, [{ at: 1, ask: 'Q' }]);
+});
+
+test('a split timeline carries on from its second, names the showing before, and is watched again from the start', () => {
+  const raw = { showingId: 'new-1', replaces: 'old-1', rewatchUntil: Date.now() + 1000, scene: { name: 'x', from: 9 } };
+  const s = cleanShowing(raw);
+  assert.equal(s.scene.from, 9);
+  assert.equal(s.replaces, 'old-1');
+  assert.equal('from' in fromTheStart(s).scene, false);
+  const plain = cleanShowing({ ...raw, replaces: { a: 1 }, scene: { name: 'x', from: 'soon' } });
+  assert.equal('from' in plain.scene, false);
+  assert.equal('replaces' in plain, false);
 });
 
 test('the preview, and only the preview, offers a moment\'s Continue; every moment word is translated', () => {
