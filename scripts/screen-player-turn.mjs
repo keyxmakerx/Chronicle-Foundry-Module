@@ -4,12 +4,14 @@
  * A strip with the turn's three parts (main action, maneuver, move), each
  * dimmed once used. Resting on an ability lights up who it reaches on the
  * map; pressing it starts the same use and the same picking of targets as
- * the sheet does (hero-abilities.mjs, aim.mjs), and the chat card that comes
- * of it is shown in the strip, buttons and all. Between turns the strip says
+ * the sheet does (hero-abilities.mjs, aim.mjs), and dragging it onto a creature
+ * does both at once (play-card.mjs). The chat card that comes of it is shown
+ * in the strip, buttons and all. Between turns the strip says
  * who is acting and lets the player raise a hand or start.
  *
  * What was used is this client's own note, kept for the length of the turn.
- * It never stops anyone: a dimmed action can still be pressed.
+ * A dimmed action can still be pressed: the strip then says why it is dimmed
+ * and offers to ask the Director, and "Put it back" undims it.
  */
 
 import { escapeHtml as esc } from './_escape-html.mjs';
@@ -19,7 +21,8 @@ import { actingUnit, ask, buildView, fightOf, fightTabOn, turnEntries, unitsOf }
 import { isPractice } from './_fight-practice.mjs';
 import { ribbonOrder } from './_fight-turns.mjs';
 import { rollFromList } from './hero-abilities.mjs';
-import { aimAt, aimNow, answerAim, hostAim, peekReach, watchAim } from './aim.mjs';
+import { heroOf } from './screen-hands.mjs';
+import { aimAt, aimBeside, aimNow, answerAim, beginPlay, hostAim, peekReach, readFightWith, watchAim } from './aim.mjs';
 import { ACTIONS, abilityRow, afterUse, toggleUsed, turnGroups, turnStamp, turnsAway, usedIn } from './_screen-player.mjs';
 
 const t = (key, data) => (data
@@ -115,13 +118,25 @@ function leftHtml(actor) {
   return `<div class="cs-sp-left">${bits.map(([n, w]) => `<span><b>${esc(n)}</b> ${esc(w)}</span>`).join('')}</div>`;
 }
 
+/** What the ability reaches and costs: "Ranged 10, 3 Piety". */
+function metaOf(item) {
+  const cost = Number(item.system?.resource) || 0;
+  const label = item.actor?.system?.coreResource?.name ?? '';
+  return [String(item.system?.formattedLabels?.distance ?? '').replace(/<[^>]*>/g, ''), cost ? `${cost} ${label}`.trim() : ''].filter(Boolean).join(', ');
+}
+
+/** The ability being used: what it comes to, who it can reach, and the ways on. */
 function aimHtml(a) {
-  const say = t(a.count === 1 ? 'PickOne' : 'PickSome', { n: a.count });
-  return `<div class="cs-sp-aim"><div><b class="cs-sp-ttl">${esc(a.item.name)}</b><span class="cs-sp-mut">${esc(say)}${a.count > 1 ? ` · ${esc(t('Picked', { n: a.picked, count: a.count }))}` : ''}</span></div>`
-    + (a.near.length ? `<div class="cs-sp-tgs">${a.near.map((x) => `<button type="button" data-sp="aim" data-id="${esc(x.id)}" aria-pressed="${x.on}"><img src="${esc(x.img)}" alt=""><span>${esc(x.name || t('Someone'))}</span></button>`).join('')}</div>`
-      : `<p class="cs-sp-mut">${esc(t('NobodyNear'))}</p>`)
-    + `<div class="cs-sp-words">${a.picked ? `<button type="button" class="cs-sp-go" data-sp="aimgo">${esc(t('UseIt'))}</button>` : ''}`
-    + `<button type="button" class="cs-sp-word" data-sp="aimwithout">${esc(t('Without'))}</button><button type="button" class="cs-sp-word" data-sp="aimcancel">${esc(t('Cancel'))}</button></div></div>`;
+  const { say } = a;
+  const pick = a.stopped ? '' : a.drag ? t(a.picks ? 'DropOn' : 'DropAnywhere')
+    : a.picks ? `${t(a.count === 1 ? 'PickOne' : 'PickSome', { n: a.count })}${a.count > 1 ? ` · ${t('Picked', { n: a.picked, count: a.count })}` : ''}` : '';
+  const faces = a.drag || a.stopped || !a.picks ? ''
+    : a.near.length ? `<div class="cs-sp-tgs">${a.near.map((x) => `<button type="button" data-sp="aim" data-id="${esc(x.id)}" aria-pressed="${x.on}"><img src="${esc(x.img)}" alt=""><span>${esc(x.name || t('Someone'))}</span></button>`).join('')}</div>`
+      : `<p class="cs-sp-mut">${esc(t('NobodyNear'))}</p>`;
+  const ways = a.drag ? '' : `<div class="cs-sp-words">${a.ways.map(([how, word]) => `<button type="button" class="${how === 'without' || how === 'cancel' ? 'cs-sp-word' : 'cs-sp-go'}" data-sp="way" data-how="${how}">${esc(word)}</button>`).join('')}</div>`;
+  return `<div class="cs-sp-aim"><div><b class="cs-sp-ttl">${esc(a.item.name)}${a.at ? ` ${esc(game.i18n.format('CHRONICLE.Fight.Play.At', { name: a.at }))}` : ''} <small>${esc(metaOf(a.item))}</small></b>`
+    + [say.spends, pick, ...say.tests].filter(Boolean).map((x) => `<p class="cs-sp-mut">${esc(x)}</p>`).join('')
+    + `${say.no ? `<p class="cs-play-no">${esc(say.no)}</p>` : ''}${say.waiting ? `<p class="cs-sp-mut" role="status">${esc(say.waiting)}</p>` : ''}</div>${faces}${ways}</div>`;
 }
 
 function waitHtml(combat, at, actor) {
@@ -168,7 +183,7 @@ export async function useAbility(actor, id, event) {
   const item = actor?.items?.get(id);
   if (!item) return;
   peekReach(null);
-  await rollFromList(item, 0, event);
+  if (!beginPlay(item, { config: { event } })) await rollFromList(item, 0, event);
 }
 
 async function press(b, ev, ctx, seen) {
@@ -183,9 +198,7 @@ async function press(b, ev, ctx, seen) {
       } else keep(afterUse(notes, at.stamp, 'move'));
       break;
     case 'aim': aimAt(b.dataset.id); break;
-    case 'aimgo': answerAim('go'); break;
-    case 'aimwithout': answerAim('without'); break;
-    case 'aimcancel': answerAim('cancel'); break;
+    case 'way': answerAim(b.dataset.how); break;
     case 'more': seen.card = notes.card; Hooks.callAll(TURN_HOOK); break;
     case 'end': await ask(ctx.combat, 'end'); break;
     case 'ask': await ask(ctx.combat, b.dataset.op, { id: b.dataset.id }); break;
@@ -266,6 +279,11 @@ export const turnPanel = {
       });
     };
     const rest = (ev) => {
+      if (aimNow()) {
+        // A face in the list says what resting on that creature says.
+        if (!aimNow().drag) aimBeside(ev.target.closest?.('[data-sp="aim"]')?.dataset.id ?? null);
+        return;
+      }
       const b = ev.target.closest?.('[data-sp="use"]');
       peekReach(b ? ctx.actor?.items?.get(b.dataset.id) : null);
     };
@@ -293,9 +311,19 @@ export const turnPanel = {
   },
 };
 
+/** What the fight allows one ability, for the play: whose turn it is and what is used. */
+function fightFor(item) {
+  const actor = item?.actor;
+  const combat = game.combats?.find((c) => c.started && (game.user.isGM || !isPractice(c, FLAG_SCOPE)) && c.combatants.some((x) => x.actor === actor));
+  if (!combat) return {};
+  const at = turnOf(combat, actor);
+  return { inFight: true, mine: at.mine, used: usedIn(notes, at.stamp), triggerUsed: triggerUsed(combat, actor) };
+}
+
 /** Note each ability this player's hero uses. Runs while the one screen does. */
 export function registerPlayerTurn(life) {
   recall();
+  readFightWith(fightFor, () => heroOf(game.user));
   life.hook('ds.useAbility', (item, message) => {
     const actor = item?.actor;
     if (game.user.isGM || actor?.type !== 'hero' || !actor.isOwner) return;

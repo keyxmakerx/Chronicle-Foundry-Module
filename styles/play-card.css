@@ -1,0 +1,51 @@
+/* An ability held like a card, and what the Director is asked about one.
+   They sit over the map whatever the interface's theme, so they are always dark. */
+#chronicle-play-card, #chronicle-play-asks, #chronicle-play-line {
+  --cs-accent: #a9abff; --cs-on-accent: #14121c; --cs-warn: #f0b84a;
+}
+#chronicle-play-card { position: fixed; left: 0; top: 0; z-index: 64; width: max-content; max-width: min(216px, calc(100vw - 16px)); pointer-events: none; perspective: 700px; }
+#chronicle-play-card > div { padding: 12px 14px 13px; border-radius: 12px; background: #17151f; color: #d8d2c6; font-size: 13px; line-height: 1.4; box-shadow: 0 0 0 1px rgba(170, 172, 255, .55), 0 18px 40px rgba(0, 0, 0, .6); }
+#chronicle-play-card.is-held > div { rotate: -4deg; }
+#chronicle-play-card span { display: block; overflow-wrap: anywhere; }
+#chronicle-play-card b { display: block; color: #fff; font-size: 15px; line-height: 1.25; font-weight: 600; }
+#chronicle-play-card .cs-pc-big { margin-top: 7px; color: #fff; font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#chronicle-play-card .cs-pc-odds { display: flex; gap: 2px; width: 72px; height: 4px; margin-top: 6px; }
+#chronicle-play-card .cs-play-no { margin-top: 7px; }
+.cs-pc-odds i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #77737f; }
+.cs-pc-odds i:nth-child(2) { background: #9da0e8; }
+.cs-pc-odds i:nth-child(3) { background: #e6e7ff; }
+#chronicle-play-card .cs-pc-why { margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+#chronicle-play-line { position: fixed; inset: 0; z-index: 61; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#chronicle-play-line path { fill: none; stroke: var(--cs-accent); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; }
+
+/* What stands in the way, wherever it is said. */
+.cs-play-no { color: var(--cs-warn); }
+#chronicle-aim-bar .cs-play-no { color: #f0b84a; opacity: 1; }
+.cs-sp .cs-play-no { margin-top: 6px; }
+.cs-sp-ttl small { color: var(--cs-text-2); font-size: 13px; font-weight: 400; }
+#chronicle-aim-bar { max-width: min(640px, calc(100vw - 24px)); box-sizing: border-box; }
+#chronicle-aim-bar .cs-aimacts { flex: none; flex-wrap: wrap; }
+.cs-play-note { margin: 6px 0 0; font-size: 12.5px; font-style: italic; }
+
+/* While one is held: the pointer says so, and the sheet it came off steps aside. */
+html.cs-play-holding, html.cs-play-holding * { cursor: grabbing !important; }
+.cs-play-aside { opacity: .12; pointer-events: none !important; }
+[data-sp="use"] { touch-action: manipulation; }
+
+/* The Director's side, clear of the chat and above the hotbar. */
+#chronicle-play-asks { position: fixed; z-index: 63; right: calc(var(--sidebar-width, 300px) + 60px); bottom: 92px; display: grid; gap: 8px; width: min(330px, calc(100vw - 24px)); }
+#chronicle-play-asks section { padding: 12px 14px; border-radius: 12px; background: #121019; color: #d8d2c6; font-size: 13.5px; line-height: 1.4; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 18px 40px rgba(0, 0, 0, .6); animation: cs-trin 260ms cubic-bezier(.2, .9, .25, 1.1); }
+#chronicle-play-asks p { margin: 0; }
+#chronicle-play-asks :is(b, p span) { display: block; overflow-wrap: anywhere; }
+#chronicle-play-asks b { color: #fff; }
+#chronicle-play-asks .cs-aimacts { margin-top: 10px; }
+#chronicle-play-asks button { width: auto; margin: 0; }
+#chronicle-play-asks .cs-fbtn.go { background: var(--cs-accent); border-color: var(--cs-accent); color: var(--cs-on-accent); }
+#chronicle-play-asks .cs-fquiet { color: #f2eee6; }
+/* A use under way has its own bar at the bottom; the ask sits above it. */
+body:has(#chronicle-aim-bar:not([hidden])) #chronicle-play-asks { bottom: 236px; }
+@media (max-width: 800px) { #chronicle-play-asks { right: 12px; bottom: 76px; } }
+@media (pointer: coarse) { #chronicle-play-asks button, #chronicle-aim-bar button { min-height: 44px; } }
+html[data-cs-motion="off"] #chronicle-play-asks section { animation: none; }
+@media (prefers-reduced-motion: reduce) { #chronicle-play-asks section { animation: none; } }

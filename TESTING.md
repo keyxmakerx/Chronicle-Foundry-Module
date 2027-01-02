@@ -807,6 +807,20 @@ Needs a Summoner hero with a circle picked, on the Chronicle hero sheet, and a s
 - [ ] A card the hero can't afford is dimmed and says "Not enough Essence." on hover. A player who may not create actors has every card dimmed, with the reason
 - [ ] The other player sees the chips, faces and portfolio, no Stamina numbers or bars, and their cards do nothing
 
+### Using an ability from the map
+
+Needs a fight, a player in their own browser with a hero on the scene, and a foe.
+
+- [ ] Player, on your turn: open the ability strip, press an ability and hold, then pull it onto the map -> a small card follows the pointer. Over a foe it turns and shows the chance, the dice and why ("Edge: above them"). Let go -> it is used on that foe. Broken: nothing follows, or the whole strip moves
+- [ ] Pull one out and let go on the strip, or press Escape -> nothing is used and nothing is spent
+- [ ] Press an ability instead of pulling it -> the foes in reach light up; resting on one shows the same card, a click uses it
+- [ ] Phone or tablet: the first tap on a foe shows the card, the second uses it
+- [ ] Hide a foe beside a ranged hero (Director), then the player points at another foe -> the player's card says nothing of it. After the roll, only the Director's chat line says a hidden creature changed it
+- [ ] Player, off your turn or without enough of the resource: use an ability -> it says why, with **Ask your Director**. Press it -> the Director sees who asks, for what and why, with **Allow it** and **Not now**. Allow it -> the ability goes on, and its chat line says what was in the way and that the Director allowed it; the resource stops at its lowest, never below
+- [ ] The same with no Director connected -> **Use it anyway** in place of asking
+- [ ] Director: use a monster's ability that makes the heroes roll -> each hero's chance shows first, with **Use it** and **Cancel**. The player's screen shows the test and only their own hero's chance
+- [ ] Out of a fight -> nothing is ever stopped
+
 ## Character claims
 
 Needs Player Character Claiming on in Chronicle, a character linked to an actor, and two players linked to Chronicle members (Chronicle Sync → Settings → Players). Run as the GM.
