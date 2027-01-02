@@ -16,14 +16,15 @@ export const DICE_SET_FILES = Object.freeze([
 
 /**
  * Chronicle's crit effects (static/js/dice/crits/). kit holds what the painted ones share; fx3d and
- * stage3d what the 3D ones share, which twenties, ones, feybloom, blackhole, vampcrits and eyes register for
- * their key files. bat is the bat the vampire set and its crits share.
+ * stage3d what the 3D ones share, which twenties, ones, feybloom, blackhole, vampcrits, eyes and wardcrits
+ * register for their key files. bat is the bat the vampire set and its crits share; wardkit the signs, rings
+ * and tiles the Warded set (key runestone), its throw and its crits share.
  */
 export const DICE_CRIT_FILES = Object.freeze([
-  'bat', 'blackhole', 'bleeding', 'bloodcrown', 'bloodeyes', 'brokentable', 'candles', 'chains', 'coffin',
+  'armillary', 'bat', 'blackhole', 'bleeding', 'bloodcrown', 'bloodeyes', 'brokentable', 'candles', 'chains', 'coffin',
   'constellation', 'dragoneye', 'eyes', 'feybloom', 'fx3d', 'geode', 'godlight', 'goldhoard', 'gorgon', 'halo',
-  'hawking', 'holeout', 'kit', 'nightcloak', 'ones', 'pit', 'rift', 'rot', 'seal', 'stage3d', 'thunder',
-  'twenties', 'vampcrits', 'void', 'voidhunger', 'whitehole', 'wilt',
+  'hawking', 'holeout', 'kit', 'misfire', 'nightcloak', 'ones', 'pit', 'rift', 'rot', 'runeheart', 'seal', 'stage3d', 'thunder',
+  'twenties', 'vampcrits', 'void', 'voidhunger', 'wardbreak', 'wardcrits', 'wardkit', 'whitehole', 'wilt',
 ]);
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
