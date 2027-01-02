@@ -2836,9 +2836,95 @@ li:has(> [data-tool="chronicle-idle"]) {
 }
 
 /* "Build a monster" / "Build your hero" under the Actors tab's own buttons. */
-.cs-build { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.cs-build { display: flex; margin-top: 6px; }
 .cs-build button { width: 100%; }
-.cs-build small { text-align: center; opacity: 0.8; }
+.cs-build button i { color: var(--cs-accent); }
+
+/* Chronicle's builders in windows here, and the list of pieces. */
+.chronicle-build-window.cs-borderless { border: 0; }
+.chronicle-build-window.cs-borderless .window-header { border-bottom: 0; }
+.chronicle-build-window.cs-borderless .window-content { padding: 0; border: 0; background: var(--cs-surface); }
+.application.chronicle-build-window .window-content { display: flex; overflow: hidden; }
+.application.chronicle-build-window.minimized .window-content { display: none; }
+.application.chronicle-build-window .chronicle-notes-host { flex: 1 1 auto; min-height: 0; height: auto; }
+.chronicle-build-window .chronicle-notes-frame { background: var(--cs-surface); }
+.chronicle-build-window .chronicle-notes-message { color: var(--cs-text); }
+.window-header .chronicle-build-word {
+  flex: none; width: auto; height: 26px; min-height: 0; margin: 0 2px; padding: 0 8px; border: 0; border-radius: 4px;
+  background: none; box-shadow: none; color: inherit; font: inherit; font-size: 13px; line-height: 26px; white-space: nowrap; cursor: pointer;
+}
+.window-header .chronicle-build-word i { margin-right: 4px; font-size: 12px; }
+.window-header .chronicle-build-word:is(:hover, [aria-pressed="true"]) { background: var(--cs-accent-soft); }
+.window-header .chronicle-build-word:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.window-header .chronicle-build-word:disabled { opacity: 0.6; cursor: progress; }
+
+/* What hangs on the pointer: a piece, or a monster's token. */
+.chronicle-build-ghost { position: fixed; left: 0; top: 0; z-index: 10000; pointer-events: none; will-change: transform; }
+.chronicle-build-ghost > * {
+  display: block; width: 58px; height: 58px; margin: -29px; border-radius: 9px; object-fit: cover; background: var(--cs-surface);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6), 0 0 0 2px var(--cs-accent);
+}
+.chronicle-build-ghost.is-round > * { border-radius: 50%; }
+.chronicle-build-note {
+  position: fixed; left: 50%; bottom: 128px; z-index: 70; transform: translateX(-50%); padding: 8px 18px; pointer-events: none;
+  border: 1px solid var(--cs-line); border-radius: 20px; background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-page-shadow-raised);
+}
+
+/* Which tokens can take the piece, the one under it, and the one that got it. */
+.chronicle-build-ring { position: fixed; z-index: 50; pointer-events: none; }
+.chronicle-build-ring::before { content: ''; position: absolute; inset: -7px; border: 2px dashed rgba(255, 255, 255, 0.75); border-radius: 50%; }
+.chronicle-build-ring.is-hot::before { border: 3px solid var(--cs-accent); background: var(--cs-accent-soft); }
+.chronicle-build-ring.is-got::before { border: 3px solid var(--cs-accent); animation: chronicle-build-got 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+@keyframes chronicle-build-got { to { inset: -34px; opacity: 0; } }
+
+.chronicle-build-menu {
+  position: fixed; z-index: 9999; width: 262px; padding: 12px 6px 6px; border: 1px solid var(--cs-line); border-radius: 8px;
+  background: var(--cs-surface); color: var(--cs-text); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+}
+.chronicle-build-menu p { margin: 0 10px 8px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.chronicle-build-menu button {
+  display: block; width: 100%; height: auto; min-height: 44px; margin: 0; padding: 8px 10px; border: 0; border-radius: 5px;
+  background: none; box-shadow: none; color: inherit; font: inherit; line-height: 1.3; text-align: left; white-space: normal; cursor: pointer;
+}
+.chronicle-build-menu button small { display: block; color: var(--cs-text-muted); font-size: 12.5px; }
+.chronicle-build-menu button:is(:hover, :focus-visible) { background: var(--cs-accent-soft); outline: none; }
+
+.chronicle-build-toast {
+  position: fixed; left: 50%; top: 14px; z-index: 9999; transform: translateX(-50%); max-width: min(560px, 90vw); padding: 9px 14px;
+  border: 1px solid var(--cs-line); border-radius: 5px; background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-page-shadow-raised);
+}
+.chronicle-build-toast button {
+  display: inline; width: auto; height: auto; min-height: 0; margin: 0 0 0 10px; padding: 0; border: 0; background: none; box-shadow: none;
+  color: var(--cs-accent-strong); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+
+/* Everyone's heroes while they are being made. */
+#chronicle-hero-party {
+  position: fixed; left: 50px; top: 12px; z-index: 65; border: 1px solid var(--cs-line); border-radius: 8px;
+  background: var(--cs-surface); color: var(--cs-text); box-shadow: var(--cs-page-shadow-raised);
+}
+.chronicle-party-seats { display: flex; overflow-x: auto; }
+#chronicle-hero-party .chronicle-party-seat {
+  display: flex; flex: 1 1 0; align-items: center; gap: 11px; min-width: 150px; height: auto; min-height: 0; margin: 0; padding: 10px 12px;
+  border: 0; border-right: 1px solid var(--cs-line); border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; line-height: 1.35; text-align: left; cursor: pointer;
+}
+#chronicle-hero-party .chronicle-party-seat:last-child { border-right: 0; }
+#chronicle-hero-party .chronicle-party-seat:is(:hover, [aria-expanded="true"]) { background: var(--cs-accent-soft); }
+#chronicle-hero-party .chronicle-party-seat:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: -2px; }
+.chronicle-party-seat > :first-child {
+  display: grid; flex: none; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; object-fit: cover;
+  background: var(--cs-surface-2); color: var(--cs-text-muted); box-shadow: 0 0 0 2px var(--cs-line);
+}
+.chronicle-party-seat.is-me > :first-child { box-shadow: 0 0 0 2px var(--cs-accent); }
+.chronicle-party-seat > :last-child { min-width: 0; }
+.chronicle-party-seat :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chronicle-party-seat b { font-size: 15px; font-weight: 600; }
+.chronicle-party-seat small { color: var(--cs-text-muted); font-size: 12.5px; }
+.chronicle-party-seat small.is-left { color: var(--cs-accent-strong); }
+.chronicle-party-seat small.is-ready { color: var(--cs-ok); }
+.chronicle-party-more { display: flex; gap: 26px; padding: 10px 16px 12px; border-top: 1px solid var(--cs-line); font-size: 13.5px; }
+.chronicle-party-more small { display: block; color: var(--cs-text-muted); font-size: 12px; }
+.chronicle-party-more em { color: var(--cs-warn); font-style: normal; }
 
 /* The note under a critical roll in chat. */
 .chat-message .cs-crit-note { margin: 6px 0 0; padding: 4px 8px; border-left: 3px solid var(--cs-warn); background: var(--cs-surface-2); color: var(--cs-text); font-size: 12px; line-height: 1.35; }

@@ -20,7 +20,8 @@ import { chipLimit, defaultSpot, selectChips } from './_tracker-ribbon.mjs';
 import { TRACKERS_CHANGED_HOOK } from './trackers-relay.mjs';
 import { loadBoard } from './trackers-store.mjs';
 import { RIBBON_HOOK, getPins } from './tracker-ribbon-pins.mjs';
-import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
+import { waitingCount } from './hero-requests.mjs';
+import { ASKS_HOOK } from './homebrew-asks.mjs';
 import { openDMScreen } from './dm-screen.mjs';
 import { openSatchel } from './satchel.mjs';
 import { openQuickRoll, closeQuickRoll, quickRollOpen } from './tracker-quick-roll.mjs';
@@ -98,7 +99,7 @@ function rail(place) {
 
 function html(c, place) {
   const gm = game.user.isGM;
-  const asks = gm ? (getHomebrewAsks()?.asks.length ?? 0) : 0;
+  const asks = gm ? waitingCount() : 0;
   if (place.mini) {
     const n = c.chips?.length ? (c.chips.length + (c.more || 0)) : 0;
     return `<button type="button" class="cs-rib-pill" data-rib="grow" title="${esc(t('Show'))}" aria-label="${esc(t('Show'))}">`

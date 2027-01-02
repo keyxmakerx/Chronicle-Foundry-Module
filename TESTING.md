@@ -507,12 +507,19 @@ Needs Draw Steel in both Chronicle and Foundry. **Creatures** is on by default
 - [ ] The Abilities tab lists every ability and villain action. Use one on a hero -> one roll, the tier result in chat, Apply Damage and, where it has one, Apply Effect. A burst or cube offers Place Template
 - [ ] Drag a compendium ability onto a synced actor, named like one of the page's, then edit the page -> the actor still has just that one, unchanged
 
-## Build buttons (Actors tab)
+## Building monsters and heroes
 
-- [ ] GM, creature sync on, signed in to Chronicle in this browser: Actors tab -> "Build a monster" sits under Create Actor, with "Opens Chronicle in its own window" below it. Press it -> Chronicle's new page opens on the creature category. Save a monster there -> it appears in "Chronicle: Creatures", marked new, with no Sync Everything Now
-- [ ] Switch creature sync off and reload -> the button is gone
-- [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero". Make one -> with a GM connected it appears, is theirs, and the button goes. A player with a hero, or not matched -> no button
-- [ ] Press either while signed out of Chronicle -> its sign-in page, then the builder. With pop-ups blocked -> a notice with a link that opens it
+- [ ] GM, creature sync on: Actors tab -> "Build a monster" sits under Create Actor. Press it -> the first time it asks to allow building, in a Chronicle pop-up; after Allow the maker opens in a Foundry window. Save -> the monster appears in "Chronicle: Creatures", once
+- [ ] In the same window press "Put on the map" -> the window folds up and a token follows the pointer. Press the scene -> it stands there. Esc puts it away. Close a window with unsaved work -> it asks first
+- [ ] Open a synced monster's sheet -> "Pieces" in its header opens the list of parts beside it. Drag a part over the map -> the monsters it can go on are ringed. Drop on one -> "Only this one" or all of them. A hero or an unlinked monster takes nothing
+- [ ] "Only this one" in a fight -> that token alone has the ability, with its own damage numbers, and it is usable from the sheet. End the fight -> it is gone. Damage and conditions on the token did not change
+- [ ] "All" -> every one of its kind has it, and so does its page in Chronicle. Undo in the line at the top takes it off again
+- [ ] During a practice fight -> only "Only this one" is offered
+- [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero" opens the hero maker in a window. Make one -> with a GM connected it appears, is theirs, and the button goes
+- [ ] Two players building at once -> a strip across the top shows both heroes and what each has left to pick, on every screen. It goes when both are done
+- [ ] Repeat the first and last in Firefox with its strictest tracking protection
+- [ ] Mark a class "Ask first" in Chronicle, then a player picks it for a new hero -> within seconds Table tools → **Waiting** says who asks for what. **Allow** puts it on the hero; **Suggest another** sends the note the player reads in Chronicle
+- [ ] Switch creature sync off and reload -> "Build a monster" is gone. A player with a hero, or not matched -> no "Build your hero"
 
 ## Token Art on Hover
 

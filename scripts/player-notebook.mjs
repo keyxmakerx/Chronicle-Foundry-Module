@@ -18,6 +18,7 @@ import { stateBlock } from './_state-block.mjs';
 import { getSetting, getUserMappings, setSetting } from './settings.mjs';
 import {
   allowUrl,
+  BUILD_MODES,
   checkGrantMessage,
   chronicleOrigin,
   embedUrl,
@@ -85,14 +86,16 @@ async function storeGrant(ctx, grant) {
  * Get this player's grant, asking Chronicle for one when there is none.
  * Must start from a click: it may open the Allow window, which browsers
  * only allow in response to one.
+ * @param {object} ctx - chronicle()
+ * @param {{build?: boolean}} [opts] - ask again so that building is allowed too
  * @returns {Promise<{token: string}|null>}
  */
-export function connect(ctx) {
+export function connect(ctx, { build = false } = {}) {
   const have = storedGrant(ctx);
-  if (have) return Promise.resolve(have);
+  if (have && !build) return Promise.resolve(have);
 
   const popup = window.open(
-    allowUrl(ctx.apiUrl, ctx.campaignId, window.location.origin),
+    allowUrl(ctx.apiUrl, ctx.campaignId, window.location.origin, { build }),
     'chronicle-notes-allow',
     'width=480,height=640',
   );
@@ -137,11 +140,22 @@ export const SCREEN_READY_MS = 6000;
  */
 export class FrameHost {
   /**
-   * @param {'journal'|'jots'|'calendar'|'screen'} mode
+   * @param {'journal'|'jots'|'calendar'|'screen'|'monster'|'hero'} mode
    * @param {HTMLElement} container
+   * @param {{view?: string, title?: string, onMessage?: (data: object) => void, instead?: () => HTMLElement}} [opts] - a
+   *   builder's view and title, who hears the builder's own messages, and another way
+   *   to offer when Chronicle can't show it here
    */
-  constructor(mode, container) {
+  constructor(mode, container, { view = '', title = '', onMessage = null, instead = null } = {}) {
     this.mode = mode;
+    this.builds = BUILD_MODES.includes(mode);
+    this.follows = this.builds || mode === 'screen';
+    this.view = view;
+    this.title = title;
+    this.onMessage = onMessage;
+    this.instead = instead;
+    /** The token this frame was last given. */
+    this.given = '';
     this.container = container;
     this.ctx = chronicle();
     this.frame = null;
@@ -152,8 +166,8 @@ export class FrameHost {
     this.card = null;
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
-    if (mode === 'screen') {
-      // The screen follows the theme of the Foundry box it sits in, and
+    if (this.follows) {
+      // The screen and the builders follow the theme of the Foundry box it sits in, and
       // changes when the interface theme does.
       this._theme = new MutationObserver(() => this._postTheme());
       this._theme.observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -169,6 +183,7 @@ export class FrameHost {
   }
 
   _notConnected() {
+    if (this.builds) return t('BuildNotConnected');
     return t(this.mode === 'screen' ? 'ScreenNotConnected' : 'NotConnected');
   }
 
@@ -214,7 +229,7 @@ export class FrameHost {
   }
 
   _postTheme() {
-    if (this.mode !== 'screen' || !this.ready) return;
+    if (!this.follows || !this.ready) return;
     this._post({ type: 'chronicle:theme', dark: foundryIsDark(this.container) });
   }
 
@@ -229,25 +244,33 @@ export class FrameHost {
     frame.className = 'chronicle-notes-frame';
     this.ready = false;
     clearTimeout(this._readyTimer);
-    if (this.mode === 'screen') {
-      // A Chronicle older than the screen page answers its address with a 404,
+    if (this.follows) {
+      // A Chronicle older than the page answers its address with a 404,
       // which a frame can't read; a page that loads and never says it is ready
       // is that, so say Chronicle needs updating rather than leave it blank.
       frame.addEventListener('load', () => {
         clearTimeout(this._readyTimer);
         this._readyTimer = setTimeout(() => {
-          if (!this.ready && this.frame === frame) this._showMessage(t('ScreenNeedsUpdate'), false);
+          if (!this.ready && this.frame === frame) this._showMessage(t(this.builds ? 'BuildNeedsUpdate' : 'ScreenNeedsUpdate'), false);
         }, SCREEN_READY_MS);
       });
     }
     frame.src = embedUrl(this.ctx.apiUrl, this.ctx.campaignId, this.mode);
-    frame.title = t({ jots: 'JotsTitle', calendar: 'CalendarTitle', screen: 'ScreenTitle' }[this.mode] || 'Title');
+    frame.title = this.title || t({ jots: 'JotsTitle', calendar: 'CalendarTitle', screen: 'ScreenTitle' }[this.mode] || 'Title');
     this.container.replaceChildren(frame);
     this.frame = frame;
   }
 
+  /**
+   * Say why there is no page, with the way to put it right. A builder's page
+   * stays behind the message, so what was being made is still there after.
+   * @param {string} text
+   * @param {false|true|'build'} offerConnect - 'build' asks to allow building too
+   */
   _showMessage(text, offerConnect) {
-    this.frame = null;
+    const kept = this.builds && this.ready && offerConnect ? this.frame : null;
+    if (kept) kept.style.display = 'none';
+    else this.frame = null;
     const box = document.createElement('div');
     box.className = 'chronicle-notes-message';
     const block = stateBlock(offerConnect ? 'plug' : 'book', text);
@@ -255,16 +278,24 @@ export class FrameHost {
     if (offerConnect) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = t('Connect');
+      btn.textContent = t(offerConnect === 'build' ? 'AllowBuilding' : 'Connect');
       btn.addEventListener('click', async () => {
         btn.disabled = true;
-        const grant = await connect(this.ctx);
+        const grant = await connect(this.ctx, { build: this.builds });
         btn.disabled = false;
-        if (grant) this._showFrame();
+        if (!grant) return;
+        if (!kept) return this._showFrame();
+        box.remove();
+        kept.style.display = '';
+        this._giveToken(grant);
       });
       block.append(btn);
+    } else if (this.instead) {
+      block.append(this.instead());
     }
-    this.container.replaceChildren(box);
+    this.container.querySelector('.chronicle-notes-message')?.remove();
+    if (kept) this.container.append(box);
+    else this.container.replaceChildren(box);
   }
 
   _post(msg) {
@@ -284,17 +315,37 @@ export class FrameHost {
       clearTimeout(this._readyTimer);
       const grant = storedGrant(this.ctx);
       if (!grant) return this._showMessage(this._notConnected(), true);
-      this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId });
+      this._giveToken(grant);
       if (this.noteId) this._post({ type: 'chronicle:open-note', noteId: this.noteId });
       if (this.jotTarget) this._post({ type: 'chronicle:jot-target', ...this.jotTarget });
       this._postTheme();
       this._postCard();
     } else if (d.type === 'chronicle:grant-rejected') {
+      // Allowing building hands out a new token and ends the old one, so a
+      // window opened before then only needs the new one.
+      const now = storedGrant(this.ctx);
+      if (now && now.token !== this.given) return this._giveToken(now);
       storeGrant(this.ctx, null).catch(() => {});
       this._showMessage(t('Rejected'), true);
     } else if (d.type === 'chronicle:open-note' && typeof d.noteId === 'string' && d.noteId) {
       openNotebook(d.noteId);
+    } else if (d.type === 'chronicle:build-needed' && this.builds) {
+      this._showMessage(t('BuildNotAllowed'), 'build');
+    } else {
+      this.onMessage?.(d);
     }
+  }
+
+  _giveToken(grant) {
+    this.given = grant.token;
+    this._post({ type: 'chronicle:notes-token', token: grant.token, entityId: this.entityId, ...(this.view ? { view: this.view } : {}) });
+  }
+
+  /** Send a builder's frame one of its own messages. */
+  send(msg) {
+    if (!this.builds || !this.ready || !this.frame) return false;
+    this._post(msg);
+    return true;
   }
 }
 
