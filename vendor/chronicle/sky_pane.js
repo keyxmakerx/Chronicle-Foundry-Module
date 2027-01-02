@@ -36,7 +36,7 @@
   // A sky that changed on a page nobody is touching still turns all the way. was and now are the models before and
   // after; each keeps what it showed, since a page may change its calendar in place.
   function stirFor(was, now) {
-    var c = now.calendar, key = JSON.stringify([c.current_year, c.current_month, c.current_day, c.current_hour, c.current_minute, now.dayWeather || c.weather, c.sky_now, c.sky_land]);
+    var c = now.calendar, key = JSON.stringify([c.current_year, c.current_month, c.current_day, c.current_hour, c.current_minute, now.dayWeather || c.weather, c.sky_now, c.sky_place, c.sky_land]);
     if (was && was.key !== key && window.MotionRest && window.MotionRest.stir) window.MotionRest.stir(12);
     now.key = key;
   }
@@ -220,20 +220,33 @@
     var n = cal.sky_now;
     return n && !(Date.parse(n.ends_at) + 120000 < Date.now()) ? n : null;
   }
+  // hourWhen(cal, skym, when): a word for the time of day (day, dawn, dusk or night) as an hour of 24, from today's sun.
+  function hourWhen(cal, skym, when) {
+    var h = when === 'night' ? 22 : 12, alt = function (t) { return skym.sun(cal.current_year, cal.current_month, cal.current_day, t).alt / SW.D2R; };
+    if (when === 'dawn') { for (h = 3; h < 12 && alt(h) < 2; h += .1); }
+    if (when === 'dusk') { for (h = 21; h > 12 && alt(h) < 0; h -= .1); }
+    return h;
+  }
   // Moves the show along and says what it is now: {now: the sky shown or, on the way out, the last one; h24; k: how far
   // its moons are risen}.
   function showing(model, g, h24, live, dt) {
-    var cal = model.calendar, now = skyNow(cal), s = g.show;
-    if (!now && !s) return null;
+    var cal = model.calendar, now = skyNow(cal), s = g.show, place = cal.sky_place;
+    if (!now && !s && !(place && place.when)) return null;
     if (!s) s = g.show = { h: h24, from: h24, hk: 1, k: 0, hour: null };
     if (now) s.now = now;
-    var hour = now && now.hour != null ? SW.hour24(cal, now.hour, now.minute || 0) : null;
+    var hour = now && now.hour != null ? SW.hour24(cal, now.hour, now.minute || 0) : place && place.when ? hourWhen(cal, model.skym, place.when) : null;
     if (hour !== s.hour) { s.hour = hour; s.from = s.h; s.hk = 0; }
     s.hk = live ? Math.min(1, s.hk + dt / SHOW_S) : 1;
     arrive(s, now ? 1 : 0, live, dt, SHOW_S, 'k');
-    if (!now && s.hk >= 1 && s.k <= 0) { g.show = null; return null; }
+    if (!now && s.k <= 0) { s.now = null; if (s.hk >= 1 && hour == null) { g.show = null; return null; } }
     s.h = s.from + ((hour != null ? hour : h24) - s.from) * ease(s.hk);
     return { now: s.now, on: !!now, h24: s.h, k: ease(s.k), moving: s.hk < 1 || (s.k > 0 && s.k < 1) };
+  }
+  // The day's events with the lights a place always has (the calendar's sky_place) among them.
+  function withPlace(cal, events) {
+    var p = cal.sky_place;
+    if (!p || !p.event) return events;
+    return (events || []).filter(function (e) { return String(e && e.payload).indexOf('"' + p.event + '"') < 0; }).concat(shownEvent(cal, p));
   }
   // A shown sky's event, as the day's list would hold it, at its peak at the hour shown.
   function shownEvent(cal, now) {
@@ -272,7 +285,7 @@
     // revealed days is missing on every other day.
     // One with no mark yet still comes out, full, on a night that names it: a
     // blood moon needs its moon.
-    var today = Math.floor(tCont), dayEvents = EV.parseDayEvents(shown && shown.event ? [shownEvent(cal, shown)] : model.todayEvents);
+    var today = Math.floor(tCont), dayEvents = EV.parseDayEvents(shown && shown.event ? [shownEvent(cal, shown)] : withPlace(cal, model.todayEvents));
     var astro = (cal.moons || []).map(function (mo) {
       return mo.phase_mode === 'manual' && !SW.handState(cal, mo, today) && EV.namesMoon(dayEvents, mo.id) ? SW.fullByHand(mo) : mo;
     }).filter(function (mo) {
@@ -333,6 +346,9 @@
 
     // A special sky is shown over a clear one, so cloud never hides it.
     var reading = model.dayWeather || cal.weather || null;
+    // A place with a weather of its own always looks like it; the day's reading is untouched, and its wind still blows.
+    var place = show && show.on ? null : cal.sky_place;
+    if (place && place.weather) reading = { preset_id: place.weather, preset_label: place.label, wind: reading && reading.wind };
     if (show && show.on) reading = { preset_id: 'clear', preset_label: shown.label, wind: reading && reading.wind };
     if (show && show.on && shown.weather) { reading.preset_id = shown.weather.preset_id; reading.preset_label = shown.weather.preset_label; reading.look = shown.weather.look; }
     var weatherSpec = LOOKS.spec(reading);
@@ -408,8 +424,8 @@
       sun: sun, sp: sp, alt: sun.alt, altEff: altDeg, altSun: sunDeg, dark: dark, R: R, sunHue: sunHue, sunStyle: sunStyle, blackSun: blackK,
       cal: cal, tNow: tCont, skym: skym, ecl: when.ecl || 0, eclMoon: when.eclMoon,
       moons: moons, cam: cam, sidereal: SW.mod((sun.H + sun.lon) / SW.D2R, 360),
-      landSeed: model.landSeed, land: cal.sky_land, winter: wintry(cal), overlay: overlay, fxItems: [], eve: eve,
-      weatherLabel: weatherSpec.label || 'Clear skies',
+      landSeed: model.landSeed, land: cal.sky_land, season: seasonOf(cal), overlay: overlay, fxItems: [], eve: eve,
+      weatherLabel: place && !place.weather ? place.label + ' · ' + (weatherSpec.label || 'Clear skies') : weatherSpec.label || 'Clear skies',
       // How fast the sky is moving: below 1 while it comes to rest, when lightning fades rather than freezing mid-flash.
       motion: window.MotionRest ? window.MotionRest.speed() : 1
     };
@@ -446,13 +462,14 @@
     if (gliding && st.pace) st.pace = 2;
     return st;
   }
-  // wintry(cal): whether the land lies in its winter on the day shown, by the spans the server worked out.
-  function wintry(cal) {
-    var day = cal.current_month * 10000 + cal.current_day;
-    return (cal.sky_winter || []).some(function (w) {
+  // seasonOf(cal): the season the land wears on the day shown ('autumn', 'winter', or '' for its everyday look), by the
+  // spans the server worked out.
+  function seasonOf(cal) {
+    var day = cal.current_month * 10000 + cal.current_day, now = (cal.sky_seasons || []).filter(function (w) {
       var from = w.start_month * 10000 + w.start_day, to = w.end_month * 10000 + w.end_day;
       return from <= to ? day >= from && day <= to : day >= from || day <= to;
     });
+    return now.length ? now[now.length - 1].season : '';
   }
   // motionOf(st): how much the painted sky moves — 2 when something visibly
   // moves (particles, rain and snow, meteors, a storm, aurora, a bleeding moon), 1 when only clouds drift and stars twinkle, 0 under reduced
@@ -1123,7 +1140,7 @@
   window.SkyPane.Scene = {
     state: buildState, paint: paintSky, pace: paceOf, reduced: reducedMotion,
     getJSON: getJSON, dayWeather: fetchDayWeather, seed: hashSeed, describe: describe, eventsToday: eventsToday, IDLE_S: IDLE_S,
-    follow: follow, stirFor: stirFor, glHost: glHost, FRAME_S: FRAME_MS / 1000
+    follow: follow, stirFor: stirFor, hourWhen: hourWhen, glHost: glHost, FRAME_S: FRAME_MS / 1000
   };
 
   Chronicle.register('sky-pane', {

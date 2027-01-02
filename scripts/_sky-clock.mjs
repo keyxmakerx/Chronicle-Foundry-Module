@@ -247,6 +247,9 @@ export function hexRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** The colour of one of the look's shapes. */
+const shapeOf = (R, s) => (R.shapes || []).find((x) => x.s === s)?.c;
+
 /** Magic weathers that glow out of the stone's cracks, and the colour each glows. */
 const GLOWS = {
   aurora: (R) => R.aurora[0]?.c0, aether: (R) => R.air[0]?.c, divine: (R) => R.air[0]?.c,
@@ -261,6 +264,7 @@ const GLOWS = {
   'snow-glow': (R) => R.parts[0]?.c, witchfire: (R) => R.parts[0]?.c, brimstone: (R) => R.parts[0]?.c,
   // St Elmo's fire burns on whatever stands highest, so it plays over the stone's points too.
   'st-elmo': (R) => R.parts[0]?.c,
+  'blade-rain': (R) => shapeOf(R, 'blades'),
 };
 
 /** Particles that settle on the stone's tops as dust, and ones that come to rest on it whole. */
@@ -271,8 +275,8 @@ const LITTER = { leaf: 'leaf', petal: 'petal', fluff: 'petal', feather: 'leaf' }
 const RIMES = { ice: 0.9, 'snow-heavy': 0.4, frost: 0.8, 'diamond-dust': 0.6, 'freezing-rain': 0.9 };
 /** Smoke and fire that darken the stone. */
 const SOOTS = { smoke: 0.6, ashfall: 0.35, embers: 0.25, firestorm: 0.8, cinders: 0.5, brimstone: 0.45, smog: 0.5, volcano: 0.4 };
-/** Effects whose grains are not grit: spray wets the stone, and a storm with no rain leaves it dry. */
-const SPRAY = { 'sea-spray': 0.45 };
+/** Water that is no rain: spray, a storm round a giant, drops hanging in the air, cloud pouring by, the sea itself. */
+const SPRAY = { 'sea-spray': 0.45, 'storm-giant': 0.4, 'held-rain': 0.45, cloudfall: 0.3, 'drowned-sky': 0.9 };
 
 /**
  * How a weather marks the stone figure, read from the sky's own recipe for it
@@ -307,6 +311,8 @@ export function stoneWeather(R) {
     if ((DUSTS[p.p] || p.fx === 'pollen') && !S.dust) S.dust = { c: hexRgb(p.c) || [150, 140, 120], k: clamp01((p.a ?? 1) * (DUSTS[p.p] || 0.6) * (p.mode === 'blow' && p.n < 60 ? 0.45 : 1)) };
     if (LITTER[p.p] && !S.litter) S.litter = { kind: LITTER[p.p], c: hexRgb(p.c) || [190, 110, 50], c2: hexRgb(p.c2) || hexRgb(p.c) || [220, 160, 60], k: clamp01(p.a ?? 1) };
   }
+  // Pages come down on it like leaves.
+  if (has('page-storm') && !S.litter) S.litter = { kind: 'petal', c: hexRgb(shapeOf(R, 'pages')) || [226, 208, 162], c2: [196, 172, 122], k: 0.9 };
   S.soot = sum(SOOTS);
   for (const id of fx) {
     const pick = GLOWS[id];
