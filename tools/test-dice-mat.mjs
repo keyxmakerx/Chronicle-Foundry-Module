@@ -236,7 +236,8 @@ test('the roll row makes an ordinary Foundry roll and its keys stand down while 
   const src = read('scripts/dice-mat.mjs');
   assert.match(src, /new Roll\(f\);\s*await roll\.toMessage\(\{ speaker:/);
   assert.match(src, /if \(el\?\.isContentEditable \|\| \/\^\(input\|textarea\|select\)\$\/i\.test/);
-  assert.match(src, /if \(diceIn\(next\) > POOL_MAX\) return;/);
+  assert.match(src, /mv\.type = 'number';/, 'a modifier can be typed, as in the dice button\'s own tray');
+  assert.doesNotMatch(src, /POOL_MAX/, 'a pool holds as many dice as the dice button\'s tray; the mat draws what fits');
   // A roller's shape comes from their own user flag, cleaned; the seats take every roll the core does.
   assert.match(src, /cleanShape\(game\.users\?\.get\(foundryId\)\?\.getFlag\?\.\(MODULE_ID, SHAPE_FLAG\)\)/);
   assert.match(src, /const seat = this\._seats\.take\(entry\.view, \{ fid: entry\.fid \}\);\s*this\._tray\.roll\(entry\.view\);/);

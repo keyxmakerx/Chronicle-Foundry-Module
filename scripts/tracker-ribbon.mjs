@@ -8,7 +8,8 @@
  * the board from Chronicle; a player gets theirs through the GM's client. The GM's ribbon
  * also holds an asks chip (opens Table tools' Waiting tab) and a die that
  * opens quick roll (tracker-quick-roll.mjs). Nothing here is written to a
- * Foundry document, and a failure only hides the ribbon.
+ * Foundry document, and a failure only hides the ribbon. The one screen shows
+ * the trackers itself, so the ribbon is out only when that could not run.
  */
 
 import { escapeHtml as esc } from './_escape-html.mjs';
@@ -22,9 +23,11 @@ import { loadBoard } from './trackers-store.mjs';
 import { RIBBON_HOOK, getPins } from './tracker-ribbon-pins.mjs';
 import { waitingCount } from './hero-requests.mjs';
 import { ASKS_HOOK } from './homebrew-asks.mjs';
-import { openDMScreen } from './dm-screen.mjs';
 import { openSatchel } from './satchel.mjs';
+import { openScreenTab } from './chronicle-screen.mjs';
 import { openQuickRoll, closeQuickRoll, quickRollOpen } from './tracker-quick-roll.mjs';
+import { openTableTools } from './table-tools.mjs';
+import { screenLive } from './screen-switch.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
@@ -119,10 +122,12 @@ function html(c, place) {
   return `${grip}${body}${extras}${rail(place)}`;
 }
 
+/** Whether this person's ribbon is out: the one screen shows the trackers itself. */
+const wanted = () => !screenLive() && !!getSetting('trackerRibbon');
+
 /** Draw (or remove) the ribbon from what is known now. */
 export function renderRibbon() {
-  // The one screen shows the trackers itself.
-  const c = getSetting('trackerRibbon') && !getSetting('screenOn') ? content() : null;
+  const c = wanted() ? content() : null;
   // A GM with no Chronicle key has nothing to show or roll.
   if (!c || (game.user.isGM && !getApi())) {
     wid?.remove(); wid = null;
@@ -154,7 +159,7 @@ export function renderRibbon() {
 }
 
 async function refresh() {
-  if (!getSetting('trackerRibbon')) { board = null; return renderRibbon(); }
+  if (!wanted()) { board = null; return renderRibbon(); }
   const mine = ++seq;
   let got;
   try {
@@ -219,7 +224,7 @@ function onDragEnd(ev) {
 }
 
 function openTrackers() {
-  if (game.user.isGM) openDMScreen(getApi, { tab: 'trackers' });
+  if (game.user.isGM) openTableTools(getApi, 'trackers');
   else openSatchel('trackers');
 }
 
@@ -231,7 +236,7 @@ function onClick(ev) {
   if (!btn) return;
   switch (btn.dataset.rib) {
     case 'open': openTrackers(); break;
-    case 'asks': openDMScreen(getApi, { tab: 'waiting' }); break;
+    case 'asks': openTableTools(getApi, 'waiting'); break;
     case 'roll': toggleQuickRoll(); break;
     case 'grow': savePlace({ mini: false }); break;
   }
@@ -243,7 +248,7 @@ export function ribbonState() {
 }
 
 /** The one screen as it stands, which the quick die opens from while the ribbon is put away. */
-const screenEl = () => (wid || !getSetting('screenOn') ? null : document.querySelector('.scr-bar, .scr-pill, .scr-side, .scr-full'));
+const screenEl = () => (wid || !screenLive() ? null : document.querySelector('.scr-bar, .scr-pill, .scr-side, .scr-full'));
 
 export function toggleQuickRoll() {
   if (!game.user.isGM || !(wid || screenEl())) return false;
@@ -254,8 +259,9 @@ export function toggleQuickRoll() {
   return true;
 }
 
-/** Switch the ribbon on or off for this person (the unbound shortcut). */
+/** The trackers, for the unbound shortcut: their panel on the one screen, or the ribbon switched on or off. */
 export async function toggleTrackerRibbon() {
+  if (screenLive()) { openScreenTab({ section: game.user.isGM ? 'trackers' : 'trk' }); return; }
   try {
     await setSetting('trackerRibbon', !getSetting('trackerRibbon'));
   } catch (err) {
@@ -273,18 +279,18 @@ export function registerTrackerRibbon(apiGetter) {
   // Place and pins are this client's own: redraw from the board we hold.
   // Only switching the ribbon on (or off) reads Chronicle.
   Hooks.on(RIBBON_HOOK, () => {
-    if (getSetting('trackerRibbon') && board) renderRibbon();
+    if (wanted() && board) renderRibbon();
     else refresh();
   });
-  Hooks.on(TRACKERS_CHANGED_HOOK, () => { if (getSetting('trackerRibbon')) soon(); });
+  Hooks.on(TRACKERS_CHANGED_HOOK, () => { if (wanted()) soon(); });
   // The GM's key is not ready at ready; the asks list loading is the first sign it is.
   Hooks.on(ASKS_HOOK, () => {
-    if (!getSetting('trackerRibbon')) return;
+    if (!wanted()) return;
     if (!board?.ok) soon();
     else if (wid) renderRibbon();
   });
   // A GM coming or going changes what a player can read.
-  Hooks.on('userConnected', (user) => { if (user?.isGM && getSetting('trackerRibbon')) soon(); });
+  Hooks.on('userConnected', (user) => { if (user?.isGM && wanted()) soon(); });
   window.addEventListener('resize', () => { if (wid) renderRibbon(); });
   refresh();
 }

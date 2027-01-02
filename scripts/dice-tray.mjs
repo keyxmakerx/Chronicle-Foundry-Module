@@ -6,12 +6,12 @@
  * roll mode, so the thrown dice, the shared-rolls relay and whispers all treat
  * it like a typed /roll. The rules are in _dice-tray.mjs.
  *
- * Works without a Chronicle connection: it is a Foundry convenience, shown
- * to every user who leaves the client setting on.
+ * It is out only when the one screen, which has the same dice, could not run.
  */
 
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
+import { SCREEN_HOOK, screenLive } from './screen-switch.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import {
   DIE_SIDES, addDie, characteristicChoices, createPool, dieOutline, formulaOf,
@@ -30,10 +30,8 @@ let anchor = null;
 
 export function registerDiceTraySetting() {
   game.settings.register(MODULE_ID, SETTING, {
-    name: 'CHRONICLE.DiceTray.Setting.Name',
-    hint: 'CHRONICLE.DiceTray.Setting.Hint',
     scope: 'client',
-    config: true,
+    config: false,
     type: Boolean,
     default: true,
     onChange: () => placeButtons(),
@@ -48,10 +46,13 @@ export function registerDiceTray() {
   for (const hook of ['renderChatLog', 'renderChatPopout', 'renderChatInput']) {
     Hooks.on(hook, () => placeButtons());
   }
+  Hooks.on(SCREEN_HOOK, () => placeButtons());
   placeButtons();
 }
 
 function wanted() {
+  // The one screen has the dice.
+  if (screenLive()) return false;
   try {
     return game.settings.get(MODULE_ID, SETTING) !== false;
   } catch {

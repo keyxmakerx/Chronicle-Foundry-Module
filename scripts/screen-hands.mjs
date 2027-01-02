@@ -18,7 +18,7 @@ import { FLAG_SCOPE } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
 import { handsUp } from './_screen-shell.mjs';
 import { HAND_STROKES } from './_screen-icons.mjs';
-import { getSetting, getUserMappings } from './settings.mjs';
+import { getUserMappings } from './settings.mjs';
 import { HAND_WS, cleanHands, handFromChronicle, handsForChronicle } from './_screen-hands.mjs';
 import { isAnsweringGM } from './_stash-relay.mjs';
 import { ask, fightOf, ownsUnit, unitsOf } from './fight-tab.mjs';
@@ -76,7 +76,7 @@ export function raisedHands() {
 /** Whether this person's own hand is up. */
 export const myHandUp = () => !!flagOf(game.user)?.at;
 
-/** Whether a Director here would see a hand go up: one with the new screen, or the turn order in a fight. */
+/** Whether a Director here would see a hand go up: one whose screen runs, or the turn order in a fight. */
 export const handIsSeen = () => !!myUnit() || [...(game.users ?? [])].some((u) => u.isGM && u.active && u.getFlag?.(FLAG_SCOPE, SCREEN_FLAG));
 
 /** This person's hero in the running fight, when it still has a turn to wait for. */
@@ -217,7 +217,6 @@ function safely(fn) {
 
 /** Whether this person can see the one screen right now, whatever its size. */
 function screenInSight() {
-  if (!getSetting('screenOn')) return false;
   const el = document.querySelector('.scr-bar, .scr-pill, .scr-side, .scr-full');
   return !!el && (!el.closest('.chronicle-screen-side') || screenTabInSight());
 }
@@ -284,7 +283,7 @@ function keepWithChronicle(life, getApi, look) {
   if (api.state === 'connected') onState('connected');
 }
 
-/** Wire the raised hands while this person has the new screen. */
+/** Wire the raised hands while the one screen runs. */
 export function registerHands(life, getApi) {
   let was = new Set(raisedHands().map((h) => h.key));
   let wasActors = new Set(raisedHands().map((h) => h.actorId));

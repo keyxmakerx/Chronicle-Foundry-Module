@@ -13,15 +13,17 @@
  * the picker. Everything it changes goes through the Combat tab's asks, so
  * the same checks apply; it writes no document of its own.
  *
- * The one screen (screen-shell.mjs) borrows it: while that screen is on, the
- * same faces, panels and actions are drawn inside it (hostTurnOrder) and no
- * ribbon of their own floats over the map.
+ * The one screen (screen-shell.mjs) borrows it: the same faces, panels and
+ * actions are drawn inside it (hostTurnOrder), and the ribbon floats only while
+ * that screen stands at the side behind another tab, so the turn order is never
+ * out of sight. The setting counts only when that screen could not run.
  */
 
 import { escapeHtml as esc } from './_escape-html.mjs';
 import { icon } from './_screen-icons.mjs';
 import { getSetting, setSetting } from './settings.mjs';
 import { currentMotion } from './motion.mjs';
+import { screenLive } from './screen-switch.mjs';
 import { clampPlace } from './_calendar-view-model.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
@@ -343,6 +345,8 @@ export function turnOrder() {
 /** Whether the one screen is out of sight, at the side behind another tab; the ribbon floats meanwhile. */
 let screenAway = () => false;
 export function whenScreenAway(fn) { screenAway = fn; }
+/** The fight whose floating ribbon this person put away; the next fight floats again. */
+let setAside = '';
 
 /** Everything of a host's that is pressed: the faces, what hangs from them, and the next step where it stands apart. */
 const hostParts = () => [host.strip, host.drop, host.step].filter(Boolean);
@@ -389,10 +393,11 @@ function keepInView(root, scroll) {
 
 /** Draw (or remove) the ribbon from the fight as it stands. */
 export function renderTurnRibbon() {
-  const away = getSetting('screenOn') && screenAway();
-  if (host && !away) { wid?.remove(); wid = null; drawHosted(); return; }
-  const combat = fightTabOn() && getSetting('turnRibbon') && (away || !getSetting('screenOn')) ? shownCombat() : null;
-  if (!combat) {
+  const away = screenLive() && screenAway();
+  if (host && !away) { setAside = ''; wid?.remove(); wid = null; drawHosted(); return; }
+  const wanted = screenLive() ? away : getSetting('turnRibbon');
+  const combat = wanted ? screenFight() : null;
+  if (!combat || (away && combat.id === setAside)) {
     wid?.remove(); wid = null; openFace = null; openFx = null; barOpen = false;
     return;
   }
@@ -428,7 +433,10 @@ export function renderTurnRibbon() {
 async function onClick(ev) {
   if (ev.target.closest('.cs-tr-lock')) { savePlace({ locked: !savedPlace().locked }); return; }
   if (ev.target.closest('.cs-tr-shrink')) { savePlace({ mini: true }); return; }
-  if (ev.target.closest('.cs-tr-away')) { putAwayWidget('turns'); return; }
+  if (ev.target.closest('.cs-tr-away')) {
+    if (screenLive()) { setAside = screenFight()?.id ?? ''; renderTurnRibbon(); } else putAwayWidget('turns');
+    return;
+  }
   const b = ev.target.closest('[data-tr]');
   if (!b || b.disabled || b.tagName === 'SELECT') return;
   const combat = shownCombat();

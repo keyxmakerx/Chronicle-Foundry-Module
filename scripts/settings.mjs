@@ -418,29 +418,20 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleTrackerRibbonChanged'),
   });
 
-  // The turn ribbon shows during a fight under Draw Steel; on unless this person puts it away.
+  // Whether the turn ribbon shows in a fight when the one screen, which has the turn order, could not run.
   game.settings.register(MODULE_ID, 'turnRibbon', {
     name: game.i18n.localize('CHRONICLE.Fight.Ribbon.SettingName'),
     hint: game.i18n.localize('CHRONICLE.Fight.Ribbon.SettingHint'),
     scope: 'client',
-    config: game.system?.id === 'draw-steel',
+    config: false,
     type: Boolean,
     default: true,
     onChange: () => Hooks.callAll('chronicleTurnRibbonChanged'),
   });
 
-  // The new screen in its three sizes. Off keeps the older strips and the Chronicle tab, and runs none of it.
-  game.settings.register(MODULE_ID, 'screenOn', {
-    name: game.i18n.localize('CHRONICLE.Settings.ScreenOn.Name'),
-    hint: game.i18n.localize('CHRONICLE.Settings.ScreenOn.Hint'),
-    scope: 'client',
-    config: true,
-    type: Boolean,
-    default: false,
-    onChange: () => {
-      for (const h of ['chronicleScreenChanged', 'chronicleTurnRibbonChanged', 'chronicleTrackerRibbonChanged']) Hooks.callAll(h);
-    },
-  });
+  // Once the choice between two screens. Everyone has the one screen now and nothing reads this;
+  // it stays registered so what people stored is not lost.
+  game.settings.register(MODULE_ID, 'screenOn', { scope: 'client', config: false, type: Boolean, default: false });
 
   // What this person keeps on that screen and how it looks, one record for each role.
   game.settings.register(MODULE_ID, 'screenState', { scope: 'client', config: false, type: Object, default: {} });

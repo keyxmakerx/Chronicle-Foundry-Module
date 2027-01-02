@@ -129,7 +129,7 @@ async function handleList(api, data, senderId) {
 }
 
 /**
- * Listen and read once, for as long as the new screen is on.
+ * Listen and read once, for as long as the one screen runs.
  * @param {() => import('./api-client.mjs').ChronicleAPI|null} getApi
  * @param {import('./_screen-life.mjs').Life} life
  */

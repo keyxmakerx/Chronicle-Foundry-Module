@@ -30,6 +30,7 @@ import { calendarView } from './calendar-bar.mjs';
 import { formatDate, formatTime } from './_calendar-view-model.mjs';
 import { mountDiceMat } from './dice-mat.mjs';
 import { isShopJournal } from './_shop-journal.mjs';
+import { framePanel } from './screen-frame.mjs';
 import { openShopFromJournal } from './shop-room-window.mjs';
 import { WORKED_OUT_HOOK, watchWorkedOut, workedOut } from './worked-out-relay.mjs';
 import { countLines } from './_worked-out-relay.mjs';
@@ -202,10 +203,12 @@ function glossary() {
 
 const rulesPanel = {
   id: 'rules', who: 'player', name: 'CHRONICLE.Table.Player.Rules', icon: 'fa-solid fa-book-open', width: 340, full: 'right', hooks: [],
-  has: () => glossary().length > 0,
+  has: () => glossary().length > 0 || notebookAvailable(),
   chip: () => `<span>${esc(t('Rules'))}</span>`,
   line: (ctx) => findRules(glossary(), '', [...(ctx.actor?.statuses ?? [])]).map((e) => e.name).join(', '),
   mount(el, ctx) {
+    // No rules sent to this world yet: Chronicle's own card has them.
+    if (!glossary().length) return framePanel('rules', rulesPanel.icon, { who: 'player' }).mount(el);
     const root = document.createElement('div');
     root.className = 'cs-sp cs-sp-rules';
     const box = document.createElement('input');
@@ -267,23 +270,34 @@ export const dicePanel = {
     const root = document.createElement('div');
     root.className = 'cs-sp cs-sp-dice';
     el.append(root);
-    const actor = ctx.actor?.system?.characteristics ? ctx.actor : null;
-    if (actor) {
-      const row = document.createElement('div');
-      row.className = 'cs-sp-words cs-sp-tests';
-      row.innerHTML = CHARACTERISTICS.filter((k) => actor.system.characteristics[k]).map((k) => {
+    const row = document.createElement('div');
+    row.className = 'cs-sp-words cs-sp-tests';
+    root.append(row);
+    /** This person's hero, else whoever's token they have selected, as the Director does. */
+    const who = () => [ctx.actor, game.user.character, canvas?.tokens?.controlled?.[0]?.actor].find((a) => a?.system?.characteristics) ?? null;
+    const draw = () => {
+      const actor = who();
+      row.hidden = !actor;
+      row.innerHTML = !actor ? '' : (actor === ctx.actor ? '' : `<b>${esc(actor.name)}</b>`) + CHARACTERISTICS.filter((k) => actor.system.characteristics[k]).map((k) => {
         const v = Number(actor.system.characteristics[k].value) || 0;
         const name = game.i18n.localize(globalThis.ds?.CONFIG?.characteristics?.[k]?.label ?? k);
         return word('test', `${name} ${v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`}`, ` data-k="${k}"`);
       }).join('');
-      row.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-k]');
-        if (b) once(`test:${actor.id}`, () => actor.system.rollCharacteristic?.(b.dataset.k)).catch((err) => log.warn('A test from the dice panel failed', err));
-      });
-      root.append(row);
-    }
+    };
+    row.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-k]');
+      const actor = who();
+      if (b && actor) once(`test:${actor.id}`, () => actor.system.rollCharacteristic?.(b.dataset.k)).catch((err) => log.warn('A test from the dice panel failed', err));
+    });
+    const later = foundry.utils.debounce(draw, 50);
+    const ids = ['controlToken', 'updateActor'].map((h) => [h, Hooks.on(h, later)]);
+    draw();
     const mat = mountDiceMat(root);
-    return () => { mat.destroy(); root.remove(); };
+    return () => {
+      for (const [h, id] of ids) Hooks.off(h, id);
+      mat.destroy();
+      root.remove();
+    };
   },
 };
 
@@ -370,6 +384,7 @@ export const panels = [
     width: 420, hooks: [SCENES_HOOK], has: () => showCutscenesTab({ available: cutscenesAvailable(), remembered: rememberedShowings().length }),
   }),
   calendarPanel,
+  framePanel('tonight', 'fa-scroll', { who: 'player' }),
 ];
 
 /**
