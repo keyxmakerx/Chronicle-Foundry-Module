@@ -11,17 +11,17 @@ export const DICE_SET_FILES = Object.freeze([
   'agate', 'amber', 'arcana', 'bone', 'botanical', 'cage', 'clockwork', 'cloisonne', 'damascus',
   'dichroic', 'gem', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
   'nebula', 'neon', 'oak', 'obsidian', 'opal', 'relic', 'runestone', 'rutile', 'scale',
-  'spellglass', 'stones',
+  'singularity', 'spellglass', 'stones',
 ]);
 
 /**
  * Chronicle's crit effects (static/js/dice/crits/). kit holds what the painted ones share; fx3d and
- * stage3d what the 3D ones share, which twenties, ones and feybloom register for their key files.
+ * stage3d what the 3D ones share, which twenties, ones, feybloom and blackhole register for their key files.
  */
 export const DICE_CRIT_FILES = Object.freeze([
-  'brokentable', 'candles', 'chains', 'constellation', 'dragoneye', 'feybloom', 'fx3d', 'geode',
-  'godlight', 'goldhoard', 'halo', 'kit', 'ones', 'pit', 'rift', 'rot', 'seal', 'stage3d', 'thunder',
-  'twenties', 'void', 'voidhunger', 'wilt',
+  'blackhole', 'brokentable', 'candles', 'chains', 'constellation', 'dragoneye', 'feybloom', 'fx3d', 'geode',
+  'godlight', 'goldhoard', 'halo', 'hawking', 'holeout', 'kit', 'ones', 'pit', 'rift', 'rot', 'seal',
+  'stage3d', 'thunder', 'twenties', 'void', 'voidhunger', 'whitehole', 'wilt',
 ]);
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
