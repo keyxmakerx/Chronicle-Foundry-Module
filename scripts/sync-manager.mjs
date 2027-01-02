@@ -23,6 +23,8 @@ import { memberKey } from './_member-mapping.mjs';
 import { planMemberMatches } from './_member-match.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { EFFECT_LOOKS_SETTING, EFFECT_LOOKS_WS } from './condition-looks.mjs';
+import { RIDE_RULE_SETTING } from './riding.mjs';
+import { rideChoiceOf, shouldSaveRideRule } from './_riding.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { LINK_FLAGS } from './_set-aside.mjs';
 import LinkRecord from './link-record.mjs';
@@ -515,9 +517,65 @@ export class SyncManager {
       let kept = null;
       try { kept = game.settings.get(MODULE_ID, EFFECT_LOOKS_SETTING); } catch { return; }
       if (JSON.stringify(kept ?? {}) !== JSON.stringify(looks)) await game.settings.set(MODULE_ID, EFFECT_LOOKS_SETTING, looks);
+      await this._keepTableRules(campaign);
     } catch (err) {
       console.warn('Chronicle: could not read the campaign\'s effect looks', err);
     }
+  }
+
+  /**
+   * Run one riding-rule step after the ones before it. Reads from Chronicle
+   * and saves to it go through this one chain, so an answer that arrives late
+   * can never undo a newer choice, and "is this Chronicle's value already?"
+   * is decided only once the step before has finished.
+   */
+  _rideStep(step) {
+    const run = (this._rideChain ?? Promise.resolve()).then(step, step);
+    this._rideChain = run.catch(() => {});
+    return run;
+  }
+
+  /**
+   * Copy the campaign's table rules (house rules such as riding size) into
+   * the world setting every client's Mount button reads. A Chronicle too old
+   * to send `table_rules` leaves the setting as it is. The value is noted as
+   * Chronicle's first, so the setting's onChange does not send it back.
+   */
+  _keepTableRules(campaign) {
+    const rules = campaign?.table_rules;
+    if (!rules || typeof rules !== 'object') return Promise.resolve();
+    const next = rideChoiceOf(rules);
+    return this._rideStep(async () => {
+      this._rideRuleFromChronicle = next;
+      let kept = null;
+      try { kept = game.settings.get(MODULE_ID, RIDE_RULE_SETTING); } catch { return; }
+      if (kept !== next) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, next);
+    });
+  }
+
+  /**
+   * Save a GM's change to the riding rule in Foundry's settings back to
+   * Chronicle, so the rule reads the same on both sides. Only the active GM
+   * sends it, and a value Chronicle already holds is not sent. A refusal puts
+   * the setting back to Chronicle's rule, when one is known, and says so.
+   * @param {string} value
+   */
+  saveRideRule(value) {
+    const activeGM = !!game.user?.isGM && game.users?.activeGM?.id === game.user.id;
+    if (!activeGM) return Promise.resolve();
+    return this._rideStep(async () => {
+      if (!shouldSaveRideRule({ activeGM, value, fromChronicle: this._rideRuleFromChronicle })) return;
+      try {
+        const saved = await this.api.put('/table-rules', { ride_same_size: value === 'same' });
+        this._rideRuleFromChronicle = rideChoiceOf(saved);
+      } catch (err) {
+        console.warn('Chronicle: could not save the riding rule', err);
+        const back = this._rideRuleFromChronicle;
+        const undo = !!back && back !== value;
+        ui.notifications?.warn(game.i18n.localize(undo ? 'CHRONICLE.Riding.Rule.NotSaved' : 'CHRONICLE.Riding.Rule.NotSavedYet'));
+        if (undo) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, back);
+      }
+    });
   }
 
   /**
@@ -1217,7 +1275,7 @@ export class SyncManager {
   _routeMessage(msg) {
     // The looks are read again whatever the sync directions: they only change
     // how conditions are drawn, as on connect.
-    if (msg?.type === EFFECT_LOOKS_WS) { this.fetchEffectLooks(); return; }
+    if (msg?.type === EFFECT_LOOKS_WS || msg?.type === 'table_rules.changed') { this.fetchEffectLooks(); return; }
     const started = Date.now();
     const runs = [];
     let waiting = false;
@@ -1607,6 +1665,9 @@ export class SyncManager {
    */
   async _runWaitingPass() {
     await this.fetchAndCacheMembers().catch(() => {});
+    // The campaign's looks and table rules are settings, not synced pages, so
+    // a held pull still reads them: Mount must follow the table's rule.
+    await this.fetchEffectLooks();
     for (const hook of ['onInitialSync', 'onPostInitialSync']) {
       for (const mod of this._modules) {
         if (typeof mod[hook] !== 'function' || this.pullGateFor(mod) !== 'apply') continue;

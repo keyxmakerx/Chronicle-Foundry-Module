@@ -81,6 +81,8 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   'system_state.',
   // How the campaign's conditions look on tokens changed (no payload): read again.
   'effect_looks.',
+  // The table rules were saved in Chronicle (no payload): read the campaign again.
+  'table_rules.',
   'hero_layers.',
   'creature_add.',
   'roll.',

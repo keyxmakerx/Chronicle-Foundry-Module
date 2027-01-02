@@ -1382,9 +1382,17 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/entities/token_fields.go`,
 
 #### GET / (the campaign)
 `GET /api/v1/campaigns/:id` answers `{id, name, slug, description, is_public,
-created_at, updated_at, effect_looks?}`. The module reads only `effect_looks`, on every
-connect and on each `effect_looks.changed`, into the world setting `effectLooks`. It is
-absent when the owner chose nothing.
+created_at, updated_at, effect_looks?, table_rules}`. The module reads `effect_looks` and
+`table_rules` on every connect (held pulls included) and on each `effect_looks.changed` or
+`table_rules.changed`, into the world settings `effectLooks` and `rideRule`. `effect_looks`
+is absent when the owner chose nothing. `table_rules` is always sent by a Chronicle that
+has Game & features > Table rules: `{ride_same_size: bool}`, true when a mount may carry a
+rider of its own size (the book says it must be bigger). An older Chronicle sends none and
+the setting stays as it is.
+
+`PUT /table-rules` `{ride_same_size: bool}` saves a GM's change to the module's Riding
+setting back to Chronicle (owner key; a missing field is a 400). It answers the stored
+`{ride_same_size}`. On a refusal the module puts the setting back to Chronicle's rule.
 
 | Key | Meaning |
 |---|---|
@@ -1395,7 +1403,7 @@ absent when the owner chose nothing.
 | `no_guess` | True turns off guessing a restrained look from the ability's name |
 | `token_frame` | Chronicle's default token frame; not read |
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`; `internal/plugins/campaigns/effect_looks.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`; `internal/plugins/campaigns/effect_looks.go`, `table_rules.go`)
 
 #### Stand-in picture (`standin`)
 An entity in `GET /entities` and `GET /entities/:id` may carry `standin` when its page
@@ -2009,6 +2017,7 @@ Upgrade: websocket
 | `npc.spotlight` | none; `resourceId` is the NPC page. Not in the feed | DM | The active GM's client spotlights that NPC's token on the current scene |
 | `system_entry.changed` | `{fieldKey}`. Not in the feed | DM | That field's entries are read again |
 | `effect_looks.changed` | `{campaignId}`. Not in the feed | DM | `GET /` is read again |
+| `table_rules.changed` | `{campaignId}`. Not in the feed | DM | `GET /` is read again |
 
 **Maps**
 
