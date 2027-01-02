@@ -237,7 +237,7 @@ button.scr.scr-pill { position: fixed; z-index: 62; display: flex; align-items: 
 /* ---- The turn order inside the screen ---- */
 .scr button:is([class^="cs-tr"], [class^="cs-f"]) { width: auto; min-height: 0; height: auto; margin: 0; line-height: 1.2; }
 .scr-turns { display: flex; align-items: center; gap: 4px; width: 100%; height: 100%; }
-.scr .cs-trhead { min-width: 96px; max-width: 168px; padding: 0 12px 0 10px; line-height: 1.25; flex: none; }
+.scr .cs-trhead { min-width: 60px; max-width: 168px; padding: 0 8px 0 6px; line-height: 1.25; flex: none; }
 .scr .cs-trhead b { font-size: 16px; font-weight: 600; color: var(--scr-hi); }
 .scr .cs-trhead span { font-size: 12.5px; opacity: 1; color: var(--scr-ink2); overflow: hidden; text-overflow: ellipsis; }
 .scr :is(.cs-trnav, .cs-trpill) { display: none; }
@@ -262,7 +262,7 @@ button.scr.scr-pill { position: fixed; z-index: 62; display: flex; align-items: 
 .scr .cs-trbadge { top: 0; right: 4px; }
 .scr .cs-trbadge .scr-hnd { position: static; width: 19px; height: 19px; }
 .scr .cs-trbadge .scr-hnd .scr-i { width: 12px; height: 12px; }
-.scr .cs-trres { flex: none; margin-left: auto; padding: 0 12px; border: 0; font-size: 12.5px; opacity: 1; color: var(--scr-ink2); }
+.scr .cs-trres { flex: none; margin-left: auto; padding: 0 8px; border: 0; font-size: 12.5px; opacity: 1; color: var(--scr-ink2); }
 .scr .cs-trres b { color: var(--scr-hi); font-weight: 600; }
 .scr .cs-trq { flex: none; margin-left: 4px; width: 24px; height: 24px; border: 0; color: var(--scr-ink2); display: grid; place-items: center; }
 .scr .cs-trq:hover { color: var(--scr-hi); background: var(--scr-press); }

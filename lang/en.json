@@ -454,7 +454,8 @@
           "None": "No calendar to show"
         },
         "Party": {
-          "Grow": "Victories and growth"
+          "Grow": "Victories and growth",
+          "Respite": "Take a respite"
         },
         "Hurt": {
           "None": "Nobody is badly hurt"

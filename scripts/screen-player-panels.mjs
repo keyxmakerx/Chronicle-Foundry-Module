@@ -25,6 +25,7 @@ import { stashesAvailable } from './stash-client.mjs';
 import { CHANGED_HOOK as SCENES_HOOK, cutscenesAvailable, rememberedShowings } from './cutscenes.mjs';
 import { notebookAvailable, openCalendarWindow } from './player-notebook.mjs';
 import { showCutscenesTab } from './_satchel.mjs';
+import { LETTERS_HOOK, myLetters } from './letters.mjs';
 import { calendarView } from './calendar-bar.mjs';
 import { formatDate, formatTime } from './_calendar-view-model.mjs';
 import { mountDiceMat } from './dice-mat.mjs';
@@ -359,6 +360,7 @@ export const panels = [
   // The notebook is a whole Chronicle page, so it asks for more room.
   satchelPanel('notes', 'notebook', 'fa-solid fa-book', { width: 700, tall: true, has: notebookAvailable }),
   satchelPanel('stash', 'stash', 'fa-solid fa-box-open', { width: 560, has: () => stashesAvailable() }),
+  satchelPanel('letters', 'letters', 'fa-solid fa-envelope', { width: 480, hooks: [LETTERS_HOOK], has: () => myLetters().length > 0 }),
   satchelPanel('craft', 'crafting', 'fa-solid fa-flask', { width: 560, has: () => craftingAvailable() }),
   shopsPanel,
   mysteriesPanel,

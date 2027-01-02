@@ -377,12 +377,13 @@ class SatchelPart extends SatchelWindow {
     else if (this.tab === 'crafting') this._showCrafting();
     else if (this.tab === 'cutscenes') this._showCutscenes();
     else if (this.tab === 'trackers') this._showTrackers();
+    else if (this.tab === 'letters') this._letters ??= mountLettersTab(this._panes.letters);
   }
 }
 
 /**
  * Draw one Satchel tab into an element of another window.
- * @param {string} tab - notebook, quests, stash, crafting, cutscenes or trackers
+ * @param {string} tab - notebook, quests, stash, letters, crafting, cutscenes or trackers
  * @param {HTMLElement} el
  * @param {{actor?: Actor|null}} [opts] - the hero whose crafting to show
  * @returns {{destroy: () => void}}

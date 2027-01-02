@@ -23,6 +23,7 @@ import { hostTurnOrder, renderTurnRibbon, screenFight, turnOrder, turnStripHtml 
 import { FrameHost, chronicle, connect, notebookAvailable, openCalendarWindow, storedGrant } from './player-notebook.mjs';
 import { openScreenWindow } from './chronicle-screen.mjs';
 import { mountQuestBoard } from './satchel.mjs';
+import { openRespite } from './respite.mjs';
 import { askRollPanel } from './screen-player.mjs';
 import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
 import { TRACKERS_CHANGED_HOOK } from './trackers-relay.mjs';
@@ -220,11 +221,12 @@ const party = {
       const p = ev.target.closest('[data-person]');
       if (p) ctx.open(`person:${p.dataset.person}`);
       else if (ev.target.closest('[data-grow]')) openScreenWindow({ section: 'party' });
+      else if (ev.target.closest('[data-respite]')) openRespite();
     };
     el.addEventListener('click', click);
     const off = live([...ACTOR_HOOKS, ...FIGHT_HOOKS], () => {
       el.innerHTML = partyActors().map((a) => person(personOf(a))).join('')
-        + (!screenFight() && notebookAvailable() ? words(word(t('Party.Grow'), { grow: '1' })) : '');
+        + (!screenFight() && notebookAvailable() ? words(word(t('Party.Grow'), { grow: '1' }), word(t('Party.Respite'), { respite: '1' })) : '');
     });
     return () => { off(); el.removeEventListener('click', click); };
   },

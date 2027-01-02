@@ -34,7 +34,7 @@ export const TEMPLATES = Object.freeze({
 /** What the side list starts with, in order; the rest waits under More. */
 export const LISTS = Object.freeze({
   gm: Object.freeze(['party', 'fight', 'trackers', 'rules', 'reveal', 'notes', 'cards', 'dice', 'askroll', 'tables', 'cast', 'stashes', 'waiting', 'adventures', 'worldturn', 'mysteries']),
-  player: Object.freeze(['fight', 'me', 'abil', 'party', 'cards', 'dice', 'quest', 'notes', 'stash', 'craft', 'trk', 'rules', 'shops', 'mysteries', 'cuts']),
+  player: Object.freeze(['fight', 'me', 'abil', 'party', 'cards', 'dice', 'quest', 'notes', 'letters', 'stash', 'craft', 'trk', 'rules', 'shops', 'mysteries', 'cuts']),
 });
 
 export const roleOf = (gm) => (gm ? 'gm' : 'player');
@@ -266,7 +266,7 @@ const playerFull = {
   dial: (f) => (f ? [['turn', 'me'], ['swap', 'party']] : [['me', 'abil'], ['swap', 'quest']]),
   horizon: (f, tab) => ({
     play: [['cards'], ['dice']],
-    world: [['quest'], ['stash', 'craft'], ['mysteries', 'shops'], ['cuts']],
+    world: [['quest', 'letters'], ['stash', 'craft'], ['mysteries', 'shops'], ['cuts']],
   }[tab] ?? (f ? [['turn'], ['party', 'trk'], ['rules']] : [['abil'], ['quest', 'mysteries'], ['notes', 'trk'], ['rules']])),
   leaves: (f) => (f ? [['me', 'abil'], ['turn', 'party'], ['swap']] : [['me', 'abil'], ['party', 'quest', 'trk'], ['swap']]),
 };

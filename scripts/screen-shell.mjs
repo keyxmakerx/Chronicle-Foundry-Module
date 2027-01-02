@@ -334,11 +334,10 @@ function layoutBar() {
   live.spare = pieces.slice(n);
   const natural = (el) => { el.style.width = 'max-content'; const w = el.offsetWidth; el.style.width = ''; return w; };
   const strip = live.fight && !live.edit ? natural(b) : 0;
-  const track = strip ? b.querySelector('.cs-trtrack')?.scrollWidth ?? 0 : 0;
   const want = Math.max(natural(a), strip) + 2;
-  // With no room for three faces beside the rest, the faces take a row of their own.
+  // With no room for every face beside the rest, the faces take a row of their own.
   root.classList.toggle('is-tiny', free < 300);
-  root.classList.toggle('is-tight', free - (strip - track) < Math.min(track, 200));
+  root.classList.toggle('is-tight', strip > free);
   const width = Math.min(want, free);
   faces.style.width = `${Math.ceil(width)}px`;
   const size = { width: width + chrome, height: root.offsetHeight };
