@@ -13,6 +13,7 @@ export const CONTEXT_ENTRIES = [
   { id: 'sceneWeather', doc: 'Scene', label: 'CHRONICLE.EdgeWeather.Menu', icon: 'fa-solid fa-cloud-sun-rain' },
   { id: 'openShop', doc: 'JournalEntry', label: 'CHRONICLE.ShopRoom.OpenShop', icon: 'fa-solid fa-store' },
   { id: 'giveMap', doc: 'JournalEntry', label: 'CHRONICLE.MapItems.Give', icon: 'fa-solid fa-map' },
+  { id: 'handLetter', doc: 'JournalEntry', label: 'CHRONICLE.Letter.Hand.Menu', icon: 'fa-solid fa-envelope' },
 ];
 
 /** v12 names the hook per document, v13 and later per directory; some versions fire both. */

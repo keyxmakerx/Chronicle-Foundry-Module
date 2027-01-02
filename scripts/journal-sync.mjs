@@ -19,7 +19,7 @@ import { TYPE_SLUG_FLAG } from './_shop-journal.mjs';
 import { _sanitizeIncomingHTML } from './_html-sanitizer.mjs';
 import {
   toFoundrySecrets, toChronicleSecrets, secretBlockRanges, PART_ATTR,
-  hideSecrets, restoreSecrets, secretKeyer, hasClearSecrets, DEFAULT_PLACEHOLDER_TEXT,
+  hideSecrets, withoutSecrets, letterWords, restoreSecrets, secretKeyer, hasClearSecrets, DEFAULT_PLACEHOLDER_TEXT,
   applyReveals, carryReveals, revealableSecrets, hasSecretBlock, piecesOwnedBy,
 } from './_gm-secrets.mjs';
 import { watchGMSecrets } from './gm-secret-view.mjs';
@@ -3047,6 +3047,24 @@ export class JournalSync {
     );
     this._keepPieces(entityId, mentions.pieces);
     return _sanitizeIncomingHTML(mentions.html);
+  }
+
+  /**
+   * A page's words as a player may read them, read fresh from Chronicle for
+   * a letter handed to one hero: GM-only text and pictures are taken out
+   * whole, with no stand-in that would say something is missing, and pages
+   * players can't open lose their names. Nothing is saved or copied.
+   * @param {string} entityId
+   * @returns {Promise<string>}
+   */
+  async playerWords(entityId) {
+    if (!this._api) throw new Error('not connected');
+    const entity = await this._api.get(`/entities/${encodeURIComponent(entityId)}`);
+    const key = secretKeyer(getSetting('apiKey'), entityId);
+    const { html } = await hideUnviewableMentions(
+      withoutSecrets(entity?.entry_html), (id) => this.playersCanOpenPage(id), hiddenMentionText(), key,
+    );
+    return _sanitizeIncomingHTML(letterWords(html));
   }
 
   /** Remember a page's GM-only pieces, each under the page it came from. */

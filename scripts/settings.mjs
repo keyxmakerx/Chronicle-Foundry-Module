@@ -632,6 +632,16 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleCutscenesChanged'),
   });
 
+  // Internal: the running respite, who holds which letter, and the last
+  // night's words, each as JSON that only the active GM's client writes. Every
+  // player's client can read them, so nothing hidden may go in: a letter's
+  // words and a night's picture never do.
+  for (const [key, hook] of [['respiteState', 'chronicleRespiteChanged'], ['heldLetters', 'chronicleHeldLettersChanged'], ['nightState', 'chronicleNightChanged']]) {
+    game.settings.register(MODULE_ID, key, {
+      scope: 'world', config: false, type: String, default: '', onChange: () => Hooks.callAll(hook),
+    });
+  }
+
   // Internal: Chronicle user → Foundry user ID mapping (not shown in settings UI).
   // Stored as JSON: { "chronicle-user-uuid": "foundry-user-id", ... }
   game.settings.register(MODULE_ID, 'userMappings', {
