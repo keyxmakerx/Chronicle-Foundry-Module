@@ -1563,8 +1563,8 @@ player would see. Pay and give also need the Armory add-on.
 | GET | `/quests/:entityID` | One quest sheet, below |
 | PUT | `/quests/:entityID` | Partial: `{version, …changed fields}`; `steps` is sent whole. **409** when `version` is out of date (the module reloads). Answers the DM view. Body at most 256 KiB |
 | GET | `/quests/party` | `[{id, name, player?, imageUrl?}]`, who rewards can go to. DM only: `audience=players` is 403, and the module never relays it |
-| POST | `/quests/pay` | `{characterId, amount, reason}`, `amount` in the sheet's main unit, two decimals, 0.01 to 1,000,000. One character per call |
-| POST | `/quests/give` | `{characterId, itemId}`: one item to one character. Answers `{itemName, characterName}` |
+| POST | `/quests/pay` | `{characterId, amount, reason, questId, rewardId}`, `amount` in the sheet's main unit, two decimals, 0.01 to 1,000,000. One character per call |
+| POST | `/quests/give` | `{characterId, itemId, questId, rewardId}`: one item to one character. Answers `{itemName, characterName}` |
 
 **A board item** has `id, kind, x, y, w, r` (percentages and degrees), `mine`, `byDm`,
 `ownerName`, `ownerInitial`, and by kind:
@@ -1589,7 +1589,11 @@ done}]` (shown ones)`, hiddenSteps, showTag, layout, looks, map, due:{label, day
 
 The module reads the quest again, leaves out what `paid:[{rewardId,characterId,amount?}]`
 already holds, then sends hand-outs one at a time. One that worked, or got no answer and may
-have worked, is not sent again; only a 4xx is. It then saves the quest with `handedOut: true`, and
+have worked, is not sent again; only a 4xx is. With `questId` and `rewardId` Chronicle
+records the step in `paid` before it pays, and answers `{alreadyPaid: true}` for one it
+already recorded; an older Chronicle ignores both and pays. Recording moves the quest's
+`version` on, so the module reads the quest again. It then saves the quest with
+`handedOut: true`, and
 `status: "done"` when asked.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/quest_api_handler.go`, `internal/app/quests_api_adapter.go`, `internal/plugins/quests/model.go`)

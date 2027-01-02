@@ -127,7 +127,7 @@ test('shares floor like Chronicle and format without stray zeros', () => {
   assert.equal(fmtShare(4050), '40.50');
 });
 
-test('the hand-out plan pays shares, then gives items, and marks done steps', () => {
+test('the hand-out plan gives items, then pays shares, and marks done steps', () => {
   const party = [{ id: 'c1', name: 'Ana' }, { id: 'c2', name: 'Bo' }];
   const rewards = [
     { id: 'm', kind: 'money', amount: 81, text: '81 gp' },
@@ -135,10 +135,11 @@ test('the hand-out plan pays shares, then gives items, and marks done steps', ()
     { id: 'j', kind: 'item', itemId: 'it2', text: 'Shield' },
   ];
   const steps = handOutPlan({ rewards, party, coinTo: new Set(['c1', 'c2']), itemTo: { i: 'c2', j: '' }, done: new Set(['pay:m:c1']), reason: payReason('Rats') });
-  assert.deepEqual(steps.map((s) => [s.key, s.done]), [['pay:m:c1', true], ['pay:m:c2', false], ['give:i:c2', false]]);
-  assert.equal(steps[0].amount, 40.5);
-  assert.equal(steps[0].label, '40.50 to Ana');
-  assert.equal(steps[0].reason, 'as a reward for Rats');
+  assert.deepEqual(steps.map((s) => [s.key, s.done]), [['give:i:c2', false], ['pay:m:c1', true], ['pay:m:c2', false]]);
+  assert.equal(steps[1].amount, 40.5);
+  assert.equal(steps[1].label, '40.50 to Ana');
+  assert.equal(steps[1].rewardId, 'm');
+  assert.equal(steps[1].reason, 'as a reward for Rats');
 });
 
 test('a step Chronicle recorded as paid is not run again', () => {
@@ -152,7 +153,7 @@ test('a step Chronicle recorded as paid is not run again', () => {
   assert.equal(sheetModel(view, { isGM: false }).paid, undefined, 'a player view carries no payments');
   const party = [{ id: 'c1', name: 'Ana' }, { id: 'c2', name: 'Bo' }];
   const steps = handOutPlan({ rewards: sheet.rewards, party, coinTo: new Set(['c1', 'c2']), itemTo: { i: 'c2' }, paid: sheet.paid, reason: '' });
-  assert.deepEqual(steps.map((s) => [s.key, s.done]), [['pay:m:c1', true], ['pay:m:c2', false], ['give:i:c2', true]],
+  assert.deepEqual(steps.map((s) => [s.key, s.done]), [['give:i:c2', true], ['pay:m:c1', true], ['pay:m:c2', false]],
     'an item goes to one hero, so it is not given to a second');
 });
 

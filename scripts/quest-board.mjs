@@ -490,8 +490,10 @@ export class QuestSheetWindow extends HandlebarsApplicationMixin(ApplicationV2) 
   /**
    * Run the hand-out one call at a time. A step that went through is
    * remembered, and so is one that may have, so pressing again after a
-   * failure never pays or gives anything twice. The quest is read again first, so nobody already paid on
-   * Chronicle's page or by another GM is paid again here.
+   * failure never pays or gives anything twice. The quest is read again first,
+   * so nobody already paid on Chronicle's page or by another GM is paid again
+   * here. Each call names its step, and a Chronicle that knows steps answers
+   * one it already paid without paying it again.
    */
   static async _onRunGive() {
     const g = this._give;
@@ -513,8 +515,11 @@ export class QuestSheetWindow extends HandlebarsApplicationMixin(ApplicationV2) 
       for (const st of steps) {
         if (st.done) continue;
         try {
-          if (st.kind === 'pay') await api.post('/quests/pay', { characterId: st.characterId, amount: st.amount, reason: st.reason });
-          else await api.post('/quests/give', { characterId: st.characterId, itemId: st.itemId });
+          const step = { questId: this._questId, rewardId: st.rewardId, characterId: st.characterId };
+          const out = st.kind === 'pay'
+            ? await api.post('/quests/pay', { ...step, amount: st.amount, reason: st.reason })
+            : await api.post('/quests/give', { ...step, itemId: st.itemId });
+          if (out?.alreadyPaid) { this._done.add(st.key); continue; }
         } catch (err) {
           // Only a refusal is certain: after a lost answer or a server fault
           // the payment may have gone through, so it is not sent again.
@@ -539,6 +544,8 @@ export class QuestSheetWindow extends HandlebarsApplicationMixin(ApplicationV2) 
       this.render();
       return;
     }
+    // Each recorded step moved the quest's version on.
+    await this._load();
     this._busy = false;
     this._give = null;
     const patch = { handedOut: true };

@@ -232,8 +232,9 @@ export function alreadyPaid(paid, reward, characterId) {
 }
 
 /**
- * The hand-out as steps, one call each: every coin share, then every item. A
- * step in `done`, or one Chronicle recorded as paid, is never run again.
+ * The hand-out as steps, one call each, in Chronicle's order: items first,
+ * because a sheet that keeps Wealth refuses coins for good and a refusal stops
+ * the steps after it. A step in `done`, or one Chronicle recorded as paid, is never run again.
  * @param {object} p
  * @param {Array} p.rewards - sheetModel(...).rewards
  * @param {Array<{id:string,name:string}>} p.party
@@ -248,18 +249,18 @@ export function handOutPlan({ rewards, party, coinTo, itemTo = {}, done = new Se
   const picked = party.filter((c) => (coinTo instanceof Set ? coinTo.has(c.id) : (coinTo || []).includes(c.id)));
   const steps = [];
   for (const r of rewards) {
+    if (r.kind !== 'item' || !r.itemId) continue;
+    const c = byId.get(itemTo[r.id]);
+    if (!c) continue;
+    steps.push({ key: `give:${r.id}:${c.id}`, kind: 'give', rewardId: r.id, paid: alreadyPaid(paid, r, c.id), characterId: c.id, itemId: r.itemId, label: `${r.text} to ${c.name}` });
+  }
+  for (const r of rewards) {
     if (r.kind !== 'money' || r.amount == null) continue;
     const h = shareHundredths(r.amount, picked.length);
     if (!h) continue;
     for (const c of picked) {
-      steps.push({ key: `pay:${r.id}:${c.id}`, kind: 'pay', paid: alreadyPaid(paid, r, c.id), characterId: c.id, amount: h / 100, reason, label: `${fmtShare(h)} to ${c.name}` });
+      steps.push({ key: `pay:${r.id}:${c.id}`, kind: 'pay', rewardId: r.id, paid: alreadyPaid(paid, r, c.id), characterId: c.id, amount: h / 100, reason, label: `${fmtShare(h)} to ${c.name}` });
     }
-  }
-  for (const r of rewards) {
-    if (r.kind !== 'item' || !r.itemId) continue;
-    const c = byId.get(itemTo[r.id]);
-    if (!c) continue;
-    steps.push({ key: `give:${r.id}:${c.id}`, kind: 'give', paid: alreadyPaid(paid, r, c.id), characterId: c.id, itemId: r.itemId, label: `${r.text} to ${c.name}` });
   }
   return steps.map(({ paid: recorded, ...s }) => ({ ...s, done: recorded || done.has(s.key) }));
 }

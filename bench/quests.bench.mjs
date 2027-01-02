@@ -31,9 +31,12 @@ async function questWithReward(seed) {
   return { page, heroes, gold };
 }
 
-/** The GM opens the quest in Foundry and its hand-out panel, both heroes ticked. */
-async function openHandOut(world, questId, heroes) {
-  const { QuestSheetWindow, registerQuestBoard } = await import('../scripts/quest-board.mjs');
+/**
+ * The GM opens the quest in Foundry and its hand-out panel, both heroes ticked.
+ * A `load` of its own loads the board afresh, as reloading Foundry does.
+ */
+async function openHandOut(world, questId, heroes, load = '') {
+  const { QuestSheetWindow, registerQuestBoard } = await import(`../scripts/quest-board.mjs${load}`);
   registerQuestBoard(() => world.syncManager.api);
   const win = new QuestSheetWindow(questId);
   await win._load();
@@ -43,7 +46,7 @@ async function openHandOut(world, questId, heroes) {
   return { win, handOut: () => QuestSheetWindow.DEFAULT_OPTIONS.actions.runGive.call(win) };
 }
 
-test('a payment whose answer is lost is made once, and pressing again pays only the rest', () => scenario('quest-lost-answer', async ({ seed, world }) => {
+test('a payment whose answer is lost is made once, even when Foundry is reloaded before the rest is paid', () => scenario('quest-lost-answer', async ({ seed, world }) => {
   const q = await questWithReward(seed);
   await openWorld(world);
   // An installed module knows its version and sends it, which is when a read
@@ -55,8 +58,13 @@ test('a payment whose answer is lost is made once, and pressing again pays only 
   try { await handOut(); } finally { traffic.loseAnswer = null; }
   assert.deepEqual(await q.gold(), [50, 10], 'the first hero is paid once, the second not yet');
   assert.match(win._give.note, /MayHavePaid/);
-  await handOut();
+  // Foundry is reloaded before the GM finishes, so only Chronicle still knows.
+  const again = await openHandOut(world, q.page.id, q.heroes, '?reloaded');
+  await again.handOut();
   assert.deepEqual(await q.gold(), [50, 50]);
+  const quest = await seed.chronicle.get(`/quests/${q.page.id}`);
+  assert.equal(quest.handedOut, true, 'the sheet saved after its version moved on');
+  assert.equal(quest.paid.length, 2);
 }));
 
 test('a hand-out begun on Chronicle\'s page is finished in Foundry without paying anyone again', () => scenario('quest-both-places', async ({ seed, world }) => {
