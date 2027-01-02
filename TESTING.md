@@ -722,6 +722,11 @@ Same scene and settings as the spell effects above, Motion on **Full**, a player
 
 - [ ] Use an ability called a leap or a charge, then move its token -> it flies or runs there and the floor cracks; the token stands exactly where it was put. Use one on someone beside it -> it plays at once
 - [ ] A roar, a summons and a villain action -> the floor bends, hands open the floor, and a shadow with the action's name. Afterwards every token looks as it did and the map is not darker
+- [ ] A villain's three actions, one after another -> a black sun rises with the action's name, then its chains take hold, then it falls. In Customize → **Tokens and effects** → Abilities, give one of them another look -> that look plays instead
+- [ ] Give an ability **Torn up with the floor** -> the piece that rises looks like the map under the target. On a scene with no picture -> grey stone. Try it on an upper floor of a scene with levels -> that floor's picture
+- [ ] During **The black sun takes hold**, drag a hero somewhere else -> the chain follows and the hero ends exactly where you put them
+- [ ] An ability that turns a monster invisible, then hide the monster -> the player sees three of it fade alike, with nothing to say where it went
+- [ ] **The plan on the floor** or **A gale** with a hidden monster near -> no arrow, wind or shadow touches it on the player's screen
 - [ ] A move behind a wall or in fog -> the player sees none of it
 - [ ] Place an area that lasts from an acid, web or fire ability -> the ground stays in exactly its squares, under the tokens (fog lies over them), until the area is removed. Move the area -> the ground follows
 - [ ] Leave the board alone for ten seconds -> the ground stops moving and stays visible

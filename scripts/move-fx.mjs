@@ -11,13 +11,13 @@
  */
 
 import { MODULE_ID } from './constants.mjs';
-import { MOVE_LENGTH } from './_move-fx.mjs';
+import { AIMED_MOVES, FOLLOWING, MORE_MOVES, MOVE_LENGTH } from './_move-fx.mjs';
 import { playMove } from './_move-fx-plays.mjs';
 import { RIPPLE_FRAG, SPRITE_FRAG, SPRITE_VERT } from './_move-fx-shader.mjs';
 import { eo, mix, sg } from './_move-fx-parts.mjs';
 import { textureUrl } from './_spell-fx-textures.mjs';
 
-const PICTURES = ['marks-a', 'marks-b', 'area-a', 'area-b', 'level-one', 'painted-c', 'painted-d', 'moves-a', 'moves-b'];
+const PICTURES = ['marks-a', 'marks-b', 'area-a', 'area-b', 'level-one', 'painted-c', 'painted-d', 'moves-a', 'moves-b', 'moves-c', 'moves-d', 'moves-e'];
 /** The sheet whose green channel is the uneven grain everything is torn by. */
 const NOISE = 'painted-a';
 /** How long a move waits for its pictures the first time. */
@@ -97,7 +97,7 @@ function makeMesh(path) {
     geometry.addAttribute('aPos', [-1, -1, 1, -1, -1, 1, 1, 1], 2).addAttribute('aUv', [0, 0, 1, 0, 0, 1, 1, 1], 2);
   }
   const shader = P.Shader.from(SPRITE_VERT, SPRITE_FRAG, {
-    uTex: P.Texture.WHITE, uNoise: pictures[NOISE].texture, uCell: [0, 0, 1, 1], uCh: [1, 0, 0, 0], uTint: [1, 1, 1], uTint2: [1, 1, 1],
+    uTex: P.Texture.WHITE, uNoise: pictures[NOISE].texture, uFloor: P.Texture.WHITE, uFloorAt: [0, 0, 1, 1], uCell: [0, 0, 1, 1], uCh: [1, 0, 0, 0], uTint: [1, 1, 1], uTint2: [1, 1, 1],
     uAt: [0, 0], uHalf: [1, 1], uTurn: 0, uPath: path ? 1 : 0, uGrid: 100, uA: 1, uE: 0, uSoft: 0.25, uAdd: 0, uLo: 0.25, uKind: 0, uMode: 0, uF1: 0, uF2: 0, uF3: 0, uF4: 0,
   });
   const mesh = new P.Mesh(geometry, shader, P.State.for2d(), P.DRAW_MODES.TRIANGLE_STRIP);
@@ -118,6 +118,24 @@ function strip(data, pts, wide, head, tail) {
     data.set([p[0] - (dy / l) * w, p[1] + (dx / l) * w, q, 0, p[0] + (dy / l) * w, p[1] - (dx / l) * w, q, 1], i * 8);
   }
 }
+
+/**
+ * The map's own picture and where it lies, in grid squares, so a move can
+ * tear a piece of it up; null where there is none to copy (an empty scene, a
+ * turned or mirrored map), and the move draws plain stone.
+ */
+export function floorPicture(grid, height = 0) {
+  // A scene with levels keeps each floor's picture apart; the one underfoot is the highest not above the move.
+  const level = (canvas.primary?.levelTextures ?? []).filter((m) => m?.visible !== false && m.texture?.baseTexture?.valid && (m.elevation ?? 0) <= height).at(-1);
+  const map = level ?? canvas.primary?.background, texture = map?.texture;
+  if (!texture?.baseTexture?.valid || texture === globalThis.PIXI.Texture.EMPTY || texture.rotate || map.rotation || !(map.width > 1) || !(map.height > 1) || !(map.scale?.x > 0) || !(map.scale?.y > 0)) return null;
+  const { frame, baseTexture: b } = texture, w = (map.width / grid) * (b.width / frame.width), h = (map.height / grid) * (b.height / frame.height);
+  const left = (map.position.x - (map.anchor?.x ?? 0) * map.width) / grid, top = (map.position.y - (map.anchor?.y ?? 0) * map.height) / grid;
+  return { texture, at: [left - (frame.x / b.width) * w, top - (frame.y / b.height) * h, w, h] };
+}
+
+/** Whether this person can see a token right now. */
+const inSight = (t) => !!t && t.visible !== false && !t.document?.isSecret;
 
 let bending = null;
 /**
@@ -173,6 +191,7 @@ export class Easel {
     u.uCell = o.rc ?? [0, 0, 1, 1]; u.uCh = CHANNEL[o.ch ?? 'r']; u.uTint = o.c ?? [1, 1, 1]; u.uTint2 = o.c2 ?? o.c ?? [1, 1, 1];
     u.uA = a; u.uE = o.e ?? 0; u.uSoft = o.soft ?? 0.25; u.uAdd = o.add ?? 0; u.uLo = o.lo ?? 0.25; u.uKind = o.k ?? 0; u.uMode = gain;
     u.uF1 = o.f1 ?? 0; u.uF2 = o.f2 ?? 0; u.uF3 = o.f3 ?? 0; u.uF4 = o.f4 ?? 0;
+    if (o.k === 8 && this.floor) { u.uFloor = this.floor.texture; u.uFloorAt = this.floor.at; }
     if (o.pts) { const b = m.geometry.getBuffer('aPos'); strip(b.data, o.pts, o.wide, o.head, o.tail); b.update(); }
   };
 
@@ -200,7 +219,12 @@ class Playing extends Easel {
     this.from = cast.from ? this.squares(cast.from) : this.a;
     this.to = cast.spot ? this.squares(cast.spot) : this.a;
     this.words = cast.words ?? '';
-    Object.assign(this, { cells: cast.cells ?? [], swing: cast.swing ?? null, made: cast.made ?? null });
+    Object.assign(this, { cells: cast.cells ?? [], swing: cast.swing ?? null, made: cast.made ?? null, kind: cast.kind, sun: cast.sun, way: cast.way ?? 0, vanish: !!cast.vanish });
+    const some = (list) => [...(list ?? [])].sort((a, b) => off(a) - off(b)).slice(0, MOST_TARGETS).map((t) => side(t));
+    this.foes = some(cast.foes);
+    this.all = some(cast.all);
+    this.floor = floorPicture(this.grid, height);
+    this.gone = false;
     this.friend = cast.friend ? side(cast.friend) : null;
   }
 
@@ -221,7 +245,8 @@ class Playing extends Easel {
     const mesh = token.mesh, wide = Math.max(token.w ?? this.grid, token.h ?? this.grid);
     const seen = { id, ...this.squares(centre), r: (wide / this.grid) * 0.46 };
     const rest = mesh?.position ? { x: centre.x, y: centre.y, sx: mesh.scale.x, sy: mesh.scale.y, r: mesh.rotation, a: mesh.alpha, tint: mesh.tint, sort: mesh.sort } : null;
-    this.tokens.set(id, { seen, token, mesh, rest, pose: null });
+    // A travelling user is drawn from where it lands; anyone else from wherever their token is by then.
+    this.tokens.set(id, { seen, token, mesh, rest, pose: null, live: centre === token.center || (centre.x === token.center.x && centre.y === token.center.y) });
     return seen;
   }
 
@@ -245,20 +270,32 @@ class Playing extends Easel {
   /** Draw the moment t, then put the tokens' pictures where the move wants them. */
   draw(move, t, ending = 0) {
     this.rings.length = 0;
-    for (const e of this.tokens.values()) e.pose = null;
-    playMove(move, t, { a: this.a, bs: this.bs, squad: this.squad, foe: this.foe, from: this.from, to: this.to, words: this.words, cells: this.cells, swing: this.swing, made: this.made, friend: this.friend, face: this.face, pose: this.pose, d: this.d, brush: this.brush, line: this.line, over: this.over_, dim: this.dim, ripple: this.ripple, type: this.type });
+    for (const e of this.tokens.values()) {
+      e.pose = null;
+      if (e.live && FOLLOWING.includes(move)) Object.assign(e.seen, this.squares(e.token.center));
+    }
+    // Nothing is drawn on, aimed at or cast from a token that has gone out of this person's sight since the move began.
+    const here = (seen) => inSight(this.tokens.get(seen.id).token), bs = this.bs.filter(here);
+    if (MORE_MOVES.includes(move) && !here(this.a)) { if (move === 'cups') this.vanish = true; else this.gone = true; }
+    if (this.bs.length && !bs.length && AIMED_MOVES.includes(move)) this.gone = true;
+    if (this.gone) { this.bend(); this.under.end(); this.over.end(); return; }
+    playMove(move, t, { a: this.a, bs, all: this.all.filter(here), foes: this.foes.filter(here), kind: this.kind, sun: this.sun, way: this.way, vanish: this.vanish, floor: !!this.floor, len: MOVE_LENGTH[move], squad: this.squad.filter(here), foe: this.foe && here(this.foe) ? this.foe : null, from: this.from, to: this.to, words: this.words, cells: this.cells, swing: this.swing, made: this.made, friend: this.friend, face: this.face, pose: this.pose, d: this.d, brush: this.brush, line: this.line, over: this.over_, dim: this.dim, ripple: this.ripple, type: this.type });
     for (const e of this.tokens.values()) this.place(e, ending);
     this.bend();
     this.under.end();
     this.over.end();
   }
 
-  place({ seen, token, mesh, rest, pose }, ending) {
+  place({ seen, token, mesh, rest, pose, live }, ending) {
     if (!rest || !mesh || mesh.destroyed) return;
-    if (!pose) return;
+    const entry = this.tokens.get(seen.id);
+    if (!pose) { if (entry.touched) this.giveBack(entry); return; }
+    entry.touched = true;
     const k = 1 - ending, g = this.grid, lift = 1 + pose.z * 0.36;
     if (pose.z > 0.01) this.d({ k: 2, x: seen.x + pose.x + pose.z * 0.42, y: seen.y + pose.y + pose.z * 0.5, s: seen.r * (1.28 + pose.z * 0.22), c: [0, 0, 0], a: (0.8 * pose.a) / (1 + pose.z * 0.7), soft: 0.75 });
-    mesh.position.set(rest.x + pose.x * g * k, rest.y + (pose.y - pose.z * 0.42) * g * k);
+    // Someone really moved meanwhile, as a push or a drag is carried out, keeps their real place under the picture.
+    const c = live ? token.center : rest;
+    mesh.position.set(c.x + pose.x * g * k, c.y + (pose.y - pose.z * 0.42) * g * k);
     mesh.scale.set(rest.sx * mix(1, pose.s * lift * (1 + pose.q), k), rest.sy * mix(1, pose.s * lift * (1 - pose.q), k));
     mesh.rotation = rest.r + pose.r * k;
     mesh.alpha = rest.a * mix(1, pose.a, k);
@@ -267,6 +304,16 @@ class Playing extends Easel {
     if (rest.sort !== undefined) mesh.sort = rest.sort + (pose.z > 0.05 || pose.top ? 1e5 : 0);
     if (canvas.primary) canvas.primary.sortDirty = true;
     token.ring?.update?.();
+  }
+
+  /** Give a token's picture back as it was. */
+  giveBack(entry) {
+    const { token, mesh, rest } = entry;
+    entry.touched = false;
+    mesh.scale.set(rest.sx, rest.sy); mesh.rotation = rest.r; mesh.alpha = rest.a; mesh.tint = rest.tint;
+    if (rest.sort !== undefined) mesh.sort = rest.sort;
+    // Foundry places the picture again from the token, so a move made meanwhile wins.
+    token.renderFlags?.set?.({ refreshPosition: true, refreshSize: true, refreshRotation: true, refreshState: true });
   }
 
   /** Bend the map under this moment's rings, when Foundry will take a filter there. */
@@ -289,12 +336,7 @@ class Playing extends Easel {
   end() {
     this.rings.length = 0;
     try { this.bend(); } catch { /* the scene is already gone */ }
-    for (const { token, mesh, rest, pose } of this.tokens.values()) {
-      if (!rest || !mesh || mesh.destroyed) continue;
-      if (pose) { mesh.scale.set(rest.sx, rest.sy); mesh.rotation = rest.r; mesh.alpha = rest.a; mesh.tint = rest.tint; if (rest.sort !== undefined) mesh.sort = rest.sort; }
-      // Foundry places the picture again from the token, so a move made meanwhile wins.
-      token.renderFlags?.set?.({ refreshPosition: true, refreshSize: true, refreshRotation: true, refreshState: true });
-    }
+    for (const e of this.tokens.values()) if (e.rest && e.mesh && !e.mesh.destroyed) this.giveBack(e);
     this.under.destroy();
     this.over.destroy();
   }
@@ -307,7 +349,7 @@ class Playing extends Easel {
 export function stageMove(cast) {
   const p = new Playing(cast), length = MOVE_LENGTH[cast.move];
   // The last beat walks every picture home, so nothing snaps.
-  return { length, draw: (t) => p.draw(cast.move, t, eo(sg(t, length - 0.35, length))), end: () => p.end() };
+  return { length, draw: (t) => p.draw(cast.move, t, eo(sg(t, length - 0.35, length))), end: () => p.end(), get gone() { return p.gone; } };
 }
 
 /** Whether this Foundry can draw moves at all. */
@@ -331,7 +373,7 @@ export async function playMoveCast(cast) {
         const now = performance.now();
         t += Math.min(0.05, (now - last) / 1000);
         last = now;
-        if (!canvas.ready || t >= stage.length) { ticker.remove(frame); return resolve(); }
+        if (!canvas.ready || t >= stage.length || stage.gone) { ticker.remove(frame); return resolve(); }
         try { stage.draw(t); } catch (err) { ticker.remove(frame); reject(err); }
       };
       ticker.add(frame, undefined, PRIORITY);
