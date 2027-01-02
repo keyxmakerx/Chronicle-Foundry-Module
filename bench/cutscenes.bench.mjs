@@ -224,13 +224,14 @@ test('a scene that splits carries on in Foundry from the split, and never says t
   let res = await seed.web.post(`${C}/cutscenes`, { name: 'The well' });
   const sid = (res.headers.get('location') || '').match(/cutscenes\/([0-9a-f-]{36})/)?.[1];
   assert.ok(sid, `scene created: ${res.status}`);
-  res = await seed.web.post(`${C}/cutscenes/${sid}`, {
-    name: 'The well', bg_kind: 'black', mo_at: '2', mo_ask: 'How do you get down?', mo_ways: 'write', mo_to: '', mo_note: '', end_kind: 'tap',
-    mo_paths: JSON.stringify([
-      { label: 'By the rope', text: [{ say: 'The rope holds.', at: 1, seconds: 3, style: 'plain' }] },
-      { label: 'WAY-SECRET jump', text: [{ say: 'WAY-SECRET cold water.', at: 1, seconds: 3, style: 'plain' }], then: 'end' },
-    ]),
-  });
+  res = await seed.web.post(`${C}/cutscenes/${sid}`, [
+    ['name', 'The well'], ['bg_kind', 'black'], ['end_kind', 'tap'],
+    ['mo_key', 'm'], ['mo_at', '2'], ['mo_ask', 'How do you get down?'], ['mo_ways', 'write'], ['mo_to', ''], ['mo_note', ''],
+    ['pa_key', 'a'], ['pa_mo', 'm'], ['pa_label', 'By the rope'], ['pa_then', 'on'],
+    ['tx_way', 'a'], ['tx_say', 'The rope holds.'], ['tx_at', '1'], ['tx_seconds', '3'], ['tx_style', 'plain'],
+    ['pa_key', 'b'], ['pa_mo', 'm'], ['pa_label', 'WAY-SECRET jump'], ['pa_then', 'end'],
+    ['tx_way', 'b'], ['tx_say', 'WAY-SECRET cold water.'], ['tx_at', '1'], ['tx_seconds', '3'], ['tx_style', 'plain'],
+  ]);
   assert.ok(res.status < 400, `scene saved: ${res.status}`);
   res = await seed.web.post(`${C}/cutscenes/${sid}/show`, [['to', ana.userId]]);
   assert.equal(res.status, 200, 'shown');
