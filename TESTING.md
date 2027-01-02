@@ -507,6 +507,13 @@ Needs Draw Steel in both Chronicle and Foundry. **Creatures** is on by default
 - [ ] The Abilities tab lists every ability and villain action. Use one on a hero -> one roll, the tier result in chat, Apply Damage and, where it has one, Apply Effect. A burst or cube offers Place Template
 - [ ] Drag a compendium ability onto a synced actor, named like one of the page's, then edit the page -> the actor still has just that one, unchanged
 
+## Build buttons (Actors tab)
+
+- [ ] GM, creature sync on, signed in to Chronicle in this browser: Actors tab -> "Build a monster" sits under Create Actor, with "Opens Chronicle in its own window" below it. Press it -> Chronicle's new page opens on the creature category. Save a monster there -> it appears in "Chronicle: Creatures", marked new, with no Sync Everything Now
+- [ ] Switch creature sync off and reload -> the button is gone
+- [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero". Make one -> with a GM connected it appears, is theirs, and the button goes. A player with a hero, or not matched -> no button
+- [ ] Press either while signed out of Chronicle -> its sign-in page, then the builder. With pop-ups blocked -> a notice with a link that opens it
+
 ## Token Art on Hover
 
 Needs a GM and a player client on the same scene, and a creature actor whose portrait differs from its token.
@@ -994,6 +1001,30 @@ Needs a creature page that players can see, owned by a player with a hero, its a
 - [ ] GM: the companion's Chronicle sheet -> a line "Spends <hero>'s Recoveries", and no EV or Malice. A creature that is no companion has EV and Malice and no such line
 - [ ] Stand next to the size 2 mount and right-click -> "Mount <name>". Press it -> your token sits smaller on the mount's top-left square, above it. Move the mount -> the rider goes with it, on every client
 - [ ] Right-click either -> "Dismount <name>" puts the rider beside the mount at full size. Dragging the rider off does the same. Delete the mount -> the rider stays on the map
+
+## The night's picture
+
+Two browsers: a GM and a player who owns a hero.
+- [ ] GM: **End the night** (moon) in the Director group, fill in where the party is, **End the night** -> both screens freeze into a picture of the map, each as that person saw it (the player's has no hidden tokens). Chat and the sidebar still work
+- [ ] Both reload -> Foundry opens on the same picture, with the date, the line and the heroes; a hero whose player isn't here is grey and lights up when they join. The live map is never seen first
+- [ ] **Go to the map**, or Escape -> the map, for this person only. GM: **Begin the night** -> the picture opens out and is gone for everyone, also after a reload
+- [ ] A player on another computer -> the painted camp instead of a picture
+- [ ] End a night by mistake -> **Keep playing after all** takes it away for everyone
+
+## The respite round the fire
+
+Needs a game system with a respite (Draw Steel) and heroes in Chronicle's party.
+- [ ] GM: **Take a respite round the fire** (tent) in the Director group, tick "Let each hero choose something to do", write an offer, **Light the fire** -> everyone sees the camp
+- [ ] The player gets their hero's question: crafting projects in progress, the offer, something of their own, or rest. Their choice shows under their hero for all. **Back to the map** leaves a **Back to the fire** button
+- [ ] GM: **Dawn breaks**, edit what each hero got done, **Take the rest** -> the picture turns to dawn, and the heroes' numbers change in Chronicle, then on their Foundry sheets. **Undo the rest** puts them back
+- [ ] **Call it off** instead -> the camp closes and no number changes
+
+## Letters one hero holds
+
+Foundry on https or localhost, two players.
+- [ ] GM: right-click a synced page in the Journal tab -> **Hand to a hero as a letter** -> it opens as paper for that hero's player only. The other sees "… is reading a letter" and its outside, never a word or the page's name. GM-only text is not in it
+- [ ] The holder: a hero under **Pass it to** -> it opens there and closes here. **Show everyone** asks first, then opens for all. **Keep it in your Satchel** -> it is in the Satchel's Letters tab
+- [ ] GM: Satchel, Letters -> who holds what, **Read** and **Take back**
 
 ## Montages (Draw Steel)
 

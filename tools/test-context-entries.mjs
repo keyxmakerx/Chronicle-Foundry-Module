@@ -52,7 +52,7 @@ test('both hook names firing on one menu add each entry once', () => {
   const options = [];
   addEntries('JournalEntry', options, 13);
   addEntries('JournalEntry', options, 13);
-  assert.deepEqual(options.map((o) => o.chronicleId), ['openShop', 'giveMap']);
+  assert.deepEqual(options.map((o) => o.chronicleId), ['openShop', 'giveMap', 'handLetter']);
   addEntries('Scene', options, 13);
   assert.equal(options.filter((o) => o.chronicleId === 'sceneWeather').length, 1);
 });

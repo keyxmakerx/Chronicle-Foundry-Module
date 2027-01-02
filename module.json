@@ -56,6 +56,7 @@
     "styles/table-view.css",
     "styles/montage.css",
     "styles/cutscene-hint.css",
+    "styles/moments.css",
     "styles/screen-player.css",
     "styles/screen-shell.css"
   ],

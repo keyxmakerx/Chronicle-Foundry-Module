@@ -2,9 +2,9 @@
  * Chronicle Sync - Satchel
  *
  * The player's own things in one window: the notebook (Chronicle's Journal
- * in a frame), the quest board, their character's stash, their hero's
- * crafting, the cut scenes they may watch again and the trackers they may
- * see. Each tab is the module's existing window drawn inside the
+ * in a frame), the quest board, their character's stash, the letters their
+ * hero holds, their hero's crafting, the cut scenes they may watch again and
+ * the trackers they may see. Each tab is the module's existing window drawn inside the
  * Satchel rather than a copy of it, so the board's live refresh, the stash's
  * moves and the notebook's Connect step all keep working unchanged. Tabs
  * load the first time they are shown; Crafting, Cut scenes and Trackers
@@ -27,6 +27,7 @@ import { mountCraftingTab } from './crafting-tab.mjs';
 import { mountCutscenesTab } from './cutscene-tab.mjs';
 import { mountTrackersTab } from './trackers-tab.mjs';
 import { mountCardsTab } from './cards-tab.mjs';
+import { LETTERS_HOOK, mountLettersTab, myLetters } from './letters.mjs';
 import { CHANGED_HOOK, cutscenesAvailable, rememberedShowings } from './cutscenes.mjs';
 
 const { ApplicationV2 } = foundry.applications.api;
@@ -115,6 +116,8 @@ class SatchelWindow extends ApplicationV2 {
     this._trackers = null;
     this._cards = null;
     this._scenesHook = null;
+    this._letters = null;
+    this._lettersHook = null;
   }
 
   /** @override */
@@ -154,6 +157,9 @@ class SatchelWindow extends ApplicationV2 {
     // The Cut scenes tab appears once Chronicle has them on or a scene arrives.
     this._scenesHook = Hooks.on(CHANGED_HOOK, () => this._offerCutscenes());
     this._offerCutscenes();
+    // The Letters tab is there while there is a letter to keep in it.
+    this._lettersHook = Hooks.on(LETTERS_HOOK, () => this._offerLetters());
+    this._offerLetters();
     // The GM's trackers are in Table tools; the tab is for players.
     const trackers = this._root.querySelector('[data-satchel-tab="trackers"]');
     if (trackers) trackers.hidden = !showTrackersTab(game.user);
@@ -166,6 +172,16 @@ class SatchelWindow extends ApplicationV2 {
   _offerCutscenes() {
     const btn = this._root?.querySelector('[data-satchel-tab="cutscenes"]');
     if (btn) btn.hidden = !showCutscenesTab({ available: cutscenesAvailable(), remembered: rememberedShowings().length });
+  }
+
+  _offerLetters() {
+    const btn = this._root?.querySelector('[data-satchel-tab="letters"]');
+    if (btn) btn.hidden = !myLetters().length && this.tab !== 'letters';
+  }
+
+  _closeLetters() {
+    this._letters?.destroy();
+    this._letters = null;
   }
 
   /** Show one tab, loading it the first time. */
@@ -184,7 +200,10 @@ class SatchelWindow extends ApplicationV2 {
     if (this.tab === 'notebook') this._showNotebook(noteId);
     else if (this.tab === 'quests' && !this._board && !this._sheet) this._showBoard();
     else if (this.tab === 'stash' && !this._stash) this._showStash();
-    else if (this.tab === 'crafting') this._showCrafting();
+    else if (this.tab === 'letters') {
+      this._closeLetters();
+      this._letters = mountLettersTab(this._panes.letters);
+    } else if (this.tab === 'crafting') this._showCrafting();
     else if (this.tab === 'cutscenes') this._showCutscenes();
     else if (this.tab === 'trackers') this._showTrackers();
     else if (this.tab === 'cards') this._showCards();
@@ -321,6 +340,9 @@ class SatchelWindow extends ApplicationV2 {
     this._closeCrafting();
     this._closeCutscenes();
     this._closeTrackers();
+    this._closeLetters();
+    if (this._lettersHook !== null) Hooks.off(LETTERS_HOOK, this._lettersHook);
+    this._lettersHook = null;
     this._closeCards();
     if (this._scenesHook !== null) Hooks.off(CHANGED_HOOK, this._scenesHook);
     this._scenesHook = null;
@@ -376,7 +398,7 @@ export function mountSatchelTab(tab, el, { actor = null } = {}) {
 
 /**
  * Open the Satchel, or bring it forward, on a tab.
- * @param {string} [tab] - notebook, quests, stash, crafting, cutscenes, trackers or cards; the last one shown when left out
+ * @param {string} [tab] - notebook, quests, stash, letters, crafting, cutscenes, trackers or cards; the last one shown when left out
  * @param {{noteId?: string, actor?: Actor}} [opts] - a note to show in the
  *   notebook; the hero whose crafting to show (a sheet's Crafting button)
  */
