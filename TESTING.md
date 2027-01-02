@@ -565,6 +565,9 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 - [ ] **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
 - [ ] Switch Foundry between light and dark, or narrow the sidebar fully -> the screen follows, and keeps its icon bar down the side
 - [ ] The pop-out icon, or a right-click on the sidebar tab -> the screen in its own window, edge to edge. Move and resize it, close it, reload, open it -> same place and size, for this person only
+- [ ] Drag the **DM Screen** title row out over the map -> an outline follows the pointer, and the window opens where you let go. Let go over the sidebar, or press Escape -> nothing opens. Broken: the page inside takes the drag, or the outline stays behind
+- [ ] Press **×** on that row -> the sidebar shows the tab you had before; if the sidebar was folded away when you opened the screen, it folds away again
+- [ ] In the window's title bar press **Put back in the sidebar** -> the window closes and the sidebar tab opens. With the window open, **Open the DM Screen** brings the window forward and never opens a second copy
 - [ ] Disconnect the app in Chronicle, then use the screen -> "Chronicle no longer accepts this connection" and a **Connect to Chronicle** button
 
 ## Table tools
@@ -611,6 +614,7 @@ Needs the setup above, a waiting Homebrew ask, and a GM and a linked player on t
 - [ ] It rises in above the hotbar. Drag it, shrink it to a pill, reload -> it is as you left it, on screen, and the other person's has not moved. Motion **Off** -> no animation
 - [ ] GM: one chip per tracker, the Director-only one with an amber edge; resting on it shows its name and meaning. Mira: only trackers she may see, no die and no asks chip. Change one in Chronicle -> both ribbons follow within a second
 - [ ] More trackers than fit -> the last chip reads **+N**. Any chip opens Table tools → **Trackers** for the GM and the Satchel's **Trackers** for a player
+- [ ] Shrink the ribbon, then click the small round pill, unlocked -> the ribbon opens again. Drag the pill -> it moves and stays small
 - [ ] Pin two trackers with **Keep on my ribbon** in either Trackers tab -> only those two show, for you alone; unpin both -> all show
 - [ ] GM: a waiting ask adds a chip with its count; it opens Table tools → **Waiting**, and goes once answered
 - [ ] GM: the die, or "/" while not typing, opens quick roll. Type to narrow; **Enter** rolls for everyone; **Shift+Enter** only for the GM, as does any Director-only table; **Esc** closes it. A player gets none
