@@ -2308,7 +2308,10 @@
       "TabTooltip": "Chronicle",
       "TabTitleGM": "DM Screen",
       "TabTitlePlayer": "Players' screen",
-      "PopOut": "Pop out to a window"
+      "PopOut": "Pop out to a window",
+      "Pull": "Drag onto the table for a window of its own",
+      "Close": "Close",
+      "Dock": "Put back in the sidebar"
     },
     "Notebook": {
       "Title": "Notebook",

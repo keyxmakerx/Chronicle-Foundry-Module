@@ -185,3 +185,69 @@ test('quick roll shares the Tables tab\'s roll, and a roll is never a document w
   assert.match(q, /import \{ rollTable, warnRollFailed \} from '\.\/dm-tables\.mjs'/);
   assert.doesNotMatch(q + read('scripts/tracker-ribbon.mjs'), /ChatMessage\.create|\.createEmbedded|Actor\.create|JournalEntry\.create/);
 });
+
+// A stand-in page, just enough to press, drag and click the ribbon's pill.
+async function ribbonOnAPage() {
+  const spots = { trackerRibbon: true, trackerRibbonPlace: { x: 10, y: 10, mini: true }, trackerRibbonPins: [] };
+  const on = () => {
+    const held = {};
+    return {
+      held,
+      addEventListener: (n, f) => { (held[n] ??= new Set()).add(f); },
+      removeEventListener: (n, f) => { held[n]?.delete(f); },
+      fire: (n, ev) => { for (const f of [...(held[n] ?? [])]) f(ev); },
+    };
+  };
+  const captured = [];
+  const made = { ...on(), captured };
+  Object.assign(made, {
+    style: { setProperty() {} }, dataset: {}, isConnected: true, offsetLeft: 90, offsetTop: 90,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, remove() {}, contains: () => false, matches: () => false,
+    querySelector: () => null, querySelectorAll: () => [],
+    setPointerCapture: (id) => captured.push(id),
+    getBoundingClientRect: () => ({ left: 10, top: 10, right: 46, bottom: 46, width: 36, height: 36 }),
+  });
+  const page = { ...on(), innerWidth: 1000, innerHeight: 800 };
+  Object.assign(globalThis, {
+    window: page,
+    document: { ...on(), createElement: () => made, body: { appendChild() {} }, getElementById: () => null, activeElement: null },
+    foundry: {
+      utils: {},
+      applications: { api: { ApplicationV2: class {}, DialogV2: class {}, HandlebarsApplicationMixin: (x) => x }, sidebar: {} },
+    },
+    Hooks: { on() {}, once() {}, callAll() {} },
+    game: {
+      user: { isGM: true, id: 'u' }, users: [], i18n: { localize: (k) => k, format: (k) => k },
+      settings: { get: (_m, k) => spots[k], set: async (_m, k, v) => { spots[k] = v; } },
+    },
+  });
+  const { registerTrackerRibbon } = await import('../scripts/tracker-ribbon.mjs');
+  registerTrackerRibbon(() => ({ get: async () => board(raw({ id: 'a', name: 'Bell' })) }));
+  await new Promise((r) => { setTimeout(r, 20); });
+  return { page, made, captured, spots };
+}
+
+test('a shrunk ribbon opens again on a click, and a drag still moves it', async () => {
+  const { page, made, captured, spots } = await ribbonOnAPage();
+  const pill = { dataset: { rib: 'grow' }, closest: (s) => (/cs-rib-pill|data-rib\]/.test(s) ? pill : null) };
+  const at = (x, y) => ({ target: pill, button: 0, pointerId: 7, clientX: x, clientY: y, type: 'pointerup', stopPropagation() {} });
+
+  made.fire('pointerdown', at(20, 20));
+  page.fire('pointermove', at(40, 60));
+  page.fire('pointerup', at(40, 60));
+  assert.deepEqual(captured, [7], 'a real drag holds the pointer');
+  assert.equal(spots.trackerRibbonPlace.x, 90);
+  assert.equal(spots.trackerRibbonPlace.mini, true);
+
+  // The swallow that eats the click ending a drag lapses on its own.
+  await new Promise((r) => { setTimeout(r, 5); });
+  // Holding the pointer on a plain press sends the click to the ribbon, not the pill.
+  made.fire('pointerdown', at(20, 20));
+  page.fire('pointermove', at(21, 21));
+  page.fire('pointerup', at(21, 21));
+  assert.deepEqual(captured, [7], 'a plain click never holds the pointer');
+  assert.equal(page.held.pointermove.size, 0, 'nothing keeps following the pointer');
+  made.fire('click', at(21, 21));
+  assert.equal(spots.trackerRibbonPlace.mini, false);
+});
