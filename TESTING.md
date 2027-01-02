@@ -565,6 +565,9 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 - [ ] **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
 - [ ] Switch Foundry between light and dark, or narrow the sidebar fully -> the screen follows, and keeps its icon bar down the side
 - [ ] The pop-out icon, or a right-click on the sidebar tab -> the screen in its own window, edge to edge. Move and resize it, close it, reload, open it -> same place and size, for this person only
+- [ ] Drag the **DM Screen** title row out over the map -> an outline follows the pointer, and the window opens where you let go. Let go over the sidebar, or press Escape -> nothing opens. Broken: the page inside takes the drag, or the outline stays behind
+- [ ] Press **×** on that row -> the sidebar shows the tab you had before; if the sidebar was folded away when you opened the screen, it folds away again
+- [ ] In the window's title bar press **Put back in the sidebar** -> the window closes and the sidebar tab opens. With the window open, **Open the DM Screen** brings the window forward and never opens a second copy
 - [ ] Disconnect the app in Chronicle, then use the screen -> "Chronicle no longer accepts this connection" and a **Connect to Chronicle** button
 
 ## Table tools

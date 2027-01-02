@@ -2601,21 +2601,30 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 .chronicle-screen-tab { padding: 0; overflow: hidden; background: var(--cs-surface); color: var(--cs-text); }
 .chronicle-screen-tab.active { display: flex; flex-direction: column; height: 100%; }
 .chronicle-screen-tab > .chronicle-notes-host { flex: 1 1 auto; min-height: 0; }
-/* Its slim title row: whose screen it is, and the pop-out. */
+/* Its slim title row: whose screen it is, the pop-out and ×. It drags out. */
 .chronicle-screen-tab-head {
   display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 6px 4px 10px;
-  border-bottom: 1px solid var(--cs-line);
+  border-bottom: 1px solid var(--cs-line); cursor: grab; touch-action: none; user-select: none;
 }
+.chronicle-screen-tab-head:active { cursor: grabbing; }
 .chronicle-screen-tab-head h2 {
   flex: 1 1 auto; margin: 0; border: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
   text-transform: uppercase; color: var(--cs-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.chronicle-screen-tab-popout {
+.chronicle-screen-tab-btn {
   flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; line-height: 1;
   background: none; border: 1px solid transparent; border-radius: 6px; color: var(--cs-text-2); box-shadow: none; cursor: pointer;
 }
-.chronicle-screen-tab-popout:hover,
-.chronicle-screen-tab-popout:focus-visible { border-color: var(--cs-line); color: var(--cs-text); outline: none; }
+.chronicle-screen-tab-btn:hover,
+.chronicle-screen-tab-btn:focus-visible { border-color: var(--cs-line); color: var(--cs-text); outline: none; }
+/* The outline that follows the pointer while the title row is dragged out. */
+.chronicle-screen-ghost {
+  position: fixed; z-index: 10000; pointer-events: none; box-sizing: border-box; padding: 6px 10px;
+  border: 1px solid var(--cs-accent); border-radius: 6px; background: color-mix(in srgb, var(--cs-surface) 82%, transparent);
+  color: var(--cs-text-2); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.chronicle-screen-ghost.over-home { opacity: 0.45; }
 
 /* Token art on hover: the actor's full picture beside the cursor, in a frame.
    It never takes the pointer, so it can't steal the hover from the token
