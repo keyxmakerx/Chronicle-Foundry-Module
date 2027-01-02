@@ -3,7 +3,8 @@
  * Chronicle's own 3D dice in Foundry (scripts/_dice-engine.mjs,
  * scripts/chronicle-dice.mjs): the engine's same-origin URLs, the dice a
  * chat roll carries, the look and crits a roll is thrown with (Draw
- * Steel's main-action crit included), and the wiring that keeps an installed
+ * Steel's main-action crit included, and the off switch reaching the d10
+ * flourish), and the wiring that keeps an installed
  * Dice So Nice from throwing the same roll twice.
  *
  * Run: node --test tools/test-chronicle-dice.mjs
@@ -12,6 +13,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { webcrypto } from 'node:crypto';
+import vm from 'node:vm';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -155,6 +158,20 @@ test('a look keeps only plain ids, so a bad value means the default, never a bad
   assert.deepEqual(cleanLook({ set: '../../evil', colour: 'Fire', succ: 'godlight' }), { set: '', colour: '', succ: 'godlight', fail: '' });
   assert.deepEqual(tableFor({ set: 'opal', colour: '' }), { set: 'opal' });
   assert.deepEqual(tableFor({ set: 'opal' }, { crits: false }), { set: 'opal', crits: false });
+});
+
+test('the Crit animations setting also turns off the vendored engine\'s d10 flourish', async () => {
+  const window = { crypto: webcrypto, Chronicle: {} };
+  vm.runInNewContext(read('vendor/chronicle/dice.js'), { window, Uint32Array, Promise, setTimeout });
+  const I = window.Chronicle.dice._internal;
+  const on = (crits) => I.flourishOn(I.withTable({ table: tableFor({ set: 'opal' }, { crits }) }));
+  assert.equal(on(true), true);
+  assert.equal(on(false), false);
+  // The engine decides which dice from the die alone: a d10's 10 and 1, never the percentile tens die.
+  const E = await import(join(ROOT, 'vendor/chronicle/dice/engine.js'));
+  const dice = [{ sides: 10, value: 10 }, { sides: 10, value: 1 }, { sides: 100, value: 10 }, { sides: 20, value: 1 }];
+  assert.deepEqual(E.flourishes(dice, {}).map((x) => x.kind), ['ten', 'one']);
+  assert.deepEqual(E.flourishes(dice, { flourish: false }), []);
 });
 
 test('the GM remembers each player\'s Chronicle dice, writing only a change', () => {

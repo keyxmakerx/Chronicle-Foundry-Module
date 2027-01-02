@@ -2829,7 +2829,7 @@
       "Failed": "Chronicle's 3D dice couldn't start. Rolls still show in chat.",
       "Crits": {
         "Name": "Crit animations",
-        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Only with Chronicle's dice."
+        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Also a small flourish when any d10 lands on 10 and a small fumble when one lands on 1, just for show. Only with Chronicle's dice."
       }
     },
     "Moments": {
