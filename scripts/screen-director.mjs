@@ -270,7 +270,7 @@ export const fightPanel = (getApi) => ({
   // A player has nothing to set up, so theirs is there only while a fight runs.
   has: () => game.user.isGM || !!turnOrder(),
   chip: () => { const m = turnOrder(); return `<i class="fa-solid fa-khanda" aria-hidden="true"></i><span>${m ? t('Fight.Round', { n: `<b>${esc(m.v.round)}</b>` }) : esc(t('Panel.fight'))}</span>`; },
-  line: () => { const m = turnOrder(); return m ? `${t('Fight.Round', { n: m.v.round })}, ${m.pick}` : t(game.combats?.active ? 'Line.fightReady' : 'Line.fight'); },
+  line: () => { const m = turnOrder(); return m ? `${m.v.practice ? `${t('Fight.Practice')}, ` : ''}${t('Fight.Round', { n: m.v.round })}, ${m.pick}` : t(game.combats?.active ? 'Line.fightReady' : 'Line.fight'); },
   mount(el, ctx) {
     let setup = null;
     let hosted = false;
@@ -295,11 +295,11 @@ export const fightPanel = (getApi) => ({
       if (model) {
         if (!el.querySelector('[data-live]')) {
           close();
-          el.innerHTML = `<div data-live>${faces ? '<div class="scr-turns is-wrap" data-strip></div><div class="scr-drops" data-drop></div>' : ''}${game.user.isGM ? `<div data-pools></div>${words(word(t('Fight.Plans'), { plans: '1' }), word(t('Fight.End'), { end: '1' }, 'is-off'))}<div data-plan hidden></div>` : ''}</div>`;
+          el.innerHTML = `<div data-live>${faces ? '<div class="scr-turns is-wrap" data-strip></div><div class="scr-drops" data-drop></div>' : ''}${game.user.isGM ? `<div data-pools></div>${words(word(t('Fight.Plans'), { plans: '1' }), word(model.v.practice ? game.i18n.localize('CHRONICLE.Fight.EndPractice') : t('Fight.End'), { end: '1' }, 'is-off'))}<div data-plan hidden></div>` : ''}</div>`;
           if (faces) { hosted = true; hostTurnOrder({ strip: el.querySelector('[data-strip]'), drop: el.querySelector('[data-drop]') }); }
         }
         const box = el.querySelector('[data-pools]');
-        if (box) box.innerHTML = pools(model);
+        if (box) box.innerHTML = (model.v.practice ? muted(game.i18n.localize('CHRONICLE.Fight.PracticeSub')) : '') + pools(model);
         return;
       }
       if (!game.user.isGM) { close(); el.innerHTML = ''; return; }

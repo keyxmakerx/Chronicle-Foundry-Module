@@ -1027,6 +1027,10 @@ Needs Draw Steel for the fight parts. Do it once as the Director and once as a p
   folds it to a small pill; press the pill and it is back. Drag the bar by its
   dots, the pill, and the side panel by its sky: out onto the map, and back over
   the sidebar.
+- A mock battle: **Fight** with no fight running -> **Practice fight**, then Begin.
+  The panel says **Practice · nothing is kept**, players see no fight, and **End
+  practice** puts Stamina, resources and Malice back. Where **Fight** offers **Turn
+  it on** instead, press that first (it turns on Chronicle's Combat tab and reloads).
 - At the side, press a line: its panel folds out over the map. "Keep open in the
   list" puts it inside the list instead.
 - Start a fight with the Combat tab on: the bar turns to the turn order, as wide

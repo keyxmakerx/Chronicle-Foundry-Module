@@ -182,3 +182,16 @@ test('each panel that took over from a page or a window is on the screen and nam
   assert.match(gm, /new EncountersPane\(getApi\)/, 'the planned fight is there during the fight too');
   for (const k of ['Plans', 'InChronicle']) assert.ok(lang.Fight[k], k);
 });
+
+test('a practice fight starts, shows and ends from the Fight panel', () => {
+  const gm = readFileSync(new URL('../scripts/screen-director.mjs', import.meta.url), 'utf8');
+  const tab = readFileSync(new URL('../scripts/fight-tab.mjs', import.meta.url), 'utf8');
+  assert.match(gm, /setup = mountFightSetup\(el\.firstElementChild, getApi\)/);
+  const setup = tab.slice(tab.indexOf('export function mountFightSetup'));
+  assert.match(setup, /root\.addEventListener\('click', click\)/, 'the Combat tab\'s own buttons work there');
+  assert.match(tab, /data-f="practice"|'practice'/);
+  assert.match(gm, /model\.v\.practice \? game\.i18n\.localize\('CHRONICLE\.Fight\.EndPractice'\)/);
+  const lang = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8')).CHRONICLE;
+  assert.ok(lang.Fight.EndPractice && lang.Fight.PracticeSub && lang.Table.Screen.Fight.Practice);
+  assert.match(lang.Table.Screen.Fight.Off, /practice/);
+});
