@@ -95,6 +95,9 @@ import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
 import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
+import { openRespite, registerRespite } from './respite.mjs';
+import { registerLetters } from './letters.mjs';
+import { coverMapEarly, openNight, registerNight } from './night.mjs';
 import { registerWidgetDrawer, toggleDrawer } from './widget-drawer.mjs';
 import { retireNotesFolder } from './_notes-folder.mjs';
 import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
@@ -155,6 +158,7 @@ Hooks.once('init', () => {
   registerSettings();
   // Right-click entries must be hooked before the sidebar first draws.
   registerContextEntries();
+  coverMapEarly();
   registerHoverArtSettings();
   registerDiceTraySetting();
   registerDiceMatSettings();
@@ -450,6 +454,16 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Montages unavailable', err);
   }
   try {
+    registerNight().catch((err) => console.warn('Chronicle Sync | The night could not open', err));
+    registerRespite(() => syncManager?.api ?? null);
+    registerLetters({
+      journals: () => syncManager?._modules?.find((m) => typeof m.playerWords === 'function' && m._api) ?? null,
+      satchel: () => { openSatchel('letters'); },
+    });
+  } catch (err) {
+    console.warn('Chronicle Sync | Respite, letters or the night unavailable', err);
+  }
+  try {
     // The hand of cards on the table, with the decks to draw from.
     registerCardHand(() => syncManager?.api ?? null);
   } catch (err) {
@@ -706,6 +720,8 @@ Hooks.on('getSceneControlButtons', (controls) => {
       widgets: () => { toggleDrawer(); },
       link: () => { openLinkWindow(); },
       montage: isDrawSteel() ? () => { openMontage(); } : undefined,
+      respite: () => { openRespite(); },
+      night: () => { openNight(); },
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
@@ -716,6 +732,8 @@ Hooks.on('getSceneControlButtons', (controls) => {
       screen: game.i18n.localize('CHRONICLE.SceneControl.Screen'),
       tableTools: game.i18n.localize('CHRONICLE.SceneControl.TableTools'),
       montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
+      respite: game.i18n.localize('CHRONICLE.SceneControl.Respite'),
+      night: game.i18n.localize('CHRONICLE.SceneControl.Night'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),
