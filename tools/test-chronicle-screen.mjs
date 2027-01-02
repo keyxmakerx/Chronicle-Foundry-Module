@@ -149,6 +149,7 @@ test('the screen frame gets its theme and any asked-for card once it is ready, a
   assert.match(src, /this\._giveToken\(grant\);[\s\S]{0,300}?this\._postTheme\(\);\n\s+this\._postCard\(\);/);
   assert.match(src, /type: 'chronicle:theme', dark: foundryIsDark\(this\.container\)/);
   assert.match(src, /type: 'chronicle:screen-open', section: this\.card\.section/);
+  assert.match(src, /alone: !!this\.home/, 'a panel standing on one card asks for that card alone');
   assert.match(src, /this\._theme\?\.disconnect\(\);/);
   const screen = await read('scripts/chronicle-screen.mjs');
   // The tab, when Foundry has one, else the window.
