@@ -1431,6 +1431,7 @@
       "Montage": "Run a montage",
       "Respite": "Take a respite round the fire",
       "Night": "End the night, or go back to its picture",
+      "Wagon": "Place a wagon",
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
@@ -3221,16 +3222,39 @@
       "NoRoom": "There is no free square near the hero for {name}.",
       "NoGM": "A GM needs to be connected to bring out a companion."
     },
+    "Wagon": {
+      "Name": "Wagon",
+      "Hitch": "Hitch to {mount}",
+      "Unhitch": "Unhitch from {mount}",
+      "UnhitchWagon": "Unhitch {wagon}",
+      "UseAsWagon": "Use this token as a wagon",
+      "NotWagon": "This token is a wagon: click to stop",
+      "NotPlaced": "The wagon couldn't be placed on this scene.",
+      "Stuck": "{wagon} can't follow {mount} there (a wall, or another floor or height), so it stopped and came unhitched."
+    },
     "Riding": {
       "Mount": "Mount {mount}",
       "Dismount": "Dismount {rider}",
       "NoGM": "A GM needs to be connected to mount or dismount.",
+      "Mark": {
+        "On": "Mark {name} as a mount",
+        "Off": "{name} can be ridden: click to unmark",
+        "NotSaved": "Chronicle didn't save {name}'s mount mark. It holds in this world until Foundry next reads the creature from Chronicle."
+      },
+      "Rule": {
+        "Name": "Riding",
+        "Hint": "Which creatures can carry a rider. This is the same setting as Table rules on Chronicle's Game & features page: change it in either place and the other follows.",
+        "Book": "A mount must be bigger than its rider (the book's rule)",
+        "Same": "A mount can be the same size as its rider, or bigger",
+        "NotSaved": "Chronicle didn't save the riding rule, so it is back to what Chronicle has. Check the connection and try again.",
+        "NotSavedYet": "Chronicle didn't save the riding rule. It only holds in this world until Foundry next connects to Chronicle, which then sets it to Chronicle's rule."
+      },
       "No": {
         "same": "A creature can't ride itself.",
         "riding": "{rider} is already riding.",
         "mount_riding": "{mount} is carrying a rider of its own.",
         "no_size": "{rider} or {mount} has no size, so riding can't be checked.",
-        "too_small": "{mount} must be bigger than {rider} to carry them.",
+        "too_small": "{mount} is too small to carry {rider}. A mount must be bigger than its rider unless the Riding rule in the module settings (or Table rules in Chronicle) allows the same size.",
         "too_far": "{rider} must be next to {mount} to climb on."
       }
     }

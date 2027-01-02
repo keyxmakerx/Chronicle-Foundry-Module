@@ -26,6 +26,7 @@
 
 import { flagRemoval } from './_flag-removal.mjs';
 import { EFFECT_LOOKS_FLAG, pageLooks, pageLooksChange } from './_condition-variants.mjs';
+import { RIDEABLE_FLAG, rideableChange } from './_riding.mjs';
 import { getSetting, setSetting, getUserMappings, getSyncExclusions } from './settings.mjs';
 import { asksFirst, bringsAll, creatureTypeId, pagesToBringIn, withExclusion, BRING_ALL, BRING_USED } from './_creature-bring-in.mjs';
 import { choiceDialog } from './_dialogs.mjs';
@@ -639,6 +640,7 @@ export class CreatureSync {
         if (page.owner_user_id) data.flags[FLAG_SCOPE][OWNER_FLAG] = String(page.owner_user_id);
         const looks = pageLooks(page.fields_data);
         if (looks) data.flags[FLAG_SCOPE][EFFECT_LOOKS_FLAG] = looks;
+        if (page.fields_data?.rideable === true) data.flags[FLAG_SCOPE][RIDEABLE_FLAG] = true;
         for (const [path, value] of Object.entries(await this._picturePlan(entity, null))) {
           foundry.utils.setProperty(data, path, value);
         }
@@ -662,6 +664,8 @@ export class CreatureSync {
       Object.assign(changes, await this._picturePlan(entity, actor));
       // The looks it gives the conditions it causes (Chronicle's token_effects).
       Object.assign(changes, pageLooksChange(page.fields_data, actor.getFlag(FLAG_SCOPE, EFFECT_LOOKS_FLAG), FLAG_SCOPE));
+      // The mount mark lives on the page; the Director's saddle button saves it there.
+      Object.assign(changes, rideableChange(page.fields_data, actor.getFlag(FLAG_SCOPE, RIDEABLE_FLAG), FLAG_SCOPE));
       if (entity.updated_at) changes[`flags.${FLAG_SCOPE}.${VERSION_FLAG}`] = version;
       const wore = actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.tokenPath;
       if (lost()) return true;

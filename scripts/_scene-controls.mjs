@@ -24,8 +24,8 @@ const tool = (name, title, icon, fn) => ({ name, title, icon, button: true, run:
  * @param {boolean} opts.isGM
  * @param {boolean} opts.notebook - the world is connected to Chronicle
  * @param {boolean} [opts.link] - a player not yet linked to a Chronicle member
- * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, montage?: Function, respite?: Function, night?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, shops?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
- * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, montage?: string, respite?: string, night?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, shops?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
+ * @param {{dashboard: Function, syncNow?: Function, problems?: Function, settings?: Function, dmScreen: Function, encounters?: Function, montage?: Function, respite?: Function, night?: Function, wagon?: Function, satchel: Function, tableTools?: Function, screen?: Function, calendar?: Function, diceMat?: Function, shops?: Function, findRule?: Function, widgets?: Function, link?: Function}} opts.run
+ * @param {{dashboard: string, syncNow?: string, problems?: string, settings?: string, dmScreen: string, encounters?: string, montage?: string, respite?: string, night?: string, wagon?: string, satchel: string, tableTools?: string, screen?: string, calendar?: string, diceMat?: string, shops?: string, findRule?: string, widgets?: string, link?: string, syncGroup?: string, directorGroup?: string, playerGroup?: string}} opts.titles - localized
  */
 export function addChronicleControls(controls, { isGM, notebook, link = false, run, titles }) {
   // The on-table tools work only once the world is connected to Chronicle.
@@ -62,6 +62,8 @@ export function addChronicleControls(controls, { isGM, notebook, link = false, r
     if (notebook && run.respite) director.push(tool('respite', titles.respite, 'fa-solid fa-campground', run.respite));
     if (notebook && run.night) director.push(tool('night', titles.night, 'fa-solid fa-moon', run.night));
     if (run.tableTools) director.push(tool('table-tools', titles.tableTools, 'fa-solid fa-chess-rook', run.tableTools));
+    // A plain wagon token, hitched to a mount by dragging it alongside.
+    if (run.wagon) director.push(tool('wagon', titles.wagon, 'fa-solid fa-trailer', run.wagon));
     addGroup(controls, DIRECTOR_GROUP, titles.directorGroup ?? 'Director', 'fa-solid fa-dice-d20', [...director, ...table]);
     return;
   }

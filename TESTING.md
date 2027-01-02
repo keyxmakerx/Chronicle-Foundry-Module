@@ -950,13 +950,23 @@ History) and Settings.
 
 ## Companions and riding (Draw Steel)
 
-Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene.
+Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene. As the GM, right-click the size 2 creature and press the horse-head button ("Mark <name> as a mount") first: only marked creatures can be ridden.
 
 - [ ] That player right-clicks their hero -> "Bring out <name>" (a paw). Press it -> the companion lands on the nearest free square, also when players may not create tokens. With none free, that player is told. Again -> "Tuck away <name>". Another player sees neither
 - [ ] A Tiny companion sits in one square, drawn at half size. A hero next to a creature of their own size gets no Mount button
 - [ ] GM: the companion's Chronicle sheet -> a line "Spends <hero>'s Recoveries", and no EV or Malice. A creature that is no companion has EV and Malice and no such line
 - [ ] Stand next to the size 2 mount and right-click -> "Mount <name>". Press it -> your token sits smaller on the mount's top-left square, above it. Move the mount -> the rider goes with it, on every client
 - [ ] Right-click either -> "Dismount <name>" puts the rider beside the mount at full size. Dragging the rider off does the same. Delete the mount -> the rider stays on the map
+- [ ] The marked mount shows a small saddle badge at its lower right, for players too. An unmarked size 2 creature has none and offers no Mount button
+- [ ] As the player, drag your hero over the mount: a gold ring and a lit seat open on it. Drag away -> they close. Let go on it -> the hero climbs on and visibly shrinks into the seat (Foundry animating the size change is not yet proven: broken looks like a jump). Drag the hero over the unmarked creature, or over a marked one too small to carry it -> no ring, and letting go there leaves it standing. Walk the hero across the mount with the arrow keys -> it walks on past
+- [ ] Director tools > Place a wagon: a plain wagon, two squares wide and three long, appears in the middle of the view (if it doesn't, or shows no picture, Foundry refused a token without an actor: right-click any cart token instead, press "Use this token as a wagon", and carry on with that one)
+- [ ] Drag the wagon up beside the marked goat and let go: it turns to face the goat, stands just behind it, and two wooden shafts with a rope knot join them. Beside an unmarked creature nothing happens
+- [ ] Move the goat a few squares, then round a corner: the wagon drives in the goat's tracks and takes the corner where the goat did (it doesn't cut across), and the shafts stay attached while both move, on every client. With Orrin riding the goat, both come along
+- [ ] Right-click the wagon -> "Unhitch from <goat>", or the goat -> "Unhitch Wagon": the shafts vanish and the wagon stays. Hitch again, then drag the wagon away: it comes unhitched where you drop it. Hitch again and box-select both: dragging them together keeps the hitch
+- [ ] Move the goat so the wagon would have to cross a wall: the wagon stays, the shafts vanish and you're told it stopped and came unhitched. The same if the goat goes up or down a floor. Move the goat, then press Ctrl+Z: the goat and the wagon both go back
+- [ ] The mark is kept in Chronicle: unmark and re-mark with the horse-head button, reload Foundry -> the badge is as you left it. On a second scene with another token of the same creature, it is marked too
+- [ ] In Chronicle, Game & features > Table rules > Riding, pick "A mount can be the same size as its rider, or bigger", with Foundry open as the GM. Without reloading, a hero next to a creature of their own size now gets "Mount <name>"; a smaller creature still doesn't. Foundry's Configure Settings > Chronicle Sync > Riding shows the same choice
+- [ ] In Foundry, set Riding back to the book's rule and save. Reload Chronicle's Game & features page: Table rules shows the book's rule, and the Mount button for the same-size creature is gone
 
 ## The night's picture
 

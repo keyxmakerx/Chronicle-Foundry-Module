@@ -12,7 +12,7 @@ import {
   COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid,
 } from '../scripts/_companions.mjs';
 import {
-  canRide, dismountPlace, followPlace, footScale, mayMount, mountedPlace, rideReaction, RIDER_SCALE, sizeRank, touching,
+  canRide, dismountPlace, dropTarget, followPlace, footScale, mayMount, mountedPlace, rideableChange, rideChoiceOf, rideReaction, rideRules, RIDER_SCALE, shouldSaveRideRule, sizeRank, touching,
 } from '../scripts/_riding.mjs';
 
 const grid = { size: 100, originX: 0, originY: 0 };
@@ -81,6 +81,23 @@ test('a rider climbs onto a bigger mount it touches', () => {
   assert.equal(canRide({ ...orrin, size: null }, goat, grid).code, 'no_size');
 });
 
+test('the table rule from Chronicle lets a same-size mount carry its rider', () => {
+  const orrin = { id: 'o', ...at(4, 4), size: { value: 1, letter: 'M' } };
+  const goat = { id: 'g', ...at(5, 4), size: { value: 1, letter: 'M' } };
+  const same = rideRules(rideChoiceOf({ ride_same_size: true }));
+  assert.equal(canRide(orrin, goat, grid).code, 'too_small', 'the book: a mount must be bigger');
+  assert.deepEqual(canRide(orrin, goat, grid, same), { ok: true });
+  assert.equal(canRide(orrin, { ...goat, size: { value: 1, letter: 'S' } }, grid, same).code, 'too_small', 'a smaller mount still cannot carry');
+  assert.equal(canRide({ ...orrin, ...at(1, 1) }, goat, grid, same).code, 'too_far', 'it still has to touch');
+  for (const sent of [null, undefined, {}, { ride_same_size: 'yes' }, 'x', { ride_same_size: false }]) {
+    assert.equal(rideChoiceOf(sent), 'book', `${JSON.stringify(sent)} from Chronicle reads as the book`);
+  }
+  for (const kept of [undefined, null, '', 'book', 'SAME', true]) {
+    assert.deepEqual(rideRules(kept), { sameSize: false }, `setting ${JSON.stringify(kept)} reads as the book`);
+  }
+  assert.deepEqual(rideRules('same'), { sameSize: true });
+});
+
 test('the rider sits on the mount and follows it by its offset', () => {
   const goat = { id: 'g', ...at(5, 3, 2) };
   const place = mountedPlace(goat, { scaleX: 0.5, scaleY: 0.5 });
@@ -146,4 +163,35 @@ test('who may climb onto a mount', () => {
   assert.equal(mayMount({ ...player, mountFriendly: false }), false, 'hostile mount');
   assert.equal(mayMount({ ...player, ownsRider: false }), false, 'rider not theirs');
   assert.equal(mayMount({ isGM: true, mountHidden: true }), true, 'a GM always');
+});
+
+test('a riding change goes back to Chronicle only from the active GM, and never as an echo', () => {
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'same', fromChronicle: 'book' }), true);
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'same' }), true, 'before the first connect it still tries');
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'same', fromChronicle: 'same' }), false, 'Chronicle sent it');
+  assert.equal(shouldSaveRideRule({ activeGM: false, value: 'same', fromChronicle: 'book' }), false, 'other clients stay quiet');
+  assert.equal(shouldSaveRideRule({ activeGM: true, value: 'huge', fromChronicle: 'book' }), false);
+});
+
+test('a token let go on a marked mount climbs on; near or on an unmarked one, nothing', () => {
+  const goat = { id: 'goat', ...at(3, 3, 2), marked: true };
+  const brute = { id: 'brute', ...at(0, 5, 2), marked: false };
+  const tokens = [goat, brute];
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3) }, tokens, grid)?.id, 'goat');
+  assert.equal(dropTarget({ id: 'orrin', ...at(4, 4) }, tokens, grid)?.id, 'goat');
+  assert.equal(dropTarget({ id: 'orrin', ...at(2, 3) }, tokens, grid), null, 'beside the goat is not on it');
+  assert.equal(dropTarget({ id: 'orrin', ...at(0, 5) }, tokens, grid), null, 'the brute is not a mount');
+  assert.equal(dropTarget({ id: 'goat', ...at(3, 3, 2) }, tokens, grid), null, 'a mount never catches itself');
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3), elevation: 20 }, tokens, grid), null, 'a flyer passes over');
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3), level: 'upstairs' }, tokens, grid), null, 'a hero upstairs passes over');
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3), elevation: 5 }, [{ ...goat, elevation: 5 }], grid)?.id, 'goat');
+});
+
+test("the mount flag follows the page's rideable mark", () => {
+  const scope = 'chronicle-sync';
+  assert.deepEqual(rideableChange({ rideable: true }, undefined, scope), { 'flags.chronicle-sync.rideable': true });
+  assert.deepEqual(rideableChange({ rideable: true }, true, scope), {});
+  assert.deepEqual(rideableChange({}, undefined, scope), {});
+  assert.deepEqual(rideableChange(null, undefined, scope), {});
+  assert.deepEqual(Object.keys(rideableChange({}, true, scope)), ['flags.chronicle-sync.-=rideable']);
 });

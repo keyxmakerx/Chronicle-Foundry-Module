@@ -16,6 +16,7 @@ const MSG = 'party:notice';
 const KEYS = new Set([
   'CHRONICLE.Companions.NoRoom',
   ...['same', 'riding', 'mount_riding', 'no_size', 'too_small', 'too_far'].map((c) => `CHRONICLE.Riding.No.${c}`),
+  'CHRONICLE.Wagon.Stuck',
 ]);
 
 function show(key, data) {

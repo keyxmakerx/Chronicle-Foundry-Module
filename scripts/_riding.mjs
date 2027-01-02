@@ -7,6 +7,7 @@
 
 import { sizeKey, tokenLook } from './_token-size.mjs';
 import { layoutItems, occupiedCells, pointToCell, cellToPoint } from './_encounter-roster.mjs';
+import { flagRemoval } from './_flag-removal.mjs';
 
 /** Token flag on the rider: `{mount: tokenId, dx, dy, scaleX, scaleY}`; offsets in scene pixels, scales as before mounting. */
 export const RIDING_FLAG = 'riding';
@@ -47,18 +48,54 @@ export function touching(a, b, grid) {
  * @param {{id: string, x: number, y: number, width: number, height: number, size: object, riding?: string|null}} rider
  * @param {{id: string, x: number, y: number, width: number, height: number, size: object, riding?: string|null}} mount
  * @param {{size: number, originX: number, originY: number}} grid
+ * @param {{sameSize?: boolean}} [rules]  the table's house rules from Chronicle;
+ *   sameSize lets a mount carry a rider of its own size. The book's rule is
+ *   that a mount must be bigger.
  * @returns {{ok: true}|{ok: false, code: 'same'|'riding'|'mount_riding'|'no_size'|'too_small'|'too_far'}}
  */
-export function canRide(rider, mount, grid) {
+export function canRide(rider, mount, grid, rules = {}) {
   if (!rider || !mount || rider.id === mount.id) return { ok: false, code: 'same' };
   if (rider.riding) return { ok: false, code: 'riding' };
   if (mount.riding) return { ok: false, code: 'mount_riding' };
   const r = sizeRank(rider.size);
   const m = sizeRank(mount.size);
   if (r === null || m === null) return { ok: false, code: 'no_size' };
-  if (m <= r) return { ok: false, code: 'too_small' };
+  if (rules.sameSize ? m < r : m <= r) return { ok: false, code: 'too_small' };
   if (!touching(rider, mount, grid)) return { ok: false, code: 'too_far' };
   return { ok: true };
+}
+
+/** The two riding rules, as the module's setting stores them. */
+export const RIDE_CHOICE = Object.freeze({ BOOK: 'book', SAME: 'same' });
+
+/**
+ * The setting's value for Chronicle's `table_rules`. Anything unreadable is
+ * the book's rule.
+ * @param {object|null|undefined} tableRules
+ * @returns {'book'|'same'}
+ */
+export function rideChoiceOf(tableRules) {
+  return tableRules && typeof tableRules === 'object' && tableRules.ride_same_size === true ? RIDE_CHOICE.SAME : RIDE_CHOICE.BOOK;
+}
+
+/**
+ * Whether a change to the riding setting goes back to Chronicle: only from
+ * the active GM, only a real choice, and never the value Chronicle just sent
+ * (which would echo it back).
+ * @param {{activeGM: boolean, value: unknown, fromChronicle?: string}} at
+ */
+export function shouldSaveRideRule({ activeGM, value, fromChronicle }) {
+  return !!activeGM && (value === RIDE_CHOICE.BOOK || value === RIDE_CHOICE.SAME) && value !== fromChronicle;
+}
+
+/**
+ * The house rules canRide takes, from the setting's value. Anything but
+ * "same" is the book's rule.
+ * @param {unknown} choice
+ * @returns {{sameSize: boolean}}
+ */
+export function rideRules(choice) {
+  return { sameSize: choice === RIDE_CHOICE.SAME };
 }
 
 /** How much smaller the rider's picture is drawn while it sits on its mount. */
@@ -153,4 +190,38 @@ export function rideReaction(doc, change, tokens) {
     if (seat && seat.x === doc.x && seat.y === doc.y) dismount = false;
   }
   return { dismount, riders };
+}
+
+/**
+ * Actor flag: this creature may carry a rider. Kept on the world actor so it
+ * holds on every token of it, and copied from the creature page's `rideable`
+ * mark in Chronicle, which is where it lives.
+ */
+export const RIDEABLE_FLAG = 'rideable';
+
+/** The actor update that makes the flag match the page's mark, or `{}`. */
+export function rideableChange(fieldsData, current, scope) {
+  const want = fieldsData?.rideable === true;
+  if (want === (current === true)) return {};
+  return want ? { [`flags.${scope}.${RIDEABLE_FLAG}`]: true } : flagRemoval(scope, RIDEABLE_FLAG);
+}
+
+/**
+ * The marked mount a dragged token was let go on: the first whose squares hold
+ * the rider's centre. Unmarked creatures never catch a rider, so a token
+ * dropped near one just stands there.
+ * @param {{id: string, x: number, y: number, width: number, height: number}} rider
+ * @param {Array<{id: string, x: number, y: number, width: number, height: number, marked: boolean}>} tokens
+ * @param {{size: number}} grid
+ */
+export function dropTarget(rider, tokens, grid) {
+  const s = Number(grid?.size) || 100;
+  const cx = rider.x + (Number(rider.width) || 1) * s / 2;
+  const cy = rider.y + (Number(rider.height) || 1) * s / 2;
+  const height = (t) => [Number(t.elevation) || 0, t.level ?? null];
+  const [re, rl] = height(rider);
+  // Only on the same floor and height: a flyer or a hero upstairs passes over.
+  return tokens.find((tk) => tk.marked && tk.id !== rider.id && height(tk)[0] === re && height(tk)[1] === rl
+    && cx > tk.x && cx < tk.x + (Number(tk.width) || 1) * s
+    && cy > tk.y && cy < tk.y + (Number(tk.height) || 1) * s) ?? null;
 }
