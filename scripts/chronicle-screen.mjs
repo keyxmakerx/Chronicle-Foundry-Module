@@ -9,9 +9,10 @@
  * It lives in a "Chronicle" tab of Foundry's right-hand sidebar (v13+). Its
  * title row drags out to a window where the page fills the window edge to
  * edge, with its size and place kept per player, and the window goes back to
- * the sidebar from its own title bar. × puts the sidebar back as it was. v12 has no sidebar tab API, so there
- * only the window is offered. The frame, grant and Allow flow are the
- * notebook's (FrameHost in player-notebook.mjs), never a second copy.
+ * the sidebar from its own title bar. × puts the sidebar back as it was. v12
+ * has no sidebar tab API, so there only the window is offered. The frame,
+ * grant and Allow flow are the notebook's (FrameHost in player-notebook.mjs),
+ * never a second copy.
  */
 
 import { setSetting, getSetting } from './settings.mjs';

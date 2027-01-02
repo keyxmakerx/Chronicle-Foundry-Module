@@ -614,6 +614,7 @@ Needs the setup above, a waiting Homebrew ask, and a GM and a linked player on t
 - [ ] It rises in above the hotbar. Drag it, shrink it to a pill, reload -> it is as you left it, on screen, and the other person's has not moved. Motion **Off** -> no animation
 - [ ] GM: one chip per tracker, the Director-only one with an amber edge; resting on it shows its name and meaning. Mira: only trackers she may see, no die and no asks chip. Change one in Chronicle -> both ribbons follow within a second
 - [ ] More trackers than fit -> the last chip reads **+N**. Any chip opens Table tools → **Trackers** for the GM and the Satchel's **Trackers** for a player
+- [ ] Shrink the ribbon, then click the small round pill, unlocked -> the ribbon opens again. Drag the pill -> it moves and stays small
 - [ ] Pin two trackers with **Keep on my ribbon** in either Trackers tab -> only those two show, for you alone; unpin both -> all show
 - [ ] GM: a waiting ask adds a chip with its count; it opens Table tools → **Waiting**, and goes once answered
 - [ ] GM: the die, or "/" while not typing, opens quick roll. Type to narrow; **Enter** rolls for everyone; **Shift+Enter** only for the GM, as does any Director-only table; **Esc** closes it. A player gets none
