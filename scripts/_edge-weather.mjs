@@ -254,7 +254,7 @@ export function edgePlan(R, reading, quality) {
       // Thick air takes the colour of what thickens it: blowing sand or smog, not grey fog.
       const dusty = (Array.isArray(R.air) ? R.air : []).find((a) => (a?.t === 'sand' || a?.t === 'haze') && hexRgb(a.c));
       const fogRgb = hexRgb(R.fogTint?.[0]) || (dusty && hexRgb(dusty.c)) || [215, 220, 226];
-      plan.fog.push({ n: Math.max(2, Math.round(REF.fog * Q.density * fog)), rgb: fogRgb, a: +(0.45 * fog).toFixed(3), r: 230, v: (dusty ? 90 : 28) * (R.drift || 1) });
+      plan.fog.push({ n: Math.max(2, Math.round(REF.fog * Q.density * fog)), rgb: fogRgb, a: +(0.45 * fog).toFixed(3), r: 230, v: (dusty ? 90 : 28) * (R.drift || 1), kind: dusty ? 'air' : 'fog' });
     }
     for (const b of Array.isArray(R.air) ? R.air : []) {
       if (b?.t !== 'blob' || !(b.k > 0.15)) continue;

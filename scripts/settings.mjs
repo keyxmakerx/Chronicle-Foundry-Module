@@ -467,6 +467,25 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleCardHandChanged'),
   });
 
+  // The weather window on this person's table, and where they put it (folded, locked).
+  game.settings.register(MODULE_ID, 'weatherWindow', {
+    name: game.i18n.localize('CHRONICLE.Settings.WeatherWindow.Name'),
+    hint: game.i18n.localize('CHRONICLE.Settings.WeatherWindow.Hint'),
+    scope: 'client',
+    config: false,
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleWeatherWindowChanged'),
+  });
+
+  game.settings.register(MODULE_ID, 'weatherWindowPlace', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleWeatherWindowChanged'),
+  });
+
   // How this person's calendar looks: the strip, the Sky Clock globe, or the hourglass.
   game.settings.register(MODULE_ID, 'calendarLook', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),
