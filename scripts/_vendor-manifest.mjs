@@ -291,7 +291,7 @@ export const VENDOR_MANIFEST = Object.freeze({
   "sky_gl.js": { engine: "sky", source: "static/js/widgets/sky_gl.js", digest: "ee750fc8351e" },
   "sky_looks.js": { engine: "sky", source: "static/js/widgets/sky_looks.js", digest: "c72284f706ea" },
   "sky_moon.js": { engine: "sky", source: "static/js/widgets/sky_moon.js", digest: "1b551e89824b" },
-  "sky_pane.js": { engine: "sky", source: "static/js/widgets/sky_pane.js", digest: "aa51e526f2e6" },
+  "sky_pane.js": { engine: "sky", source: "static/js/widgets/sky_pane.js", digest: "0016a0ee58d6" },
   "sky_real.js": { engine: "sky", source: "static/js/widgets/sky_real.js", digest: "e29c3fdcde49" },
   "sky_shaders.js": { engine: "sky", source: "static/js/widgets/sky_shaders.js", digest: "ab88470cb54d" },
   "sky_world.js": { engine: "sky", source: "static/js/widgets/sky_world.js", digest: "0461985948d3" },

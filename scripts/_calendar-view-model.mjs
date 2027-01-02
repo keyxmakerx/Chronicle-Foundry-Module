@@ -255,7 +255,7 @@ export function buildPlayerSnapshot({
   return {
     v: SNAPSHOT_VERSION,
     hidden: false,
-    calendar: snapshotCalendar(calendar),
+    calendar: { ...snapshotCalendar(calendar), ...(filtered ? snapshotSky(calendar) : {}) },
     date: {
       year: num(dateInfo.year) ?? 0,
       month: num(dateInfo.month) ?? 1,
@@ -664,6 +664,36 @@ function skyLook(l) {
   if (!l || typeof l !== 'object') return null;
   const like = str(l.like, 40);
   return like ? { like, effect: str(l.effect, 40) || null, tint: /^#[0-9a-f]{6}$/i.test(l.tint || '') ? l.tint : null } : null;
+}
+
+/**
+ * What `GET /calendar` says the sky looks like for players: the land, its
+ * seasons, the party's place's own sky and a sky shown to everyone. Only ever
+ * from a read Chronicle filtered for players, since a place's sky can be a secret.
+ */
+export function snapshotSky(cal) {
+  const out = {};
+  if (str(cal?.sky_land, 20)) out.sky_land = str(cal.sky_land, 20);
+  if (Array.isArray(cal?.sky_seasons)) {
+    out.sky_seasons = cal.sky_seasons.slice(0, 4).map((s) => ({
+      season: str(s?.season, 20), start_month: num(s?.start_month), start_day: num(s?.start_day),
+      end_month: num(s?.end_month), end_day: num(s?.end_day),
+    }));
+  }
+  const p = cal?.sky_place;
+  if (p && typeof p === 'object') {
+    out.sky_place = { id: str(p.id, 40), label: str(p.label, 80) };
+    for (const k of ['when', 'weather', 'event']) if (str(p[k], 40)) out.sky_place[k] = str(p[k], 40);
+  }
+  const n = cal?.sky_now;
+  if (n && typeof n === 'object') {
+    out.sky_now = { label: str(n.label, 120), ends_at: str(n.ends_at, 40) };
+    if (n.weather) out.sky_now.weather = { preset_id: str(n.weather.preset_id, 40), preset_label: str(n.weather.preset_label, 80), look: skyLook(n.weather.look) };
+    if (str(n.event, 40)) out.sky_now.event = str(n.event, 40);
+    if (Array.isArray(n.moons)) out.sky_now.moons = n.moons.map(num).filter((m) => m !== null).slice(0, 12);
+    if (n.hour != null) { out.sky_now.hour = num(n.hour); out.sky_now.minute = num(n.minute) ?? 0; }
+  }
+  return out;
 }
 
 /** Events starting on one day of a list, ordered by start time (all-day first). */

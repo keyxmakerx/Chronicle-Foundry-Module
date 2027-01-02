@@ -116,6 +116,23 @@ test('player snapshot copies only named fields and only public events', () => {
   assert.deepEqual(s.date, { year: 1492, month: 3, day: 7, hour: 9, minute: 5 });
 });
 
+test('player snapshot carries the sky players see, field by field', () => {
+  const calendar = {
+    ...cal, sky_land: 'coast', sky_seasons: [{ season: 'winter', start_month: 1, start_day: 1, end_month: 2, end_day: 3, page: 'x' }],
+    sky_place: { id: 'endless-night', label: 'Endless night', when: 'night', page_id: 'secret' },
+    sky_now: { label: 'Blood moon', event: 'blood', moons: [4], hour: 22, minute: 30, ends_at: '2027-01-02T07:00:00Z', by: 'secret' },
+  };
+  const date = { year: 1, month: 1, day: 1 };
+  const s = VM.buildPlayerSnapshot({ calendar, dateInfo: { ...date, audience: 'players' }, events: [] }).calendar;
+  assert.equal(s.sky_land, 'coast');
+  assert.deepEqual(s.sky_seasons, [{ season: 'winter', start_month: 1, start_day: 1, end_month: 2, end_day: 3 }]);
+  assert.deepEqual(s.sky_place, { id: 'endless-night', label: 'Endless night', when: 'night' });
+  assert.deepEqual(s.sky_now, { label: 'Blood moon', event: 'blood', moons: [4], hour: 22, minute: 30, ends_at: '2027-01-02T07:00:00Z' });
+  // Without Chronicle's word that the read was filtered, the place's sky could be a secret.
+  const gm = VM.buildPlayerSnapshot({ calendar, dateInfo: date, events: [] }).calendar;
+  assert.deepEqual(Object.keys(gm).filter((k) => k.startsWith('sky')), []);
+});
+
 test('player snapshot without an isPublic check keeps no events', () => {
   const s = VM.buildPlayerSnapshot({ calendar: cal, dateInfo: { year: 1, month: 1, day: 1 }, events: [{ id: 'a', visibility: 'everyone' }] });
   assert.deepEqual(s.events, []);

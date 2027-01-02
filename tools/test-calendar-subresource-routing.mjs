@@ -140,6 +140,26 @@ test('a shown sky reads the calendar again and announces nothing', async () => {
   assert.equal(reads, 1);
 });
 
+test('a refresh takes the calendar again, so a shown sky comes and goes', async () => {
+  reset();
+  let now = { label: 'Blood moon' };
+  const cs = makeSync({
+    _chronicleCalendar: { id: 'c' },
+    _api: { get: async (p) => (p === '/calendar' ? { id: 'c', ...(now ? { sky_now: now } : {}) } : null) },
+    _fetchMonthsAround: async () => ({ events: [] }), _readMonthsAround: async () => ({ items: [] }),
+    _emitChange() {}, publishPlayerSnapshot: async () => {},
+  });
+  const was = globalThis.game.user;
+  globalThis.game.user = { ...was, isGM: true };
+  try {
+    await cs.refresh();
+    assert.equal(cs.gmView.calendar.sky_now.label, 'Blood moon');
+    now = null;
+    await cs.refresh();
+    assert.equal(cs.gmView.calendar.sky_now, undefined);
+  } finally { globalThis.game.user = was; }
+});
+
 // ── 2. dm_only: announcements never reach players ───────────────────────────
 
 test('SECURITY: weather announcements are GM whispers, never public chat', async () => {
