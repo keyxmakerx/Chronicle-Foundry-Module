@@ -179,7 +179,7 @@ test('day weather reaches the snapshot only when confirmed, and never after toda
   ];
   const s = VM.buildPlayerSnapshot({ calendar: cal, dateInfo, isPublic, dayWeather: days, dayWeatherConfirmed: true });
   assert.deepEqual(s.dayWeather.map((d) => `${d.year}-${d.month}-${d.day}`), ['1492-2-9', '1492-2-10', '1491-4-30']);
-  assert.deepEqual(Object.keys(s.dayWeather[0]).sort(), ['day', 'icon', 'label', 'month', 'precipitation', 'preset_id', 'year']);
+  assert.deepEqual(Object.keys(s.dayWeather[0]).sort(), ['day', 'icon', 'label', 'look', 'month', 'precipitation', 'preset_id', 'wind', 'year']);
   const old = VM.buildPlayerSnapshot({ calendar: cal, dateInfo, isPublic, dayWeather: days, dayWeatherConfirmed: false });
   assert.deepEqual(old.dayWeather, []);
 });
@@ -317,13 +317,15 @@ test('the players\' weather carries what the sky reads, and no more', () => {
     calendar: cal,
     dateInfo: {
       year: 1, month: 1, day: 1, audience: 'players',
-      current_weather: { preset_id: 'blizzard', preset_label: 'Blizzard', icon: 'snow', precipitation: { type: 'snow', intensity: 0.9, secret: 1 }, wind: { speed_kph: 80 } },
+      current_weather: { preset_id: 'blizzard', preset_label: 'Blizzard', icon: 'snow', precipitation: { type: 'snow', intensity: 0.9, secret: 1 }, wind: { speed_kph: 80, direction: 'NW', secret: 1 },
+        look: { like: 'snow', effect: 'embers', tint: 'url(x)', dark: true } },
     },
     isPublic,
   });
   assert.equal(s.weather.preset_id, 'blizzard');
   assert.deepEqual(s.weather.precipitation, { type: 'snow', intensity: 0.9 });
-  assert.equal('wind' in s.weather, false);
+  assert.deepEqual(s.weather.wind, { speed_kph: 80, speed_tier: null, direction: 'NW', direction_degrees: null });
+  assert.deepEqual(s.weather.look, { like: 'snow', effect: 'embers', tint: null }, 'a colour that is not one is dropped');
 });
 
 // --- Repeats, several-day events and outcomes ------------------------------

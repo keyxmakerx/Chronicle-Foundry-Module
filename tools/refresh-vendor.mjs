@@ -44,6 +44,7 @@ const SKY_TEX = [
   'land_desert.webp',
   'land_forest.webp',
   'land_mountains.webp',
+  'land_mountains_winter.webp',
   'land_swamp.webp',
   'milky.webp',
   'sky_aether.webp',

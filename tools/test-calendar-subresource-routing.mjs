@@ -132,6 +132,14 @@ test('sub-resource routing is off entirely when syncCalendar is disabled', async
   assert.equal(called, 0);
 });
 
+test('a shown sky reads the calendar again and announces nothing', async () => {
+  reset();
+  let reads = 0;
+  const cs = makeSync({ scheduleRefresh: () => { reads += 1; } });
+  await cs.onMessage({ type: 'calendar.sky.changed', payload: null });
+  assert.equal(reads, 1);
+});
+
 // ── 2. dm_only: announcements never reach players ───────────────────────────
 
 test('SECURITY: weather announcements are GM whispers, never public chat', async () => {

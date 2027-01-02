@@ -273,6 +273,8 @@ export function buildPlayerSnapshot({
         icon: str(w.icon, 20),
         preset_id: str(w.preset_id, 40),
         precipitation: skyPrecipitation(w.precipitation),
+        wind: skyWind(w.wind),
+        look: skyLook(w.look),
         color: safeColor(w.color),
         temperature_celsius: num(w.temperature_celsius),
       }
@@ -301,7 +303,7 @@ export function pastDayWeather(days, today) {
     .map((d) => ({
       year: num(d?.year), month: num(d?.month), day: num(d?.day), icon: str(d?.icon, 20),
       label: str(d?.preset_label, 80) || str(d?.description, 80), preset_id: str(d?.preset_id, 40),
-      precipitation: skyPrecipitation(d?.precipitation),
+      precipitation: skyPrecipitation(d?.precipitation), wind: skyWind(d?.wind), look: skyLook(d?.look),
     }))
     .filter((d) => d.year !== null && d.month !== null && d.day !== null && onOrBefore(d))
     .slice(0, SNAPSHOT_EVENT_LIMIT);
@@ -645,6 +647,23 @@ function skyPrecipitation(p) {
   if (!p || typeof p !== 'object') return null;
   const type = str(p.type, 20);
   return type ? { type, intensity: num(p.intensity) ?? 0 } : null;
+}
+
+/** Wind as the sky reads it: how strong and where from, nothing else. */
+function skyWind(w) {
+  if (!w || typeof w !== 'object') return null;
+  const out = {
+    speed_kph: num(w.speed_kph), speed_tier: str(w.speed_tier, 20) || null,
+    direction: str(w.direction, 20) || null, direction_degrees: num(w.direction_degrees),
+  };
+  return Object.values(out).some((v) => v !== null) ? out : null;
+}
+
+/** How the sky draws one of the owner's kinds of weather: two ids of its own lists and a colour. */
+function skyLook(l) {
+  if (!l || typeof l !== 'object') return null;
+  const like = str(l.like, 40);
+  return like ? { like, effect: str(l.effect, 40) || null, tint: /^#[0-9a-f]{6}$/i.test(l.tint || '') ? l.tint : null } : null;
 }
 
 /** Events starting on one day of a list, ordered by start time (all-day first). */

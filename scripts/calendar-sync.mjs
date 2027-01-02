@@ -475,6 +475,11 @@ export class CalendarSync {
         await this._onChronicleWeatherChanged(msg.payload);
         this.scheduleRefresh();
         break;
+      // The Director shows everyone another sky for a while, or stops: the
+      // calendar read carries it as `sky_now`.
+      case 'calendar.sky.changed':
+        this.scheduleRefresh();
+        break;
       case 'calendar.worldstate.changed':
       case 'calendar.season.changed':
       case 'calendar.era.changed':

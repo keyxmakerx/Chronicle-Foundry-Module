@@ -112,6 +112,9 @@ export function skyCalendar(view) {
     months: cal.months,
     sun: cal.sun,
     sky_land: cal.sky_land,
+    sky_seasons: cal.sky_seasons,
+    sky_place: cal.sky_place,
+    sky_now: cal.sky_now,
     moons: Array.isArray(view.skyMoons) ? view.skyMoons : (cal.moons || []),
     current_year: d.year,
     current_month: d.month,
@@ -136,6 +139,8 @@ export function skyWeather(view) {
     preset_label: w.preset_label || w.label || undefined,
     icon: w.icon || undefined,
     precipitation: w.precipitation || undefined,
+    wind: w.wind || undefined,
+    look: w.look || undefined,
   };
 }
 

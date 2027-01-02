@@ -1212,6 +1212,13 @@ The calendar with everything on it:
 - `cycles [{id, name, cycle_length, type, sort_order, entries}]`
 - `festivals [{id, name, month?, day?, after_month?, sort_order, …}]`
 - `weather`, `sky_land`, `era_look`, `sun`
+- `sky_seasons [{season, start_month, start_day, end_month, end_day}]`: when the land behind
+  the sky wears its `autumn` or its `winter`; absent where it is always warm
+- `sky_place {id, label, when?, weather?, event?}`: the sky the party's place always has,
+  absent for the world's own; like `sky_now` below it changes only what the sky draws
+- `sky_now {label, weather?, event?, moons?, hour?, minute?, ends_at}`: the sky the Director
+  is showing everyone right now, absent when none. It changes what the sky draws, never
+  the date or the weather, and the sky drops it by itself after `ends_at`
 
 `GET /calendars` answers `{data, total}` with every calendar the key may see; the
 module does not call it.
@@ -1314,6 +1321,9 @@ the date and the body (`tools/test-partial-put-contract.mjs`).
 - `extras` (`{"lightning":true,"dark":true}`, each left out when off) comes from an
   owner's own kind of weather: on the weather itself in the first route, inside
   `reading` in the third. The module flashes lightning and darkens the frame.
+- `look` (`{"like":"sandstorm","effect":"dust-wall","tint":"#a03020"}`, `effect` and `tint`
+  left out when not picked) is how the sky draws an owner's own kind: on every weather
+  above that is one. The module hands it, with `wind`, to its copy of Chronicle's sky.
 - A place's `reading` is absent when there is none. `region_id`, the zone and the lock
   are in the GM's view only. With `audience=players` there is a reading only when the
   party's weather today is that place's.
@@ -2025,6 +2035,7 @@ are whispers to the GMs, never public.
 | `calendar.date.advanced` | `{year, month, day, hour, minute}`, for the default calendar only | The date and the months around it are read again |
 | `calendar.event.created`, `.updated` | The full event; `resourceId` is the event | The months are read again |
 | `calendar.event.deleted` | `{id}` | As above |
+| `calendar.sky.changed` | none; the Director shows everyone another sky for a while, or stops | `GET /calendar` is read again; the sky itself is its `sky_now` |
 | `calendar.weather.changed` | none | One `GET /calendar/weather`, then a GM whisper (`calendarAnnounceWeather`, on) |
 | `calendar.structure.updated` | none | `GET /calendar` is read again |
 | `calendar.cycle.changed`, `calendar.festival.changed` | none; always followed by `structure.updated` | As above |
