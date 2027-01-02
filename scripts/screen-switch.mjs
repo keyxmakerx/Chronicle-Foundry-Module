@@ -1,93 +1,71 @@
 /**
- * Chronicle Sync - the switch between the new screen and the one before it
+ * Chronicle Sync - what starts the one screen, and what stands in for it
  *
- * The new screen is each person's own choice (`screenOn`, in this browser).
- * While it is off this file is all there is of it: one hook, and nothing
- * loaded, drawn, asked or listened to. When a part of the new screen throws,
- * the old one comes back by itself and says so once.
+ * Everyone has the one screen, the Director and every player. Nobody chooses
+ * it: the old `screenOn` setting stays registered so nothing stored is lost,
+ * but is never read. When the screen can't start or a part of it throws, the
+ * older pieces (the strips, the framed page in the Chronicle tab, Table tools
+ * and the dice button) take over without a word until the page is loaded
+ * again, so a game is never left with nothing. Those pieces ask `screenLive`
+ * whether they are wanted.
  */
 
 import { FLAG_SCOPE } from './constants.mjs';
-import { getSetting, setSetting } from './settings.mjs';
-
-const t = (key) => game.i18n.localize(`CHRONICLE.Table.Screen.${key}`);
 
 /** What the players' hand button goes by: a Director whose screen can show a raised hand. */
 export const SCREEN_FLAG = 'screen';
 
+/** Fired when the older pieces have to take over. */
+export const SCREEN_HOOK = 'chronicleScreenChanged';
+
 let getApi = () => null;
 /** @type {{run: object, stop: () => void}|null} */
 let live = null;
-/** Counts the presses of the switch, so a slow start never outlives a change of mind. */
-let turn = 0;
-/** Whether this person pressed the switch just now, rather than opening Foundry with it on. */
-let pressed = false;
-let load = () => import('./screen-run.mjs');
+/** Whether the screen failed since this page was loaded. Kept nowhere, so a reload tries it again. */
+let failed = false;
 
-const wanted = () => !!getSetting('screenOn');
+/**
+ * Whether the one screen is this person's screen. True while it still loads,
+ * so the older pieces never flash up before it.
+ */
+export const screenLive = () => !failed;
 
-/** Say on this Director's own user whether they have the new screen, only when that changed. */
+/** Say on this Director's own user whether they have the screen, only when that changed. */
 function tellPlayers(on) {
   if (!game.user.isGM || !!game.user.getFlag?.(FLAG_SCOPE, SCREEN_FLAG) === on) return;
   game.user.setFlag(FLAG_SCOPE, SCREEN_FLAG, on).catch(() => {});
 }
 
-function stop() {
+/** Let the older pieces take over, for as long as this page stays loaded. */
+function broke(err, what = '') {
+  if (failed) return;
+  // Before the screen stops: what it hands back asks whether it is still wanted.
+  failed = true;
+  console.error('Chronicle Sync | the screen stopped, so the older pieces are back until the next reload', what, err);
   const was = live;
   live = null;
   was?.stop();
+  tellPlayers(false);
+  for (const h of [SCREEN_HOOK, 'chronicleTurnRibbonChanged', 'chronicleTrackerRibbonChanged']) Hooks.callAll(h);
 }
 
-/** Go back to the old screen because the new one failed. */
-async function broke(err, what = '') {
-  console.error('Chronicle Sync | the new screen stopped', what, err);
-  turn += 1;
-  stop();
-  await setSetting('screenOn', false);
-  ui.notifications?.warn(t('Switch.Broke'));
-}
-
-async function follow() {
-  const mine = ++turn;
-  tellPlayers(wanted());
-  if (!wanted()) { stop(); return; }
-  if (live) return;
-  try {
-    const run = await load();
-    if (mine !== turn) return;
-    let failed = false;
-    const end = run.startScreen(getApi, (err, what) => {
-      if (failed) return;
-      failed = true;
-      // Out of whatever was being drawn first.
-      setTimeout(() => { if (live?.stop === end) broke(err, what); });
-    });
-    live = { run, stop: end };
-    // Folded away when they last left it, it still shows itself when asked for by name.
-    if (pressed) run.showScreen();
-    pressed = false;
-  } catch (err) {
-    if (mine === turn) await broke(err, 'at the start');
-  }
-}
-
-/** Try the new screen, or go back to the old one. */
-export function switchScreen(on) {
-  pressed = !!on;
-  return setSetting('screenOn', !!on);
-}
-
-/** The screen's button and key: show the new screen or fold it away. False while it is off. */
+/** The screen's button and key: show it or fold it away. False while it is not there. */
 export function toggleNewScreen() {
   if (!live) return false;
   live.run.toggleScreen();
   return true;
 }
 
-/** Every client calls this at ready. `loader` stands in for the new screen in tests. */
-export function registerScreenSwitch(apiGetter, loader = load) {
+/** Every client calls this at ready. `load` stands in for the screen's own files in tests. */
+export async function registerScreenSwitch(apiGetter, load = () => import('./screen-run.mjs')) {
   getApi = apiGetter;
-  load = loader;
-  Hooks.on('chronicleScreenChanged', follow);
-  return follow();
+  try {
+    const run = await load();
+    // Out of whatever was being drawn first.
+    const stop = run.startScreen(getApi, (err, what) => { setTimeout(() => broke(err, what)); });
+    live = { run, stop };
+    tellPlayers(true);
+  } catch (err) {
+    broke(err, 'at the start');
+  }
 }

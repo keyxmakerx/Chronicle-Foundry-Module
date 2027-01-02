@@ -2617,13 +2617,6 @@ body.ccal-rest #chronicle-calendar-bar .ccal-sky * { animation-play-state: pause
 }
 .chronicle-screen-tab-btn:hover,
 .chronicle-screen-tab-btn:focus-visible { border-color: var(--cs-line); color: var(--cs-text); outline: none; }
-/* The way into the new screen, a quiet word in the old one's title row and window bar. */
-.chronicle-screen-try {
-  flex: none; width: auto; height: auto; min-height: 24px; margin: 0; padding: 0 6px; line-height: 1.2;
-  background: none; border: 0; box-shadow: none; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--cs-accent-text, var(--cs-accent)); cursor: pointer;
-}
-.chronicle-screen-try:hover, .chronicle-screen-try:focus-visible { background: none; box-shadow: none; text-decoration: underline; }
-.chronicle-screen-window .window-header .chronicle-screen-try { color: inherit; }
 /* The outline that follows the pointer while the title row is dragged out. */
 .chronicle-screen-ghost {
   position: fixed; z-index: 10000; pointer-events: none; box-sizing: border-box; padding: 6px 10px;

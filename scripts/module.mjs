@@ -47,7 +47,7 @@ import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.m
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
 import { registerAim } from './aim.mjs';
-import { registerScreenSwitch, toggleNewScreen } from './screen-switch.mjs';
+import { registerScreenSwitch, screenLive, toggleNewScreen } from './screen-switch.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -473,7 +473,7 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
   }
   try {
-    // The new screen, for whoever has turned it on; off, only its switch is here.
+    // The one screen, for everyone; the older pieces stand in when it can't run.
     registerScreenSwitch(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | The screen is unavailable', err);
@@ -705,7 +705,7 @@ async function _runtimeValidateDescriptor() {
   }
 }
 
-/** The screen's button and key: the new screen, shown or folded away, or the old one. */
+/** The screen's button and key: the one screen, shown or folded away, or the page that stands in for it. */
 function screenButton() {
   if (!toggleNewScreen()) openScreenTab();
 }
@@ -741,7 +741,7 @@ async function syncEverythingNow() {
  */
 function openEncounters() {
   if (syncManager?.api && getSetting('apiUrl') && getSetting('campaignId') && getSetting('apiKey')) {
-    if (getSetting('screenOn') && fightTabOn()) openScreenTab({ section: 'fight' });
+    if (screenLive() && fightTabOn()) openScreenTab({ section: 'fight' });
     else openDMScreen(() => syncManager?.api ?? null, { tab: 'encounters' });
   } else {
     openScreenTab({ section: 'fight' });

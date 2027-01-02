@@ -8,8 +8,8 @@
  * screen-player.mjs, screen-cards.mjs), one pencil that changes what is there
  * and one palette for how it fills and looks. What each person keeps is their
  * own, in this browser (`screenState`); nothing here is written to a Foundry
- * document. screen-switch.mjs starts it for whoever turned it on and ends it
- * again; a panel that throws ends it too, and the older screen comes back.
+ * document. screen-switch.mjs starts it for everyone; a panel that throws ends
+ * it, and the older pieces stand in until the next reload.
  *
  * A panel is an object: { id, who, name (a lang key) or title(), icon, width,
  * hooks, has(ctx), chip(ctx) -> safe HTML, line(ctx) -> plain text,
@@ -39,8 +39,7 @@ import { HANDS_HOOK, answerHand, heroOf, myHandUp, handIsSeen, raiseMyHand, rais
 import { closeDrops, hostTurnOrder, renderTurnRibbon, screenFight, turnOrder, whenScreenAway } from './turn-ribbon.mjs';
 import { CALENDAR_HOOK, calendarView } from './calendar-bar.mjs';
 import { refreshSky, skyBackground } from './screen-sky.mjs';
-import { switchScreen } from './screen-switch.mjs';
-import { closeScreenTab, openScreenTab, openScreenWindow, setSideScreen, screenTabInSight, showSideTab, sideScreenBox } from './chronicle-screen.mjs';
+import { closeScreenTab, openScreenWindow, setSideScreen, screenTabInSight, showSideTab, sideScreenBox } from './chronicle-screen.mjs';
 
 const LOOSE = Object.freeze({ width: 312, height: 620 });
 const SAVE_MS = 400;
@@ -78,12 +77,12 @@ const grewHung = new ResizeObserver(() => seatHung());
 /** What hangs follows the bar when it grows, as its faces arrive. */
 const grewRoot = new ResizeObserver(() => { seat(); seatHung(); if (shown === 'side' && !!hung !== asking()) drawHung(); });
 let ready = false;
-/** Told once when a part of the screen throws; the older screen takes over. */
+/** Told when a part of the screen throws; the older pieces take over. */
 let broke = () => {};
 
 // ---- Panels ------------------------------------------------------------------------
 
-const on = () => ready && !!getSetting('screenOn');
+const on = () => ready;
 const screenName = () => t(role === 'player' ? 'NamePlayer' : 'Name');
 
 const ctx = () => ({
@@ -251,7 +250,7 @@ function paletteHtml() {
   return `<div class="scr-pal"><section><h3>${esc(t('Palette.bar'))}</h3>${fills}</section><div>`
     + `<section><h3>${esc(t('Palette.full'))}${shown === 'full' ? '' : word(t('Palette.see'), { act: 'size:full' })}</h3><div class="scr-ths">${FULLS.map((k) => thumb(`full:${k}`, screen.full === k, `full-${k}`, t(`Full.${k}`))).join('')}</div></section>`
     + `<section><h3>${esc(t('Palette.look'))}</h3><div class="scr-ths">${LOOKS.map((k) => thumb(`look:${k}`, screen.look === k, `look-${k}`, t(`Look.${k}`))).join('')}</div></section></div>`
-    + `<p class="scr-mut">${esc(t('Palette.yours'))} ${word(t('Palette.old'), { act: 'off' })}</p></div>`;
+    + `<p class="scr-mut">${esc(t('Palette.yours'))}</p></div>`;
 }
 
 // ---- Where there is room -------------------------------------------------------------
@@ -903,10 +902,6 @@ const ACT = {
   tab(k) { live.tab = k; draw(); },
   swap(id) { live.swap = id; live.more = false; drawSwap(); },
   swapmore() { live.more = true; drawSwap(); },
-  async off() {
-    await switchScreen(false);
-    await openScreenTab();
-  },
 };
 
 const ours = (el) => !!el?.closest?.('.scr');
@@ -1124,6 +1119,6 @@ export function registerScreen(apiGetter, { life, broke: onBroke }) {
   draw();
   renderTurnRibbon();
   refreshSky(() => soon());
-  // Turned on from the old screen's tab: that tab is the new one's side now, empty at any other size.
+  // The tab is the screen's side, so it is empty at any other size.
   if (screen.size === 'side' && !screen.folded) { if (showSideTab()) draw(); } else if (screenTabInSight()) closeScreenTab();
 }

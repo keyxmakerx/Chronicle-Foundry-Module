@@ -136,7 +136,7 @@ function onHurt(actor, change, options) {
   changed();
 }
 
-/** Wire the offers, for as long as the new screen is on. */
+/** Wire the offers, for as long as the one screen runs. */
 export function registerPlayerAskStrip(life) {
   registerRollAsks(life);
   if (game.user.isGM || !fightTabOn()) return;

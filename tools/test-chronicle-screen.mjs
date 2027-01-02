@@ -190,7 +190,7 @@ test('the dropped window sits under the pointer and stays on screen', () => {
 
 test('the window can go back to the sidebar, and the screen never opens twice', async () => {
   const src = await read('scripts/chronicle-screen.mjs');
-  assert.match(src, /actions: \{ screenDock: ScreenWindow\._onDock, screenTryNew: ScreenWindow\._onTryNew \}/);
+  assert.match(src, /actions: \{ screenDock: ScreenWindow\._onDock \}/);
   assert.match(src, /if \(screenWindow\?\.rendered\) return openScreenWindow\(card\);/);
   const lang = JSON.parse(await read('lang/en.json')).CHRONICLE.Screen;
   assert.ok(lang.Pull && lang.Close && lang.Dock);

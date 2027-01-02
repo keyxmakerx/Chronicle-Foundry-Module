@@ -222,6 +222,12 @@ async function ribbonOnAPage() {
       settings: { get: (_m, k) => spots[k], set: async (_m, k, v) => { spots[k] = v; } },
     },
   });
+  // The ribbon is out only when the one screen could not run.
+  const { registerScreenSwitch } = await import('../scripts/screen-switch.mjs');
+  const { error } = console;
+  console.error = () => {};
+  await registerScreenSwitch(() => null, async () => { throw new Error('no screen'); });
+  console.error = error;
   const { registerTrackerRibbon } = await import('../scripts/tracker-ribbon.mjs');
   registerTrackerRibbon(() => ({ get: async () => board(raw({ id: 'a', name: 'Bell' })) }));
   await new Promise((r) => { setTimeout(r, 20); });
