@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { embedUrl, FRAME_MODES, frameMessage } from '../scripts/_notes-grant.mjs';
 import { windowPlace } from '../scripts/_calendar-window.mjs';
 import { IDLE_TOOL, addChronicleControls } from '../scripts/_scene-controls.mjs';
-import { foundryIsDark, tabsWithScreen } from '../scripts/_screen-tab.mjs';
+import { dropPlace, foundryIsDark, sidebarBefore, tabsWithScreen } from '../scripts/_screen-tab.mjs';
 
 const CID = 'abc12345-6789-4abc-def0-123456789abc';
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -84,7 +84,9 @@ test('the tab and window reuse the notebook\'s frame and draw the page edge to e
   assert.match(src, /new FrameHost\('screen', this\._box\)/);
   assert.doesNotMatch(src, /addEventListener\('message'/, 'no second message handler');
   assert.match(src, /Sidebar\.TABS = tabsWithScreen\(sidebar\.Sidebar\.TABS, SCREEN_TAB,/);
-  assert.match(src, /pop\.addEventListener\('click', \(\) => \{ openScreenWindow\(\); \}\)/);
+  assert.match(src, /t\('PopOut'\), \(\) => \{ popOut\(\); \}/);
+  assert.match(src, /t\('Close'\), \(\) => \{ closeScreenTab\(\); \}/);
+  assert.match(src, /armPull\(head, content\);/);
   assert.match(src, /CONFIG\.ui\[SCREEN_TAB\] = makeScreenTab/);
   assert.match(src, /async renderPopout\(\) \{\s+await openScreenWindow\(\);/);
   assert.match(src, /'chronicle-screen-window', 'cs-borderless'/);
@@ -165,4 +167,32 @@ test('Encounters opens the module\'s own list, or Chronicle\'s Fight card withou
   assert.match(connected, /getSetting\('apiKey'\)/, 'the list is read with this GM\'s own key');
   assert.match(connected, /openDMScreen\(.*\{ tab: 'encounters' \}\)/);
   assert.match(without, /openScreenTab\(\{ section: 'fight' \}\)/);
+});
+
+test('× goes back to the tab that was open, and folds the sidebar only if it was folded', () => {
+  const none = { tab: 'chat', folded: false };
+  const side = (primary, expanded) => ({ expanded, tabGroups: { primary } });
+  assert.deepEqual(sidebarBefore(side('actors', true), 'chronicleScreen', none), { tab: 'actors', folded: false });
+  assert.deepEqual(sidebarBefore(side('chat', false), 'chronicleScreen', none), { tab: 'chat', folded: true });
+  const was = { tab: 'actors', folded: false };
+  assert.deepEqual(sidebarBefore(side('chronicleScreen', true), 'chronicleScreen', was), was, 'a second press on its own tab changes nothing');
+  assert.deepEqual(sidebarBefore(side('chronicleScreen', false), 'chronicleScreen', was), { tab: 'actors', folded: true });
+  assert.equal(sidebarBefore(null, 'chronicleScreen', none), none);
+});
+
+test('the dropped window sits under the pointer and stays on screen', () => {
+  const view = { width: 1600, height: 900 };
+  const size = { width: 400, height: 600 };
+  assert.deepEqual(dropPlace({ x: 500, y: 200 }, { x: 60, y: 10 }, size, view), { left: 440, top: 190, ...size });
+  assert.deepEqual(dropPlace({ x: 1590, y: 890 }, { x: 60, y: 10 }, size, view), { left: 1200, top: 300, ...size });
+  assert.deepEqual(dropPlace({ x: 5, y: 2 }, { x: 60, y: 10 }, size, view), { left: 0, top: 0, ...size });
+  assert.deepEqual(dropPlace({ x: 300, y: 2 }, { x: 900, y: 10 }, { width: 2000, height: 2000 }, view), { left: 0, top: 0, width: 1600, height: 900 });
+});
+
+test('the window can go back to the sidebar, and the screen never opens twice', async () => {
+  const src = await read('scripts/chronicle-screen.mjs');
+  assert.match(src, /actions: \{ screenDock: ScreenWindow\._onDock \}/);
+  assert.match(src, /if \(screenWindow\?\.rendered\) return openScreenWindow\(card\);/);
+  const lang = JSON.parse(await read('lang/en.json')).CHRONICLE.Screen;
+  assert.ok(lang.Pull && lang.Close && lang.Dock);
 });

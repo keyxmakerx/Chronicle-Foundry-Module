@@ -176,17 +176,20 @@ function onDragStart(ev) {
   // Locked means it stays put; the pill still grows on a click.
   if (!handle || ev.button !== 0 || savedPlace().locked) return;
   const box = wid.getBoundingClientRect();
-  drag = { dx: ev.clientX - box.left, dy: ev.clientY - box.top, x0: ev.clientX, y0: ev.clientY, moved: false };
-  wid.setPointerCapture(ev.pointerId);
-  wid.addEventListener('pointermove', onDragMove);
-  wid.addEventListener('pointerup', onDragEnd);
-  wid.addEventListener('pointercancel', onDragEnd);
+  drag = { dx: ev.clientX - box.left, dy: ev.clientY - box.top, x0: ev.clientX, y0: ev.clientY, moved: false, id: ev.pointerId };
+  // On the window, because a quick drag can leave the small pill before it counts as one.
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', onDragEnd);
+  window.addEventListener('pointercancel', onDragEnd);
 }
 
 function onDragMove(ev) {
-  if (!drag) return;
+  if (!drag || !wid) return;
   // A few pixels of wobble is still a click.
   if (!drag.moved && Math.abs(ev.clientX - drag.x0) + Math.abs(ev.clientY - drag.y0) < 4) return;
+  // Captured only once it is a drag: capturing on press would send a plain
+  // click to the ribbon instead of the pill, and the pill would never grow.
+  if (!drag.moved) wid.setPointerCapture(drag.id);
   drag.moved = true;
   const at = clampPlace({ x: ev.clientX - drag.dx, y: ev.clientY - drag.dy }, wid.getBoundingClientRect(),
     { width: window.innerWidth, height: window.innerHeight });
@@ -195,9 +198,9 @@ function onDragMove(ev) {
 }
 
 function onDragEnd(ev) {
-  wid?.removeEventListener('pointermove', onDragMove);
-  wid?.removeEventListener('pointerup', onDragEnd);
-  wid?.removeEventListener('pointercancel', onDragEnd);
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', onDragEnd);
+  window.removeEventListener('pointercancel', onDragEnd);
   if (drag?.moved && wid) {
     savePlace({ x: wid.offsetLeft, y: wid.offsetTop });
     // The click that ends a drag must not also open or restore anything. A

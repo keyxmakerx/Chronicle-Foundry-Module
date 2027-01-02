@@ -107,9 +107,14 @@ export function frostOf(R, snow = 0) {
   return clamp01(k);
 }
 
+/** The wonders' shapes, each drawn on a map under the name the sky gives it. */
+const WONDERS = ['giant', 'heldrain', 'blades', 'cloudfall', 'drowned', 'pages'];
+
 /**
  * The shapes a recipe's main feature needs on a map, seen from above: a
- * funnel, leviathans' shadows, a rift, an eruption, meteors or an aurora.
+ * funnel, leviathans' shadows, a rift, an eruption, meteors, an aurora or one
+ * of the wonders (a giant's footfalls, held rain, fallen swords, pouring cloud,
+ * light through deep water, blown pages).
  * Sky-only shapes (rainbow, halo, lens clouds) have nothing to show on the
  * ground and stay out. Low draws fewer pieces of each.
  */
@@ -125,6 +130,7 @@ export function shapesOf(R, lite = false) {
     if (sh.s === 'leviathan') out.push({ kind: 'leviathan', rgb: c, k: clamp01(sh.k ?? 1), n: lite ? 1 : 2 });
     else if (sh.s === 'rift') out.push({ kind: 'rift', rgb: c, k: clamp01(sh.k ?? 1), lite });
     else if (sh.s === 'eruption') out.push({ kind: 'eruption', rgb: c, k: clamp01(sh.k ?? 1), lite });
+    else if (WONDERS.includes(sh.s)) out.push({ kind: sh.s, rgb: c, k: clamp01(sh.k ?? 1), lite });
   }
   for (const fi of Array.isArray(R.fire) ? R.fire : []) {
     const c = hexRgb(fi?.c);
@@ -248,7 +254,7 @@ export function edgePlan(R, reading, quality) {
       // Thick air takes the colour of what thickens it: blowing sand or smog, not grey fog.
       const dusty = (Array.isArray(R.air) ? R.air : []).find((a) => (a?.t === 'sand' || a?.t === 'haze') && hexRgb(a.c));
       const fogRgb = hexRgb(R.fogTint?.[0]) || (dusty && hexRgb(dusty.c)) || [215, 220, 226];
-      plan.fog.push({ n: Math.max(2, Math.round(REF.fog * Q.density * fog)), rgb: fogRgb, a: +(0.45 * fog).toFixed(3), r: 230, v: (dusty ? 90 : 28) * (R.drift || 1) });
+      plan.fog.push({ n: Math.max(2, Math.round(REF.fog * Q.density * fog)), rgb: fogRgb, a: +(0.45 * fog).toFixed(3), r: 230, v: (dusty ? 90 : 28) * (R.drift || 1), kind: dusty ? 'air' : 'fog' });
     }
     for (const b of Array.isArray(R.air) ? R.air : []) {
       if (b?.t !== 'blob' || !(b.k > 0.15)) continue;
