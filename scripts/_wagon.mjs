@@ -12,7 +12,7 @@ export const HITCH_FLAG = 'hitch';
 /** Write option on a wagon moved because its mount moved. */
 export const HITCH_FOLLOW_OPTION = 'chronicleHitchFollow';
 /** The wagon's picture, shipped with the module. */
-export const WAGON_SRC = 'modules/chronicle-sync/assets/wagon.svg';
+export const WAGON_SRC = 'modules/chronicle-sync/assets/wagon.webp';
 /** The gap the shafts span between the mount's edge and the wagon's front, in squares. */
 const SHAFT = 0.35;
 /** How far past the hitching distance a dropped wagon still catches its mount, in squares. */
