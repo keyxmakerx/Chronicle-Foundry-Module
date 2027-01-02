@@ -53,7 +53,8 @@ function practiceSpeaker(message) {
 function heroNameOf(message) {
   try {
     const actor = message?.speakerActor ?? ChatMessage.getSpeakerActor?.(message?.speaker);
-    return actor?.type === 'hero' || actor?.type === 'character' ? String(actor.name ?? '') : '';
+    if (actor?.type !== 'hero' && actor?.type !== 'character') return '';
+    return actor.hasPlayerOwner ? String(actor.name ?? '') : '';
   } catch {
     return '';
   }
