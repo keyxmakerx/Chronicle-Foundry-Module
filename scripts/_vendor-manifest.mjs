@@ -5,14 +5,14 @@
  * checks it against the files.
  */
 export const VENDOR_MANIFEST = Object.freeze({
-  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "94be6418d73b" },
+  "cutscene_engine.js": { engine: "cutscenes", source: "static/js/cutscene_engine.js", digest: "1adeb128e013" },
   "core.js": { engine: "effects", source: "static/js/fx/core.js", digest: "b6e5f49aa96d" },
   "score.js": { engine: "effects", source: "static/js/fx/score.js", digest: "d6284dbe8687" },
   "bodies.js": { engine: "effects", source: "static/js/fx/bodies.js", digest: "7b46f9e94401" },
   "sound.js": { engine: "effects", source: "static/js/fx/sound.js", digest: "972d8567b64d" },
   "stage.js": { engine: "effects", source: "static/js/fx/stage.js", digest: "01e7aa4c452d" },
   "ladder.js": { engine: "effects", source: "static/js/fx/ladder.js", digest: "80176931b79f" },
-  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "29d97c28e8e4" },
+  "cutscene_fx.js": { engine: "effects", source: "static/js/fx/cutscene_fx.js", digest: "928179933c34" },
   "hero_styles.js": { engine: "effects", source: "static/js/condition_looks/hero_styles.js", digest: "c826493ffb56" },
   "cut_tex/eye_round.webp": { engine: "effects", source: "static/js/fx/cut_tex/eye_round.webp", digest: "7a6be756bc46" },
   "cut_tex/eye_round_m.png": { engine: "effects", source: "static/js/fx/cut_tex/eye_round_m.png", digest: "e84b5a012ed9" },
@@ -28,6 +28,10 @@ export const VENDOR_MANIFEST = Object.freeze({
   "cut_tex/fire_s.webp": { engine: "effects", source: "static/js/fx/cut_tex/fire_s.webp", digest: "3420cd1e9496" },
   "cut_tex/iris.webp": { engine: "effects", source: "static/js/fx/cut_tex/iris.webp", digest: "57e0a7d889f5" },
   "cut_tex/milky.webp": { engine: "effects", source: "static/js/fx/cut_tex/milky.webp", digest: "ed2e9f78ff62" },
+  "cut_tex/paint_char.webp": { engine: "effects", source: "static/js/fx/cut_tex/paint_char.webp", digest: "e048e0fa44de" },
+  "cut_tex/paint_char_s.webp": { engine: "effects", source: "static/js/fx/cut_tex/paint_char_s.webp", digest: "2fdaa9ff6969" },
+  "cut_tex/paint_fog.webp": { engine: "effects", source: "static/js/fx/cut_tex/paint_fog.webp", digest: "d5b6197c7355" },
+  "cut_tex/paint_fog_s.webp": { engine: "effects", source: "static/js/fx/cut_tex/paint_fog_s.webp", digest: "ffde353c84cc" },
   "cut_tex/smoke.webp": { engine: "effects", source: "static/js/fx/cut_tex/smoke.webp", digest: "c0fd749262a0" },
   "cut_tex/storm.webp": { engine: "effects", source: "static/js/fx/cut_tex/storm.webp", digest: "96b0e468ca15" },
   "cut_film/deep.webm": { engine: "effects", source: "static/js/cut_film/deep.webm", digest: "d902d04d03d0" },
