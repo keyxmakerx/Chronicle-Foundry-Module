@@ -14,9 +14,9 @@ import { MOVES, MOVE_KEY, MOVE_LENGTH, borrowed, clearSpot, mobBeats, moveFor, p
 import { playMove } from '../scripts/_move-fx-plays.mjs';
 
 test('the name says what its user does', () => {
-  const cases = { 'Earth-Breaking Jump': 'leap', Pounce: 'leap', 'Retaliatory Dive': 'leap', Charge: 'charge', Trample: 'charge', 'Blazing Charge': 'charge', Howl: 'roar', 'Horrible Bellow': 'roar', 'Love Song': 'roar', 'Summon Elemental': 'rise', 'Call Forth': 'rise', 'Burrowing Strike': 'burrow' };
+  const cases = { 'Earth-Breaking Jump': 'leap', Pounce: 'leap', 'Retaliatory Dive': 'leap', Charge: 'charge', Trample: 'charge', 'Blazing Charge': 'charge', Howl: 'roar', 'Horrible Bellow': 'roar', 'Summon Elemental': 'rise', 'Call Forth': 'rise', 'Burrowing Strike': 'burrow' };
   for (const [name, move] of Object.entries(cases)) assert.equal(moveFor({ name }), move, name);
-  for (const name of ['Stand Up', 'Search', 'Surprise', 'Enterprise', 'Boundless']) assert.equal(moveFor({ name }), null, name);
+  for (const name of ['Stand Up', 'Search', 'Surprise', 'Enterprise', 'Boundless', 'Love Song']) assert.equal(moveFor({ name }), null, name);
 });
 
 test('then its damage, its kind and its words', () => {
@@ -28,6 +28,7 @@ test('then its damage, its kind and its words', () => {
   assert.equal(moveFor({ name: 'My Life for Yours', type: 'triggered', text: 'You take half the damage.' }), null, 'nobody to step in front of');
   assert.equal(moveFor({ name: 'Reinforce', text: 'The captain summons two guards.' }), 'rise');
   assert.equal(moveFor({ name: 'Quake', distanceType: 'burst', text: '5 damage; prone' }), 'wave');
+  assert.equal(moveFor({ name: 'Dance of Blows', distanceType: 'burst', text: '5 damage; prone' }), null, 'nothing says what it looks like');
   assert.equal(moveFor({ name: 'Inspire', distanceType: 'burst', text: 'Each ally may shift.' }), null);
   assert.equal(borrowed(['holy']), true);
   assert.equal(borrowed(['fire', 'holy']), false);

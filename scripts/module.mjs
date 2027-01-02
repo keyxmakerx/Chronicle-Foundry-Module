@@ -85,6 +85,7 @@ import { registerHitFeel } from './hit-feel.mjs';
 import { registerCritNote } from './crit-rule.mjs';
 import { registerConditionLooks } from './condition-looks.mjs';
 import { registerSpellFx } from './spell-fx.mjs';
+import { registerGroundFx } from './ground-fx.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
@@ -174,6 +175,7 @@ Hooks.once('init', () => {
   registerCritNote();
   registerConditionLooks();
   registerSpellFx();
+  registerGroundFx();
   registerScreenTab();
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {

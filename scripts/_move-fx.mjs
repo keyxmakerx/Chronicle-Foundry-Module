@@ -30,7 +30,7 @@ const NAME_WORDS = [
   ['burrow', /\bburrow\w*|\btunnel\w*/i],
   ['charge', /\bcharg(?:e|es|ing)\b|\brush(?:es|ing)?\b|\btrampl\w*|\bstamped\w*|\bbarrel\w*|\boverrun\b/i],
   ['leap', /\bleap\w*|\bjump\w*|\bpounc\w*|\bdiv(?:e|es|ing)\b|\bvault\w*|\bbound\b|\bswoop\w*|\bflight\b|\bhop\b/i],
-  ['roar', /\broar\w*|\bhowl\w*|\bscream\w*|\bshriek\w*|\bbellow\w*|\bwail\w*|\bscreech\w*|\bsongs?\b|\bsings?\b|\bballad\b|\bshout\w*|\bchant\w*|\bhymn\b|cackl\w*/i],
+  ['roar', /\broar\w*|\bhowl\w*|\bscream\w*|\bshriek\w*|\bbellow\w*|\bwail\w*|\bscreech\w*|\bshout\w*/i],
   ['rise', /\bsummon(?:s|ing)?\b|\bconjur\w*|\braise\w*|\brise\b|\barise\b|\bspawn\w*|\bcall(?:s|ed)? (?:forth|up)\b|\breinforcements?\b/i],
 ];
 
@@ -45,6 +45,9 @@ const TEXT_WORDS = [
 
 /** What a reaction that steps between someone and a blow does to it. */
 const SHIELDS = /\b(?:half|halv\w*|reduc\w*|intercept\w*|instead|new target|becomes the target|takes? the damage)\b/i;
+
+/** A burst that goes through the floor says so; any other stays unseen rather than be given the wrong picture. */
+const QUAKES = /\b(?:earth\w*|(?:earth|sea)?quak\w*|tremors?|shockwaves?|shock waves?|stomp\w*|ground (?:shakes?|splits?|cracks?|erupts?|ripples?)|slams? (?:\w+ ){0,4}(?:ground|floor|earth)|ripples?|seismic|fissure\w*|crag)\b/i;
 
 const named = (words, s) => words.find(([, re]) => re.test(String(s ?? '')))?.[0] ?? null;
 
@@ -70,7 +73,7 @@ export function moveFor({ name = '', text = '', distanceType, damageTypes = [], 
   if (/trigger/i.test(String(type)) && onAlly && SHIELDS.test(words)) return 'guard';
   const byText = named(TEXT_WORDS, words);
   if (byText) return byText;
-  return String(distanceType) === 'burst' && /\bdamage\b/i.test(words) ? 'wave' : null;
+  return String(distanceType) === 'burst' && /\bdamage\b/i.test(words) && QUAKES.test(`${name} ${words}`) ? 'wave' : null;
 }
 
 /** Whether the spell guessed for these damage types is another element standing in: holy and sonic have none of their own. */

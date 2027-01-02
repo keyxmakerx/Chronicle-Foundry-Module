@@ -17,7 +17,7 @@ import { RIPPLE_FRAG, SPRITE_FRAG, SPRITE_VERT } from './_move-fx-shader.mjs';
 import { eo, mix, sg } from './_move-fx-parts.mjs';
 import { textureUrl } from './_spell-fx-textures.mjs';
 
-const PICTURES = ['marks-a', 'marks-b', 'area-a', 'level-one', 'painted-c', 'moves-a'];
+const PICTURES = ['marks-a', 'marks-b', 'area-a', 'area-b', 'level-one', 'painted-c', 'moves-a', 'moves-b'];
 /** The sheet whose green channel is the uneven grain everything is torn by. */
 const NOISE = 'painted-a';
 /** How long a move waits for its pictures the first time. */
@@ -42,14 +42,14 @@ function picture(name) {
 }
 
 /** Load the moves' pictures once; false when one is missing or slow. */
-async function loadPictures() {
+export async function loadPictures() {
   pictures ??= Object.fromEntries([NOISE, ...PICTURES].map((n) => [n, picture(n)]));
   const all = Promise.all(Object.values(pictures).map((p) => p.ready)).then((r) => r.every(Boolean));
   return Promise.race([all, new Promise((r) => { globalThis.setTimeout(() => r(false), PICTURE_WAIT_MS); })]);
 }
 
 /** The sprites of one layer, reused from frame to frame. */
-class Layer {
+export class Layer {
   constructor(sortLayer, elevation) {
     const P = globalThis.PIXI;
     this.root = new P.Container();
@@ -157,11 +157,32 @@ function lettering(text) {
   return words.get(text);
 }
 
+/** Somewhere to draw sprites and strokes: the layer now drawn on, in the scene's grid squares. */
+export class Easel {
+  constructor() { this.grid = canvas.grid?.size ?? 100; this.layer = null; }
+
+  d = (o) => {
+    const a = o.a ?? 1;
+    if (!(a > 0.003)) return;
+    const m = this.layer.mesh(!!o.pts), u = m.shader.uniforms, half = o.s ?? 1, gain = o.mode === 'gain' ? 1 : o.mode === 'dark' ? 2 : 0;
+    if (gain) m.blendMode = globalThis.PIXI.BLEND_MODES.MULTIPLY;
+    u.uTex = o.texture ?? pictures[o.t]?.texture ?? globalThis.PIXI.Texture.WHITE;
+    u.uGrid = this.grid; u.uAt = [o.x ?? 0, o.y ?? 0]; u.uHalf = [o.w ?? half, o.h ?? half]; u.uTurn = o.r ?? 0;
+    u.uCell = o.rc ?? [0, 0, 1, 1]; u.uCh = CHANNEL[o.ch ?? 'r']; u.uTint = o.c ?? [1, 1, 1]; u.uTint2 = o.c2 ?? o.c ?? [1, 1, 1];
+    u.uA = a; u.uE = o.e ?? 0; u.uSoft = o.soft ?? 0.25; u.uAdd = o.add ?? 0; u.uLo = o.lo ?? 0.25; u.uKind = o.k ?? 0; u.uMode = gain;
+    u.uF1 = o.f1 ?? 0; u.uF2 = o.f2 ?? 0; u.uF3 = o.f3 ?? 0; u.uF4 = o.f4 ?? 0;
+    if (o.pts) { const b = m.geometry.getBuffer('aPos'); strip(b.data, o.pts, o.wide, o.head, o.tail); b.update(); }
+  };
+
+  brush = (pts, wide, head, tail, o) => { if (head - tail > 0.01) this.d({ ...o, pts, wide, head, tail }); };
+  line = (pts, wide, o) => this.brush(pts, wide * 2, 1, 0, { k: 2, soft: 0.7, ...o });
+}
+
 /** One playing of a move: its layers, the tokens it moves and where they belong. */
-class Playing {
+class Playing extends Easel {
   constructor(cast) {
+    super();
     this.cast = cast;
-    this.grid = canvas.grid?.size ?? 100;
     const height = Number(cast.caster.document?.elevation) || 0;
     this.under = new Layer(690, height);
     this.over = new Layer(710, height);
@@ -197,21 +218,6 @@ class Playing {
     return entry.pose;
   };
 
-  d = (o) => {
-    const a = o.a ?? 1;
-    if (!(a > 0.003)) return;
-    const m = this.layer.mesh(!!o.pts), u = m.shader.uniforms, half = o.s ?? 1, gain = o.mode === 'gain' ? 1 : o.mode === 'dark' ? 2 : 0;
-    if (gain) m.blendMode = globalThis.PIXI.BLEND_MODES.MULTIPLY;
-    u.uTex = o.texture ?? pictures[o.t]?.texture ?? globalThis.PIXI.Texture.WHITE;
-    u.uGrid = this.grid; u.uAt = [o.x ?? 0, o.y ?? 0]; u.uHalf = [o.w ?? half, o.h ?? half]; u.uTurn = o.r ?? 0;
-    u.uCell = o.rc ?? [0, 0, 1, 1]; u.uCh = CHANNEL[o.ch ?? 'r']; u.uTint = o.c ?? [1, 1, 1]; u.uTint2 = o.c2 ?? o.c ?? [1, 1, 1];
-    u.uA = a; u.uE = o.e ?? 0; u.uSoft = o.soft ?? 0.25; u.uAdd = o.add ?? 0; u.uLo = o.lo ?? 0.25; u.uKind = o.k ?? 0; u.uMode = gain;
-    u.uF1 = o.f1 ?? 0; u.uF2 = o.f2 ?? 0; u.uF3 = o.f3 ?? 0; u.uF4 = o.f4 ?? 0;
-    if (o.pts) { const b = m.geometry.getBuffer('aPos'); strip(b.data, o.pts, o.wide, o.head, o.tail); b.update(); }
-  };
-
-  brush = (pts, wide, head, tail, o) => { if (head - tail > 0.01) this.d({ ...o, pts, wide, head, tail }); };
-  line = (pts, wide, o) => this.brush(pts, wide * 2, 1, 0, { k: 2, soft: 0.7, ...o });
   over_ = (fn) => { const was = this.layer; this.layer = this.over; try { fn(); } finally { this.layer = was; } };
   dim = (a) => { const s = canvas.dimensions; this.d({ k: 5, x: s.width / 2 / this.grid, y: s.height / 2 / this.grid, w: s.width / 2 / this.grid, h: s.height / 2 / this.grid, c: [0.02, 0.022, 0.03], a, mode: 'dark' }); };
   ripple = (r) => { if (Math.abs(r.a) > 0.002 && this.rings.length < 4) this.rings.push(r); };
