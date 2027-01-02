@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openWorld, closeWorld, settle, waitFor, traffic } from './world.mjs';
+import { openWorld, closeWorld, settle, waitFor, recordRequests, traffic } from './world.mjs';
 import { FLAG, byEntity, chroniclePage, scenario, pageText } from './scenario.mjs';
 
 const ON = { syncCharacters: true };
@@ -218,6 +218,92 @@ test('a create whose answer was lost finds its page again instead of making a se
   assert.match((await seed.chronicle.get(`/entities/${j.getFlag(FLAG, 'entityId')}`)).entry_html, /lost lore/);
   assert.equal(world.game.actors.filter((x) => x.name === 'Lost Hero').length, 1);
 }, { settings: ON }));
+
+/** A linked hero, and a Chronicle item page to hand it. */
+async function heroAndItem(seed, world) {
+  const types = await seed.chronicle.entityTypes();
+  const made = (name, slug) => seed.chronicle.post('/entities', { name, entity_type_id: types.find((t) => slug.test(t.slug)).id, is_private: false });
+  const hero = await made('Bearer', /character/i);
+  const lantern = await made('Lantern', /item/i);
+  await waitFor(() => actorFor(world, hero.id));
+  await settle();
+  const actor = actorFor(world, hero.id);
+  return {
+    actor,
+    give: () => actor.createEmbeddedDocuments('Item', [{ name: 'Lantern', type: 'equipment', system: { quantity: 2 }, flags: { [FLAG]: { entityId: lantern.id } } }]),
+    lines: async () => (await seed.chronicle.get(`/entities/${hero.id}/relations`)).filter((r) => r.relationType === 'Has Item'),
+  };
+}
+
+test('an item given while Chronicle is down reaches the hero\'s page on reconnect, once', () => scenario('down-item', async ({ seed, world }) => {
+  await openWorld(world, M);
+  const { actor, give, lines } = await heroAndItem(seed, world);
+  const back = await drop(world);
+  await give();
+  const [item] = actor.items.contents;
+  await waitFor(() => world.syncManager.heldFor(`item:${actor.id}:${item.id}`), 10000, 'the new item to be kept');
+  await item.update({ 'system.quantity': 3 });
+  await back();
+  const [line, ...more] = await lines();
+  assert.equal(more.length, 0, 'one line');
+  assert.equal(line.metadata.quantity, 3, 'with the count it has now');
+  assert.equal(item.getFlag(FLAG, 'relationId'), line.id);
+  assert.equal(actor.items.contents.length, 1);
+}, { settings: ON }));
+
+test('a given item whose answer was lost takes up the line Chronicle made instead of adding a second', () => scenario('item-answer-lost', async ({ seed, world }) => {
+  await openWorld(world, M);
+  const { actor, give, lines } = await heroAndItem(seed, world);
+  let lose = 1;
+  traffic.loseAnswer = (r) => r.method === 'POST' && r.url.endsWith('/relations') && lose-- > 0;
+  try {
+    await give();
+    await waitFor(() => world.syncManager.heldChanges().length === 1, 10000, 'the new item to be kept');
+    await actor.items.contents[0].update({ 'system.quantity': 5 });
+    await world.syncManager._sendKept();
+    await settle();
+  } finally {
+    traffic.loseAnswer = null;
+  }
+  const made = await lines();
+  assert.equal(made.length, 1, 'one line in Chronicle');
+  assert.deepEqual(actor.items.contents.map((i) => i.getFlag(FLAG, 'relationId')), [made[0].id], 'one item, linked to it');
+  assert.equal(made[0].metadata.quantity, 5, 'with the count it has now');
+  assert.equal(actor.items.contents[0].system.quantity, 5);
+  assert.equal(world.syncManager.heldChanges().length, 0);
+}, { settings: ON }));
+
+test('a companion\'s Stamina changed while Chronicle is down is sent after a reload, and nothing else with it', () => scenario('down-companion', async ({ seed, world }) => {
+  await seed.enableClaiming();
+  const all = { modules: ['journals', 'actors', 'items', 'creatures'] };
+  await openWorld(world, all);
+  const list = await seed.chronicle.get('/members');
+  const member = (Array.isArray(list) ? list : list.data).find((m) => m.display_name === seed.displayName);
+  const types = await seed.chronicle.entityTypes();
+  const hero = await seed.chronicle.post('/entities', { name: 'Sela', entity_type_id: types.find((t) => /character/i.test(t.slug)).id, is_private: false });
+  await seed.assignOwner(hero.id, String(member.user_id ?? member.id));
+  const creature = types.find((t) => t.slug === 'creature');
+  await seed.declareFields(creature.id, [{ key: 'challenge_rating', type: 'text' }, { key: 'hp', type: 'number' }]);
+  const wolf = await seed.chronicle.post('/entities', { name: 'Ash', entity_type_id: creature.id, is_private: false });
+  await seed.chronicle.put(`/entities/${wolf.id}/fields`, { fields_data: { hp: 20, challenge_rating: '1' } });
+  await seed.tieCompanion(wolf.id, hero.id);
+  await seed.addToFoundry(wolf.id);
+  const find = () => world.game.actors.find((a) => a.getFlag(FLAG, 'creatureEntityId') === wolf.id);
+  await waitFor(find, 10000, 'the companion');
+  await settle();
+  await drop(world);
+  await find().update({ 'system.hp': 12 });
+  await waitFor(() => world.syncManager.heldFor(`creature:${find().id}`), 10000, 'the Stamina to be kept');
+  const creatures = world.syncManager._modules.find((m) => m.constructor.name === 'CreatureSync');
+  await assert.rejects(creatures.sendHeld(world.syncManager.heldChanges()[0]), '"Sync now" is told it did not go');
+  await closeWorld(world); traffic.offline = false;
+  const reqs = await recordRequests(() => openWorld(world, all));
+  const sent = reqs.filter((r) => r.method === 'PUT' && r.url.endsWith(`/entities/${wolf.id}/fields`));
+  assert.deepEqual(sent.map((r) => JSON.parse(r.body).fields_data), [{ hp: 12 }]);
+  assert.equal((await seed.chronicle.get(`/entities/${wolf.id}`)).fields_data.hp, 12);
+  assert.equal(find().system.hp, 12);
+  assert.equal(world.syncManager.heldChanges().length, 0);
+}, { settings: { ...ON, syncCreatures: true } }));
 
 test('a new actor no player can see starts hidden in Chronicle with its token still showing, and opens when shared', () => scenario('new-actor-hidden', async ({ seed, world }) => {
   await openWorld(world, M);

@@ -164,7 +164,8 @@ export function relayErrorFrom(err) {
   if (status === 403) return { code: 'forbidden', message: err?.serverMessage || 'Not allowed.', status };
   if (status === 409) return { code: 'conflict', message: err?.data?.message || err?.serverMessage || 'That could not be applied.', status };
   if (status === 400) return { code: 'bad_request', message: err?.serverMessage || 'That was not accepted.', status };
-  return { code: 'api_error', message: 'Chronicle could not be reached.', status };
+  // A move that got no answer may have been made, and its sentence says so.
+  return { code: 'api_error', message: (err?.unanswered && err.serverMessage) || 'Chronicle could not be reached.', status };
 }
 
 /**

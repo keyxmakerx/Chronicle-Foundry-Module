@@ -43,8 +43,8 @@ test('api-client REST fetches attach the header before caller headers', () => {
   const callers = src.indexOf('...options.headers', f);
   const own = src.indexOf('...moduleVersionHeaders()', f);
   assert.ok(own > -1 && own < callers, 'caller headers still win');
-  // Three REST paths, each with its one header-less retry.
-  assert.equal((src.match(/await fetch\(/g) || []).length, 6, 'no new un-covered raw fetch');
+  // Three REST paths; the two that read have one header-less retry each.
+  assert.equal((src.match(/await fetch\(/g) || []).length, 5, 'no new un-covered raw fetch');
 });
 
 // The dashboard's raw connection probes send no version header: they have no
@@ -75,11 +75,11 @@ test('moduleVersionHeaders reads the live manifest version', async () => {
 test('older server: retry decision', () => {
   resetModuleVersionHeaderRefusal();
   const withV = { Authorization: 'Bearer x', [MODULE_VERSION_HEADER]: '1.0.0' };
-  assert.equal(shouldRetryWithoutVersionHeader(new TypeError('Failed to fetch'), withV), true);
-  assert.equal(shouldRetryWithoutVersionHeader(new Error('boom'), withV), false, 'only network TypeErrors');
-  assert.equal(shouldRetryWithoutVersionHeader(new TypeError('Failed to fetch'), { Authorization: 'x' }), false, 'nothing to drop');
+  assert.equal(shouldRetryWithoutVersionHeader(new TypeError('Failed to fetch'), withV, 'GET'), true);
+  assert.equal(shouldRetryWithoutVersionHeader(new Error('boom'), withV, 'GET'), false, 'only network TypeErrors');
+  assert.equal(shouldRetryWithoutVersionHeader(new TypeError('Failed to fetch'), { Authorization: 'x' }, 'GET'), false, 'nothing to drop');
   markModuleVersionHeaderRefused();
-  assert.equal(shouldRetryWithoutVersionHeader(new TypeError('Failed to fetch'), withV), false, 'retries once per session');
+  assert.equal(shouldRetryWithoutVersionHeader(new TypeError('Failed to fetch'), withV, 'GET'), false, 'retries once per session');
   resetModuleVersionHeaderRefusal();
 });
 
@@ -97,8 +97,14 @@ test('older server: header stops after a refusal', () => {
   }
 });
 
-test('api-client retries without the header on every fetch path', () => {
+test('a write is never sent a second time, whatever failed', () => {
+  resetModuleVersionHeaderRefusal();
+  const withV = { Authorization: 'Bearer x', [MODULE_VERSION_HEADER]: '1.0.0' };
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', undefined]) {
+    assert.equal(shouldRetryWithoutVersionHeader(new TypeError('Failed to fetch'), withV, method), false, String(method));
+  }
   const src = read('scripts/api-client.mjs');
-  const n = (src.match(/shouldRetryWithoutVersionHeader\(err, headers\)/g) || []).length;
-  assert.equal(n, 3, 'fetch(), getBlob() and uploadMedia() all fall back');
+  assert.deepEqual(src.match(/shouldRetryWithoutVersionHeader\(err, headers[^)]*\)/g),
+    ['shouldRetryWithoutVersionHeader(err, headers, method)', "shouldRetryWithoutVersionHeader(err, headers, 'GET')"],
+    'fetch() passes its own method and getBlob() reads; uploadMedia() has no second try');
 });

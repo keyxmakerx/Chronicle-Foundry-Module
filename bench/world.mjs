@@ -47,6 +47,8 @@ globalThis.fetch = async (url, init = {}) => {
   try {
     const res = await realFetch(url, init);
     entry.status = res.status;
+    // The write reached Chronicle but its answer never came back.
+    if (traffic.loseAnswer?.(entry)) throw new TypeError('fetch failed');
     return res;
   } finally {
     traffic.inflight -= 1;

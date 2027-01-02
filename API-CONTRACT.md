@@ -34,8 +34,9 @@ Authorization: Bearer <api-key>
 owner when the module is out of date. Chronicle keeps a value of 1 to 32 letters,
 digits, `.`, `+` and `-`. The module omits it when it can't read its version. An
 older Chronicle's CORS refuses the header; the module retries that request once
-without it and drops it for the session (`scripts/_module-version.mjs`). The
-socket does not send it.
+without it and drops it for the session (`scripts/_module-version.mjs`). Only a
+read is retried: a write that got no answer may have gone through, and its error
+carries `unanswered`. The socket does not send it.
 
 **One Foundry world per key.** The module makes a random identity for the world
 once (hidden world setting `worldIdentity`) and sends it on every request:
@@ -688,9 +689,9 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
 
 ```json
 { "originId": "<chat message id>", "foundryUserId": "<Foundry user id of the roller>",
-  "rollerName": "<speaker alias or user name>", "label": "<flavor, may be empty>",
+  "rollerName": "<hero, speaker alias or user name>", "label": "<ability or test name, then any flavor; may be empty>",
   "formula": "<roll.formula>", "dice": [{"sides": 20, "value": 14}],
-  "total": 17, "mode": "public", "critTags": ["main-action"] }
+  "total": 17, "mode": "public", "critTags": ["main-action"], "outcome": "Tier 3" }
 ```
 
 - `originId` is required, at most 80 characters. A message with several rolls sends
@@ -706,6 +707,9 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
   sends it only for a Draw Steel ability roll whose ability is a main action.
   Chronicle's crit rule judges the natural 19 or 20 itself. A lowered crit number
   (a strained talent's 17) is not sent. Without tags the roll is judged untagged.
+- `outcome` is the result in the game system's words, cut at 160 characters. The module
+  sends it for a Draw Steel roll of two d10. Blind rolls hide it with the total. A
+  Chronicle that doesn't know the field ignores it.
 - Chronicle maps `foundryUserId` to a member through `POST /sync/players`.
 
 Answers 201 `{"id", "duplicate": false}`, or 200 `{"id", "duplicate": true}` when
@@ -1621,8 +1625,8 @@ player would see. Pay and give also need the Armory add-on.
 | GET | `/quests/:entityID` | One quest sheet, below |
 | PUT | `/quests/:entityID` | Partial: `{version, …changed fields}`; `steps` is sent whole. **409** when `version` is out of date (the module reloads). Answers the DM view. Body at most 256 KiB |
 | GET | `/quests/party` | `[{id, name, player?, imageUrl?}]`, who rewards can go to. DM only: `audience=players` is 403, and the module never relays it |
-| POST | `/quests/pay` | `{characterId, amount, reason}`, `amount` in the sheet's main unit, two decimals, 0.01 to 1,000,000. One character per call |
-| POST | `/quests/give` | `{characterId, itemId}`: one item to one character. Answers `{itemName, characterName}` |
+| POST | `/quests/pay` | `{characterId, amount, reason, questId, rewardId}`, `amount` in the sheet's main unit, two decimals, 0.01 to 1,000,000. One character per call |
+| POST | `/quests/give` | `{characterId, itemId, questId, rewardId}`: one item to one character. Answers `{itemName, characterName}` |
 
 **A board item** has `id, kind, x, y, w, r` (percentages and degrees), `mine`, `byDm`,
 `ownerName`, `ownerInitial`, and by kind:
@@ -1645,8 +1649,13 @@ done}]` (shown ones)`, hiddenSteps, showTag, layout, looks, map, due:{label, day
 
 `status` is `not_started`, `active`, `done` or `failed`.
 
-The module sends hand-outs one at a time and remembers the ones that worked, so a retry
-never pays or gives twice. It then saves the quest with `handedOut: true`, and
+The module reads the quest again, leaves out what `paid:[{rewardId,characterId,amount?}]`
+already holds, then sends hand-outs one at a time. One that worked, or got no answer and may
+have worked, is not sent again; only a 4xx is. With `questId` and `rewardId` Chronicle
+records the step in `paid` before it pays, and answers `{alreadyPaid: true}` for one it
+already recorded; an older Chronicle ignores both and pays. Recording moves the quest's
+`version` on, so the module reads the quest again. It then saves the quest with
+`handedOut: true`, and
 `status: "done"` when asked.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/quest_api_handler.go`, `internal/app/quests_api_adapter.go`, `internal/plugins/quests/model.go`)
