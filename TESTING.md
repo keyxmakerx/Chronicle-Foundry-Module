@@ -581,6 +581,21 @@ Needs a GM and a player client on the same scene, and an NPC page synced as a jo
 - [ ] Draw Steel: on the NPC's Chronicle page add a motivation and a pitfall without marking them found -> the actor's sheet does not list them, so a player with Limited can't read them. Mark one found -> it appears. Interest and patience arrive only after **Show to players**. Edits on the Foundry sheet are not sent back
 - [ ] On the NPC's Chronicle page press **Show in Foundry** -> both clients play the same spotlight. With no token on the GM's scene, or only a hidden one -> only the GM gets a notice
 
+## A talk with an NPC (Draw Steel)
+
+Needs a Chronicle that has talks, and a player signed in on a second computer or browser whose
+Foundry user is matched to their Chronicle account and owns a hero there.
+
+- [ ] Open an NPC's sheet, tab Talk -> "The talk" with **Open the talk**, and no "New argument" form. The Chronicle screen's Cast panel has the same button on each NPC
+- [ ] Press it -> a window with the NPC's picture, the two meters and **Start the talk**. Press Start -> the NPC stands over the map on both screens; the chat sidebar still works, and the Chronicle screen's bar stays on top
+- [ ] The player's screen shows the picture, the candle, how the NPC seems and "Raise your hand to speak" -> no meter, no motivation and no link anywhere
+- [ ] The player raises a hand -> "hand up" on their hero on the Director's screen
+- [ ] Drag that hero onto a subject, then **Ask … to roll** -> the player's screen offers the roll; they roll -> the dice land on theirs and the result shows on the Director's
+- [ ] The player steps away -> "Back to the talk" above the hotbar. Ask them for a roll -> the talk comes back by itself
+- [ ] Change the picture, or what moves them, on the NPC's page in Chronicle while the talk is on -> the picture never blinks unless it changed
+- [ ] End the talk -> it leaves every screen; a roll still on show stays until its player closes it
+- [ ] Connect an older Chronicle -> the Talk tab has its "New argument" form as before, and no talk is offered
+
 ## Chronicle screen
 
 Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync → Settings → Players.

@@ -15,8 +15,11 @@ const REPORTS = ['/sync/history', '/sync/players', '/sync/scenes'];
 export const writes = (reqs) => reqs.filter((r) => r.method !== 'GET' && !REPORTS.some((p) => r.url.startsWith(p)));
 export const pageText = (j) => j.pages.contents.map((p) => p.text?.content || '').join('');
 
-/** The checks every scenario must pass, whatever it did. */
-export async function assertHealthy(world, seed, since = 0) {
+/**
+ * The checks every scenario must pass, whatever it did. `refused` names the
+ * writes a scenario makes to see Chronicle refuse them.
+ */
+export async function assertHealthy(world, seed, since = 0, refused = []) {
   const entities = await seed.chronicle.allEntities();
   const names = entities.map((e) => e.name);
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], 'no duplicate pages in Chronicle');
@@ -32,7 +35,7 @@ export async function assertHealthy(world, seed, since = 0) {
   // fire while this runs), so it is read only once answered.
   await waitFor(() => traffic.inflight === 0, 15000, 'module requests to finish');
   const failed = traffic.requests.slice(since).filter((r) => r.status >= 500 || r.status === 0
-    || (r.method !== 'GET' && r.status >= 400 && r.status !== 409));
+    || (r.method !== 'GET' && r.status >= 400 && r.status !== 409 && !(r.status === 403 && refused.some((p) => r.url.startsWith(p)))));
   assert.deepEqual(failed.map((r) => `${r.method} ${r.url} ${r.status}`), [], 'no failed requests');
   assert.deepEqual(world.log.hookErrors.map((e) => `${e.name}: ${e.err?.message}`), [], 'no hook errors');
   assert.deepEqual(world.log.notifications.error, [], 'no error pop-ups');
@@ -53,14 +56,14 @@ export async function chroniclePage(seed, name, html = `<p>${name} text</p>`) {
   return e;
 }
 
-export async function scenario(label, fn, { settings, systemId } = {}) {
+export async function scenario(label, fn, { settings, systemId, refused } = {}) {
   const seed = await seedCampaign(label);
   const world = newWorld(seed, { settings, systemId });
   const since = traffic.requests.length;
   try {
     await fn({ seed, world });
     await settle();
-    await assertHealthy(world, seed, since);
+    await assertHealthy(world, seed, since, refused);
   } finally {
     await closeWorld(world);
   }

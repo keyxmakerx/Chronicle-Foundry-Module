@@ -5,6 +5,15 @@ what the actor holds, which is only what players may know. The state is
 always words as well as a look. --}}
 <section class="tab cs-talk {{tab.cssClass}}" data-group="primary" data-tab="talk">
   <div class="cs-pane">
+    {{#if npc.openTalk}}
+    <div class="cs-pane-h">
+      <h3>{{localize "CHRONICLE.Talk.Heading"}}</h3>
+    </div>
+    <div class="cs-pane-body cs-talk-open">
+      <p class="cs-prose">{{localize "CHRONICLE.Talk.Hint"}}</p>
+      <button type="button" class="cs-btn cs-btn-main" data-action="csOpenTalk">{{localize "CHRONICLE.Talk.Open"}}</button>
+    </div>
+    {{/if}}
     {{#if npc.argue}}
     <div class="cs-pane-h">
       <h3>{{localize "CHRONICLE.NpcSheet.Argue.Title"}}</h3>

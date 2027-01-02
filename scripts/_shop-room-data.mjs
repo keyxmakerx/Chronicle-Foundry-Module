@@ -125,6 +125,13 @@ export function createChronicleShim() {
       if (method !== 'GET') return answer(405, {});
       return data.has(url) ? answer(200, data.get(url)) : answer(404, {});
     },
+    /** As Chronicle's own: the answer's body, or an Error that carries its message. */
+    async apiAction(url, opts = {}) {
+      const res = await this.apiFetch(url, opts);
+      const body = await res.json();
+      if (!res.ok) throw Object.assign(new Error(body?.message || ''), { status: res.status });
+      return body;
+    },
   };
 }
 

@@ -1,0 +1,61 @@
+/* A talk with an NPC over the map, and as a box in a window
+   (scripts/npc-talk.mjs). The look is Chronicle's own stylesheet
+   (vendor/chronicle/npc_talk.css); this holds what that one expects from a
+   Chronicle page: its tokens, plain buttons, and the hover card's frame. */
+
+:is(.tks, .tks-pill, .tks-ghost, .chc) {
+  /* The talk stands over Foundry's own interface and under the one screen's
+     bar and panels; windows open over all of them. */
+  --z-scrim: 63; --z-tab: 62; --z-popup: 9999; --z-modal: 9999;
+  --dur-micro: 120ms; --dur-standard: 200ms; --dur-large: 280ms;
+  --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-standard: cubic-bezier(.2, 0, 0, 1); --ease-slide: cubic-bezier(.22, .8, .24, 1);
+  font-family: system-ui, sans-serif;
+  text-shadow: none;
+}
+
+/* Foundry sizes and frames every button, heading and list; Chronicle's page doesn't. */
+:is(.tks, .chc) :is(button, select), .tks-pill {
+  width: auto; height: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; gap: 0;
+  border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: inherit;
+  font: inherit; line-height: inherit; letter-spacing: normal; text-shadow: inherit; text-transform: none; white-space: normal;
+}
+:is(.tks, .chc) button, .tks-pill { display: inline-block; justify-content: normal; align-items: normal; text-align: center; }
+:is(.tks, .chc) button:is(:hover, :focus) { background: transparent; box-shadow: none; text-shadow: inherit; }
+:is(.tks, .chc) :is(h3, h4, h5, h6) { padding: 0; border: 0; font-family: inherit; letter-spacing: normal; text-shadow: inherit; }
+:is(.tks, .chc) ul { padding: 0; list-style: none; }
+:is(.tks, .chc) :is(h3, h4, h5, h6, p, ul, li) { margin: 0; }
+:is(.tks, .chc) a { color: inherit; text-shadow: inherit; }
+.tks .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Important, because Chronicle's stylesheet is outside Foundry's layers. */
+.tks-stage .tks-ui { top: var(--cs-talk-top, 0px) !important; }
+
+/* Its button takes the page's own font, which isn't the talk's here, and stands clear of Foundry's hotbar. */
+.tks-pill { --bottom-bar: 74px; font-family: system-ui, sans-serif !important; }
+
+.chronicle-talk-window .window-content { padding: 0; overflow: hidden; }
+.chronicle-talk-window .tks-box { height: 100% !important; border-radius: 0 !important; }
+
+/* The hover card: Chronicle keeps its frame in a stylesheet for paper pages. */
+.chc {
+  position: fixed; z-index: 9999; width: min(320px, calc(100vw - 24px)); opacity: 0; transform: translateY(4px); pointer-events: none;
+  transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+.chc[hidden] { display: none; }
+.chc--up { transform: translateY(-4px); }
+.chc--show { opacity: 1; transform: none; pointer-events: auto; }
+.chc__in { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 13px 15px 11px; font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.chc__title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.2; }
+.chc__top { display: flex; gap: 12px; align-items: flex-start; }
+.chc__top > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.chc .chc__x { display: none; position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; opacity: .7; font-size: 16px; line-height: 1; cursor: pointer; }
+.chc .chc__x:hover { opacity: 1; }
+.chc--pinned .chc__x { display: block; }
+.chc--pinned .chc__title { padding-right: 22px; }
+.chc__loading { opacity: .7; }
+html:is([data-motion="calm"], [data-motion="off"]) .chc { transform: none; transition: opacity 100ms linear; }
+@media (prefers-reduced-motion: reduce) { .chc, .chc--up { transform: none; transition: opacity 100ms linear; } }
+
+/* Opening it from the NPC's sheet. */
+.cs-talk-open { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cs-talk-open p { flex: 1 1 200px; margin: 0; }

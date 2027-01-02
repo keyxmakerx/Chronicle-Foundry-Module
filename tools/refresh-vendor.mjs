@@ -391,6 +391,10 @@ export const SOURCES = [
   // Card decks on the table: Chronicle's card markup, its moves and its stylesheet.
   ...['deck_card_markup.js', 'deck_cards.js'].map((f) => ['decks', `internal/plugins/decks/static/js/${f}`]),
   ['decks', 'static/css/decks_card.css'],
+  // A talk with an NPC: Chronicle's drawing of both sides, its hover card and its stylesheet.
+  ['talks', `${WIDGETS}npc_talk_view.js`],
+  ['talks', 'static/js/hovercard.js'],
+  ['talks', 'static/css/npc_talk.css'],
 ];
 
 /** A copy's path in vendor/chronicle/. */

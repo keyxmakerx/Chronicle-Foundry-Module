@@ -18,6 +18,7 @@ import { dirname, resolve, join, relative } from 'node:path';
 import { allNpcLookTemplates, npcLookTemplate, NPC_LOOKS, SHAPES, NPC_LOOK_PARTS } from '../scripts/_npc-looks.mjs';
 import { makeChronicleNpcSheet, registerNpcLooks, NPC_SHEET_CLASS, CREATURE_FLAG } from '../scripts/npc-looks.mjs';
 import { LINK_FLAG } from '../scripts/npc-presence.mjs';
+import { talks } from '../scripts/_npc-talk-open.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = resolve(ROOT, 'templates/npc-looks');
@@ -38,7 +39,7 @@ const KNOWN_ACTIONS = new Set([
 const HERO_ACTIONS = new Set(['csPortraitMenu', 'csUnfold', 'csFold', 'csLookPicker']);
 
 /** The NPC sheet's own actions. useAbility wraps Draw Steel's, so it is not new. */
-const NPC_ACTIONS = new Set(['csTalk', 'csVillain', 'csShape', 'csOpenPage', 'csToggleLog', 'csOnlyYou', 'csArgPick', 'csArgTier', 'csArgToggle', 'csArgRecord']);
+const NPC_ACTIONS = new Set(['csTalk', 'csVillain', 'csShape', 'csOpenPage', 'csToggleLog', 'csOnlyYou', 'csOpenTalk', 'csArgPick', 'csArgTier', 'csArgToggle', 'csArgRecord']);
 
 /** Draw Steel's stat editors, as its own NPC stats template includes them. */
 const DS_STAT_PARTIALS = ['characteristics', 'combat', 'movement', 'immunities-weaknesses']
@@ -434,6 +435,19 @@ test('the Director\'s screen reads the page live, its secret text only in the "O
   assert.deepEqual(npc.argue.choices.map((c) => c.id), ['appeal:legacy', 'none', 'pitfall:power', 'lie']);
   assert.equal(npc.argue.canRecord, false);
   assert.equal(npc.argue.outcome, '');
+});
+
+test('once Chronicle has talks, the Director\'s Talk tab opens the talk instead of the argument form', async () => {
+  const was = talks.can;
+  talks.can = () => true;
+  try {
+    const { npc } = await figuresAs({ isGM: true, flags: { entityId: 'page-1' } });
+    assert.equal(npc.openTalk, 'page-1');
+    assert.equal(npc.argue, null);
+    assert.equal((await figuresAs({ isGM: false, flags: { entityId: 'page-1' } })).npc.openTalk, null);
+  } finally {
+    talks.can = was;
+  }
 });
 
 test('a player\'s screen has no argument form', async () => {

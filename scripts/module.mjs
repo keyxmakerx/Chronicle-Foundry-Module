@@ -105,6 +105,7 @@ import { HeroRequests } from './hero-requests.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
+import { TalkRelay, registerTalks } from './npc-talk.mjs';
 import { DecksRelay, registerDecks } from './decks-relay.mjs';
 import { isDrawSteel, openMontage, registerMontage } from './montage.mjs';
 import { openRespite, registerRespite } from './respite.mjs';
@@ -336,6 +337,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(questLive);
   syncManager.registerModule(new CutsceneRelay());
   syncManager.registerModule(new TrackersRelay());
+  syncManager.registerModule(new TalkRelay());
   syncManager.registerModule(new DecksRelay());
   syncManager.registerModule(new HomebrewAsks());
   syncManager.registerModule(new HeroRequests());
@@ -456,6 +458,13 @@ Hooks.once('ready', async () => {
     registerCutscenes();
   } catch (err) {
     console.warn('Chronicle Sync | Cut scenes unavailable', err);
+  }
+  try {
+    // A talk with an NPC over the map; players' sides come through the active
+    // GM's client, which also does what they ask.
+    registerTalks();
+  } catch (err) {
+    console.warn('Chronicle Sync | Talks with NPCs unavailable', err);
   }
   try {
     // Players' Trackers tab asks the active GM's client, which reads the
