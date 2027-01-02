@@ -40,3 +40,16 @@ test('the picture never leaves this browser', () => {
   assert.doesNotMatch(src, /socket|FilePicker|upload|fetch\(|toDataURL|setFlag|\.api\b/);
   assert.match(src, /const place = \(\) => `\$\{game\.world\?\.id \?\? ''\}:\$\{game\.user\.id\}`/);
 });
+
+test('a night ended in Chronicle too is known by name until the next begins', () => {
+  const s = night({ night: 's1:2026-10-10' });
+  assert.equal(s.night, 's1:2026-10-10');
+  assert.ok(!('night' in N.beginNight(s)));
+  assert.ok(!('night' in night()), 'one ended only here has no name');
+});
+
+test('only keeping on playing tells Chronicle, never the next session\'s Begin', () => {
+  const src = readFileSync(new URL('../scripts/night.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const resumed = liveId === was\?\.id \? was\?\.night : ''/);
+  assert.match(src, /if \(ok && resumed\) Hooks\.callAll\(NIGHT_RESUMED, resumed\)/);
+});

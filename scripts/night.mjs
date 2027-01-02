@@ -18,6 +18,9 @@ const t = (key, data) => (data ? game.i18n.format(`CHRONICLE.Night.${key}`, data
 
 const store = sharedState('nightState');
 
+/** Fired with the game night's name when the Director keeps playing from the picture. */
+export const NIGHT_RESUMED = 'chronicleNightResumed';
+
 let root = null;
 /** The night this person put away on this page; the Director's button brings it back. */
 let closedId = '';
@@ -108,9 +111,36 @@ export async function openNight() {
     read: (f) => ({ n: f.elements.n.value, when: f.elements.when.value, title: f.elements.title.value, line: f.elements.line.value, opens: f.elements.opens.checked }),
   });
   if (!form) return;
-  const next = N.endNight({ ...form, id: foundry.utils.randomID() });
-  if (!next) { ui.notifications.warn(t('Errors.NoTitle')); return; }
-  await store.change(() => next).catch(failed);
+  if (!N.endNight({ ...form, id: 'x' })) { ui.notifications.warn(t('Errors.NoTitle')); return; }
+  await showNight(form);
+}
+
+/**
+ * Freeze everyone's map into the night's picture with these words; true when
+ * it shows. A night already on show stays as it is.
+ * @param {{n: number, when: string, title: string, line: string, opens: boolean, night?: string}} words
+ */
+export async function showNight(words) {
+  if (!isActiveGM()) return false;
+  let shows = false;
+  await store.change((s) => {
+    if (s?.open && s.opens !== false) { shows = true; return null; }
+    const next = N.endNight({ ...words, id: foundry.utils.randomID() });
+    shows = !!next;
+    return next;
+  }).catch((err) => { shows = false; failed(err); });
+  return shows;
+}
+
+/** Whether the picture on show is this game night's. */
+export const nightShowing = (night) => { const s = store.read(); return !!s?.open && s.night === night; };
+
+/** Whether the next session opens from the picture, as it was last chosen. */
+export const opensNext = () => store.read()?.opens !== false;
+
+/** Take away this game night's picture, if it is the one on show. */
+export function resumeNight(night) {
+  if (isActiveGM()) store.change((s) => (s?.open && s.night === night ? N.beginNight(s) : null)).catch(failed);
 }
 
 function failed(err) {
@@ -120,7 +150,10 @@ function failed(err) {
 
 function begin() {
   if (!isActiveGM()) { ui.notifications.warn(t('Errors.NotActiveGM')); return; }
-  store.change((s) => (s?.open ? N.beginNight(s) : null)).catch(failed);
+  // Only "Keep playing after all" takes the end back; the next session's Begin leaves the played night played.
+  const was = store.read();
+  const resumed = liveId === was?.id ? was?.night : '';
+  store.change((s) => (s?.open ? N.beginNight(s) : null)).then((ok) => { if (ok && resumed) Hooks.callAll(NIGHT_RESUMED, resumed); }).catch(failed);
 }
 
 // ---------------------------------------------------------------- Drawing

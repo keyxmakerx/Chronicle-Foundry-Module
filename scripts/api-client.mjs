@@ -105,6 +105,9 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   // A page tracker changed (no payload), and a Homebrew ask was made or
   // answered (the run id and state only): screens read the lists again.
   'trackers.',
+  'worked_out.',
+  // A player's hand went up or came down (member id, up, go).
+  'hand.',
   'homebrew.',
   // Someone's view of the card decks changed (no payload): hands are read again.
   'decks.',

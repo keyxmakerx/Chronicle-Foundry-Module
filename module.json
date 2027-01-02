@@ -32,6 +32,7 @@
     "styles/dice-mat.css",
     "styles/crafting.css",
     "styles/dm-screen.css",
+    "styles/screen-night.css",
     "styles/fight-tab.css",
     "styles/play-tools.css",
     "styles/card-hand.css",
@@ -56,7 +57,10 @@
     "styles/table-view.css",
     "styles/montage.css",
     "styles/cutscene-hint.css",
-    "styles/moments.css"
+    "styles/moments.css",
+    "styles/screen-player.css",
+    "styles/cards-director.css",
+    "styles/screen-shell.css"
   ],
   "languages": [
     {

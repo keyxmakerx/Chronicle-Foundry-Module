@@ -164,6 +164,8 @@ export class FrameHost {
     this.jotTarget = null;
     this.jotKey = '';
     this.card = null;
+    /** A card this frame always stands on, asked for again if the page loads again (screen only). */
+    this.home = '';
     this._onMessage = this._onMessage.bind(this);
     window.addEventListener('message', this._onMessage);
     if (this.follows) {
@@ -223,6 +225,7 @@ export class FrameHost {
 
   _postCard() {
     // Without a frame (the Connect message is up) the card waits for the next one.
+    if (!this.card && this.home) this.card = { section: this.home, focus: '' };
     if (!this.card || !this.frame) return;
     this._post({ type: 'chronicle:screen-open', section: this.card.section, focus: this.card.focus || undefined });
     this.card = null;

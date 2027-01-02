@@ -53,7 +53,7 @@ const as = (member) => `?user=${encodeURIComponent(member)}`;
 
 /**
  * The call a player's ask turns into, or null when the ask is malformed.
- * @param {{op?: any, deckId?: any, copyId?: any, verb?: any, heroId?: any}} data
+ * @param {{op?: any, deckId?: any, copyId?: any, verb?: any, heroId?: any, pick?: any, askKey?: any}} data
  * @param {string} member
  * @returns {{method: 'get'|'post', path: string, body?: object}|null}
  */
@@ -66,6 +66,11 @@ export function deckCall(data, member) {
       return { method: 'post', path: `/decks/${data.deckId}/copies/${data.copyId}/${data.verb}${as(member)}`, body: {} };
     case 'draw':
       if (!isDeckId(data.deckId) || !isDeckId(data.heroId)) return null;
+      // Picking from an ask that offers a few cards names a place, never a card.
+      if (data.pick !== undefined && data.pick !== null) {
+        if (!Number.isInteger(data.pick) || data.pick < 1 || data.pick > 5 || !isDeckId(data.askKey)) return null;
+        return { method: 'post', path: `/decks/${data.deckId}/draw${as(member)}`, body: { heroId: data.heroId, pick: data.pick, askKey: data.askKey } };
+      }
       return { method: 'post', path: `/decks/${data.deckId}/draw${as(member)}`, body: { heroId: data.heroId } };
     default:
       return null;

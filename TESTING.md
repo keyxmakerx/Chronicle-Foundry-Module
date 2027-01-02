@@ -607,6 +607,13 @@ GM only. The window for the tabs that act on Foundry's scenes and tokens.
 - [ ] **Party** shows each shared stash with its money and items; **Move things** opens a hero's Stashes window; a shop's **Open** opens its shop room. With stashes off in Chronicle, it says so
 - [ ] A refused key, or Chronicle down -> each tab that needs Chronicle says so, with **Try again**; **Cast** still works
 
+### Waiting for you
+
+- [ ] GM: clear a hero's Stamina in Chronicle, then open **Waiting for you** on the screen -> the hero is listed with **Open the sheet here**, **Finish …** and **Not now**. **Finish** opens the page in Chronicle; fill it in and come back -> the line is gone
+- [ ] On a sheet a sync emptied, press **Put them back** -> the values are listed first; **Cancel** writes nothing, **Put them back** fills the sheet in Chronicle and in Foundry
+- [ ] A waiting Homebrew ask -> shown under the list with **Yes**, **No** and **Other**
+- [ ] As a player -> no such panel
+
 ### Table tools: Tables, Trackers and Waiting
 
 Needs an owner's or co-GM's key; a page with trackers (one Director-only, one for chosen players); rolling tables, one Director-only; a Homebrew rule with an "Ask the Director" step; two linked player clients.
@@ -968,6 +975,100 @@ History) and Settings.
 - [ ] Player: **Your tray** on **Bowl**, then roll publicly -> the GM's mat shows a bowl in their colour. **Others' dice** off -> only your own seat and dice show
 - [ ] Type "r" in the chat box -> nothing rolls. Click a die on the mat and press R -> it rolls
 
+## The new screen in ten minutes
+
+Do this before the players arrive, on the computer you run the game from. Each
+person turns it on for themselves, and nobody else's screen changes.
+
+1. **Nothing changed by itself.** After updating and reloading, your table looks
+   as it did. If a new bar floats over the map already, that is wrong.
+2. **Turn it on.** Press the Chronicle tab in the sidebar on the right (the open
+   book), then **Try the new screen** at its top. A bar appears over the map with
+   the date, your trackers and a few pieces, and the sidebar goes back to chat.
+3. **The three sizes.** At the bar's right end, press the second small icon (at
+   the side), then the third (the full screen), then the first (the bar). Press
+   the line to fold it to a pill and the pill to bring it back.
+4. **Open things.** Press the dice piece: the mat hangs under the bar. Press the
+   map: it closes.
+5. **A fight.** Put three tokens in a fight and press Begin. The bar turns to the
+   turn order, and two arrows at its right swap between the two. Press a face,
+   then End turn. End the fight: the arrows go. With Chronicle's Combat tab off,
+   the bar has no turn order; that is a separate setting.
+6. **A player.** In a second browser, join as a player and do step 2. Press the
+   hand at the bar's right end. On your screen their face shows with a hand and a
+   small hand rises on their token. Press the face, then **Go ahead**: they are
+   told so.
+7. **Go back.** Press the pencil, the palette beside it, then **Go back to the
+   old screen**. Your strips and the Chronicle tab are as before.
+
+If the new screen ever breaks, your old one comes back by itself with one line
+at the top. Then press F12, open Console and copy the red lines for us.
+Not good enough for tonight? Do step 7 and play on; nothing is lost.
+
+## The one screen
+
+Needs Draw Steel for the fight parts. Do it once as the Director and once as a player,
+with the new screen on (**Try the new screen**, at the top of the Chronicle tab).
+
+- A bar with a few pieces floats over the map. Press a piece: its
+  panel hangs under it, and pressing away closes it. Press a second piece: the
+  first closes.
+- The icons at its right end swap the bar, the side and the full screen. The line
+  folds it to a small pill; press the pill and it is back. Drag the bar by its
+  dots, the pill, and the side panel by its sky: out onto the map, and back over
+  the sidebar.
+- At the side, press a line: its panel folds out over the map. "Keep open in the
+  list" puts it inside the list instead.
+- Start a fight with the Combat tab on: the bar turns to the turn order, as wide
+  as before, and two arrows appear. Press a face, its effects and its actions, as
+  on the old turn strip. End the fight: the arrows go.
+- Press the pencil: pieces can be taken off, added and dragged, and a palette
+  appears. Try each way to fill the bar, each full screen and each look. Another
+  person's screen does not change. Reload: everything is as you left it.
+- As a player, raise your hand in and out of a fight. A small hand rises on your
+  token for everyone, and the Director sees your face with a hand, even with the
+  screen at the side behind the chat (a notice then). Go ahead tells you so.
+- As a player, look for anything that is the Director's: a hidden foe's name, a
+  Director-only tracker, another hero's Stamina you can't open. None may show.
+- "Go back to the old screen" in the palette brings back the separate strips and
+  the Chronicle tab. **Try the new screen** there turns it on again.
+- With Chronicle open in a browser as the same player, press the hand there: it
+  rises on their token here. Press Go ahead here: Chronicle says so too. Close
+  the player's Foundry and raise it in Chronicle: you still see who.
+
+## The players' screen (Draw Steel)
+
+As a player with a hero in a started fight on a square grid:
+
+- On your turn the strip lists main action, maneuver and move. Rest on an
+  ability: who it reaches lights up. Press it: faces to pick appear in the
+  strip, and no second bar floats over the map. Pick one: the roll's card shows
+  in the strip, its buttons work, and that part is dimmed.
+- Use a second maneuver: the main action dims too. Press Used to put a part back.
+  Reload mid-turn: the same parts are still dimmed. End the turn: all are ready
+  at the next one.
+- On a foe's turn: the strip says who is acting and how many turns until yours.
+  A hidden foe reads "Unseen".
+- With a triggered ability that answers damage, have a hero in its reach take
+  damage: an offer hangs from the screen with the ability's own words. It goes
+  with Not now, with Use it, or when the turn moves on, and isn't offered when
+  you are dazed or have used your triggered action this round.
+- The Director asks you to draw from a deck: the ask hangs from the screen, and
+  Draw sends the card into your hand.
+- The party panel shows another hero's Stamina only if you can open that hero.
+- The Director opens Ask for a roll, picks a test, a skill, a question and who
+  rolls, and presses Ask them. Each of those players sees the ask hang from the
+  screen and in the chat; Roll rolls it, the ask goes, and the Director's list
+  shows the total. Nobody else is shown the ask. Stop asking takes it away.
+- With the dice or another panel open, or the side screen behind the chat tab,
+  an ask stands beside it instead of staying hidden.
+- Shops lists the shops whose journal the player can see, and no others. Go in
+  walks into the shop.
+- Mysteries (needs the Chronicle add-on and a matched player) lists only what
+  the Director has shown. Take a line back in Chronicle: it goes from the
+  player's screen. Hide the page a line came from: its name goes within seconds.
+- Open Dice: the mat holds its size from the start and nothing runs off screen.
+
 ## Companions and riding (Draw Steel)
 
 Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene. As the GM, right-click the size 2 creature and press the horse-head button ("Mark <name> as a mount") first: only marked creatures can be ridden.
@@ -999,6 +1100,16 @@ Two browsers: a GM and a player who owns a hero.
 - [ ] **Go to the map**, or Escape -> the map, for this person only. GM: **Begin the night** -> the picture opens out and is gone for everyone, also after a reload
 - [ ] A player on another computer -> the painted camp instead of a picture
 - [ ] End a night by mistake -> **Keep playing after all** takes it away for everyone
+
+### The evening panel
+
+Needs a game night today in Chronicle, and a fight played or a test rolled since noon.
+- [ ] GM: **The evening** on the DM Screen -> the fight and the test stand on a line in order, each asking how it went. In the side panel the line stands up
+- [ ] Answer one -> the next is asked. Press a moment, **Leave it out of the recap** -> it is struck through. Reload -> both are kept
+- [ ] **End the night** with nowhere written -> it asks for the place. Write it and end -> everyone's map is a picture, and Chronicle's calendar shows the night played. A weekly night has one next night, not two
+- [ ] **Keep playing after all**, on the panel or the picture -> the picture goes and the panel asks again
+- [ ] **Just mark it played** -> played in Chronicle, and no picture
+- [ ] No game night today -> the panel says so and still offers just the picture
 
 ## The respite round the fire
 

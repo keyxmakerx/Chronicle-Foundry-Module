@@ -30,6 +30,12 @@ const t = (key, data) => (data
 /** @type {{item: object, config: object, plan: object, caster: object, looks: Map<object, string>, bar: HTMLElement, tick: Function|null}|null} */
 let aim = null;
 const rings = new WeakMap();
+/** Called whenever a pick starts, changes or ends. */
+const watchers = new Set();
+/** Screens that show the pick themselves, so the floating bar stays away. */
+const hosts = new Set();
+/** Who an ability could reach, lit while its row is rested on. @type {Map<object, string>|null} */
+let peek = null;
 
 // ---- Measuring -------------------------------------------------------------------
 
@@ -95,7 +101,7 @@ function drawRings(token) {
   if (token.targetArrows) token.targetArrows.visible = false;
   if (token.targetPips) token.targetPips.visible = false;
   const users = [...(token.targeted ?? [])];
-  const look = aim?.looks.get(token) ?? null;
+  const look = (aim?.looks ?? peek)?.get(token) ?? null;
   if (!users.length && !look) {
     const g = rings.get(token);
     if (g && !g.destroyed) g.clear();
@@ -142,11 +148,22 @@ function barHtml() {
 
 function redrawAll() {
   for (const token of canvas.tokens?.placeables ?? []) drawRings(token);
-  if (aim?.bar) aim.bar.innerHTML = barHtml();
+  if (aim?.bar) {
+    aim.bar.innerHTML = barHtml();
+    aim.bar.hidden = hosts.size > 0;
+  }
+  tell();
+}
+
+function tell() {
+  for (const fn of watchers) {
+    try { fn(); } catch (err) { log.debug('Aim: a screen could not redraw', err); }
+  }
 }
 
 function start(item, config, caster, plan) {
   stop();
+  peek = null;
   // Begin from nobody targeted, so the count on the bar is the truth.
   game.user.updateTokenTargets?.([]);
   const bar = document.createElement('div');
@@ -186,6 +203,7 @@ function stop() {
     if (g && !g.destroyed) g.alpha = 1;
     drawRings(token);
   }
+  tell();
 }
 
 async function finish(withTargets) {
@@ -210,7 +228,12 @@ function onPointer(ev) {
   if (!token) return;
   ev.stopImmediatePropagation();
   ev.preventDefault();
-  if (aim.looks.get(token) !== 'pick') return;
+  toggle(token);
+}
+
+/** Pick or unpick one token, going on once enough are picked. */
+function toggle(token) {
+  if (!aim || aim.looks.get(token) !== 'pick') return;
   const on = !game.user.targets.has(token);
   token.setTarget(on, { releaseOthers: false, groupSelection: true });
   if (game.user.targets.size >= aim.plan.count) { finish(true); return; }
@@ -228,10 +251,85 @@ function onKey(ev) {
 
 function onBar(ev) {
   const b = ev.target.closest('[data-aim]');
-  if (!b) return;
-  if (b.dataset.aim === 'go') finish(true);
-  else if (b.dataset.aim === 'without') finish(false);
+  if (b) answerAim(b.dataset.aim);
+}
+
+// ---- For a screen that shows the pick itself ------------------------------------------
+
+/** A token's name as this person may read it on the map. */
+function readableName(token) {
+  const d = token.document;
+  const shown = [CONST.TOKEN_DISPLAY_MODES.HOVER, CONST.TOKEN_DISPLAY_MODES.ALWAYS].includes(d.displayName);
+  const inFight = game.combats?.some((c) => c.started && c.combatants.some((x) => x.tokenId === d.id && !x.hidden));
+  return game.user.isGM || token.isOwner || (!d.isSecret && (shown || inFight)) ? d.name : '';
+}
+
+/**
+ * The pick under way, or null.
+ * @returns {{item: object, count: number, picked: number, near: {id: string, name: string, img: string, on: boolean}[]}|null}
+ */
+export function aimNow() {
+  if (!aim) return null;
+  const near = [...aim.looks].filter(([token, look]) => look === 'pick' && !token.destroyed)
+    .map(([token]) => ({ id: token.id, name: readableName(token), img: token.document.texture?.src ?? '', on: game.user.targets.has(token) }));
+  return { item: aim.item, count: aim.plan.count, picked: game.user.targets.size, near };
+}
+
+/** Pick a token by id, as a click on it does. */
+export function aimAt(tokenId) {
+  const token = [...(aim?.looks.keys() ?? [])].find((tk) => tk.id === tokenId);
+  if (token) toggle(token);
+}
+
+/** Go on, go on without a target, or stop. @param {'go'|'without'|'cancel'} how */
+export function answerAim(how) {
+  if (!aim) return;
+  if (how === 'go') finish(true);
+  else if (how === 'without') finish(false);
   else { stop(); game.user.updateTokenTargets?.([]); }
+}
+
+/** Be told of every change to the pick. Returns a function that stops it. */
+export function watchAim(fn) {
+  watchers.add(fn);
+  return () => watchers.delete(fn);
+}
+
+/** Show the pick in a screen instead of the floating bar, until the returned function is called. */
+export function hostAim() {
+  const me = {};
+  hosts.add(me);
+  if (aim?.bar) aim.bar.hidden = true;
+  return () => {
+    hosts.delete(me);
+    if (aim?.bar) aim.bar.hidden = hosts.size > 0;
+  };
+}
+
+/**
+ * Whether an ability reaches a creature on this scene: null when it cannot be
+ * told (no square grid, an area, a token that is not here).
+ * @param {object} item
+ * @param {object} actor
+ * @returns {boolean|null}
+ */
+export function reaches(item, actor) {
+  const d = item?.system?.distance ?? {};
+  const far = Math.max(Number(d.primary) || 0, d.type === 'meleeRanged' ? Number(d.secondary) || 0 : 0);
+  const caster = squareGrid() && ['melee', 'ranged', 'meleeRanged'].includes(d.type) && far > 0 ? casterOf(item) : null;
+  const there = caster ? (actor?.getActiveTokens?.().filter((tk) => tk.scene === canvas.scene) ?? []) : [];
+  if (!there.length) return null;
+  return there.some((tk) => squaresBetween(spaceOf(caster), spaceOf(tk)) <= far);
+}
+
+/** Light up who an ability can reach without starting it; null puts the lights out. */
+export function peekReach(item) {
+  if (aim) return;
+  const was = peek;
+  const plan = item && squareGrid() ? aimPlan(item.system) : null;
+  const caster = plan ? casterOf(item) : null;
+  peek = caster ? looksFor(item, plan, caster) : null;
+  for (const token of new Set([...(was?.keys() ?? []), ...(peek?.keys() ?? [])])) drawRings(token);
 }
 
 // ---- Areas ---------------------------------------------------------------------------
@@ -255,6 +353,12 @@ function targetArea(region) {
 
 // ---- Wiring ----------------------------------------------------------------------------
 
+/** The token being played: the one controlled, else the actor's first on this scene. */
+function casterOf(item) {
+  const own = item.actor?.getActiveTokens?.().filter((tk) => tk.scene === canvas.scene) ?? [];
+  return own.find((tk) => tk.controlled) ?? own[0] ?? null;
+}
+
 /**
  * The system's step before an ability's dialog: stop it once to pick
  * targets when nobody is targeted and the ability picks within reach.
@@ -263,9 +367,7 @@ function onPreUse(item, config) {
   if (config?.csAimed || game.user.targets.size) return true;
   const plan = aimPlan(item?.system);
   if (!plan || !squareGrid()) return true;
-  // The token being played: the one controlled, else the actor's first on this scene.
-  const own = item.actor?.getActiveTokens?.().filter((tk) => tk.scene === canvas.scene) ?? [];
-  const caster = own.find((tk) => tk.controlled) ?? own[0] ?? null;
+  const caster = casterOf(item);
   if (!caster) return true;
   start(item, config ?? {}, caster, plan);
   return false;
@@ -281,7 +383,7 @@ export function registerAim(on) {
   const safely = (fn) => { try { fn(); } catch (err) { log.debug('Aim: a target ring was not drawn', err); } };
   Hooks.on('refreshToken', (token) => safely(() => drawRings(token)));
   Hooks.on('targetToken', (_user, token) => safely(() => { drawRings(token); if (aim) redrawAll(); }));
-  Hooks.on('canvasTearDown', () => stop());
+  Hooks.on('canvasTearDown', () => { peek = null; stop(); });
   // After the system's own targeting of the area, so this only adds to it.
   Hooks.on('createRegion', (region, _options, userId) => {
     if (userId !== game.user.id) return;

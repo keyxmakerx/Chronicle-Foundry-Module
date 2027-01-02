@@ -72,8 +72,16 @@ const HostedBoard = class extends hosted(QuestBoardWindow) {
     this.satchel?.showQuest(id);
   }
 };
+const HostedQuests = hosted(QuestBoardWindow);
 const HostedSheet = hosted(QuestSheetWindow);
 const HostedStash = hosted(StashesWindow);
+
+/** The notice board drawn into `pane`, for the one screen; a notice opens in its own window. */
+export function mountQuestBoard(pane) {
+  const win = inPane(HostedQuests, [{ id: 'chronicle-screen-quests' }], pane, null);
+  win.render({ force: true }).catch((err) => console.warn('Chronicle: the notice board could not be drawn', err));
+  return { destroy: () => { win.close({ animate: false }).catch(() => {}); } };
+}
 
 /** The last tab shown, so reopening the Satchel lands where the player left. */
 let lastTab = 'notebook';
@@ -348,6 +356,45 @@ class SatchelWindow extends ApplicationV2 {
     if (satchel === this) satchel = null;
     super._onClose?.(options);
   }
+}
+
+/** One Satchel tab drawn by itself in another window, with no tabs and no frame of its own. */
+class SatchelPart extends SatchelWindow {
+  constructor(tab, pane, actor) {
+    super({ id: `chronicle-satchel-part-${tab}` });
+    this.tab = tab;
+    // A hero Chronicle does not know has no projects; the Satchel then finds one it does.
+    this.craftActor = actor?.getFlag?.(FLAG_SCOPE, 'entityId') ? actor : null;
+    this._root = pane;
+    this._panes = { [tab]: pane };
+  }
+
+  /** @override The only tab is this one, and the Satchel's own last tab is left alone. */
+  show() {
+    if (this.tab === 'notebook') this._showNotebook('');
+    else if (this.tab === 'quests' && !this._board && !this._sheet) this._showBoard();
+    else if (this.tab === 'stash') this._showStash();
+    else if (this.tab === 'crafting') this._showCrafting();
+    else if (this.tab === 'cutscenes') this._showCutscenes();
+    else if (this.tab === 'trackers') this._showTrackers();
+    else if (this.tab === 'letters') this._letters ??= mountLettersTab(this._panes.letters);
+  }
+}
+
+/**
+ * Draw one Satchel tab into an element of another window.
+ * @param {string} tab - notebook, quests, stash, letters, crafting, cutscenes or trackers
+ * @param {HTMLElement} el
+ * @param {{actor?: Actor|null}} [opts] - the hero whose crafting to show
+ * @returns {{destroy: () => void}}
+ */
+export function mountSatchelTab(tab, el, { actor = null } = {}) {
+  const pane = document.createElement('div');
+  pane.className = `cs-satchel cs-satchel-pane cs-satchel-${tab}`;
+  el.append(pane);
+  const part = new SatchelPart(tab, pane, actor);
+  part.show();
+  return { destroy: () => { part._onClose({}); pane.remove(); } };
 }
 
 /**

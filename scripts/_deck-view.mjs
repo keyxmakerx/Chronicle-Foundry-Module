@@ -114,8 +114,11 @@ export function cleanHand(body) {
       invited: d.invited === true, heroes: heroes(d.heroes),
     })),
     // The Director's asks to draw waiting for this player; `key` is the ask's
-    // own id, new for each ask, so a client pops each one up once.
-    asks: list(body?.asks).map((a) => ({ deckId: id(a?.deckId), deckName: str(a?.deckName).trim(), heroId: id(a?.heroId), key: id(a?.key) }))
+    // own id, new for each ask, so a client pops each one up once. `cards` are
+    // the few an ask lets them pick from, by place; empty for a blind draw.
+    asks: list(body?.asks).map((a) => ({ deckId: id(a?.deckId), deckName: str(a?.deckName).trim(), heroId: id(a?.heroId), key: id(a?.key),
+      cards: list(a?.cards).slice(0, 5).filter((c) => Number.isInteger(c?.place) && c.place > 0)
+        .map((c) => ({ place: c.place, face: c.gone === true ? null : cleanFace(c.face) })) }))
       .filter((a) => a.deckId && a.heroId && a.key),
   };
 }

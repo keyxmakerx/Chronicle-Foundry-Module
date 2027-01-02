@@ -816,6 +816,28 @@ Answers `{"id", "status"}`.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/encounters/fight_record.go`, `internal/plugins/syncapi/encounter_api_handler.go`)
 
+### Ending a game night
+
+Owner or co-DM keys only, always as the key's own user; the campaign needs the
+Calendar and Game nights switched on. An older Chronicle answers 404. Every
+change answers `{"evening": …}` as it now is.
+
+#### GET /evening
+
+The night under way: `{"evening": null}` when there is none today, else
+`sessionId`, `date`, `name`, `number`, `endedAt` (left out while open), `open`
+(how many moments have no answer), `rolls`, `where`, `forNextTime` and
+`moments`, in order: `key`, `kind` (`fight`, `test` or `lines`), `name`, `at`,
+`to`, `choices`, `answer`, `count` (for `lines`) and `leftOut`. A moment
+without `choices` asks nothing.
+
+#### /game-nights/:sessionId/evening
+
+- `GET ?date=` reads one night; `PUT {date, leftOut?, where?, forNextTime?}` changes only what it names
+- `POST …/answer {date, key, answer}`: one of the moment's `choices`, or `""` to take it back
+- `POST …/end {date}` marks the night played and makes a series' next night. Safe to repeat: `already` is true when it had ended before
+- `POST …/keep-playing {date}` opens the evening again. The night stays played, because its series has gone on
+
 ### Sync Mappings
 
 Everything under `/sync` needs a key with the `sync` permission. The change feed,
@@ -1766,6 +1788,23 @@ alsoSeenBy?, layoutKeeps?}]}],"total":N}`
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/trackers_board_api_handler.go`, `internal/plugins/trackers/model.go`)
 
+### What players have worked out (Mysteries)
+
+#### GET /worked-out?user=<chronicleUserId>
+Owner or co-DM key only (403). `user` is required (400). Exactly what Chronicle's "What we've
+worked out" block shows that member, by their own role.
+
+`{"data":[{"heading", "lines":[{"body", "page"?, "at"}]}]}`
+
+- `page` is a page's name, and only when that member can open it.
+- 404 for anyone who is not a member, and when the Mysteries add-on is off; an older
+  Chronicle answers 404 too. The module clears the player's panel on any of them.
+- There is no count of what is still hidden, and the module must not invent one.
+- For a player, the GM's client asks for the member the sender is matched to and seals the
+  answer to that player's one-off key. It is kept in memory only.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/worked_out_api_handler.go`, `internal/app/sync_worked_out.go`)
+
 ### Montage tests
 
 Montages run in Foundry against a Tests block on a page (`scripts/montage.mjs`). Owner or
@@ -1790,6 +1829,8 @@ The DM Screen's respite, taken from Foundry (`scripts/respite.mjs`). Owner or co
 | GET | `/dm-screen/respite` | What it would do: `{"heroes":[{id,name,changes:[string]}],"projects":N,"has_projects":bool,"days":N,"date_label"}`. `changes` are lines for the GM, such as `Stamina 12→34` |
 | POST | `/dm-screen/respite` | `{"leave":["<hero id>"],"moveDate":bool}`. Answers what happened: `message`, `rested` (names), `failed`, `warnings`, `undo`. Not safe to repeat: projects get their roll and the date moves each time, so the module never queues or resends it |
 | POST | `/dm-screen/respite/undo` | `{"undo":[…]}` exactly as the POST above answered it. A value changed since is left alone |
+| GET | `/dm-screen/hands` | The raised hands, oldest first: `{"hands":[{userId,name,hero,heroId,portrait,at}]}`. Kept in memory, two hours at most |
+| PUT | `/dm-screen/hands/:userID` | `{"up":bool,"go":bool}`: a player's hand moved here; `go` with a lowered one tells them to go ahead. Saying what is already so changes nothing and sends no message |
 
 Re-verify by: 2027-03-30 (Chronicle `internal/plugins/syncapi/dm_screen_api.go`, `internal/plugins/dmscreen/respite.go`)
 
@@ -1817,11 +1858,14 @@ for the campaign. The GM's client relays a player's ask with the sender's own me
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/decks/hand[?user=]` | What the member holds and sees, below |
-| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name}], "total"}`. `?user=` is 400 |
-| POST | `/decks/:deckID/draw[?user=]` | Director: `{count}`, 1 to 5, to the shown spot. Player: `{heroId}`, one card into that hero's hand; `count` is ignored. 409 when nothing is left, no draws are left or five cards are already shown |
-| POST | `/decks/:deckID/ask` | `{heroId, cardId?}`: asks that hero's player to draw one card, spending none of their draws. The key's own user only (`?user=` is 400). The module sends `heroId` alone |
+| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name, player}], "asks":[{deckId, userId, heroId, words, cards:[face]}], "out":[{heroId, name, cards:[{deckId, copyId, face, status, canReveal}]}], "total"}`. `player` says somebody plays the hero; `out` with no `heroId` is the party's hand and what everyone sees. `?user=` is 400 |
+| POST | `/decks/:deckID/draw[?user=]` | Director: `{count}`, 1 to 5, to the shown spot. Player: `{heroId}`, one card into that hero's hand; `count` is ignored. Answering an ask that offers cards adds `pick` (the offered card's `place`) and `askKey` (the ask's `key`). 409 when nothing is left, no draws are left or five cards are already shown |
+| POST | `/decks/:deckID/ask` | `{heroId, cardId?, offer?}`: asks that hero's player to draw one card, spending none of their draws. `cardId` is the card they will get, never told to them; `offer: 3` lets them pick one of three. The key's own user only (`?user=` is 400) |
+| GET | `/decks/:deckID/chooser` | The whole deck face up: `{"cards":[{cardId, face, left, where}]}`; `where` says where a card with none left is. Key's own user only |
+| POST | `/decks/:deckID/deal-card` | `{cardId, to, heroId?}`: a card by name from the pile, `to` `hand`, `table` (every player) or `me` (the shown spot). Key's own user only |
+| POST | `/decks/:deckID/gather` | Every card back in the pile, open asks withdrawn. Key's own user only |
 | DELETE | `/decks/:deckID/ask/:userID` | Takes that ask back; same rule |
-| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | A player may `turn`, `show`, `play` or `discard`; a Director also `deal` (`{to:"hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404 |
+| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | A player may `turn`, `show`, `play` or `discard`; a Director also `deal` (`{to:"hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`, `reveal` (turns a held card over for every member). Any other verb is 404 |
 
 Every write answers `{"copyIds":[…]}`, empty for the ask routes. A 409 or 422 carries a
 sentence the module shows as it is.
@@ -1836,7 +1880,8 @@ sentence the module shows as it is.
 - `others`: `[{heroId, heroName, deckId, count, faces}]`
 - `draws`: `[{deckId, pile, kinds:[{kindKey, count}], drawsLeft, canDraw, invited,
   heroes:[{id, name}]}]`
-- `asks`: `[{deckId, deckName, heroId, key}]`, the asks waiting for this member. `key` is
+- `asks`: `[{deckId, deckName, heroId, offer, key, cards:[{place, gone, face?}]}]`, the asks
+  waiting for this member; `cards` are the offered ones, empty for a blind draw. `key` is
   new for each ask, and the asked deck is in `draws` with `invited: true`.
 - A **copy** is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down one
   has only the first four.
@@ -1847,6 +1892,25 @@ A played card's effect on a hero is applied by Chronicle and reaches the actor t
 actor sync.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/model.go`)
+
+### Waiting for you
+
+What somebody has to fix or answer. Owner or co-DM key only (403); an older Chronicle answers 404.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/waiting` | `{"lines":[line],"total":N}`. A line is `{key, title, why, count, actions:[{kind, label, url?}]}`; `kind` is `link`, `remind`, `putback` or `hide`. `url` is a path on Chronicle's own site |
+| POST | `/waiting/hide` | `{"key"}`, 204. "Not now" |
+| POST | `/waiting/remind` | `{"key"}`, 204. Asks the hero's player |
+| GET | `/waiting/put-back/:entityID/:row` | `{"name", "values":[{"label","value"}]}`: what a put-back would write |
+| POST | `/waiting/put-back/:entityID/:row` | 204. Writes it; a value changed since the sync is left alone |
+
+The module reads the page a line is about from its `key` (`hero:<id>`, `creature:<id>`) and the
+two path parts from a `putback` action's `url`. It leaves out the line `request:asks`, because the
+asks below are answered in the same panel. The list names every hero, so it is never stored or
+sent to players.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/waiting_api.go`, `internal/plugins/waiting/lines.go`, `model.go`)
 
 ### Homebrew asks
 
@@ -2155,6 +2219,8 @@ are whispers to the GMs, never public.
 | `quest.updated` | `{version}`; `resourceId` is the quest page | Everyone, or DM for a DM-only change |
 | `notice_boards.updated` | `{home}` (`page` or `category`); `resourceId` is the page or type id | As above |
 | `trackers.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
+| `hand.changed` | `{userId, up, go}` | DM and that player; the active GM's client moves the same hand here |
+| `worked_out.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
 | `decks.changed` | none | Everyone, named players and Directors, or DM; relayed the same way |
 | `homebrew.ask` | `{id, state}`, `state` being `waiting` or `roll` | DM and the asker |
 | `homebrew.answered` | `{id, state}`: `yes`, `no`, `other`, `taken_back`, `rolled`, `missed` or `set_aside` | As above |

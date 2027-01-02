@@ -281,7 +281,7 @@ test('"No 3D dice" draws Detailed as Flat paper; other choices keep their level'
   const src = read('scripts/dice-mat.mjs');
   // Every place the tray's level is set or read goes through the Thrown dice choice.
   assert.doesNotMatch(src, /setLevel\(c\.level\)|level: c\.level|c\.level [!=]==/);
-  assert.match(src, /Hooks\.on\(DICE_MODE_HOOK, \(\) => panel\?\.applyChoices\(\)\)/);
+  assert.match(src, /Hooks\.on\(DICE_MODE_HOOK, \(\) => eachMat\(\(m\) => m\.applyChoices\(\)\)\)/);
   assert.match(read('scripts/chronicle-dice.mjs'), /onChange: \(\) => Hooks\.callAll\(DICE_MODE_HOOK\)/);
   const hint = JSON.parse(read('lang/en.json')).CHRONICLE.DiceMat.Level.Hint;
   assert.match(hint, /3D dice/);

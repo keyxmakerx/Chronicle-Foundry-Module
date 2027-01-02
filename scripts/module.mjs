@@ -47,6 +47,7 @@ import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.m
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
 import { registerAim } from './aim.mjs';
+import { registerScreenSwitch, toggleNewScreen } from './screen-switch.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -190,7 +191,7 @@ Hooks.once('init', () => {
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {
       openDashboard,
-      openDMScreen: () => { openScreenTab(); },
+      openDMScreen: screenButton,
       openSatchel: () => { openSatchel(); },
       openCalendar: () => { openCalendarWindow(); },
       toggleHoverArt: () => { toggleHoverArt(); },
@@ -472,6 +473,12 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
   }
   try {
+    // The new screen, for whoever has turned it on; off, only its switch is here.
+    registerScreenSwitch(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | The screen is unavailable', err);
+  }
+  try {
     // Draw Steel montages run on the scene and counted into their Chronicle test.
     if (isDrawSteel()) registerMontage(() => syncManager?.api ?? null);
   } catch (err) {
@@ -698,6 +705,11 @@ async function _runtimeValidateDescriptor() {
   }
 }
 
+/** The screen's button and key: the new screen, shown or folded away, or the old one. */
+function screenButton() {
+  if (!toggleNewScreen()) openScreenTab();
+}
+
 /** Find a rule: the screen on its Rules card, with the cursor in the search. */
 function findRule() {
   openScreenTab({ section: 'rules', focus: 'search' });
@@ -729,7 +741,8 @@ async function syncEverythingNow() {
  */
 function openEncounters() {
   if (syncManager?.api && getSetting('apiUrl') && getSetting('campaignId') && getSetting('apiKey')) {
-    openDMScreen(() => syncManager?.api ?? null, { tab: 'encounters' });
+    if (getSetting('screenOn') && fightTabOn()) openScreenTab({ section: 'fight' });
+    else openDMScreen(() => syncManager?.api ?? null, { tab: 'encounters' });
   } else {
     openScreenTab({ section: 'fight' });
   }
@@ -753,9 +766,9 @@ Hooks.on('getSceneControlButtons', (controls) => {
       syncNow: () => { syncEverythingNow(); },
       problems: () => { openDashboard('problems'); },
       settings: () => { openDashboard('settings'); },
-      dmScreen: () => { openScreenTab(); },
+      dmScreen: screenButton,
       encounters: openEncounters,
-      screen: () => { openScreenTab(); },
+      screen: screenButton,
       findRule,
       tableTools: () => { openDMScreen(() => syncManager?.api ?? null); },
       satchel: () => { openSatchel(); },

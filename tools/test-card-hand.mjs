@@ -139,9 +139,10 @@ test('the Director\'s ask to draw: read defensively, popped up once, its deck ma
   const h = cleanHand({
     decks: { d1: { name: 'Fate' } },
     draws: [{ deckId: 'd1', pile: 3, canDraw: true, invited: true, heroes: [{ id: 'h2', name: 'Tam' }] }],
-    asks: [{ deckId: 'd1', deckName: 'Fate', heroId: 'h2', key: 'ask1' }, { deckId: 'bad id', heroId: 'h2', key: 'x' }, { deckId: 'd1', heroId: 'h2' }],
+    asks: [{ deckId: 'd1', deckName: 'Fate', heroId: 'h2', key: 'ask1', offer: 3, cards: [{ place: 1, gone: false, face: { name: 'Sun', words: 'w' } }, { place: 2, gone: true }, { place: 0 }] }, { deckId: 'bad id', heroId: 'h2', key: 'x' }, { deckId: 'd1', heroId: 'h2' }],
   });
-  assert.deepEqual(h.asks, [{ deckId: 'd1', deckName: 'Fate', heroId: 'h2', key: 'ask1' }]);
+  assert.deepEqual(h.asks.map(({ cards, ...a }) => a), [{ deckId: 'd1', deckName: 'Fate', heroId: 'h2', key: 'ask1' }]);
+  assert.deepEqual(h.asks[0].cards.map((c) => [c.place, c.face?.name ?? null]), [[1, 'Sun'], [2, null]], 'the cards an ask offers, by place');
   assert.deepEqual(cleanHand({}).asks, []);
   const piles = playerPiles(h);
   assert.equal(piles[0].askedFor, 'h2');

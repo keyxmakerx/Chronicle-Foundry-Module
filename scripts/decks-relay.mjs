@@ -44,7 +44,7 @@ function isActiveGM() {
 
 /**
  * A player's ask, answered through the active GM's client.
- * @param {{op: 'hand'|'move'|'draw', deckId?: string, copyId?: string, verb?: string, heroId?: string}} ask
+ * @param {{op: 'hand'|'move'|'draw', deckId?: string, copyId?: string, verb?: string, heroId?: string, pick?: number, askKey?: string}} ask
  * @returns {Promise<{ok: true, hand?: object}|{ok: false, error: {code: string, message?: string}}>}
  */
 export async function askDecks(ask) {
@@ -63,6 +63,7 @@ export async function askDecks(ask) {
   game.socket.emit(CHANNEL, {
     type: DECKS_MSG.ASK, requestId: id, publicKey: pair.publicJwk,
     op: ask.op, deckId: ask.deckId, copyId: ask.copyId, verb: ask.verb, heroId: ask.heroId,
+    pick: ask.pick, askKey: ask.askKey,
   });
   return readDeckReply(await promise);
 }
