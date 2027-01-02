@@ -94,3 +94,25 @@ test('following its tracks, the wagon takes a corner where the mount did', async
   assert.ok(Math.hypot(c.x - 900, c.y - 400) < 160, 'round the bend');
   assert.ok(at.trail.length >= 2 && at.trail.length <= 40);
 });
+
+test('riders sit in the bed, smaller as it fills, and past six ride on the count', async () => {
+  const { seatOf, seatPlace, inWagon, SEATS_SHOWN } = await import('../scripts/_wagon.mjs');
+  assert.equal(SEATS_SHOWN, 6);
+  const one = seatOf(0, 1), two = seatOf(0, 2), six = seatOf(0, 6);
+  assert.ok(one.d >= two.d && two.d > six.d, 'smaller as more climb in');
+  assert.ok(six.d > 0.2, 'six still big enough to click');
+  for (let n = 1; n <= 6; n++) {
+    for (let i = 0; i < n; i++) {
+      const s = seatOf(i, n);
+      assert.ok(s.shown && Math.abs(s.x) + s.d / 2 <= 0.3 && Math.abs(s.y) <= 0.45, `seat ${i} of ${n} inside the bed`);
+    }
+  }
+  assert.equal(seatOf(6, 8).shown, false);
+  assert.equal(seatOf(7, 8).shown, false);
+  // On a wagon facing right, a seat's left-right offset turns into up-down.
+  const w = { x: 0, y: 0, width: 2, height: 3, rotation: 90 };
+  const at = seatPlace(w, 0, 3, { width: 1, height: 1 }, grid);
+  assert.ok(at.shown && at.scale > 0 && at.scale < 1);
+  assert.ok(inWagon(w, { x: 100, y: 150 }, grid));
+  assert.ok(!inWagon({ ...w, rotation: 0 }, { x: 190, y: 150 }, grid), 'outside the bed');
+});

@@ -11,6 +11,7 @@ import { FLAG_SCOPE, MODULE_ID, syncOptions } from './constants.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { sceneGrid } from './_companions.mjs';
 import { tellAsker } from './asker-notice.mjs';
+import { ABOARD_FLAG } from './_wagon.mjs';
 import { noticeText } from './_escape-html.mjs';
 import {
   RIDEABLE_FLAG, RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dropTarget, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction, rideRules, RIDE_CHOICE,
@@ -48,7 +49,8 @@ function rules() {
   try { return rideRules(game.settings.get(MODULE_ID, RIDE_RULE_SETTING)); } catch { return rideRules(null); }
 }
 
-function ridingOf(tokenDoc) {
+function aboard(tokenDoc) { return !!tokenDoc?.getFlag?.(FLAG_SCOPE, ABOARD_FLAG); }
+export function ridingOf(tokenDoc) {
   return tokenDoc?.getFlag?.(FLAG_SCOPE, RIDING_FLAG) ?? null;
 }
 
@@ -160,7 +162,8 @@ async function onUpdateToken(doc, change, options) {
 /** The marked mount a token stood on `at` would climb onto for this user, or null. */
 function seatFor(doc, at, user) {
   const scene = doc?.parent;
-  if (!scene || ridingOf(doc)) return null;
+  // A wagon's passenger steps off before it can mount anything.
+  if (!scene || ridingOf(doc) || aboard(doc)) return null;
   // A token carrying riders of its own stays a mount, never a rider.
   if (scene.tokens.some((tk) => ridingOf(tk)?.mount === doc.id)) return null;
   const grid = gridOf(scene);
@@ -252,7 +255,7 @@ function onRenderHud(hud, html) {
     });
   }
   if (game.user.isGM) markButton(hud, col, tag, tokenDoc);
-  if (ridingOf(tokenDoc) || !(game.user.isGM || tokenDoc.isOwner)) return;
+  if (ridingOf(tokenDoc) || aboard(tokenDoc) || !(game.user.isGM || tokenDoc.isOwner)) return;
   const grid = gridOf(scene);
   const me = shape(tokenDoc);
   const house = rules();

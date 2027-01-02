@@ -12,7 +12,7 @@ export const HITCH_FLAG = 'hitch';
 /** Write option on a wagon moved because its mount moved. */
 export const HITCH_FOLLOW_OPTION = 'chronicleHitchFollow';
 /** The wagon's picture, shipped with the module. */
-export const WAGON_SRC = 'modules/chronicle-sync/assets/wagon.webp';
+export const WAGON_SRC = 'modules/chronicle-sync/assets/wagon.svg';
 /** The gap the shafts span between the mount's edge and the wagon's front, in squares. */
 const SHAFT = 0.35;
 /** How far past the hitching distance a dropped wagon still catches its mount, in squares. */
@@ -183,4 +183,72 @@ export function trackPlace(wagon, mount, trail, steps, grid) {
     rotation: Math.round(nearTurn(wagon.rotation, face) * 10) / 10,
     trail: path.slice(keep).slice(-40),
   };
+}
+
+/* ---------- Riders in the wagon ---------- */
+
+/** Token flag on a rider in a wagon: `{wagon: tokenId, scaleX, scaleY}`, scales as before boarding. */
+export const ABOARD_FLAG = 'aboard';
+/** Write option on a rider moved because its wagon moved, or seated or let off by the module. */
+export const ABOARD_OPTION = 'chronicleAboard';
+/** How many riders sit in the bed where they can be seen; the rest ride on the count. */
+export const SEATS_SHOWN = 6;
+
+/**
+ * Where rider `i` of `n` sits, in the wagon's own frame as fractions of its
+ * size (x to its right, y towards its back, 0 at its centre), and its
+ * picture's width as a fraction of the wagon's. Past six, a rider rides on
+ * the count: `shown` is false.
+ */
+export function seatOf(i, n) {
+  const shown = Math.min(n, SEATS_SHOWN);
+  if (i >= shown) return { x: 0, y: 0.3, d: 0.12, shown: false };
+  const bedW = 0.53;
+  const bedH = 0.76;
+  const bedY = 0.045;
+  const cols = shown <= 2 ? 1 : 2;
+  const rows = shown <= 2 ? 2 : Math.ceil(shown / cols);
+  const d = Math.min(0.37, Math.min(bedW / cols, (bedH * 1.5) / rows) * 0.96);
+  const c = i % cols;
+  const r = Math.floor(i / cols);
+  let y = bedY + (r - (rows - 1) / 2) * (bedH / rows);
+  if (shown === 1) y = bedY - 0.11;
+  return { x: (c - (cols - 1) / 2) * (bedW / cols), y, d, shown: true };
+}
+
+/**
+ * The rider's top-left, picture scale and whether it shows, for seat `i` of
+ * `n` in this wagon as it stands. The picture shrinks to fit the seat; the
+ * token keeps its own squares so it can still be targeted.
+ */
+export function seatPlace(wagon, i, n, rider, grid, baseScale = 1) {
+  const s = sizeOf(grid);
+  const seat = seatOf(i, n);
+  const ww = (Number(wagon.width) || 1) * s;
+  const wh = (Number(wagon.height) || 1) * s;
+  const c = centreOf(wagon, grid);
+  const r = (Number(wagon.rotation) || 0) * Math.PI / 180;
+  const lx = seat.x * ww;
+  const ly = seat.y * wh;
+  const px = c.x + lx * Math.cos(r) - ly * Math.sin(r);
+  const py = c.y + lx * Math.sin(r) + ly * Math.cos(r);
+  const rw = (Number(rider.width) || 1) * s;
+  const rh = (Number(rider.height) || 1) * s;
+  return {
+    x: Math.round(px - rw / 2), y: Math.round(py - rh / 2),
+    scale: Math.round((seat.d * ww / rw) * Math.abs(Number(baseScale) || 1) * 1000) / 1000,
+    shown: seat.shown,
+  };
+}
+
+/** Whether a point lands in the wagon's bed (its own turned rectangle, a little inside the edges). */
+export function inWagon(wagon, pt, grid) {
+  const s = sizeOf(grid);
+  const c = centreOf(wagon, grid);
+  const r = -(Number(wagon.rotation) || 0) * Math.PI / 180;
+  const dx = pt.x - c.x;
+  const dy = pt.y - c.y;
+  const lx = dx * Math.cos(r) - dy * Math.sin(r);
+  const ly = dx * Math.sin(r) + dy * Math.cos(r);
+  return Math.abs(lx) < (Number(wagon.width) || 1) * s * 0.37 && Math.abs(ly) < (Number(wagon.height) || 1) * s * 0.46;
 }
