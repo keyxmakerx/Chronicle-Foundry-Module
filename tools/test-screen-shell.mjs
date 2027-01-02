@@ -150,7 +150,7 @@ const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf
 test('every word the screen asks for exists in English', () => {
   const lang = JSON.parse(read('lang/en.json'));
   const at = (key) => key.split('.').reduce((o, k) => o?.[k], lang);
-  for (const [file, base] of [['screen-shell', ''], ['screen-full', ''], ['screen-director', ''], ['screen-hands', 'Hand.']]) {
+  for (const [file, base] of [['screen-shell', ''], ['screen-full', ''], ['screen-director', ''], ['screen-hands', 'Hand.'], ['screen-waiting', ''], ['_screen-waiting', '']]) {
     for (const [, key] of read(`scripts/${file}.mjs`).matchAll(/[^\w.]t\('([A-Za-z.]+)'/g)) {
       assert.equal(typeof at(`CHRONICLE.Table.Screen.${base}${key}`), 'string', `${file}: ${key}`);
     }
@@ -158,7 +158,7 @@ test('every word the screen asks for exists in English', () => {
 });
 
 test('every panel the lists, templates and full screens name is one somebody draws', () => {
-  const source = ['screen-director', 'screen-player-panels', 'screen-player-turn', 'screen-player-asks', 'screen-cards', 'screen-night', 'roll-ask']
+  const source = ['screen-director', 'screen-waiting', 'screen-player-panels', 'screen-player-turn', 'screen-player-asks', 'screen-cards', 'screen-night', 'roll-ask']
     .map((f) => read(`scripts/${f}.mjs`)).join('\n');
   const drawn = new Set([...source.matchAll(/\bid: '(\w+)'/g), ...source.matchAll(/(?:framePanel|plain|satchelPanel)\('(\w+)'/g)].map((m) => m[1]));
   const named = [...LISTS.gm, ...LISTS.player, ...TEMPLATES.gm.flatMap((x) => x.ids), ...TEMPLATES.player.flatMap((x) => x.ids)];

@@ -489,7 +489,18 @@
           "Start": "Type to find a rule. In a fight, the conditions in play wait here."
         },
         "Waiting": {
-          "Chip": "Waiting"
+          "Chip": "Waiting",
+          "Sheet": "Open the sheet here",
+          "Writes": "This is written back, and nothing else changes:",
+          "NothingLeft": "There is nothing left to put back.",
+          "Yes": "Put them back",
+          "No": "Cancel",
+          "Done": "Put back.",
+          "Asked": "Asked.",
+          "Reading": "Reading the list from Chronicle…",
+          "Empty": "Nothing is waiting for you.",
+          "Failed": "The list could not be read from Chronicle just now.",
+          "Error": "That did not work. Try again in a moment."
         },
         "Panel": {
           "world": "Date and weather",
@@ -521,7 +532,7 @@
           "fightReady": "Ready to start",
           "rules": "{names}",
           "find": "Find one",
-          "waiting": "{n} to answer",
+          "waiting": "{n} to do",
           "nothing": "Nothing",
           "nobody": "Nobody yet",
           "cast": "{name} and {n} more",

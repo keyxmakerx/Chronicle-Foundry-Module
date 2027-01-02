@@ -30,7 +30,8 @@ import {
 import { clampPlace } from './_calendar-view-model.mjs';
 import { muted, word } from './_screen-parts.mjs';
 import { LAYOUTS } from './screen-full.mjs';
-import { dateParts, directorPanels, fightPanel, onStep, partyActors, personOf, personPanel, stepWords, waitingCount } from './screen-director.mjs';
+import { dateParts, directorPanels, fightPanel, onStep, partyActors, personOf, personPanel, stepWords } from './screen-director.mjs';
+import { waitingCount } from './screen-waiting.mjs';
 import { dicePanel, mountPlayerFront, playerPanels } from './screen-player.mjs';
 import { turnOf } from './screen-player-turn.mjs';
 import { cardsPanel } from './screen-cards.mjs';

@@ -587,6 +587,13 @@ GM only. The window for the tabs that act on Foundry's scenes and tokens.
 - [ ] **Party** shows each shared stash with its money and items; **Move things** opens a hero's Stashes window; a shop's **Open** opens its shop room. With stashes off in Chronicle, it says so
 - [ ] A refused key, or Chronicle down -> each tab that needs Chronicle says so, with **Try again**; **Cast** still works
 
+### Waiting for you
+
+- [ ] GM: clear a hero's Stamina in Chronicle, then open **Waiting for you** on the screen -> the hero is listed with **Open the sheet here**, **Finish …** and **Not now**. **Finish** opens the page in Chronicle; fill it in and come back -> the line is gone
+- [ ] On a sheet a sync emptied, press **Put them back** -> the values are listed first; **Cancel** writes nothing, **Put them back** fills the sheet in Chronicle and in Foundry
+- [ ] A waiting Homebrew ask -> shown under the list with **Yes**, **No** and **Other**
+- [ ] As a player -> no such panel
+
 ### Table tools: Tables, Trackers and Waiting
 
 Needs an owner's or co-GM's key; a page with trackers (one Director-only, one for chosen players); rolling tables, one Director-only; a Homebrew rule with an "Ask the Director" step; two linked player clients.

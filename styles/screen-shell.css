@@ -63,6 +63,14 @@ button.scr, .scr :where(button:is(.scr-ib, .scr-w, .scr-go, .scr-pc, .scr-row, .
 .scr-ct { display: flex; align-items: center; padding: 1px 0; }
 .scr-ct > span { flex: 1; }
 .scr-ct b { min-width: 26px; text-align: center; color: var(--scr-hi); font-size: 16px; font-variant-numeric: tabular-nums; }
+.scr-wl { padding: 8px 0; }
+.scr-wl + .scr-wl { border-top: 1px solid var(--scr-line); }
+.scr-wl > b { color: var(--scr-hi); font-weight: 600; }
+.scr-wl > b small { color: var(--scr-ink2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.scr-wl p { margin: 1px 0 0; }
+.scr-wl dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 5px 0 0; font-size: 13px; }
+.scr-wl dt { color: var(--scr-ink2); }
+.scr-wl dd { margin: 0; color: var(--scr-hi); overflow-wrap: anywhere; }
 .scr-ru { padding-top: 6px; }
 .scr .scr-ru button { width: 100%; }
 .scr-ru b { color: var(--scr-hi); font-weight: 600; }

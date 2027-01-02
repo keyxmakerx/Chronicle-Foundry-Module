@@ -1819,6 +1819,25 @@ actor sync.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/model.go`)
 
+### Waiting for you
+
+What somebody has to fix or answer. Owner or co-DM key only (403); an older Chronicle answers 404.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/waiting` | `{"lines":[line],"total":N}`. A line is `{key, title, why, count, actions:[{kind, label, url?}]}`; `kind` is `link`, `remind`, `putback` or `hide`. `url` is a path on Chronicle's own site |
+| POST | `/waiting/hide` | `{"key"}`, 204. "Not now" |
+| POST | `/waiting/remind` | `{"key"}`, 204. Asks the hero's player |
+| GET | `/waiting/put-back/:entityID/:row` | `{"name", "values":[{"label","value"}]}`: what a put-back would write |
+| POST | `/waiting/put-back/:entityID/:row` | 204. Writes it; a value changed since the sync is left alone |
+
+The module reads the page a line is about from its `key` (`hero:<id>`, `creature:<id>`) and the
+two path parts from a `putback` action's `url`. It leaves out the line `request:asks`, because the
+asks below are answered in the same panel. The list names every hero, so it is never stored or
+sent to players.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/waiting_api.go`, `internal/plugins/waiting/lines.go`, `model.go`)
+
 ### Homebrew asks
 
 A Homebrew rule can stop and ask the Director. Owner or co-DM key only (403).

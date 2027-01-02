@@ -14,7 +14,6 @@ import { CastPane } from './dm-cast.mjs';
 import { PartyPane } from './dm-party.mjs';
 import { TablesPane } from './dm-tables.mjs';
 import { TrackersPane } from './dm-trackers.mjs';
-import { WaitingPane } from './dm-waiting.mjs';
 import { sceneCast } from './npc-presence.mjs';
 import { CALENDAR_HOOK, calendarView, stepCalendar } from './calendar-bar.mjs';
 import { formatTime, monthName } from './_calendar-view-model.mjs';
@@ -25,7 +24,8 @@ import { openScreenWindow } from './chronicle-screen.mjs';
 import { mountQuestBoard } from './satchel.mjs';
 import { openRespite } from './respite.mjs';
 import { askRollPanel } from './screen-player.mjs';
-import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
+import { waitingPanel } from './screen-waiting.mjs';
+import { ASKS_HOOK } from './homebrew-asks.mjs';
 import { TRACKERS_CHANGED_HOOK } from './trackers-relay.mjs';
 import { RIBBON_HOOK, getPins } from './tracker-ribbon-pins.mjs';
 import { loadBoard } from './trackers-store.mjs';
@@ -411,17 +411,6 @@ const rules = {
   },
 };
 
-const waiting = {
-  id: 'waiting', who: 'gm', name: 'CHRONICLE.Table.Screen.Panel.waiting', icon: 'fa-inbox', width: 360, hooks: [ASKS_HOOK],
-  has: () => notebookAvailable(),
-  chip: () => { const n = getHomebrewAsks()?.asks.length ?? 0; return `<i class="fa-solid fa-inbox" aria-hidden="true"></i><span>${esc(t('Waiting.Chip'))} <b>${n}</b></span>`; },
-  line: () => { const n = getHomebrewAsks()?.asks.length ?? 0; return n ? t('Line.waiting', { n }) : t('Line.nothing'); },
-  mount: pane(() => new WaitingPane()),
-};
-
-/** How many things wait for an answer. */
-export const waitingCount = () => getHomebrewAsks()?.asks.length ?? 0;
-
 const cast = {
   id: 'cast', who: 'gm', name: 'CHRONICLE.Table.Screen.Panel.cast', icon: 'fa-masks-theater', width: 360,
   hooks: ['createToken', 'updateToken', 'deleteToken', 'canvasReady'],
@@ -503,7 +492,7 @@ export function directorPanels({ getApi, redraw, life }) {
       world, party, hurt, fightPanel(getApi), trackers.main, rules,
       framePanel('reveal', 'fa-eye'), framePanel('notes', 'fa-note-sticky'),
       plain('tables', 'fa-table-list', 360, 'tables', pane(() => new TablesPane(getApi)), () => notebookAvailable()),
-      cast, nightPanel(getApi, life), plain('stashes', 'fa-box-open', 340, 'stashes', pane(() => new PartyPane()), () => notebookAvailable()), waiting, quests,
+      cast, nightPanel(getApi, life), plain('stashes', 'fa-box-open', 340, 'stashes', pane(() => new PartyPane()), () => notebookAvailable()), waitingPanel(getApi, life), quests,
       framePanel('adventures', 'fa-scroll'), framePanel('worldturn', 'fa-hourglass-half'), framePanel('mysteries', 'fa-magnifying-glass'),
       framePanel('homebrew', 'fa-flask'), askRollPanel, actingPanel,
     ],
