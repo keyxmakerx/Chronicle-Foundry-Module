@@ -95,10 +95,12 @@ export function funnelCentre(s, t, w, h) {
  */
 function funnel(g, s, t, w, h, fade, sprite, art) {
   if (s.water) { waterspout(g, s, t, w, h, fade, art); return; }
-  const R = Math.min(w, h) * (0.14 + 0.1 * s.w) * (0.35 + 0.65 * fade);
-  const [cx, cy] = funnelCentre(s, t, w, h);
+  // Pinned by the Director (`at`, screen pixels), it stands on its spot at map scale.
+  const R = (s.at ? s.at.r : Math.min(w, h) * (0.14 + 0.1 * s.w)) * (0.35 + 0.65 * fade);
+  const [cx, cy] = s.at ? [s.at.x, s.at.y] : funnelCentre(s, t, w, h);
   const spin = t * (1.1 + 0.9 * s.w);
-  const k = s.k * fade;
+  // On the open map nothing fades it as the edge frame does, so it is lighter there and the ground shows through.
+  const k = s.k * fade * (s.at ? 0.7 : 1);
   // Seen from above, the arms are lit cloud and dust round a dark eye, so a
   // dark funnel still shows on a dark map.
   const arm = mix(s.rgb, [214, 210, 204], 0.5);
@@ -160,10 +162,10 @@ function funnel(g, s, t, w, h, fade, sprite, art) {
  * tornado, so the two never read as the same thing.
  */
 function waterspout(g, s, t, w, h, fade, art) {
-  const R = Math.min(w, h) * (0.09 + 0.06 * s.w) * (0.35 + 0.65 * fade);
-  const [cx, cy] = funnelCentre(s, t, w, h);
+  const R = (s.at ? s.at.r * 0.6 : Math.min(w, h) * (0.09 + 0.06 * s.w)) * (0.35 + 0.65 * fade);
+  const [cx, cy] = s.at ? [s.at.x, s.at.y] : funnelCentre(s, t, w, h);
   const spin = t * 2.4;
-  const k = s.k * fade;
+  const k = s.k * fade * (s.at ? 0.8 : 1);
   const sea = mix(s.rgb, [24, 44, 52], 0.5);
   const foam = [196, 220, 226];
   glow(g, cx, cy, R * 2.6, R * 2.6, 0, sea, 0.45 * k);

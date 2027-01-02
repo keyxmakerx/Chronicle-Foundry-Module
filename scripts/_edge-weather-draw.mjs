@@ -256,6 +256,21 @@ function born(life, base, v, t, span) {
 }
 
 /**
+ * Draw a funnel the Director pinned to a spot (`at`, screen pixels, with its
+ * radius) on its own unmasked canvas, so it shows in the middle of the view.
+ * It comes and goes with the rest of the weather.
+ */
+export function drawStorm(g, shape, at, t, cssW, cssH, scale, life = null) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+  if (!shape || !at) return;
+  const k = lifeProgress(life, t);
+  const thin = life ? (life.on ? k : 1 - k) : 1;
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  drawShapes(g, [{ ...shape, at }], t, cssW, cssH, thin, puff, art);
+}
+
+/**
  * One frame. The canvas is `scale` canvas pixels per CSS pixel; positions are
  * worked out in CSS pixels and scaled once by the context transform.
  * @param {CanvasRenderingContext2D} g

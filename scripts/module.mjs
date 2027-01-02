@@ -17,6 +17,7 @@ import { registerCalendarBar } from './calendar-bar.mjs';
 import { SceneWeather, registerSceneWeather } from './scene-weather.mjs';
 import { registerContextEntries } from './context-entries.mjs';
 import { registerEdgeWeather, toggleEdgeWeather } from './edge-weather.mjs';
+import { placeStorm, registerStormSpot } from './storm-spot.mjs';
 import { registerWeatherSettings } from './weather-settings.mjs';
 import { registerWeatherWindow } from './weather-window.mjs';
 import { ActorSync } from './actor-sync.mjs';
@@ -411,6 +412,7 @@ Hooks.once('ready', async () => {
     // GM's client reads it, players draw what it shares.
     registerSceneWeather(sceneWeather);
     registerEdgeWeather(sceneWeather);
+    registerStormSpot();
     registerWeatherSettings();
     registerWeatherWindow();
   } catch (err) {
@@ -739,6 +741,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       montage: isDrawSteel() ? () => { openMontage(); } : undefined,
       respite: () => { openRespite(); },
       night: () => { openNight(); },
+      storm: () => { placeStorm(); },
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
@@ -751,6 +754,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
       respite: game.i18n.localize('CHRONICLE.SceneControl.Respite'),
       night: game.i18n.localize('CHRONICLE.SceneControl.Night'),
+      storm: game.i18n.localize('CHRONICLE.SceneControl.Storm'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),

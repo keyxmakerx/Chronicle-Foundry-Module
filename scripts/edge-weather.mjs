@@ -20,12 +20,13 @@
  */
 
 import { changeSignal, coveredAt, edgeMask, edgePlan, effectiveQuality, flashLimiter, nextStrike, QUALITY, reachInner, weatherKey } from './_edge-weather.mjs';
-import { BOLT_S, drawEdge, LIFE_S, lifeDone, preparePlan } from './_edge-weather-draw.mjs';
+import { BOLT_S, drawEdge, drawStorm, LIFE_S, lifeDone, preparePlan } from './_edge-weather-draw.mjs';
+import { readSpot, splitStorm, spotOnScreen, STORM_FLAG } from './_storm-spot.mjs';
 import { currentMotion } from './motion.mjs';
 import { sceneReading } from './scene-weather.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
 import { getSetting, setSetting } from './settings.mjs';
-import { MODULE_ID } from './constants.mjs';
+import { FLAG_SCOPE, MODULE_ID } from './constants.mjs';
 
 const LOOK_FILES = ['sky_world.js', 'sky_looks.js'];
 /** How long the weather, or a roof coming over, takes to fade in or out. */
@@ -133,6 +134,30 @@ class EdgeWeatherLayer {
     this.swap = 0;
     // The weather starting or stopping ({on, at} in drawEdge's seconds), null when steady.
     this.life = null;
+    // The Director's pinned spot for the funnel on the viewed scene (scene pixels), null to wander the edges.
+    this.spot = null;
+    this.sel = null;
+    this.sg = null;
+    this.stormDrawn = false;
+  }
+
+  /** Re-read the pinned funnel spot from the viewed scene. */
+  readSpot() {
+    const c = globalThis.canvas;
+    try {
+      this.spot = readSpot(c?.scene?.getFlag?.(FLAG_SCOPE, STORM_FLAG), c?.dimensions ?? {});
+    } catch {
+      this.spot = null;
+    }
+    this.splitPlan();
+  }
+
+  /** Take a pinned funnel out of the edge frame, to be drawn on its spot instead. */
+  splitPlan() {
+    if (!this.P) { this.Pedge = null; this.storm = null; return; }
+    const { edge, storm } = splitStorm(this.P.shapes, !!this.spot);
+    this.storm = storm;
+    this.Pedge = storm ? { ...this.P, shapes: edge } : this.P;
   }
 
   /** Seconds on the clock drawEdge and the life envelope share. */
@@ -215,6 +240,18 @@ class EdgeWeatherLayer {
     board.after(el);
     this.el = el;
     this.g = el.getContext('2d');
+    // A pinned funnel stands on the map, so it gets a canvas without the clear middle.
+    const sel = document.createElement('canvas');
+    sel.id = 'cs-edge-storm';
+    sel.setAttribute('aria-hidden', 'true');
+    Object.assign(sel.style, {
+      position: 'fixed', inset: '0', width: '100vw', height: '100vh', pointerEvents: 'none',
+      opacity: '0', transition: `opacity ${FADE_MS}ms ease`,
+    });
+    if (z && z !== 'auto') sel.style.zIndex = z;
+    el.after(sel);
+    this.sel = sel;
+    this.sg = sel.getContext('2d');
     window.addEventListener('resize', this._onResize);
   }
 
@@ -293,6 +330,7 @@ class EdgeWeatherLayer {
     this.life = null;
     this.stop();
     if (this.el) this.el.style.opacity = '0';
+    if (this.sel) this.sel.style.opacity = '0';
   }
 
   resize() {
@@ -302,7 +340,12 @@ class EdgeWeatherLayer {
     const h = window.innerHeight;
     this.el.width = Math.max(1, Math.round(w * Q.scale));
     this.el.height = Math.max(1, Math.round(h * Q.scale));
+    if (this.sel) {
+      this.sel.width = this.el.width;
+      this.sel.height = this.el.height;
+    }
     this.P = preparePlan(this.plan, w, h, this.inner);
+    this.readSpot();
     this.paint(performance.now());
   }
 
@@ -311,6 +354,7 @@ class EdgeWeatherLayer {
     if (!this.el) return;
     const on = !!this.plan && !this.covered;
     this.el.style.opacity = on ? '1' : '0';
+    if (this.sel) this.sel.style.opacity = on ? '1' : '0';
     if (on && this.quality !== 'still') this.start(); else this.stop();
     if (on) this.paint(performance.now());
   }
@@ -321,6 +365,7 @@ class EdgeWeatherLayer {
       this.raf = requestAnimationFrame(tick);
       const Q = QUALITY[this.quality];
       if (!Q || document.hidden) return;
+      this.followStorm();
       if (now - this.last < 1000 / Q.fps - 2) return;
       this.last = now;
       this.paint(now);
@@ -349,7 +394,55 @@ class EdgeWeatherLayer {
     const flash = still ? 0 : this.flash(now);
     const age = this.boltAt ? (now - this.boltAt) / 1000 : -1;
     const bolt = !still && age >= 0 && age < BOLT_S ? { seed: this.boltAt, age, ...openSides() } : null;
-    drawEdge(this.g, this.P, still ? 0 : ts, window.innerWidth, window.innerHeight, Q.scale, flash, holes, still ? null : this.life, bolt);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const t = still ? 0 : ts;
+    const life = still ? null : this.life;
+    drawEdge(this.g, this.Pedge || this.P, t, w, h, Q.scale, flash, holes, life, bolt);
+    this.paintStorm(t, w, h, Q.scale, life);
+  }
+
+  /** The pinned funnel, where its spot is on screen now; cleared once when there is none. */
+  paintStorm(t, w, h, scale, life) {
+    if (!this.sg) return;
+    const c = globalThis.canvas;
+    let at = null;
+    if (this.storm && this.spot) {
+      try { at = spotOnScreen(this.spot, c?.stage?.worldTransform, c?.dimensions?.size ?? c?.grid?.size, this.storm.w); } catch { at = null; }
+    }
+    if (!at && !this.stormDrawn) return;
+    try {
+      drawStorm(this.sg, at ? this.storm : null, at, t, w, h, scale, life);
+    } catch (err) {
+      console.debug('Chronicle Sync | pinned funnel', err?.message);
+      at = null;
+    }
+    this.stormDrawn = !!at;
+    this.stormAt = at;
+    this.sel.style.transform = '';
+  }
+
+  /**
+   * Between frames of the weather, keep a pinned funnel on its spot as the
+   * map pans and zooms by moving and scaling its canvas, which costs nothing
+   * to draw, so it never trails the map at the low frame rates.
+   */
+  followStorm() {
+    const at0 = this.stormAt;
+    if (!at0 || !this.sel) return;
+    const c = globalThis.canvas;
+    let at = null;
+    try { at = spotOnScreen(this.spot, c?.stage?.worldTransform, c?.dimensions?.size ?? c?.grid?.size, this.storm?.w); } catch { at = null; }
+    if (!at) return;
+    const k = at.r / at0.r;
+    this.sel.style.transformOrigin = `${at0.x}px ${at0.y}px`;
+    this.sel.style.transform = `translate(${at.x - at0.x}px, ${at.y - at0.y}px) scale(${k})`;
+  }
+
+  /** The viewed scene's pinned spot changed. */
+  spotChanged() {
+    this.readSpot();
+    if (this.plan) this.paint(performance.now());
   }
 
   /** This frame's lightning: double flashes on a storm's own schedule, never more than three a second. */
@@ -392,7 +485,10 @@ class EdgeWeatherLayer {
     this.stop();
     window.removeEventListener('resize', this._onResize);
     this.el?.remove();
+    this.sel?.remove();
     this.el = null;
+    this.sel = null;
+    this.sg = null;
     this.g = null;
     this.key = '';
   }
@@ -408,6 +504,10 @@ export function registerEdgeWeather(sceneWeather) {
   Hooks.on('canvasReady', () => { layer.key = ''; update(); });
   Hooks.on('canvasTearDown', () => layer.hide({ now: true }));
   Hooks.on('chronicleSyncSceneWeather', update);
+  Hooks.on('updateScene', (scene, change) => {
+    // Re-read on any of this module's flags: how a removed flag shows in the change differs between versions.
+    if (scene === globalThis.canvas?.scene && change?.flags?.[FLAG_SCOPE]) layer.spotChanged();
+  });
   Hooks.on('updateSetting', (s) => {
     const k = s?.key ?? '';
     if (k === 'core.performanceMode' || k === `${MODULE_ID}.motion` || k.startsWith(`${MODULE_ID}.edgeWeather`)) update();
