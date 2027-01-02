@@ -86,6 +86,9 @@ import { registerCritNote } from './crit-rule.mjs';
 import { registerConditionLooks } from './condition-looks.mjs';
 import { registerSpellFx } from './spell-fx.mjs';
 import { registerGroundFx } from './ground-fx.mjs';
+import { registerShowHand } from './show-hand.mjs';
+import { registerEndings, registerEndingsSetting } from './endings.mjs';
+import { registerOwnMoves } from './own-moves.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
@@ -176,6 +179,7 @@ Hooks.once('init', () => {
   registerConditionLooks();
   registerSpellFx();
   registerGroundFx();
+  registerEndingsSetting();
   registerScreenTab();
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {
@@ -375,6 +379,13 @@ Hooks.once('ready', async () => {
     }
   } catch (err) {
     console.warn('Chronicle Sync | Combat tab asks unavailable', err);
+  }
+  try {
+    registerShowHand();
+    registerEndings();
+    registerOwnMoves();
+  } catch (err) {
+    console.warn('Chronicle Sync | Shown blows, endings and own moves unavailable', err);
   }
   try {
     // A player hears when Chronicle didn't take their sheet change.

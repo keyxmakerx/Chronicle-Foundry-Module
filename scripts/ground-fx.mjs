@@ -63,13 +63,45 @@ async function add(region, fresh) {
   if (!kind) return;
   const entry = { region, kind, squares: squaresOf(region), at: 0, left: 0 };
   grounds.set(region.id, entry);
-  const ready = await loadPictures();
-  // It may have gone while the pictures loaded.
-  if (!ready || grounds.get(region.id) !== entry || !canvas.ready) { if (grounds.get(region.id) === entry) grounds.delete(region.id); return; }
+  await show(region.id, entry, OVERHEAD.includes(kind) ? 705 : 680, Number(region.elevation?.bottom) || 0, fresh);
+}
+
+/** Give an area its layer once the pictures are there; it may have gone meanwhile. */
+async function show(id, entry, sortLayer, elevation, fresh) {
+  let ready = false;
+  // It is there for a while, so slow pictures are worth waiting for.
+  for (let i = 0; i < 12 && !ready && grounds.get(id) === entry; i++) ready = await loadPictures();
+  if (grounds.get(id) !== entry) return;
+  if (!ready || !canvas.ready) { grounds.delete(id); return; }
   entry.easel = new Easel();
-  entry.layer = entry.easel.layer = new Layer(OVERHEAD.includes(kind) ? 705 : 680, Number(region.elevation?.bottom) || 0);
+  entry.layer = entry.easel.layer = new Layer(sortLayer, elevation);
   entry.at = fresh && currentMotion() === 'full' ? now() : -GROUND_IN;
+  entry.layer.root.visible = entry.seen?.() ?? true;
   wake();
+}
+
+/**
+ * Mark squares until `unmark`: what a Director shows is about to be struck.
+ * It is something to act on rather than decoration, so it is drawn at every
+ * Motion level and with spell effects off, only without moving.
+ * @param {string} id
+ * @param {{squares: {x: number, y: number}[], turn: number, elevation?: number, seen: () => boolean}} marks
+ */
+export function mark(id, { squares, turn, elevation = 0, seen }) {
+  const was = grounds.get(id);
+  if (was) { Object.assign(was, { squares, turn, seen, left: 0 }); wake(); return; }
+  if (!canvas.ready || !movesPossible()) return;
+  const entry = { kind: 'told', squares, turn, seen, at: 0, left: 0 };
+  grounds.set(id, entry);
+  safely(show)(id, entry, 685, elevation, true);
+}
+
+/** Take marks away. */
+export function unmark(id) { remove({ id }); }
+
+/** Marks are shown only while whoever they belong to is. */
+function look() {
+  for (const g of grounds.values()) if (g.seen && g.layer) g.layer.root.visible = g.seen();
 }
 
 function remove(region) {
@@ -115,7 +147,7 @@ function frame() {
     const gone = g.left ? Math.min(1, (t - g.left) / GROUND_OUT) : 0;
     if (gone >= 1) { drop(id); continue; }
     try {
-      drawGround(g.easel, g.kind, g.squares, t - g.at, gone, clock);
+      drawGround(g.easel, g.kind, g.squares, t - g.at, gone, clock, g.turn);
       g.layer.end();
     } catch (err) { console.warn('Chronicle Sync | ground not drawn', err); drop(id); continue; }
     if (g.left || t - g.at < GROUND_IN) busy = true;
@@ -136,6 +168,7 @@ export function registerGroundFx() {
     g.squares = squaresOf(region);
     wake();
   }));
+  for (const hook of ['sightRefresh', 'updateToken', 'refreshToken']) Hooks.on(hook, () => { if (grounds.size) safely(look)(); });
   Hooks.on('canvasReady', safely(() => { clear(); for (const region of canvas.scene?.regions ?? []) safely(add)(region, false); }));
   Hooks.on('canvasTearDown', safely(clear));
   for (const type of ['pointermove', 'keydown', 'wheel']) globalThis.addEventListener?.(type, () => { if (grounds.size) wake(); }, { passive: true });

@@ -22,8 +22,11 @@ export const OWN_MOVES = Object.freeze(['roar', 'rise', 'wave']);
 /** The key a move pick is kept under in a look map. */
 export const MOVE_KEY = 'move';
 
+/** How an enemy can go when a hero drops it (endings.mjs). */
+export const ENDINGS = Object.freeze(['stone', 'under', 'ash']);
+
 /** How long each move plays, in seconds. */
-export const MOVE_LENGTH = Object.freeze({ leap: 2.6, charge: 2.8, burrow: 3.3, wave: 2.6, guard: 2.9, roar: 2.8, rise: 3.2, mob: 2.4, shadow: 3.8, window: 3.3 });
+export const MOVE_LENGTH = Object.freeze({ stone: 2.9, under: 3, ash: 3, land: 2.4, swing: 2.6, made: 3.3, together: 3.6, leap: 2.6, charge: 2.8, burrow: 3.3, wave: 2.6, guard: 2.9, roar: 2.8, rise: 3.2, mob: 2.4, shadow: 3.8, window: 3.3 });
 
 /** Words in an ability's name that say what its user does, first match winning. */
 const NAME_WORDS = [

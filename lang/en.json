@@ -2755,6 +2755,76 @@
         "spectral": "Bound by the caster"
       }
     },
+    "ShowHand": {
+      "Title": "Show your hand",
+      "Hint": "Drag over the squares it is about to strike. Drag again to clear them.",
+      "Full": "{n} squares is the most one creature can mark.",
+      "Show": "Show the table",
+      "Cancel": "Cancel",
+      "Out": "The table can see it coming. It goes by itself when this creature's turn ends.",
+      "Land": "Let it land",
+      "CallOff": "Call it off",
+      "OnlyYou": "Only you see these marks: the creature is hidden or the fight is a practice one."
+    },
+    "Endings": {
+      "Name": "Heroes choose how an enemy goes",
+      "SettingHint": "When a hero drops an enemy, that hero's player gets a few seconds to choose how it looks. It changes nothing but the picture, and plays by itself if nobody chooses.",
+      "Ask": "How does it end?",
+      "stone": "Breaks like stone",
+      "under": "Dragged under",
+      "ash": "Burns to ash"
+    },
+    "OwnMoves": {
+      "Title": "{name}'s own moves",
+      "Open": "Make this hero's own moves",
+      "Swing": "Draw your swing",
+      "SwingHint": "Drag a line across the enemy. From then on your blade follows it, every time you cut something beside you.",
+      "Enemy": "Enemy",
+      "You": "You",
+      "Try": "Try it on the map",
+      "Clear": "Go back to the usual cut",
+      "SwingKept": "Kept. Your blade follows this line now.",
+      "SwingCleared": "Your blade cuts the usual way again.",
+      "TooShort": "That was too short to read as a cut. Drag a longer line.",
+      "DrawFirst": "Draw a line first.",
+      "Build": "Build a move",
+      "BuildHint": "Choose an ability, then how it starts, how it hits and what it leaves.",
+      "For": "For this ability",
+      "Part": {
+        "start": "Starts with",
+        "hit": "Hits with",
+        "after": "Leaves"
+      },
+      "start": {
+        "crouch": "A crouch",
+        "stamp": "A stamp",
+        "breath": "A breath",
+        "vanish": "Gone"
+      },
+      "hit": {
+        "cut": "A cut",
+        "smash": "A smash",
+        "drop": "A drop from above",
+        "rush": "A rush"
+      },
+      "after": {
+        "cracks": "Hot cracks",
+        "thorns": "Thorns",
+        "acid": "Acid",
+        "crows": "Crows"
+      },
+      "Say": "Words on the map",
+      "SayHint": "Leave empty for none",
+      "Keep": "Keep this move",
+      "Drop": "Take it away",
+      "Kept": "Kept for {name}.",
+      "Dropped": "{name} looks the usual way again.",
+      "NotSaved": "That could not be saved. Try again.",
+      "NoAbilities": "This hero has no melee abilities to build a move for.",
+      "NoOne": "Trying it out needs this hero and someone else on the map.",
+      "NeedsFull": "Trying it out needs Motion at Full and spell effects on.",
+      "Done": "Done"
+    },
     "SpellFx": {
       "Client": {
         "Name": "Spell effects on my screen",

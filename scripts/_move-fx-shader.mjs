@@ -7,7 +7,7 @@
  */
 
 /** Which piece a sprite is, by its `k`. */
-export const KIND = Object.freeze({ mask: 0, soft: 2, ring: 4, field: 5, smoke: 6 });
+export const KIND = Object.freeze({ mask: 0, soft: 2, ring: 4, field: 5, smoke: 6, face: 7 });
 
 export const SPRITE_VERT = `#version 300 es
 precision highp float;
@@ -43,6 +43,14 @@ void main(){
   } else if(uKind<4.5){
     vec2 d=v*2.-1.; float r=length(d), n=N(d*.16+uF4), n2=N(vec2(atan(d.y,d.x)*.4,uF4)), w=uF2*(.5+n2);
     al*=smoothstep(w,0.,abs(r-uF1-(n-.5)*.12))*step(r,1.)*smoothstep(uF3,uF3+.25,n2+.25);
+  } else if(uKind>6.5){
+    // A token's own picture, or one of its seven pieces (uF3), greying (uF2), darkening (uF1) and eaten away (uE).
+    vec2 d=v*2.-1.; float n=N(v*.3+uF4);
+    if(uF3>0.){ float g=atan(d.y,d.x)/6.2831853+.5+(n-.5)*.13; if(abs(floor(g*7.)-(uF3-1.))>.5) discard; }
+    vec4 c=texture(uTex,mix(uCell.xy,uCell.zw,v)); if(c.a<.004) discard;
+    float left=smoothstep(0.,.08,n*.8+.12+length(d)*.1-uE*1.15), ember=smoothstep(.16,0.,n*.8+.12+length(d)*.1-uE*1.15)*step(.01,uE);
+    vec3 q=mix(c.rgb/c.a,vec3(dot(c.rgb/c.a,vec3(.3,.59,.11))),uF2)*(1.-uF1)+vec3(.75,.2,.03)*ember;
+    float w=c.a*al*left; o=vec4(min(q,1.)*w,w); return;
   } else if(uKind>5.5){
     vec2 d=v*2.-1.; float r=length(d); if(r>1.) discard;
     vec2 p=d*.13+uF4*vec2(1.7,2.9), wr=(vec2(N(p*1.3),N(p.yx*1.3+.4))-.5)*.22;
@@ -52,7 +60,7 @@ void main(){
     col=mix(uTint2,uTint,clamp(.5+(n-n2)*3.2-dot(d,vec2(.42,.55))*.5,0.,1.));
   }
   // With the multiply blend an alpha of 0 adds light to what is there and an alpha of 1 darkens it.
-  if(uMode>1.5) o=vec4(scr(mix(vec3(1.),col,uA)),1.);
+  if(uMode>1.5) o=vec4(pow(mix(vec3(1.),max(col,0.),al),vec3(.4545)),1.);
   else if(uMode>.5) o=vec4(min(pow(1.+col*al,vec3(.4545))-1.,vec3(1.)),0.);
   else o=vec4(scr(col)*al,al*(1.-uAdd));
 }`;

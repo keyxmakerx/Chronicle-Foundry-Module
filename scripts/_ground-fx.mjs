@@ -101,6 +101,26 @@ const PATCH = {
     for (let j = 0; j < 3; j++) { const x = q.x + (rnd(i * 3 + j) - 0.5) * 0.85, y = q.y + (rnd(i * 5 + j) - 0.5) * 0.85, s = mix(0.09, 0.2, rnd(i * 7 + j)) * k; K.d({ k: 2, x: x + 0.04, y: y + 0.06, s: s * 1.4, c: [0, 0, 0], a: 0.55 * (1 - e), soft: 0.8 }); K.d({ t: 'painted-c', ch: 'g', rc: cell([1, 9, 10, 15, 4, 14][(i + j) % 6], 4), x, y, s, r: rnd(i * 11 + j) * 6.28, c: [0.26, 0.245, 0.22], c2: [0.025, 0.023, 0.02], lo: 0.2, soft: 0.2, e }); }
   },
 };
+/** The squares a monster is about to strike: darkened, scored toward them and outlined so they read on any map. */
+function told(K, squares, age, gone, t, turn) {
+  const has = new Set(squares.map((q) => `${q.x},${q.y}`)), g = turn + 0.35, br = 0.86 + 0.14 * Math.sin(t * 2.2);
+  squares.forEach((q, i) => {
+    const k = eo(sg(age, 0.08 + 0.4 * (i / squares.length), 0.45 + 0.4 * (i / squares.length))) * (1 - gone);
+    if (k <= 0) return;
+    K.d({ k: 5, x: q.x, y: q.y, s: 0.5, c: [0.62, 0.2, 0.16], a: k * br, mode: 'dark' });
+    for (let j = 0; j < 3; j++) {
+      const pts = [], o = (j - 1) * 0.22;
+      for (let n = 0; n <= 6; n++) { const u = n / 6 - 0.5, w = o + u * u * 0.2; pts.push([q.x + Math.cos(g) * u * 0.86 - Math.sin(g) * (w + (rnd(i * 7 + j) - 0.5) * 0.06), q.y + Math.sin(g) * u * 0.86 + Math.cos(g) * w]); }
+      K.brush(pts, 0.065, k, 0, { t: 'marks-b', ch: 'b', c: [0.42 * br, 0.04, 0.025], c2: [0.07, 0.005, 0.005], lo: 0.6, soft: 0.6, a: 0.95 });
+    }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (has.has(`${q.x + dx},${q.y + dy}`)) continue;
+      const mx = q.x + dx * 0.48, my = q.y + dy * 0.48;
+      K.d({ k: 5, x: mx, y: my, w: dx ? 0.018 : 0.5, h: dx ? 0.5 : 0.018, c: [0.75, 0.13, 0.08], a: k });
+    }
+  });
+}
+
 /** The kinds that hang in the air over the tokens rather than lie under them. */
 export const OVERHEAD = Object.freeze(['fog']);
 
@@ -112,8 +132,10 @@ export const OVERHEAD = Object.freeze(['fog']);
  * @param {number} age  seconds since it came
  * @param {number} gone  0 while it lasts, to 1 as it goes
  * @param {number} t  the loop's own clock, which may be resting
+ * @param {number} [turn]  which way marked squares are struck from
  */
-export function drawGround(K, kind, squares, age, gone, t) {
+export function drawGround(K, kind, squares, age, gone, t, turn = 0) {
+  if (kind === 'told') return told(K, squares, age, gone, t, turn);
   const last = Math.max(1, squares.length - 1);
   squares.forEach((q, i) => {
     const k = eo(sg(age, 0.25 * (i / last), GROUND_IN));

@@ -42,6 +42,7 @@ import { ALLY_LOOKS, LEVEL1_CLOCKS, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, lev
 import { namedLook } from './_spell-fx-named.mjs';
 import { OWN_MOVES, TRAVEL_MOVES, borrowed, clearSpot, moveFor, pickMove } from './_move-fx.mjs';
 import { playMoveCast } from './move-fx.mjs';
+import { CUTTING, OWN_FLAG, lendsAStrike, madeFor, swingLine } from './_own-moves.mjs';
 import { ALL_LOOKS, SPELL_KEY, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, MATTER_HIT, areaAim, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt, turnFade, turnSpan } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
@@ -53,12 +54,18 @@ const ENGINE_FILES = ['core.js', 'score.js'];
 const MAX_WAITING = 4;
 /** The most targets of one ability that are each shown their own hit. */
 const MAX_TURNS = 6;
+/** The most enemies one ability shows a hero's drawn swing on. */
+const MAX_SWINGS = 2;
 /** A spell that has run this long on a stalled frame loop is given up on. */
 const GIVE_UP_S = 9;
 /** The shared canvas and its graphics context are let go this long after the last spell. */
 const IDLE_MS = 10000;
 /** How long after a teleport's card its caster may still be moved for the look to follow it. */
 const MOVE_WAIT_MS = 10000;
+/** How long after one hero hands another a strike the two are still shown striking as one. */
+const LENT_MS = 90000;
+/** How near the two and their enemy must stand for it, edge to edge in squares. */
+const LENT_NEAR = 4;
 
 let stage = null;
 const waiting = [];
@@ -66,6 +73,8 @@ let playing = false;
 let engineFailed = false;
 /** Teleports and travelling moves waiting for their token to move, by token id: where it stood, and the look to play. */
 const moves = new Map();
+/** Heroes another hero has just handed a strike, by token id: who, and until when. */
+const lent = new Map();
 /** Strike programs (strikeProgram) this computer can't build; each look plays its fallback (strikeFallback) there from then on. */
 const strikeBroken = new Set();
 /** How long a cast waits for its pictures on first use: the painted bolt then throws a comet, the rest play without. */
@@ -126,7 +135,7 @@ export function registerSpellFx() {
   });
   Hooks.on('createChatMessage', (message) => safely(() => onMessage(message)));
   Hooks.on('updateToken', (doc, changes) => safely(() => onMoved(doc, changes)));
-  Hooks.on('canvasTearDown', () => { waiting.length = 0; moves.clear(); safely(release); });
+  Hooks.on('canvasTearDown', () => { waiting.length = 0; moves.clear(); lent.clear(); safely(release); });
 }
 
 /** The ability a chat card is about, or null when it is not an ability's card. */
@@ -190,6 +199,8 @@ function onMessage(message) {
   const { move, picked } = pickMove(moveFor({ name: item.name, text, distanceType: item.system?.distance?.type, damageTypes, type: item.system?.type, onAlly: targets.some(friend) }), from);
   const moved = () => queueMove(item, move, caster, targets, motion);
   if (picked && moved()) return;
+  if (queueOwn(item, caster, targets, motion, from.campaign)) return;
+  if (owner.type === 'hero' && lendsAStrike(text)) for (const t of targets.filter(friend)) lent.set(t.id, { by: caster, until: Date.now() + LENT_MS });
   const named = namedLook(item.name, from);
   if (named && queueLevel1(item, named, caster, targets, motion, level)) return;
   // A psionic strike of psychic damage is a mind spike, not the shadow comet its damage type would draw.
@@ -317,7 +328,9 @@ function queueBlow(item, caster, targets, motion, level) {
   const guessAt = (target) => blowFor({ distanceType: item.system?.distance?.type, keywords: item.system?.keywords, name: item.name, text, near: target ? gapBetween(caster, target) < 0.6 : true });
   if (!guessAt(targets[0])) return false;
   if (motion !== 'full') return true;
-  const casts = [];
+  const casts = [], swings = [], chosen = directed(item.name, setting(EFFECT_LOOKS_SETTING));
+  let together = null;
+  const own = owner.type === 'hero' ? swingLine(owner.getFlag?.(MODULE_ID, OWN_FLAG)?.swing) : null;
   for (const target of targets) {
     if (target === caster) continue;
     const blow = pickBlow(guessAt(target), {
@@ -326,9 +339,49 @@ function queueBlow(item, caster, targets, motion, level) {
       campaign: setting(EFFECT_LOOKS_SETTING) || null,
       worldBlow: setting(BLOW_SETTING),
     });
-    if (blow) casts.push({ blow, ...heroLookOf(item, blow), caster, target, level });
+    if (!blow) continue;
+    // One blow a cast, each its own turn in the line.
+    const near = gapBetween(caster, target) < 1.6, pair = near && !casts.length && !together && friendFor(caster, target);
+    if (pair) { together = { move: 'together', caster, targets: [target], friend: pair, words: `${pair.document?.name ?? ''} + ${caster.document?.name ?? ''}` }; continue; }
+    if (own && near && CUTTING.includes(blow) && !chosen) { swings.push({ move: 'swing', caster, targets: [target], swing: own }); continue; }
+    casts.push({ blow, ...heroLookOf(item, blow), caster, target, level });
   }
+  if (together) queue([together]);
+  for (const swing of swings.slice(0, MAX_SWINGS)) queue([swing]);
   queue(casts);
+  return true;
+}
+
+/** The hero who has just handed this one a strike, if both and the enemy are close enough to show it; used up by one blow. */
+function friendFor(caster, target) {
+  const was = lent.get(caster.id);
+  lent.delete(caster.id);
+  return was && Date.now() < was.until && shown(was.by) && !was.by.destroyed && gapBetween(caster, was.by) < LENT_NEAR && gapBetween(target, was.by) < LENT_NEAR ? was.by : null;
+}
+
+/** A move the hero's player built for this ability, unless the Director picked a look for it. */
+function queueOwn(item, caster, targets, motion, campaign) {
+  if (motion !== 'full' || item.actor.type !== 'hero' || directed(item.name, campaign)) return false;
+  const made = madeFor(item.actor.getFlag?.(MODULE_ID, OWN_FLAG), item.name), target = targets.find((t) => t !== caster && gapBetween(caster, t) < 1.6);
+  if (!made || !target) return false;
+  queue([{ move: 'made', caster, targets: [target], made }]);
+  return true;
+}
+
+/** Whether the Director picked any look for this ability in Chronicle. */
+function directed(name, campaign) {
+  return Object.keys(campaign?.abilities?.[abilityLookKey(name)] ?? {}).length > 0;
+}
+
+/**
+ * Play something that isn't from an ability's card, behind whatever is
+ * playing: how an enemy goes, a shown blow landing. At Full motion only, and
+ * only while this person has spell effects on.
+ */
+export function queueShown(cast) {
+  const motion = currentMotion();
+  if (motion !== 'full' || spellLevel(setting(CLIENT_SETTING), motion) === 'off' || !globalThis.canvas?.ready || !shown(cast.caster)) return false;
+  queue([cast]);
   return true;
 }
 

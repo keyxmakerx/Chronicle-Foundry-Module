@@ -17,7 +17,7 @@ import { RIPPLE_FRAG, SPRITE_FRAG, SPRITE_VERT } from './_move-fx-shader.mjs';
 import { eo, mix, sg } from './_move-fx-parts.mjs';
 import { textureUrl } from './_spell-fx-textures.mjs';
 
-const PICTURES = ['marks-a', 'marks-b', 'area-a', 'area-b', 'level-one', 'painted-c', 'moves-a', 'moves-b'];
+const PICTURES = ['marks-a', 'marks-b', 'area-a', 'area-b', 'level-one', 'painted-c', 'painted-d', 'moves-a', 'moves-b'];
 /** The sheet whose green channel is the uneven grain everything is torn by. */
 const NOISE = 'painted-a';
 /** How long a move waits for its pictures the first time. */
@@ -197,9 +197,19 @@ class Playing extends Easel {
     this.from = cast.from ? this.squares(cast.from) : this.a;
     this.to = cast.spot ? this.squares(cast.spot) : this.a;
     this.words = cast.words ?? '';
+    Object.assign(this, { cells: cast.cells ?? [], swing: cast.swing ?? null, made: cast.made ?? null });
+    this.friend = cast.friend ? side(cast.friend) : null;
   }
 
   squares(p) { return { x: p.x / this.grid, y: p.y / this.grid }; }
+
+  /** A token's own picture, or one of its seven pieces, drawn apart from the token. */
+  face = (seen, o) => {
+    const { mesh, token } = this.tokens.get(seen.id), texture = mesh?.destroyed ? null : mesh?.texture;
+    if (!texture?.baseTexture) return;
+    const { frame, baseTexture: b } = texture, grid = this.grid, half = ((token.h ?? grid) / grid) * 0.5 * (o.s ?? 1), wide = (token.w ?? grid) / (token.h || grid);
+    this.d({ ...o, k: 7, texture, rc: [frame.x / b.width, frame.y / b.height, (frame.x + frame.width) / b.width, (frame.y + frame.height) / b.height], w: half * wide, h: half });
+  };
 
   /** A token as the moves see it, with its picture's own place remembered so it can be given back. */
   token(token, centre = token.center) {
@@ -233,7 +243,7 @@ class Playing extends Easel {
   draw(move, t, ending = 0) {
     this.rings.length = 0;
     for (const e of this.tokens.values()) e.pose = null;
-    playMove(move, t, { a: this.a, bs: this.bs, squad: this.squad, foe: this.foe, from: this.from, to: this.to, words: this.words, pose: this.pose, d: this.d, brush: this.brush, line: this.line, over: this.over_, dim: this.dim, ripple: this.ripple, type: this.type });
+    playMove(move, t, { a: this.a, bs: this.bs, squad: this.squad, foe: this.foe, from: this.from, to: this.to, words: this.words, cells: this.cells, swing: this.swing, made: this.made, friend: this.friend, face: this.face, pose: this.pose, d: this.d, brush: this.brush, line: this.line, over: this.over_, dim: this.dim, ripple: this.ripple, type: this.type });
     for (const e of this.tokens.values()) this.place(e, ending);
     this.bend();
     this.under.end();

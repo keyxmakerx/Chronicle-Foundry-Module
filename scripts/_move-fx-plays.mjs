@@ -15,6 +15,7 @@
 
 import { beside, blood, cell, chips, cl, crack, dirOf, dist, dust, ei, eo, flash, hold, hop, jolt, light, mix, puff, rnd, sg, shade, slam, smear, spark, ss } from './_move-fx-parts.mjs';
 import { mobBeats } from './_move-fx.mjs';
+import { OWN_PLAYS } from './_move-fx-plays-own.mjs';
 
 /** Where along a travelling token's way its picture is, when Foundry has already put the token at the end. */
 function at(K, k) {
@@ -255,5 +256,5 @@ const PLAYS = {
 
 /** Draw one moment of a move. */
 export function playMove(move, t, K) {
-  PLAYS[move]?.(t, K);
+  (PLAYS[move] ?? OWN_PLAYS[move])?.(t, K);
 }
