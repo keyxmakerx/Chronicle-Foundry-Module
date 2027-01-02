@@ -402,7 +402,7 @@ function actingActor(combat) {
  * the same question first, then the system's spend, and the surges only when
  * the spend was not refused.
  */
-async function spendForSurges(actor) {
+export async function spendForSurges(actor) {
   if (!actor || actor.type !== 'hero') return;
   const tokens = game.actors?.heroTokens;
   if (!tokens?.spendToken) return;

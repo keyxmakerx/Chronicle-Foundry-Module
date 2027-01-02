@@ -46,6 +46,7 @@ import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.m
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
 import { registerAim } from './aim.mjs';
+import { registerPlayerScreen } from './screen-player.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -358,6 +359,7 @@ Hooks.once('ready', async () => {
     registerPlayerApply(fightTabOn());
     registerAim(fightTabOn());
     registerTurnRibbon();
+    registerPlayerScreen();
     registerSummonCleanup();
     registerMinionMarks();
     // With Chronicle's Combat tab off, the world carries none of its listeners.

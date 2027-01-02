@@ -33,6 +33,8 @@ import { loadVendored, loadVendoredStyles } from './vendor-chronicle.mjs';
 import { putAwayWidget } from './widget-drawer.mjs';
 import { armRail, railFocus, railHtml, restoreRailFocus } from './widget-rail.mjs';
 
+/** Fired when what the Director asks this player to draw may have changed. */
+export const DECK_ASKS_HOOK = 'chronicleDeckAsksChanged';
 /** Fired when this person's hand setting or spot changes. */
 export const CARD_HAND_HOOK = 'chronicleCardHandChanged';
 
@@ -168,7 +170,7 @@ async function readDirector() {
 }
 
 async function load() {
-  if (!getSetting('cardHand')) { view = null; seen = null; render(); return; }
+  if (!getSetting('cardHand')) { view = null; seen = null; render(); Hooks.callAll(DECK_ASKS_HOOK); return; }
   // A card mid-move is not pulled out from under it; the read waits for the move.
   if (busy) { pendingLoad = true; return; }
   const mine = ++seq;
@@ -184,6 +186,7 @@ async function load() {
   if (busy) { pendingLoad = true; return; }
   view = next && (next.fan.length || next.piles.length) ? next : null;
   render();
+  Hooks.callAll(DECK_ASKS_HOOK);
   const ask = view && !view.director ? freshAsk(view.asks, seenAsks(), view.piles) : null;
   if (ask) popAsk(ask);
 }
@@ -576,6 +579,29 @@ function popAsk(ask) {
       { text: t('Later'), run: () => {} },
     ],
   });
+}
+
+/** The Director's asks this player has not drawn for yet, each with its deck. */
+export function openDeckAsks() {
+  if (!view || view.director) return [];
+  return (view.asks ?? []).map((ask) => ({ ask, pile: view.piles.find((p) => p.deckId === ask.deckId) }))
+    .filter((a) => a.pile)
+    .map(({ ask, pile }) => ({ key: ask.key, deck: ask.deckName || pile.name, hero: pile.heroes.find((x) => x.id === ask.heroId)?.name ?? '' }));
+}
+
+/** Draw for one of those asks; the card travels into the hand as from a pile. */
+export function drawForAsk(key) {
+  const ask = view?.asks?.find((a) => a.key === key);
+  const pile = ask && view.piles.find((p) => p.deckId === ask.deckId);
+  if (pile && !busy) drawFrom(pile, ask.heroId);
+}
+
+/** Chronicle's card back for one of those asks, as markup; empty before the cards have loaded. */
+export function askCardBack(key) {
+  const ask = view?.asks?.find((a) => a.key === key);
+  if (!ask || !markup) return '';
+  const d = deckOf(ask.deckId);
+  return markup.card(d.look, { up: false }, { size: SIZES.fan, deckName: d.name });
 }
 
 function choosePile(pile) {

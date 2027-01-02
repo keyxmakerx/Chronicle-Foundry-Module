@@ -925,6 +925,28 @@ History) and Settings.
 - [ ] Player: **Your tray** on **Bowl**, then roll publicly -> the GM's mat shows a bowl in their colour. **Others' dice** off -> only your own seat and dice show
 - [ ] Type "r" in the chat box -> nothing rolls. Click a die on the mat and press R -> it rolls
 
+## The players' screen (Draw Steel)
+
+As a player with a hero in a started fight on a square grid:
+
+- On your turn the strip lists main action, maneuver and move. Rest on an
+  ability: who it reaches lights up. Press it: faces to pick appear in the
+  strip, and no second bar floats over the map. Pick one: the roll's card shows
+  in the strip, its buttons work, and that part is dimmed.
+- Use a second maneuver: the main action dims too. Press Used to put a part back.
+  Reload mid-turn: the same parts are still dimmed. End the turn: all are ready
+  at the next one.
+- On a foe's turn: the strip says who is acting and how many turns until yours.
+  A hidden foe reads "Unseen".
+- With a triggered ability that answers damage, have a hero in its reach take
+  damage: an offer hangs from the screen with the ability's own words. It goes
+  with Not now, with Use it, or when the turn moves on, and isn't offered when
+  you are dazed or have used your triggered action this round.
+- The Director asks you to draw from a deck: the ask hangs from the screen, and
+  Draw sends the card into your hand.
+- The party panel shows another hero's Stamina only if you can open that hero.
+- Open Dice: the mat holds its size from the start and nothing runs off screen.
+
 ## Companions and riding (Draw Steel)
 
 Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene.

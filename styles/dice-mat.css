@@ -45,6 +45,7 @@
 /* The person's choices under the mat, as on Chronicle's Dice tray card: a
    label in small capitals and one segmented value picker per choice. */
 .cs-mat-set { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--cs-line); }
+.cs-mat-set[hidden] { display: none; }
 .cs-mat-set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .cs-mat-set-row[hidden] { display: none; }
 .cs-mat-lbl { min-width: 6.5rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cs-text-muted); }

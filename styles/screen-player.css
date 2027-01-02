@@ -1,0 +1,107 @@
+/* The panels of a player's own screen (screen-player*.mjs). The screen around
+   them sets the surface and, in some looks, its own --cs-* colours; these take
+   whatever they are given. Widths come from the panel itself, never the window,
+   because the same panel is drawn in a bar, a narrow side and a full screen. */
+.cs-sp { container-type: inline-size; color: var(--cs-text); font-size: 14px; line-height: 1.4; }
+.cs-sp :is(h2, h4, p, figure):not(.cs-sp-got *) { margin: 0; border: 0; text-shadow: none; }
+.cs-sp img:not(.cs-sp-got *) { border: 0; }
+.cs-sp-mut { color: var(--cs-text-2); font-size: 13px; }
+.cs-sp-big { font-size: 16px; font-weight: 600; }
+.cs-sp .is-low { color: var(--cs-bad); }
+
+/* Presses: a quiet word, one filled command, and an ability's whole row. */
+/* A chat card shown in the strip keeps the look of its own buttons. */
+.cs-sp button:not(.cs-sp-got *) { box-sizing: border-box; width: auto; height: auto; min-height: 0; margin: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; font: inherit; line-height: 1.35; cursor: pointer; }
+.cs-sp button:focus-visible, .cs-sp summary:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.cs-sp button:disabled { opacity: .5; cursor: default; }
+.cs-sp button.cs-sp-word { padding: 3px 0; color: var(--cs-text-2); text-decoration: underline; text-decoration-color: var(--cs-line); text-underline-offset: 3px; }
+.cs-sp button.cs-sp-word:not(:disabled):hover { color: var(--cs-text); text-decoration-color: currentColor; }
+.cs-sp button.cs-sp-go { padding: 6px 14px; background: var(--cs-accent); color: var(--cs-on-accent); font-weight: 600; }
+.cs-sp button.cs-sp-go:hover { background: var(--cs-accent-strong); }
+.cs-sp-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; }
+.cs-sp button.cs-sp-ab { display: flex; gap: 10px; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; text-align: left; }
+.cs-sp button.cs-sp-ab:hover { background: var(--cs-accent-soft); }
+.cs-sp-ab span { min-width: 0; overflow-wrap: anywhere; }
+.cs-sp-ab em { flex: none; margin-left: auto; font-style: normal; font-size: 12.5px; line-height: 1.5; color: var(--cs-text-2); }
+.cs-sp-ab.is-short { opacity: .55; }
+
+/* My turn. */
+.cs-sp-grps { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 0 28px; }
+.cs-sp-grp h4 { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; font-weight: 600; font-size: 14px; line-height: 1.35; }
+.cs-sp-grp h4 .cs-sp-word { font-weight: 400; font-size: 12.5px; }
+.cs-sp-grp > .cs-sp-ab { transition: opacity 180ms ease-out; }
+.cs-sp-grp.is-used > .cs-sp-ab, .cs-sp-grp.is-used h4 > span { opacity: .5; }
+.cs-sp-left { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cs-line); color: var(--cs-text-2); font-size: 13px; }
+.cs-sp-left b { color: var(--cs-text); font-size: 15px; font-variant-numeric: tabular-nums; }
+.cs-sp-ttl { display: block; font-size: 16px; }
+.cs-sp-tgs { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; }
+.cs-sp-tgs button { width: 66px; padding: 4px 2px; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.cs-sp-tgs img { display: block; width: 46px; height: 46px; margin: 0 auto 5px; border-radius: 50%; object-fit: cover; object-position: 50% 10%; box-shadow: 0 0 0 1px var(--cs-line); transition: box-shadow 140ms ease-out; }
+.cs-sp-tgs button:hover img { box-shadow: 0 0 0 2px var(--cs-accent); }
+.cs-sp-tgs button[aria-pressed="true"] img { box-shadow: 0 0 0 4px var(--cs-accent); }
+.cs-sp-got { max-height: 420px; overflow-y: auto; }
+.cs-sp-got > * { margin: 0; }
+.cs-sp-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
+
+/* Asks. */
+.cs-sp-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 10px 0; }
+.cs-sp-ask + .cs-sp-ask { border-top: 1px solid var(--cs-line); }
+.cs-sp-ask > img { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: 50% 10%; }
+.cs-sp-ask > div:nth-child(2) { flex: 1 1 200px; }
+.cs-sp-ask > div:nth-child(2) > * { display: block; }
+.cs-sp-ask > div:nth-child(2) > b { font-size: 16px; }
+.cs-sp-ask strong { display: inline; }
+.cs-sp-ask .cs-sp-words { margin: 0; }
+.cs-sp-back { flex: none; }
+.cs-sp-back:empty { display: none; }
+
+/* People. */
+.cs-sp-person { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 2px 10px; }
+.cs-sp-person + .cs-sp-person { margin-top: 12px; }
+.cs-sp-person > img { grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 10%; }
+.cs-sp-person .n { min-width: 0; overflow-wrap: anywhere; }
+.cs-sp-person .n em { margin-left: 8px; font-style: normal; font-size: 12.5px; color: var(--cs-bad); }
+.cs-sp-person .hp { font-variant-numeric: tabular-nums; }
+.cs-sp-person > .cs-fbar { grid-column: 2 / -1; }
+.cs-sp-person > .cs-sp-fx { grid-column: 2 / -1; }
+.cs-sp-fx { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 12.5px; color: var(--cs-text-2); }
+.cs-sp-fxn { display: inline-flex; align-items: center; gap: 5px; }
+.cs-sp-nums { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; color: var(--cs-text-2); font-size: 12.5px; }
+.cs-sp-nums b { display: block; color: var(--cs-text); font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cs-sp-faces { display: inline-flex; gap: 4px; }
+.cs-sp-faces img { width: 24px; height: 24px; border: 0; border-radius: 50%; object-fit: cover; object-position: 50% 10%; }
+.cs-sp-abrow > .cs-sp-mut { display: block; margin: -5px 0 4px; font-size: 12.5px; }
+
+/* Rules and dice. */
+.cs-sp-rules input { width: 100%; margin-bottom: 8px; }
+.cs-sp-rules :is(summary, .cs-sp-rule) { padding: 6px 0; list-style: none; }
+.cs-sp-rules summary { cursor: pointer; }
+.cs-sp-rules :is(summary, .cs-sp-rule) > * { display: block; }
+.cs-sp-rules :is(summary, .cs-sp-rule) > span { color: var(--cs-text-2); font-size: 13px; }
+.cs-sp-rules details p { margin: 0 0 8px; }
+.cs-sp-tests { margin: 0 0 8px; }
+
+/* The front of the full screen: the hero large, the party behind. */
+.cs-sp-front { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 28px 48px; }
+.cs-sp-hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px 28px; min-width: 0; }
+.cs-sp-hero > div { flex: 1 1 280px; max-width: 380px; }
+.cs-sp-hero .cs-sp-pic { width: 226px; height: 292px; border-radius: 12px; object-fit: cover; object-position: 50% 15%; box-shadow: 0 18px 44px rgba(0, 0, 0, .5); }
+.cs-sp-hero h2 { font-size: 34px; line-height: 1.05; overflow-wrap: anywhere; }
+.cs-sp-st { margin: 8px 0 6px; color: var(--cs-text-2); }
+.cs-sp-st b { color: var(--cs-text); font-size: 22px; font-variant-numeric: tabular-nums; }
+.cs-sp-st b.is-low { color: var(--cs-bad); }
+.cs-sp-hero .cs-fbar { height: 7px; }
+.cs-sp-behind { display: flex; flex-wrap: wrap; gap: 14px 20px; }
+.cs-sp-behind figure { width: 112px; text-align: center; }
+.cs-sp-behind img { width: 112px; height: 132px; border-radius: 10px; object-fit: cover; object-position: 50% 15%; }
+.cs-sp-behind figcaption { margin: 6px 0 5px; font-weight: 600; overflow-wrap: anywhere; }
+
+@container (max-width: 480px) {
+  .cs-sp-grps { grid-template-columns: 1fr; gap: 14px; }
+  .cs-sp-hero .cs-sp-pic { width: 150px; height: 194px; }
+}
+@media (pointer: coarse) {
+  .cs-sp button.cs-sp-word, .cs-sp button.cs-sp-ab, .cs-sp button.cs-sp-go { min-height: 44px; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) { .cs-sp * { transition: none !important; } }
+html[data-cs-motion="off"] .cs-sp * { transition: none !important; }

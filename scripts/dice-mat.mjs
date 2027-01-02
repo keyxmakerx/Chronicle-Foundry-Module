@@ -46,12 +46,15 @@ const t = (key) => game.i18n.localize(`CHRONICLE.DiceMat.${key}`);
 /** The latest rolls, each with its roller's Foundry user, so a panel opened after a roll still shows it. */
 const recent = [];
 let panel = null;
+/** Every mat drawn now: the window's, and the one in the player's or Director's own screen. */
+const mats = new Set();
+const eachMat = (fn) => { for (const m of mats) fn(m); };
 let loading = null;
 /** The pool survives closing the window, as the chat box tray's does. */
 let pool = createPool();
 
 export function registerDiceMatSettings() {
-  const common = { scope: 'client', config: true, onChange: () => panel?.applyChoices() };
+  const common = { scope: 'client', config: true, onChange: () => eachMat((m) => m.applyChoices()) };
   game.settings.register(MODULE_ID, SETTINGS.level, {
     ...common, name: 'CHRONICLE.DiceMat.Level.Name', hint: 'CHRONICLE.DiceMat.Level.Hint', type: String, default: 'detailed',
     choices: { simple: 'CHRONICLE.DiceMat.Level.simple', flat: 'CHRONICLE.DiceMat.Level.flat', detailed: 'CHRONICLE.DiceMat.Level.detailed' },
@@ -70,7 +73,7 @@ export function registerDiceMatSettings() {
   game.settings.register(MODULE_ID, SETTINGS.shape, {
     ...common, name: 'CHRONICLE.DiceMat.Shape.Name', hint: 'CHRONICLE.DiceMat.Shape.Hint', type: String, default: 'tower',
     choices: { tower: 'CHRONICLE.DiceMat.Shape.tower', bowl: 'CHRONICLE.DiceMat.Shape.bowl' },
-    onChange: () => { shareShape(); panel?.applyChoices(); },
+    onChange: () => { shareShape(); eachMat((m) => m.applyChoices()); },
   });
 }
 
@@ -85,9 +88,9 @@ function useArt(shim) {
 export function registerDiceMatHooks() {
   loadVendored([MAT_FILES[0]]).then(useArt).catch((err) => log.warn('Dice mat: could not load its looks', err));
   Hooks.on('updateUser', (user, change) => {
-    if (change?.flags?.[MODULE_ID] && SHAPE_FLAG in change.flags[MODULE_ID]) panel?.paintSeats();
+    if (change?.flags?.[MODULE_ID] && SHAPE_FLAG in change.flags[MODULE_ID]) eachMat((m) => m.paintSeats());
   });
-  Hooks.on(DICE_MODE_HOOK, () => panel?.applyChoices());
+  Hooks.on(DICE_MODE_HOOK, () => eachMat((m) => m.applyChoices()));
 }
 
 function setting(k) {
@@ -125,7 +128,7 @@ function remember(view, foundryId) {
   const entry = { view, fid: typeof foundryId === 'string' ? foundryId : null };
   recent.push(entry);
   while (recent.length > KEEP) recent.shift();
-  panel?.show(entry);
+  eachMat((m) => m.show(entry));
 }
 
 /** Whose characteristics and token a roll speaks for: the user's own hero, else the token they control. */
@@ -163,37 +166,29 @@ function load() {
 
 const { ApplicationV2 } = foundry.applications.api;
 
-class DiceMatWindow extends ApplicationV2 {
-  static DEFAULT_OPTIONS = {
-    id: 'chronicle-dice-mat',
-    classes: ['chronicle-dice-mat-window'],
-    window: { title: 'CHRONICLE.DiceMat.Title', icon: 'fa-solid fa-dice-d20', resizable: true },
-    position: { width: 520, height: 'auto' },
-  };
-
+/** The mat itself, drawn into any element: the dice, the roll row and this person's choices. */
+class MatView {
   _tray = null;
-  _host = null;
   _seats = null;
   _seatsEl = null;
 
-  async _renderHTML() {
-    const el = document.createElement('div');
-    el.className = 'chronicle-dice-mat';
-    return el;
+  /**
+   * @param {HTMLElement} host
+   * @param {{folded?: boolean}} [opts] folded: the looks wait behind a quiet word
+   */
+  constructor(host, { folded = false } = {}) {
+    this._host = host;
+    this._folded = folded;
+    mats.add(this);
   }
 
-  _replaceHTML(result, content) {
-    if (this._host) return;
-    content.replaceChildren(result);
-    this._host = result;
-  }
-
-  async _onFirstRender(context, options) {
-    await super._onFirstRender?.(context, options);
-    this._mountTray().catch((err) => {
+  async start() {
+    try {
+      await this._mountTray();
+    } catch (err) {
       log.warn('Could not start the dice mat', err);
-      this._host.textContent = t('LoadFailed');
-    });
+      if (this._host) this._host.textContent = t('LoadFailed');
+    }
   }
 
   async _mountTray() {
@@ -202,6 +197,7 @@ class DiceMatWindow extends ApplicationV2 {
     const body = document.createElement('div');
     const c = choices();
     this._host.replaceChildren(body, this._rollRow(), this._choicesRow(c));
+    if (this._folded) this._foldChoices();
     this._host.addEventListener('keydown', (ev) => this._onKey(ev));
     shareShape();
     const style = () => getComputedStyle(this._host);
@@ -318,7 +314,7 @@ class DiceMatWindow extends ApplicationV2 {
   _setPool(next) {
     if (diceIn(next) > POOL_MAX) return;
     pool = next;
-    this._paintPool();
+    eachMat((m) => m._paintPool());
   }
 
   _paintPool() {
@@ -426,6 +422,22 @@ class DiceMatWindow extends ApplicationV2 {
     return row;
   }
 
+  /** Inside another window the looks wait behind one quiet word, so the mat and the roll come first. */
+  _foldChoices() {
+    const row = this._host.querySelector('.cs-mat-set');
+    const word = document.createElement('button');
+    word.type = 'button';
+    word.className = 'cs-mat-quiet';
+    word.textContent = t('Looks');
+    row.hidden = true;
+    word.setAttribute('aria-expanded', 'false');
+    word.addEventListener('click', () => {
+      row.hidden = !row.hidden;
+      word.setAttribute('aria-expanded', String(!row.hidden));
+    });
+    row.before(word);
+  }
+
   /** The finish or mat picker, its mats grouped as Chronicle groups them. */
   _picker(key) {
     const pick = document.createElement('select');
@@ -471,15 +483,63 @@ class DiceMatWindow extends ApplicationV2 {
     this.paintSeats();
   }
 
-  async close(options) {
+  destroy() {
+    mats.delete(this);
     this._tray?.destroy();
     this._tray = null;
     this._host = null;
     this._seats = null;
     this._seatsEl = null;
+  }
+}
+
+class DiceMatWindow extends ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: 'chronicle-dice-mat',
+    classes: ['chronicle-dice-mat-window'],
+    window: { title: 'CHRONICLE.DiceMat.Title', icon: 'fa-solid fa-dice-d20', resizable: true },
+    position: { width: 520, height: 'auto' },
+  };
+
+  _view = null;
+
+  async _renderHTML() {
+    const el = document.createElement('div');
+    el.className = 'chronicle-dice-mat';
+    return el;
+  }
+
+  _replaceHTML(result, content) {
+    if (this._view) return;
+    content.replaceChildren(result);
+    this._view = new MatView(result);
+  }
+
+  async _onFirstRender(context, options) {
+    await super._onFirstRender?.(context, options);
+    this._view?.start();
+  }
+
+  async close(options) {
+    this._view?.destroy();
+    this._view = null;
     if (panel === this) panel = null;
     return super.close(options);
   }
+}
+
+/**
+ * Draw the mat into an element of another window.
+ * @param {HTMLElement} el
+ * @returns {{destroy: () => void}}
+ */
+export function mountDiceMat(el) {
+  const host = document.createElement('div');
+  host.className = 'chronicle-dice-mat is-hosted';
+  el.append(host);
+  const view = new MatView(host, { folded: true });
+  view.start();
+  return { destroy: () => { view.destroy(); host.remove(); } };
 }
 
 /** Open the panel, or bring the open one forward. */
