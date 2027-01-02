@@ -218,6 +218,15 @@ export async function seedCampaign(label = 'bench') {
     const r = await web.putJSON(`/campaigns/${campaignId}/entity-types/${entityTypeId}`, { fields });
     if (r.status >= 300) throw new Error(`declare fields failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
   };
+  // Arranges a category's page: each block is a type, or a type kept for the
+  // Director's team as `{ type, kept: true }`. The layout editor is a web route.
+  const setLayout = async (entityTypeId, blocks) => {
+    const layout = { rows: [{ id: 'r1', columns: [{ id: 'c1', width: 12, blocks: blocks.map((b, i) => ({
+      id: `b${i}`, type: b.type ?? b, ...(b.kept && { config: { visibility: 'dm_only' } }),
+    })) }] }] };
+    const r = await web.putJSON(`/campaigns/${campaignId}/entity-types/${entityTypeId}/layout`, { layout });
+    if (r.status >= 300) throw new Error(`set layout failed: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+  };
   // Transformation layers are the Director's, through the sheet's web
   // routes, with the campaign's transformations add-on on; the sync API
   // only reads them.
@@ -304,7 +313,7 @@ export async function seedCampaign(label = 'bench') {
     if (r.status >= 300) throw new Error(`notifications failed: HTTP ${r.status}`);
     return r.json();
   };
-  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, tieCompanion, createFolder, customizeCategories, fileInFolder, declareFields, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
+  return { campaignId, moduleKey, displayName, web, enableAddon, addPlayer, ownerNotifications, addToFoundry, createMap, enableClaiming, assignOwner, tieCompanion, createFolder, customizeCategories, fileInFolder, declareFields, setLayout, enableTransformations, putOnLayer, takeOffLayer, chronicle: apiClient(campaignId, otherKey), module: apiClient(campaignId, moduleKey) };
 }
 
 /** A REST client scoped to one campaign, for scenario setup and assertions. */

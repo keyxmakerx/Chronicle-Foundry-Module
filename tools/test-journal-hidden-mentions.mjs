@@ -37,7 +37,7 @@ test('a push gives Chronicle the page text with every mention back', async () =>
   const js = makeSync();
   const html = `<p>${A('open1', 'Cyril')} ${A('priv1', 'The Pale King')}</p>`;
   const saved = await js._pullHtml('page1', html);
-  const journal = { id: 'J', name: 'Page' };
+  const journal = { id: 'J', name: 'Page', getFlag: () => undefined };
   assert.equal(await js._forPush(journal, saved, 'page1', { fetch: false }), html);
 });
 

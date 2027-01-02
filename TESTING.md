@@ -102,6 +102,13 @@ Needs a Draw Steel world, a hero claimed by the player in Chronicle, and a class
 - [ ] Sync a page without headings -> one page called "Content". Add, rename and remove headings in Chronicle -> the journal's pages follow
 - [ ] Edit a journal with several pages in Foundry -> Chronicle has all of them in one text, in order
 
+### Blocks the layout keeps for the Director
+
+- [ ] In Chronicle, set a category's Entry block to Director only -> in Foundry the page's journal shows the player nothing of the text, and the GM reads it in a secret block
+- [ ] As GM, add a line under that secret block -> Chronicle has its own text unchanged plus the line
+- [ ] Set the Picture block to Director only -> the journal's Image page and the actor's picture go, and its map token shows a letter to the player
+- [ ] Show the blocks again -> text and pictures come back without a manual sync
+
 ### GM-only text and pictures
 Needs a player client that can see the journal but does not own its page.
 - [ ] In Chronicle, mark a sentence inside a paragraph as GM-only -> the GM sees it in a secret block in Foundry; the player's view has no trace of it

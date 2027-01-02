@@ -150,7 +150,7 @@ test('journal-sync wires the helpers on every pull and push path', () => {
   const src = readFileSync(resolve(REPO_ROOT, 'scripts/journal-sync.mjs'), 'utf8');
   const pulls = src.match(/_sanitizeIncomingHTML\(entity\.(?:entry_html|player_notes_html)\b[^)]*\)/g) || [];
   assert.deepEqual(pulls, [], 'every entity HTML pull goes through _pullHtml');
-  assert.equal((src.match(/await this\._pullHtml\(entity\.id, entity\.(?:entry_html|player_notes_html)\)/g) || []).length, 4);
+  assert.equal((src.match(/await this\._pullHtml\(entity\.id, entity\.(?:entry_html|player_notes_html), kept\.includes\('(?:words|notes)'\)\)/g) || []).length, 4, 'every pull says whether the layout keeps the text');
   assert.match(src, /hideSecrets\(\s*(?:await this\._withPictures\()?toFoundrySecrets\(html\)/, '_pullHtml hides what toFoundrySecrets made');
   assert.equal((src.match(/await this\._entryForPush\(journal, (?:entity\.id|entityId)/g) || []).length, 2, 'every entry push restores placeholders');
   assert.match(src, /await this\._playerNotesForPush\(journal, entityId\)/);

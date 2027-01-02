@@ -51,6 +51,8 @@ import { undoesLinkChangeHere } from './_change-author.mjs';
 import { touchesLinkFlags } from './_set-aside.mjs';
 import { PictureStore } from './picture-store.mjs';
 import { repaintPlacedTokens } from './placed-tokens.mjs';
+import { keepsPicture, keptPicturePlan, shownAgain, retireWorn } from './_kept-pictures.mjs';
+import { readKeptPages } from './_kept-parts.mjs';
 import { GENERIC_TOKEN, figurePath, pictureChoice, pictureIds, loopIds, pictureUpToDate, picturePlan, PICTURES_FLAG } from './_creature-pictures.mjs';
 import {
   ABILITY_FLAG, abilitiesFingerprint, desiredAbilities, hasAbilityFields, knownAbilityTerms, planAbilityItems,
@@ -372,6 +374,7 @@ export class CreatureSync {
       }
     }
     errors += await this._bringInAll(walked.entities);
+    await this._refreshKeptPictures();
     if (errors) throw new Error(`creature catch-up: ${errors} creature(s) failed`);
   }
 
@@ -496,6 +499,10 @@ export class CreatureSync {
       if (msg.resourceId) await this._addRequested(msg.resourceId, msg.seq);
       return;
     }
+    if (msg?.type === 'entity_type.updated') {
+      await this._refreshKeptPictures();
+      return;
+    }
     if (!msg?.type?.startsWith('entity.')) return;
     const entity = msg.payload;
     if (!entity?.id) return;
@@ -514,6 +521,12 @@ export class CreatureSync {
       || getSyncExclusions().excludedEntities?.includes(entity.id))) return;
     await this._refreshMatch(entity.id);
     await this._upsert(entity, { create: bring, markNew: bring });
+    // A page given another layout keeps its version, which the upsert goes by.
+    const actor = this._findActor(entity.id);
+    if (actor && Array.isArray(entity.kept_from_players)
+      && keepsPicture(entity) !== !!actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.kept) {
+      await this._applyPicturesOnly(actor, formEntity(entity, await this._formFor(entity.id, actor)));
+    }
   }
 
   _findActor(entityId) {
@@ -663,11 +676,12 @@ export class CreatureSync {
       // The looks it gives the conditions it causes (Chronicle's token_effects).
       Object.assign(changes, pageLooksChange(page.fields_data, actor.getFlag(FLAG_SCOPE, EFFECT_LOOKS_FLAG), FLAG_SCOPE));
       if (entity.updated_at) changes[`flags.${FLAG_SCOPE}.${VERSION_FLAG}`] = version;
-      const wore = actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.tokenPath;
+      const worn = this._wornPictures(actor);
       if (lost()) return true;
       if (Object.keys(changes).length) await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
       if (lost()) return true;
-      await repaintPlacedTokens(actor, wore, changes);
+      await repaintPlacedTokens(actor, worn.before?.tokenPath, changes);
+      await this._retireKeptPicture(actor, worn);
       if (abilities && actor.getFlag(FLAG_SCOPE, ABILITIES_FLAG) !== abilities) await this._applyAbilities(actor, entity, abilities);
       return true;
     } catch (err) {
@@ -819,17 +833,65 @@ export class CreatureSync {
    */
   async _picturePlan(entity, actor) {
     try {
-      const choice = pictureChoice(entity);
       const applied = actor?.getFlag(FLAG_SCOPE, PICTURES_FLAG) || null;
+      if (keepsPicture(entity, applied)) {
+        return keptPicturePlan({ applied, current: actor && { img: actor.img, token: actor.prototypeToken?.texture?.src }, stock: GENERIC_TOKEN, none: 'generic', flag: PICTURES_FLAG });
+      }
+      const choice = pictureChoice(entity);
       if (pictureUpToDate(applied, choice)) return {};
       const current = actor ? { img: actor.img, token: actor.prototypeToken?.texture?.src } : null;
       this._pictures ??= new PictureStore({ api: this._api });
       const local = await this._pictures.ensure(pictureIds(choice), { loops: loopIds(choice) });
-      return picturePlan({ choice, local, applied, current });
+      return shownAgain(picturePlan({ choice, local, applied, current }), applied, PICTURES_FLAG);
     } catch (err) {
       log.warn(`Creature sync: could not bring in the pictures for "${entity?.name ?? entity?.id}"`, err);
       return {};
     }
+  }
+
+  /**
+   * Bring each actor whose page began or stopped keeping its picture from
+   * players in step. The page's version says nothing of a layout change.
+   * @private
+   */
+  async _refreshKeptPictures() {
+    const kept = await readKeptPages(this._api);
+    if (!kept) return;
+    for (const actor of [...(game.actors?.contents ?? [])]) {
+      const entityId = actor.getFlag(FLAG_SCOPE, CREATURE_FLAG);
+      if (!entityId || !this._follows(actor, entityId)) continue;
+      if (!!kept.get(entityId)?.includes('picture') === !!actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.kept) continue;
+      try {
+        const entity = await this._api.get(`/entities/${entityId}`);
+        if (entity?.id) await this._applyPicturesOnly(actor, formEntity(entity, await this._formFor(entityId, actor)));
+      } catch (err) {
+        console.warn(`Chronicle: could not follow the layout of "${actor.name}"'s page`, err);
+      }
+    }
+  }
+
+  /** Apply only the page's pictures to an actor. @private */
+  async _applyPicturesOnly(actor, entity) {
+    const worn = this._wornPictures(actor);
+    const changes = await this._picturePlan(entity, actor);
+    if (!Object.keys(changes).length || !this._follows(actor, entity.id)) return;
+    await actor.update(changes, syncOptions({ [APPLY_OPTION]: true }));
+    await repaintPlacedTokens(actor, worn.before?.tokenPath || worn.wore[1], changes);
+    await this._retireKeptPicture(actor, worn);
+  }
+
+  /** What an actor shows now, read before an update that may take it off. @private */
+  _wornPictures(actor) {
+    // Copied: an update may merge into the very object the flag hands out.
+    return { before: structuredClone(actor.getFlag(FLAG_SCOPE, PICTURES_FLAG) ?? null), wore: [actor.img, actor.prototypeToken?.texture?.src] };
+  }
+
+  /** Blank the files of a picture just taken off an actor, and say so when one stays. @private */
+  async _retireKeptPicture(actor, { before, wore }) {
+    if (before?.kept || !actor.getFlag(FLAG_SCOPE, PICTURES_FLAG)?.kept) return;
+    this._pictures ??= new PictureStore({ api: this._api });
+    const gone = await retireWorn({ before, wore, pictures: this._pictures, inUse: (id) => this._syncManager?.pictureInUse?.(id) !== false });
+    if (!gone) ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Kept.CopyStays', { name: noticeText(actor.name) }));
   }
 
   _statePath(entityId, key) {

@@ -396,6 +396,12 @@
       "ShownNotRead": "Chronicle now shows \"{name}\", but who may read it could not be checked, so its journal stays closed here. In Chronicle Sync, open Linked, Pages and press Sync all again.",
       "PageKept": "Chronicle: {pages} in \"{name}\" is hidden from players, so its text stays in Foundry only. If Chronicle already had that text, it is taken out of the Chronicle page."
     },
+    "Kept": {
+      "TakenOut": "Chronicle: \"{name}\" has parts its layout shows only to you, so they were taken out of its journal. A player who has Foundry open keeps the old copy until they reload.",
+      "CopyStays": "Chronicle: a picture \"{name}\" keeps from players is still in this world's files, because something else here shows it or it couldn't be blanked.",
+      "NoReveal": "Chronicle: the layout of \"{name}\" keeps this text for you, so Reveal shows players nothing. To share it, change the block in the page's layout in Chronicle.",
+      "TextGone": "Chronicle: your edit of \"{name}\" wasn't sent, because the line that stands for Chronicle's text is gone from it. Bring the page in from the sync dashboard, then edit again."
+    },
     "ShopRoom": {
       "OpenShop": "Open Chronicle Shop",
       "ShowToPlayers": "Show to players",
@@ -1858,7 +1864,8 @@
         "Everyone": "Everyone sees this",
         "Directors": "Director only",
         "Players": "Shown to chosen players",
-        "PlayersN": "Shown to {n} players"
+        "PlayersN": "Shown to {n} players",
+        "LayoutKeeps": "Players don't see this: the page's layout keeps it"
       },
       "ChangeInChronicle": "Change in Chronicle",
       "PinToRibbon": "Keep on my ribbon",

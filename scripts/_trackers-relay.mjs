@@ -31,6 +31,9 @@ export const TRACKERS_MSG = Object.freeze({
 /** Chronicle's live message that some tracker changed. */
 export const TRACKERS_WS = 'trackers.changed';
 
+/** Live messages after which a board may read differently: a layout may keep the trackers. */
+export const BOARD_MAY_CHANGE = Object.freeze([TRACKERS_WS, 'entity_type.updated']);
+
 /** The Director's whole board. */
 export const BOARD_PATH = '/trackers/board';
 

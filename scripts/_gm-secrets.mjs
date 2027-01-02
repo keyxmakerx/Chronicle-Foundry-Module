@@ -378,6 +378,9 @@ const placeholderLabels = (text) => [...new Set([String(text || '').trim(), DEFA
 /** Prefix of the id on every placeholder secret block sync writes. */
 export const PLACEHOLDER_ID_PREFIX = 'secret-chrk';
 
+/** The id prefix of a placeholder that stands for a page's whole text. */
+export const WHOLE_ID_PREFIX = `${PLACEHOLDER_ID_PREFIX}w`;
+
 const stripParts = (html) => html.replace(new RegExp(`\\s${PART_ATTR}=(["'])[^"']*\\1`, 'gi'), '');
 
 // SHA-256 in plain JS: Web Crypto exists only on HTTPS pages, and many
@@ -495,6 +498,38 @@ export async function hideSecrets(html, placeholderText, keyOf) {
 }
 
 /**
+ * A text Chronicle's layout keeps for the Director's team → one placeholder
+ * for all of it. The piece is Chronicle's own HTML, its GM-only spans and
+ * pictures included, so a push hands back exactly what was pulled.
+ * @param {string} html - Chronicle HTML, sanitized
+ * @param {string} placeholderText
+ * @param {(content: string) => Promise<string>} keyOf - secretKeyer(...)
+ * @returns {Promise<{html: string, pieces: Map<string, string>}>}
+ */
+export async function hideWhole(html, placeholderText, keyOf) {
+  const content = String(html || '').trim();
+  const pieces = new Map();
+  if (!content) return { html: '', pieces };
+  const id = `${WHOLE_ID_PREFIX}${await keyOf(content)}`;
+  pieces.set(id, content);
+  const label = escapeText(placeholderText || DEFAULT_PLACEHOLDER_TEXT);
+  return { html: `<section class="secret" id="${id}">${labelBlock(label, null)}</section>`, pieces };
+}
+
+/**
+ * Whether Foundry HTML holds a whole-text placeholder, and whether someone
+ * pressed Reveal on one.
+ * @param {string} html
+ * @returns {{present: boolean, revealed: boolean}}
+ */
+export function wholePlaceholder(html) {
+  const input = String(html || '');
+  if (!input.includes(WHOLE_ID_PREFIX)) return { present: false, revealed: false };
+  const whole = placeholderBlocks(parse(input)).filter(isWhole);
+  return { present: whole.length > 0, revealed: whole.some((sec) => classList(sec.open).includes('revealed')) };
+}
+
+/**
  * Chronicle page text with everything GM-only taken out whole, leaving
  * nothing in its place, not even a comment that could hold a word of it.
  * @param {string} html
@@ -542,6 +577,8 @@ function placeholderOpen(open, id) {
   const rest = withoutAttr(withoutAttr(open, 'id'), 'class').replace(/^<section\b/i, '');
   return `<section class="${classList(open).join(' ')}" id="${id}"${rest}`;
 }
+
+const isWhole = (sec) => (getAttr(sec.open, 'id') || '').startsWith(WHOLE_ID_PREFIX);
 
 const placeholderBlocks = (tree) => secretBlocks(tree)
   .filter((sec) => (getAttr(sec.open, 'id') || '').startsWith(PLACEHOLDER_ID_PREFIX));
@@ -599,6 +636,8 @@ export function applyReveals(html, pieces, placeholderText, clean = (h) => h) {
   const label = escapeText(placeholderText || DEFAULT_PLACEHOLDER_TEXT);
   let changed = false;
   for (const sec of placeholderBlocks(tree)) {
+    // A whole text holds its own GM-only parts; only the layout shows it.
+    if (isWhole(sec)) continue;
     const content = pieces?.get(getAttr(sec.open, 'id'));
     if (content === undefined) continue;
     const revealed = classList(sec.open).includes('revealed');
@@ -681,6 +720,8 @@ export function restoreSecrets(html, pieces, placeholderText, clean = (h) => h) 
     }
     const content = pieces.get(id);
     if (content === undefined) { missing.push(id); continue; }
+    // The block stood for ordinary page text, so it goes and the text stays.
+    if (isWhole(sec)) { sec.open = ''; sec.close = ''; }
     const kids = sec.children.filter((c) => !isBlank(c));
     const part = partOf(sec);
     let restored = content;

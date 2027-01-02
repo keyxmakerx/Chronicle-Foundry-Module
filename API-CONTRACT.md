@@ -455,6 +455,18 @@ answers; `""` clears it. Any other id or a path is a 400 ("invalid image path").
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `UpdateEntityImage`)
 
+**`kept_from_players`** comes to an owner or co-DM, on a page, in a list and on the
+`entity.*` messages: the parts of `picture`, `words`, `notes` and `fields` the page's layout
+shows only to the Director's team, `[]` for none. Absent from an older Chronicle. Other
+readers get the page without those parts and without the key.
+
+#### GET /entities/kept-from-players
+Owner or co-DM key only (403). `{"data":[{"id", "parts":[…]}],"total":N}`: every page that
+keeps something. A layout change leaves `updated_at` alone, so the module asks on connect
+and on `entity_type.updated`. 404 on an older Chronicle.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/egress_sanitize.go`, `internal/plugins/entities/layout_audience.go`)
+
 #### GET /entities/:entityId/permissions
 `{visibility, is_private, permissions, tag_grants}`. Owner or Co-DM only.
 `permissions` is `[]` unless `visibility` is `custom`.
@@ -1683,12 +1695,14 @@ exactly what that member may see (404 when not a member).
 
 `{"data":[{"page":{id,name},"trackers":[{id, kindId, name, shape, visibility, value, min,
 max, steps:[{name, text}], bands:[{at, text}], now, logCount, canChange, players?,
-alsoSeenBy?}]}],"total":N}`
+alsoSeenBy?, layoutKeeps?}]}],"total":N}`
 
 - `shape` is `count`, `steps` or `clock`. For `steps`, `value` is the index of the current
   step; a clock's `max` is its number of segments. `min` and `max` are null when
   unbounded.
 - `visibility` is `directors`, `everyone` or `players`. `now` is the value in words.
+- `layoutKeeps` comes to a Director only: the page's layout keeps its trackers, so no player
+  sees this one whatever `visibility` says.
 - The module reads an unknown shape as a count and an unknown visibility as `directors`.
 - For a player, the GM's client asks for the member the sender is matched to. It rebuilds
   the answer from `name, shape, visibility, value, min, max, steps, now` only and must drop

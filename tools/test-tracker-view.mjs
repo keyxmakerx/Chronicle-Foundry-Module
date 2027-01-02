@@ -73,6 +73,10 @@ test('who sees a tracker is worded, with a count for chosen players', () => {
   assert.equal(cleanTracker({ ...clock, visibility: 'public' }).visibility, 'directors');
   assert.equal(trackerModel(cleanTracker(hunger)).dm, true);
   assert.equal(trackerModel(cleanTracker(clock)).dm, false);
+  // Set to be seen, but the page's layout keeps it: the GM reads why.
+  const kept = cleanTracker({ ...clock, layoutKeeps: true });
+  assert.deepEqual(whoLabel(kept), { key: 'LayoutKeeps' });
+  assert.equal(trackerModel(kept).dm, true);
 });
 
 test('the GM view keeps every tracker, grouped by page; empty groups and nameless trackers drop', () => {

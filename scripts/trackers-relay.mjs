@@ -17,7 +17,7 @@ import { PendingRequests, isAnsweringGM } from './_stash-relay.mjs';
 import { decryptReply, encryptReply, generateRequestKeys } from './_stash-crypto.mjs';
 import { makeAskLimiter } from './_quest-relay.mjs';
 import {
-  TRACKERS_MSG, TRACKERS_WS, boardReply, isRequestId, isTrackersMessage, planBoardAsk, readReply,
+  TRACKERS_MSG, BOARD_MAY_CHANGE, boardReply, isRequestId, isTrackersMessage, planBoardAsk, readReply,
 } from './_trackers-relay.mjs';
 
 const CHANNEL = `module.${MODULE_ID}`;
@@ -93,7 +93,7 @@ export class TrackersRelay {
 
   /** @param {object} msg - a Chronicle WebSocket message */
   onMessage(msg) {
-    if (msg?.type !== TRACKERS_WS) return;
+    if (!BOARD_MAY_CHANGE.includes(msg?.type)) return;
     Hooks.callAll(TRACKERS_CHANGED_HOOK);
     if (isActiveGM()) game.socket.emit(CHANNEL, { type: TRACKERS_MSG.CHANGED });
   }
