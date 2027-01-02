@@ -45,6 +45,7 @@
   border-radius: 22px; background: color-mix(in srgb, var(--cs-surface) 92%, transparent); color: var(--cs-text); border: 1px solid var(--cs-line); box-shadow: var(--cs-page-shadow-raised); backdrop-filter: blur(6px); font-size: 13px; }
 #chronicle-tracker-ribbon.is-mini { padding: 2px; }
 #chronicle-tracker-ribbon button { margin: 0; width: auto; height: 32px; line-height: 1; box-shadow: none; }
+#chronicle-tracker-ribbon :is(.cs-rib-pill, .is-ico) { width: 32px; }
 .cs-rib-grip { cursor: grab; padding: 0 2px 0 6px; letter-spacing: -2px; font-size: 12px; color: var(--cs-text-muted); user-select: none; }
 .cs-rib-grip:active { cursor: grabbing; }
 .cs-rib-chip { display: flex; align-items: center; gap: 7px; padding: 0 12px 0 8px; border: 0; border-radius: 16px; background: var(--cs-accent-soft); color: var(--cs-text); white-space: nowrap; cursor: pointer; }
@@ -52,7 +53,7 @@
 .cs-rib-chip:focus-visible, .cs-rib-pill:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
 .cs-rib-chip.is-dm { box-shadow: inset 3px 0 0 var(--cs-warn); }
 .cs-rib-chip.is-more { padding: 0 10px; font-weight: 700; }
-.cs-rib-chip.is-ico { width: 32px; padding: 0; justify-content: center; background: none; color: var(--cs-text-muted); }
+.cs-rib-chip.is-ico { padding: 0; justify-content: center; background: none; color: var(--cs-text-muted); }
 .cs-rib-chip.is-ico:hover { background: var(--cs-surface-2); color: var(--cs-text); }
 .cs-rib-chip.is-ask { background: color-mix(in srgb, var(--cs-attention) 22%, transparent); }
 .cs-rib-chip .cs-trk-ring { width: 22px; height: 22px; }
@@ -62,7 +63,7 @@
 .cs-rib-sep { width: 1px; height: 20px; background: var(--cs-line); }
 .cs-rib-note { padding: 0 10px; color: var(--cs-text-muted); }
 .cs-rib-badge { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--cs-attention); color: var(--cs-on-status); font-size: 11px; font-weight: 700; text-align: center; }
-.cs-rib-pill { position: relative; display: grid; place-items: center; width: 32px; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--cs-text); cursor: pointer; }
+.cs-rib-pill { position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--cs-text); cursor: pointer; }
 .cs-rib-pill .cs-rib-badge { position: absolute; top: -4px; right: -4px; }
 .cs-rib-dot { position: absolute; bottom: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--cs-attention); }
 
@@ -172,12 +173,12 @@ body.cs-wd-dragging iframe { pointer-events: none; }
 .cs-rail-host.cs-rail-on > .cs-rail .cs-rail-btn {
   visibility: visible; opacity: 1; transform: translate(var(--cs-fan-x, 0), var(--cs-fan-y, 0)) scale(1);
   transition: opacity 140ms ease calc(var(--cs-fan-n, 0) * 35ms), transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--cs-fan-n, 0) * 35ms), visibility 0s; }
-:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock, #chronicle-card-hand) .cs-rail-btn {
+:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock, #chronicle-card-hand, #chronicle-weather-window) .cs-rail-btn {
   width: 26px; height: 26px; min-width: 0; margin: 0; padding: 0; display: grid; place-items: center;
   border: 1px solid var(--cs-line); border-radius: 50%; background: var(--cs-surface); box-shadow: var(--cs-page-shadow-raised);
   color: var(--cs-text); font-size: 11px; line-height: 1; cursor: pointer; }
-:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock, #chronicle-card-hand) .cs-rail-btn:hover { border-color: var(--cs-accent); background: var(--cs-surface-2); }
-:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock, #chronicle-card-hand) .cs-rail-btn:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock, #chronicle-card-hand, #chronicle-weather-window) .cs-rail-btn:hover { border-color: var(--cs-accent); background: var(--cs-surface-2); }
+:is(#chronicle-calendar-bar, #chronicle-sky-clock, #chronicle-tracker-ribbon, #chronicle-jot-dock, #chronicle-card-hand, #chronicle-weather-window) .cs-rail-btn:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
 .cs-rail-btn[aria-pressed="true"] { color: var(--cs-accent); }
 /* A locked widget has no grip and does not look draggable. */
 #chronicle-tracker-ribbon.is-locked, #chronicle-tracker-ribbon.is-locked .cs-rib-pill, .chronicle-jot-dock.is-locked .chronicle-jot-tab { cursor: pointer; }
@@ -211,6 +212,9 @@ html[data-cs-motion="off"] .cs-rail-host:is(:hover, :focus-within, .cs-rail-on) 
 /* The weather window: a small round window of the day's weather, top right, left of the sidebar. */
 #chronicle-weather-window { position: fixed; top: 8px; right: 10px; z-index: 60; display: flex; align-items: center; gap: 2px; pointer-events: none; }
 #chronicle-weather-window > button { pointer-events: auto; }
+#chronicle-weather-window:not(.cs-wxw-badge) { touch-action: none; }
+#chronicle-weather-window .cs-rail-btn { pointer-events: auto; }
+#chronicle-weather-window[hidden] { display: none; }
 .cs-wxw-glass { all: unset; position: relative; width: 64px; height: 64px; border-radius: 50%; cursor: pointer; box-sizing: border-box;
   background: var(--cs-surface-2); border: 1px solid var(--cs-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cs-surface) 75%, transparent), var(--cs-page-shadow-raised); }
 .cs-wxw-glass canvas { display: block; width: 62px; height: 62px; border-radius: 50%; }
@@ -242,5 +246,32 @@ html[data-cs-motion="off"] .cs-rail-host:is(:hover, :focus-within, .cs-rail-on) 
 .cs-wxw-say b { font-weight: 600; }
 .cs-wxw-say span { color: var(--cs-text-muted); }
 #chronicle-weather-window.is-saying .cs-wxw-say { opacity: 1; transform: translate(0, -50%); }
-:root[data-cs-motion="calm"] #chronicle-weather-window *, :root[data-cs-motion="off"] #chronicle-weather-window * { transition: none; animation: none; }
-@media (prefers-reduced-motion: reduce) { #chronicle-weather-window * { transition: none; animation: none; } }
+/* On the left half of the screen the name speaks up on the window's right, so it stays on screen. */
+#chronicle-weather-window.says-right .cs-wxw-say { right: auto; left: calc(100% + 8px); transform: translate(-8px, -50%); }
+#chronicle-weather-window.says-right.is-saying .cs-wxw-say { transform: translate(0, -50%); }
+/* Folded: just the weather's name, in a small chip; a click opens the window again. */
+.cs-wxw-glass.cs-wxw-chip { width: auto; height: 28px; border-radius: 14px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 4px;
+  background: var(--cs-surface); color: var(--cs-text); font-size: 12px; }
+.cs-wxw-chip .cs-wxw-glyph { position: static; transform: none; box-shadow: 0 0 0 2px var(--cs-wx-c, var(--cs-info)); }
+.cs-wxw-chip .cs-wxw-name { font-weight: 600; white-space: nowrap; }
+.cs-wxw-chip .cs-wxw-ring { border-radius: 14px; }
+.cs-wxw-chip .cs-wxw-dot { right: -2px; top: -2px; }
+#chronicle-weather-window.cs-wxw-folded .cs-wxw-say { top: 14px; }
+/* On the globe or hourglass: a small badge on the rim, with a larger invisible target for touch. */
+#chronicle-weather-window.cs-wxw-badge { z-index: 61; }
+.cs-wxw-badge .cs-wxw-glass { width: 28px; height: 28px; background: var(--cs-surface); }
+.cs-wxw-badge .cs-wxw-glass::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.cs-wxw-badge .cs-wxw-glyph { inset: 0; transform: none; width: auto; height: auto; border: 0; background: none; font-size: 12px; }
+.cs-wxw-badge .cs-wxw-dot { right: -3px; top: -3px; }
+.cs-wxw-badge .cs-wxw-caret { position: absolute; top: 5px; left: calc(100% + 3px); width: 16px; height: 18px; font-size: 11px;
+  background: var(--cs-surface); box-shadow: inset 0 0 0 1px var(--cs-line); }
+.cs-wxw-badge.caret-left .cs-wxw-caret { left: auto; right: calc(100% + 3px); }
+#chronicle-weather-window.cs-wxw-badge .cs-wxw-say { top: 14px; }
+#chronicle-weather-window.cs-wxw-badge.caret-left:not(.says-right) .cs-wxw-say { right: calc(100% + 26px); }
+#chronicle-weather-window.cs-wxw-badge.says-right:not(.caret-left) .cs-wxw-say { left: calc(100% + 26px); }
+#chronicle-weather-window.cs-wxw-badge.says-below .cs-wxw-say { top: calc(100% + 8px); right: 0; left: auto; transform: translate(0, -6px); }
+#chronicle-weather-window.cs-wxw-badge.says-below.caret-left .cs-wxw-say { right: auto; left: 0; }
+#chronicle-weather-window.cs-wxw-badge.says-below.is-saying .cs-wxw-say { transform: none; }
+:root[data-cs-motion="calm"] #chronicle-weather-window *:not(.cs-rail-btn), :root[data-cs-motion="off"] #chronicle-weather-window *:not(.cs-rail-btn) { transition: none; animation: none; }
+/* The fan keeps its own calm rules: its short hide delay lets the pointer cross to a button. */
+@media (prefers-reduced-motion: reduce) { #chronicle-weather-window *:not(.cs-rail-btn) { transition: none; animation: none; } }

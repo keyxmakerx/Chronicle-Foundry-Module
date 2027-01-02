@@ -1710,6 +1710,19 @@ co-DM key only (403). The GM's client counts the players' rolls.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/tests_api_handler.go`, `internal/app/sync_tests.go`, `internal/plugins/pagetests/model.go`)
 
+### Respite
+
+The DM Screen's respite, taken from Foundry (`scripts/respite.mjs`). Owner or co-DM only
+(403). 404 when Chronicle is older or the campaign's game system has no respite.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/dm-screen/respite` | What it would do: `{"heroes":[{id,name,changes:[string]}],"projects":N,"has_projects":bool,"days":N,"date_label"}`. `changes` are lines for the GM, such as `Stamina 12→34` |
+| POST | `/dm-screen/respite` | `{"leave":["<hero id>"],"moveDate":bool}`. Answers what happened: `message`, `rested` (names), `failed`, `warnings`, `undo`. Not safe to repeat: projects get their roll and the date moves each time, so the module never queues or resends it |
+| POST | `/dm-screen/respite/undo` | `{"undo":[…]}` exactly as the POST above answered it. A value changed since is left alone |
+
+Re-verify by: 2027-03-30 (Chronicle `internal/plugins/syncapi/dm_screen_api.go`, `internal/plugins/dmscreen/respite.go`)
+
 ### Rolling tables
 
 Owner or co-DM key only (403). Every roll is made by Chronicle, so there is one copy of

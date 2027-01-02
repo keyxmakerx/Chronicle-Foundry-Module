@@ -259,7 +259,10 @@ Needs a Chronicle with weather by place, a place page with its own climate, and 
 - [ ] Thunderstorm on High -> now and then a forked bolt and a double flash, never behind the sidebar or scene controls. On Low or Calm -> neither
 - [ ] In Chronicle, Calendar settings → Your own weather → a weather → More → On Foundry maps, tick **Lightning** and **Darker light** -> that weather gets bolts and a darker frame here
 - [ ] Configure Settings → **Weather quality** High, Medium, Low -> each is thinner than the one before. **Weather at the edges** off -> nothing shows. Motion on Calm -> it looks like Low; Off -> only a tinted edge
-- [ ] Click the small round weather window beside the sidebar -> the edges clear and it gets a ring; click again -> they come back. Its arrow -> on/off, quality, reach and flash. A scene with no Chronicle weather -> no window. Collapse the sidebar -> the window stays beside it
+- [ ] Calendar as the strip: click the small round weather window beside the sidebar -> the edges clear and it gets a ring; click again -> they come back. Its arrow -> on/off, quality, reach and flash. A scene with no Chronicle weather -> no window. Collapse the sidebar -> the window stays beside it
+- [ ] Drag the window onto the map -> it stays there after a reload. Point at it -> lock, fold and × fan out. Fold -> a small chip with the weather's name; click the chip -> the window again. Lock -> it no longer drags. × -> gone, and the Widgets drawer's Weather window row puts it back. Make the browser small -> the window stays on screen. Motion on Calm -> point at the window and the ×, fold and lock are still reachable
+- [ ] Calendar as the globe or hourglass -> no window; a small weather badge on its rim, with the arrow beside it. Click it -> the edges turn off and it rings; Tab to it and press Enter -> the same. Drag the globe -> the badge comes along. Point at the globe -> its buttons fan out on the other side from the badge. Shrink the globe -> the badge sits just beside it. Hourglass: shrink it from its fan, then drag the small globe -> the badge comes along. Put the calendar away -> the window comes back
+- [ ] A foggy day with the strip -> the window's glass is misted over woods, with beads of water and a wiped streak; on Calm it holds still. Broken: a plain grey circle
 - [ ] Change the weather in Chronicle -> the window rings once and a label names it. On Calm -> a still dot until you hover it. With the flash off -> nothing
 - [ ] Give "Turn the weather at the edges on or off" a key -> it flips the weather on the map; typed in chat it does nothing
 - [ ] View a covered floor of a building -> no weather; its top floor -> weather. Move a token into a Suppress Weather region -> the weather fades, and returns when it leaves
@@ -507,6 +510,13 @@ Needs Draw Steel in both Chronicle and Foundry. **Creatures** is on by default
 - [ ] The Abilities tab lists every ability and villain action. Use one on a hero -> one roll, the tier result in chat, Apply Damage and, where it has one, Apply Effect. A burst or cube offers Place Template
 - [ ] Drag a compendium ability onto a synced actor, named like one of the page's, then edit the page -> the actor still has just that one, unchanged
 
+## Build buttons (Actors tab)
+
+- [ ] GM, creature sync on, signed in to Chronicle in this browser: Actors tab -> "Build a monster" sits under Create Actor, with "Opens Chronicle in its own window" below it. Press it -> Chronicle's new page opens on the creature category. Save a monster there -> it appears in "Chronicle: Creatures", marked new, with no Sync Everything Now
+- [ ] Switch creature sync off and reload -> the button is gone
+- [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero". Make one -> with a GM connected it appears, is theirs, and the button goes. A player with a hero, or not matched -> no button
+- [ ] Press either while signed out of Chronicle -> its sign-in page, then the builder. With pop-ups blocked -> a notice with a link that opens it
+
 ## Token Art on Hover
 
 Needs a GM and a player client on the same scene, and a creature actor whose portrait differs from its token.
@@ -565,6 +575,9 @@ Every user. Needs Foundry v13 or v14 and one player linked in Chronicle Sync →
 - [ ] **Find a rule**, or "/" with the cursor on the map -> the Rules card with the cursor in its search. "/" typed in chat is just a slash. For a GM whose tracker ribbon shows, "/" is quick roll
 - [ ] Switch Foundry between light and dark, or narrow the sidebar fully -> the screen follows, and keeps its icon bar down the side
 - [ ] The pop-out icon, or a right-click on the sidebar tab -> the screen in its own window, edge to edge. Move and resize it, close it, reload, open it -> same place and size, for this person only
+- [ ] Drag the **DM Screen** title row out over the map -> an outline follows the pointer, and the window opens where you let go. Let go over the sidebar, or press Escape -> nothing opens. Broken: the page inside takes the drag, or the outline stays behind
+- [ ] Press **×** on that row -> the sidebar shows the tab you had before; if the sidebar was folded away when you opened the screen, it folds away again
+- [ ] In the window's title bar press **Put back in the sidebar** -> the window closes and the sidebar tab opens. With the window open, **Open the DM Screen** brings the window forward and never opens a second copy
 - [ ] Disconnect the app in Chronicle, then use the screen -> "Chronicle no longer accepts this connection" and a **Connect to Chronicle** button
 
 ## Table tools
@@ -611,6 +624,7 @@ Needs the setup above, a waiting Homebrew ask, and a GM and a linked player on t
 - [ ] It rises in above the hotbar. Drag it, shrink it to a pill, reload -> it is as you left it, on screen, and the other person's has not moved. Motion **Off** -> no animation
 - [ ] GM: one chip per tracker, the Director-only one with an amber edge; resting on it shows its name and meaning. Mira: only trackers she may see, no die and no asks chip. Change one in Chronicle -> both ribbons follow within a second
 - [ ] More trackers than fit -> the last chip reads **+N**. Any chip opens Table tools → **Trackers** for the GM and the Satchel's **Trackers** for a player
+- [ ] Shrink the ribbon, then click the small round pill, unlocked -> the ribbon opens again. Drag the pill -> it moves and stays small
 - [ ] Pin two trackers with **Keep on my ribbon** in either Trackers tab -> only those two show, for you alone; unpin both -> all show
 - [ ] GM: a waiting ask adds a chip with its count; it opens Table tools → **Waiting**, and goes once answered
 - [ ] GM: the die, or "/" while not typing, opens quick roll. Type to narrow; **Enter** rolls for everyone; **Shift+Enter** only for the GM, as does any Director-only table; **Esc** closes it. A player gets none
@@ -930,6 +944,30 @@ Needs a creature page that players can see, owned by a player with a hero, its a
 - [ ] GM: the companion's Chronicle sheet -> a line "Spends <hero>'s Recoveries", and no EV or Malice. A creature that is no companion has EV and Malice and no such line
 - [ ] Stand next to the size 2 mount and right-click -> "Mount <name>". Press it -> your token sits smaller on the mount's top-left square, above it. Move the mount -> the rider goes with it, on every client
 - [ ] Right-click either -> "Dismount <name>" puts the rider beside the mount at full size. Dragging the rider off does the same. Delete the mount -> the rider stays on the map
+
+## The night's picture
+
+Two browsers: a GM and a player who owns a hero.
+- [ ] GM: **End the night** (moon) in the Director group, fill in where the party is, **End the night** -> both screens freeze into a picture of the map, each as that person saw it (the player's has no hidden tokens). Chat and the sidebar still work
+- [ ] Both reload -> Foundry opens on the same picture, with the date, the line and the heroes; a hero whose player isn't here is grey and lights up when they join. The live map is never seen first
+- [ ] **Go to the map**, or Escape -> the map, for this person only. GM: **Begin the night** -> the picture opens out and is gone for everyone, also after a reload
+- [ ] A player on another computer -> the painted camp instead of a picture
+- [ ] End a night by mistake -> **Keep playing after all** takes it away for everyone
+
+## The respite round the fire
+
+Needs a game system with a respite (Draw Steel) and heroes in Chronicle's party.
+- [ ] GM: **Take a respite round the fire** (tent) in the Director group, tick "Let each hero choose something to do", write an offer, **Light the fire** -> everyone sees the camp
+- [ ] The player gets their hero's question: crafting projects in progress, the offer, something of their own, or rest. Their choice shows under their hero for all. **Back to the map** leaves a **Back to the fire** button
+- [ ] GM: **Dawn breaks**, edit what each hero got done, **Take the rest** -> the picture turns to dawn, and the heroes' numbers change in Chronicle, then on their Foundry sheets. **Undo the rest** puts them back
+- [ ] **Call it off** instead -> the camp closes and no number changes
+
+## Letters one hero holds
+
+Foundry on https or localhost, two players.
+- [ ] GM: right-click a synced page in the Journal tab -> **Hand to a hero as a letter** -> it opens as paper for that hero's player only. The other sees "… is reading a letter" and its outside, never a word or the page's name. GM-only text is not in it
+- [ ] The holder: a hero under **Pass it to** -> it opens there and closes here. **Show everyone** asks first, then opens for all. **Keep it in your Satchel** -> it is in the Satchel's Letters tab
+- [ ] GM: Satchel, Letters -> who holds what, **Read** and **Take back**
 
 ## Montages (Draw Steel)
 

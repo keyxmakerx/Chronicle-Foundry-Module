@@ -467,6 +467,25 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleCardHandChanged'),
   });
 
+  // The weather window on this person's table, and where they put it (folded, locked).
+  game.settings.register(MODULE_ID, 'weatherWindow', {
+    name: game.i18n.localize('CHRONICLE.Settings.WeatherWindow.Name'),
+    hint: game.i18n.localize('CHRONICLE.Settings.WeatherWindow.Hint'),
+    scope: 'client',
+    config: false,
+    type: Boolean,
+    default: true,
+    onChange: () => Hooks.callAll('chronicleWeatherWindowChanged'),
+  });
+
+  game.settings.register(MODULE_ID, 'weatherWindowPlace', {
+    scope: 'client',
+    config: false,
+    type: Object,
+    default: {},
+    onChange: () => Hooks.callAll('chronicleWeatherWindowChanged'),
+  });
+
   // How this person's calendar looks: the strip, the Sky Clock globe, or the hourglass.
   game.settings.register(MODULE_ID, 'calendarLook', {
     name: game.i18n.localize('CHRONICLE.Settings.CalendarLook.Name'),
@@ -632,6 +651,16 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleCutscenesChanged'),
   });
 
+  // Internal: the running respite, who holds which letter, and the last
+  // night's words, each as JSON that only the active GM's client writes. Every
+  // player's client can read them, so nothing hidden may go in: a letter's
+  // words and a night's picture never do.
+  for (const [key, hook] of [['respiteState', 'chronicleRespiteChanged'], ['heldLetters', 'chronicleHeldLettersChanged'], ['nightState', 'chronicleNightChanged']]) {
+    game.settings.register(MODULE_ID, key, {
+      scope: 'world', config: false, type: String, default: '', onChange: () => Hooks.callAll(hook),
+    });
+  }
+
   // Internal: Chronicle user → Foundry user ID mapping (not shown in settings UI).
   // Stored as JSON: { "chronicle-user-uuid": "foundry-user-id", ... }
   game.settings.register(MODULE_ID, 'userMappings', {
@@ -641,6 +670,16 @@ export function registerSettings() {
     default: '{}',
     // The player report to Chronicle carries each user's linked member.
     onChange: () => Hooks.callAll('chronicleUserMappingsChanged'),
+  });
+
+  // Internal: the actor type of a hero players may make in Chronicle, '' when
+  // they can't. Players' clients read it to offer "Build your hero".
+  game.settings.register(MODULE_ID, 'heroMaking', {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+    onChange: () => ui.actors?.render?.(),
   });
 
   // Internal: per creature page, the highest "Add to Foundry" request seq
