@@ -59,7 +59,7 @@ export function errorText(code) {
 }
 
 /** The error code the Waiting tab words for a failed read or answer. */
-function codeOf(err) {
+export function codeOf(err) {
   const status = Number(err?.status);
   if (status === 404) return 'missing';
   if (status === 403) return 'off';

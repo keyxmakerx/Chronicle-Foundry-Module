@@ -1791,7 +1791,15 @@ The module keeps only runs with an `ask`, and reads `id`, `recipe`, `ask.asker`,
 and `ask.later[].label`. It sends `reply` only with `other`, and never `steps`. The ask's
 words go to GMs only, never into a document players can read.
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/homebrew_ask_api_handler.go`, `internal/plugins/homebrew/ask.go`, `run.go` `RunView`)
+Hero picks marked "Ask first" wait in the same tab. Owner or co-DM key only.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/hero-requests` | `{"data":[{id, entryName, fieldLabel, playerName, entityName, …}],"total":N}` |
+| POST | `/hero-requests/:requestID/allow` | `{"heroUpdated":bool}`; **409** when already answered |
+| POST | `/hero-requests/:requestID/suggest` | `{"message"?}`, at most 300 characters; **204**, or **409** when already answered |
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/homebrew_ask_api_handler.go`, `hero_request_api_handler.go`, `internal/plugins/homebrew/ask.go`, `run.go` `RunView`)
 
 ### System state
 

@@ -1972,6 +1972,26 @@
       "RollMe": "roll for me only",
       "Close": "close"
     },
+    "HeroRequest": {
+      "Someone": "A player",
+      "AsksFor": "{who} asks for {entry}",
+      "AsHeros": "As {hero}’s {field}",
+      "AsTheir": "As their {field}",
+      "Allow": "Allow",
+      "Suggest": "Suggest another",
+      "Reads": "What {who} reads",
+      "NoteHint": "Such as which entry fits better (optional)",
+      "Send": "Send",
+      "Allowed": "{entry} allowed for {who}.",
+      "AllowedOn": "{entry} allowed for {who} and put on {hero}.",
+      "NoteSent": "Your note went to {who}.",
+      "Error": {
+        "missing": "Chronicle doesn't have that request any more.",
+        "off": "Chronicle refused the answer for this sync key. It needs the campaign owner's or a co-DM's key.",
+        "answered": "Someone already answered that request.",
+        "unreachable": "Chronicle couldn't be reached. Try again in a moment."
+      }
+    },
     "HomebrewAsk": {
       "Tab": "Waiting",
       "Count": "{n} waiting",

@@ -28,7 +28,8 @@ import { TablesPane } from './dm-tables.mjs';
 import { TrackersPane } from './dm-trackers.mjs';
 import { WaitingPane } from './dm-waiting.mjs';
 import { CardsPane } from './dm-cards.mjs';
-import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
+import { waitingCount } from './hero-requests.mjs';
+import { ASKS_HOOK } from './homebrew-asks.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -149,7 +150,7 @@ class DMScreenWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   _badge() {
     const badge = this.element?.querySelector('[data-dms-badge]');
     if (!badge) return;
-    const n = getHomebrewAsks()?.asks.length ?? 0;
+    const n = waitingCount();
     badge.hidden = n === 0;
     badge.textContent = String(n);
     badge.setAttribute('aria-label', game.i18n.format('CHRONICLE.HomebrewAsk.Count', { n }));

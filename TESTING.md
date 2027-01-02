@@ -518,6 +518,7 @@ Needs Draw Steel in both Chronicle and Foundry. **Creatures** is on by default
 - [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero" opens the hero maker in a window. Make one -> with a GM connected it appears, is theirs, and the button goes
 - [ ] Two players building at once -> a strip across the top shows both heroes and what each has left to pick, on every screen. It goes when both are done
 - [ ] Repeat the first and last in Firefox with its strictest tracking protection
+- [ ] Mark a class "Ask first" in Chronicle, then a player picks it for a new hero -> within seconds Table tools → **Waiting** says who asks for what. **Allow** puts it on the hero; **Suggest another** sends the note the player reads in Chronicle
 - [ ] Switch creature sync off and reload -> "Build a monster" is gone. A player with a hero, or not matched -> no "Build your hero"
 
 ## Token Art on Hover
