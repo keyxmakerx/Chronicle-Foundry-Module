@@ -20,7 +20,8 @@ import { chipLimit, defaultSpot, selectChips } from './_tracker-ribbon.mjs';
 import { TRACKERS_CHANGED_HOOK } from './trackers-relay.mjs';
 import { loadBoard } from './trackers-store.mjs';
 import { RIBBON_HOOK, getPins } from './tracker-ribbon-pins.mjs';
-import { ASKS_HOOK, getHomebrewAsks } from './homebrew-asks.mjs';
+import { waitingCount } from './hero-requests.mjs';
+import { ASKS_HOOK } from './homebrew-asks.mjs';
 import { openDMScreen } from './dm-screen.mjs';
 import { openSatchel } from './satchel.mjs';
 import { openQuickRoll, closeQuickRoll, quickRollOpen } from './tracker-quick-roll.mjs';
@@ -98,7 +99,7 @@ function rail(place) {
 
 function html(c, place) {
   const gm = game.user.isGM;
-  const asks = gm ? (getHomebrewAsks()?.asks.length ?? 0) : 0;
+  const asks = gm ? waitingCount() : 0;
   if (place.mini) {
     const n = c.chips?.length ? (c.chips.length + (c.more || 0)) : 0;
     return `<button type="button" class="cs-rib-pill" data-rib="grow" title="${esc(t('Show'))}" aria-label="${esc(t('Show'))}">`
@@ -120,7 +121,8 @@ function html(c, place) {
 
 /** Draw (or remove) the ribbon from what is known now. */
 export function renderRibbon() {
-  const c = getSetting('trackerRibbon') ? content() : null;
+  // The one screen shows the trackers itself.
+  const c = getSetting('trackerRibbon') && !getSetting('screenOn') ? content() : null;
   // A GM with no Chronicle key has nothing to show or roll.
   if (!c || (game.user.isGM && !getApi())) {
     wid?.remove(); wid = null;
@@ -237,15 +239,18 @@ function onClick(ev) {
 
 /** What the "/" shortcut needs to know. */
 export function ribbonState() {
-  return { shown: !!wid && !wid.classList.contains('is-mini'), gm: game.user.isGM, open: quickRollOpen() };
+  return { shown: (!!wid && !wid.classList.contains('is-mini')) || !!screenEl(), gm: game.user.isGM, open: quickRollOpen() };
 }
 
+/** The one screen as it stands, which the quick die opens from while the ribbon is put away. */
+const screenEl = () => (wid || !getSetting('screenOn') ? null : document.querySelector('.scr-bar, .scr-pill, .scr-side, .scr-full'));
+
 export function toggleQuickRoll() {
-  if (!game.user.isGM || !wid) return false;
+  if (!game.user.isGM || !(wid || screenEl())) return false;
   if (quickRollOpen()) { closeQuickRoll(); return true; }
   // The die lives on the full ribbon; from the pill, grow it first.
-  if (savedPlace().mini) savePlace({ mini: false });
-  openQuickRoll({ getApi, anchor: () => wid, onClosed: () => wid?.querySelector('[data-rib="roll"]')?.focus() });
+  if (wid && savedPlace().mini) savePlace({ mini: false });
+  openQuickRoll({ getApi, anchor: () => wid ?? screenEl(), onClosed: () => wid?.querySelector('[data-rib="roll"]')?.focus() });
   return true;
 }
 

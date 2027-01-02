@@ -17,6 +17,8 @@ import {
   isRouteMissing, judgeIncoming, modeOf, postBodies,
 } from '../scripts/_roll-relay.mjs';
 
+import { tierOf } from '../scripts/_fight-record.mjs';
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(resolve(ROOT, p), 'utf8');
 
@@ -180,6 +182,32 @@ test('a public Foundry roll becomes one body', () => {
     originId: 'm1', foundryUserId: 'u1', rollerName: 'Kara', label: 'Attack', formula: '1d20 + 3',
     dice: [{ sides: 20, value: 14 }], total: 17, mode: 'public',
   }]);
+});
+
+test('a roll says what it was for: its ability or test name, then any flavour', () => {
+  const ability = { ...msg().rolls[0], options: { type: 'ability', ability: 'Item.a' } };
+  const names = { ...ctx, abilityNameOf: (u) => (u === 'Item.a' ? 'Hacking Throw' : undefined) };
+  const label = (over, c = names) => postBodies(msg(over), c)[0].label;
+  assert.equal(label({ flavor: '', rolls: [ability] }), 'Hacking Throw');
+  assert.equal(label({ flavor: 'Spent 5 Wrath', rolls: [ability] }), 'Hacking Throw, Spent 5 Wrath');
+  assert.equal(label({ flavor: 'Hacking Throw', rolls: [ability] }), 'Hacking Throw');
+  const part = { type: 'abilityUse', abilityUuid: 'Item.a' };
+  assert.equal(label({ flavor: '', system: { parts: [part] } }), 'Hacking Throw', 'named by the card');
+  assert.equal(label({ flavor: '', rolls: [{ ...msg().rolls[0], formula: '2d10[Presence Test] + 2' }] }), 'Presence Test');
+  assert.equal(label({ flavor: '', rolls: [{ ...msg().rolls[0], formula: '2d10 + 1 + 2[Bonus]' }] }), '');
+  assert.equal(label({ flavor: '', rolls: [ability] }, { ...ctx, abilityNameOf: () => { throw new Error('gone'); } }), '');
+});
+
+test('a power roll sends its tier as the outcome, any other roll none', () => {
+  const power = { formula: '2d10 + 2', total: 14, dice: [die(10, [{ result: 5, active: true }, { result: 7, active: true }])] };
+  assert.equal(postBodies(msg({ rolls: [power] }), { ...ctx, tierFor: tierOf })[0].outcome, 'Tier 2');
+  assert.equal('outcome' in postBodies(msg(), { ...ctx, tierFor: tierOf })[0], false);
+  assert.equal('outcome' in postBodies(msg({ rolls: [power] }), ctx)[0], false);
+});
+
+test('a hero rolls under one name, whatever its token is called', () => {
+  assert.equal(postBodies(msg(), { ...ctx, heroName: 'Kara of Vell' })[0].rollerName, 'Kara of Vell');
+  assert.equal(postBodies(msg(), { ...ctx, heroName: '' })[0].rollerName, 'Kara');
 });
 
 test('several rolls suffix the origin id after the first', () => {

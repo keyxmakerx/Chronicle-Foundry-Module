@@ -12,15 +12,19 @@
  * never sent to Chronicle.
  */
 
-import { cleanLook } from './_dice-engine.mjs';
+import { cleanLook, hasLook } from './_dice-engine.mjs';
 import { FLAG_SCOPE } from './constants.mjs';
 import { practiceMessage } from './_fight-practice.mjs';
 import { escapeHtml } from './_escape-html.mjs';
-import { critTagsFor } from './_crit-rule.mjs';
+import { abilityOf, critTagsFor } from './_crit-rule.mjs';
+import { abilityUuidOf } from './_spell-fx.mjs';
 
 export const ROLL_MESSAGE_TYPE = 'roll.made';
 /** Flag key under the module scope: `{id, origin}`, with `bent` once a fate card changed the roll. */
 export const ROLL_FLAG = 'roll';
+
+/** Flag key for Chronicle's settled dice on a Foundry roll's message, by roll index. */
+export const PICK_FLAG = 'dicePick';
 
 const MIN_SIDES = 2;
 const MAX_SIDES = 1000;
@@ -74,6 +78,32 @@ function keptDice(dice) {
 export function chronicleThrowFlag(payload) {
   const crits = keptDice(payload?.dice).map((d) => (d.crit === 'succ' || d.crit === 'fail' ? d.crit : ''));
   return { look: cleanLook(payload?.rollerDice), crits };
+}
+
+/**
+ * Chronicle's echo of a Foundry roll: which message and roll it was, and the
+ * dice Chronicle settled for it. Chronicle picks a themed set's crits at
+ * random, so this is the only way Foundry can play the same one.
+ * @param {object} payload - a `roll.made` payload
+ * @returns {{messageId: string, index: number, look: object}|null}
+ */
+export function pickOf(payload) {
+  if (payload?.origin !== 'foundry' || typeof payload.originId !== 'string') return null;
+  const m = /^([A-Za-z0-9]{1,32})(?::(\d{1,2}))?$/.exec(payload.originId);
+  const look = cleanLook(payload.rollerDice);
+  if (!m || !hasLook(look)) return null;
+  return { messageId: m[1], index: Number(m[2] ?? 0), look };
+}
+
+/** The dice Chronicle settled for a message's rolls, by roll index. */
+export function picksOf(message) {
+  const flag = message?.flags?.[FLAG_SCOPE]?.[PICK_FLAG];
+  return flag && typeof flag === 'object' ? flag : {};
+}
+
+/** The roll indexes of a message that will be sent to Chronicle, so it will answer for them. */
+export function sharedRolls(message, ctx) {
+  return postBodies(message, ctx).map((b) => Number(b.originId.split(':')[1] ?? 0));
 }
 
 /**
@@ -308,6 +338,27 @@ export function activeDice(roll) {
   return out;
 }
 
+/** The name the system wrote on a roll's dice, as in "2d10[Presence Test] + 2". */
+function diceName(roll) {
+  return stripTags(/^\s*\d*d\d+\s*\[([^\]]+)\]/i.exec(String(roll?.formula ?? ''))?.[1]);
+}
+
+/**
+ * What a chat roll was for. Draw Steel leaves an ability card's flavour empty
+ * and names the ability in the roll's options, so a label built from the
+ * flavour alone is blank there. A flavour the message does have ("Spent 5
+ * Wrath") follows the name.
+ */
+export function rollLabel(message, roll, abilityNameOf) {
+  const uuid = abilityOf(roll) ?? abilityUuidOf(message);
+  let name = '';
+  try { name = uuid && abilityNameOf ? stripTags(abilityNameOf(uuid)) : ''; } catch { name = ''; }
+  name ||= diceName(roll);
+  const flavor = stripTags(message?.flavor);
+  if (!name || flavor.toLowerCase().includes(name.toLowerCase())) return flavor.slice(0, MAX_LABEL);
+  return (flavor ? `${name}, ${flavor}` : name).slice(0, MAX_LABEL);
+}
+
 /**
  * The `POST /rolls` bodies for a Foundry chat message, one per roll Chronicle
  * can hold. A roll with no dice, a die it cannot store, more than 100 dice or
@@ -320,8 +371,13 @@ export function activeDice(roll) {
  * @param {string} [ctx.userName] - That user's name, when no speaker alias.
  * @param {(abilityUuid: string) => string|undefined} [ctx.abilityTypeOf] - An
  *   ability's action type; with it, a main-action ability roll carries `critTags`.
+ * @param {(abilityUuid: string) => string|undefined} [ctx.abilityNameOf] - An ability's name.
+ * @param {string} [ctx.heroName] - The hero's own name when a player's hero
+ *   rolled, so a renamed token does not log one hero under two names.
+ * @param {(roll: object) => number|null} [ctx.tierFor] - A Draw Steel power
+ *   roll's tier, sent as the outcome.
  */
-export function postBodies(message, { isGM, foundryUserId, userName = '', abilityTypeOf }) {
+export function postBodies(message, { isGM, foundryUserId, userName = '', abilityTypeOf, abilityNameOf, heroName = '', tierFor }) {
   // A practice roll is the Director's alone and never reaches Chronicle.
   if (!message?.id || rollFlag(message) || practiceMessage(message, FLAG_SCOPE)) return [];
   const rolls = Array.isArray(message.rolls) ? message.rolls : [];
@@ -335,16 +391,18 @@ export function postBodies(message, { isGM, foundryUserId, userName = '', abilit
     if (!cleanDice(dice).length || cleanDice(dice).length !== dice.length) return;
     if (!isInt(roll.total) || !roll.formula) return;
     const critTags = critTagsFor(roll, abilityTypeOf);
+    const tier = tierFor?.(roll);
     bodies.push({
       originId: index === 0 ? message.id : `${message.id}:${index}`,
       foundryUserId,
-      rollerName: (message.speaker?.alias || userName || '').slice(0, MAX_NAME),
-      label: stripTags(message.flavor).slice(0, MAX_LABEL),
+      rollerName: (heroName || message.speaker?.alias || userName || '').slice(0, MAX_NAME),
+      label: rollLabel(message, roll, abilityNameOf),
       formula: String(roll.formula).slice(0, 200),
       dice,
       total: roll.total,
       mode,
       ...(critTags ? { critTags } : {}),
+      ...(tier ? { outcome: `Tier ${tier}` } : {}),
     });
   });
   return bodies;

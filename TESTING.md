@@ -60,6 +60,8 @@ again.
 - [ ] Roll `/r 2d10` as GM and as a player -> Chronicle's dice fly across the screen in your Chronicle set, and Dice So Nice throws nothing for that roll
 - [ ] In a Draw Steel world, roll until the two d10 show a natural 19 or 20 -> the crit effect plays. Turn "Crit animations" off -> it doesn't
 - [ ] Roll from Chronicle's Table -> Foundry throws it in the roller's set, with the crit Chronicle showed
+- [ ] As a matched player, pick your own dice in Chronicle (My dice), reload Foundry as the GM, then roll as that player -> their own set and colour. A player with no pick gets the campaign's
+- [ ] Set the campaign's dice to Vampire and roll in Foundry until an ability crits -> the crit plays after a short pause at most, and it is the same one Chronicle's open Table plays as the roll arrives there. With Chronicle stopped, the dice still fly within about 3 seconds
 - [ ] Whisper a roll to the GM -> the GM sees dice, another player sees none. Pick "No 3D dice" -> only the chat card, and Dice So Nice throws nothing either
 - [ ] In Chronicle pick Polished stones, then Spellglass, and roll in Foundry -> painted stone, then a flame inside, never a plain colour. The Dice mat on Detailed throws 3D dice too
 - [ ] Turn hardware acceleration off in Chrome and roll -> one toast says Chronicle's 3D dice couldn't start, once per session, and rolls still show in chat
@@ -101,6 +103,13 @@ Needs a Draw Steel world, a hero claimed by the player in Chronicle, and a class
 - [ ] Sync a page with large headings -> the journal has one page per heading, named after it, and text above the first heading is a page called "Overview"
 - [ ] Sync a page without headings -> one page called "Content". Add, rename and remove headings in Chronicle -> the journal's pages follow
 - [ ] Edit a journal with several pages in Foundry -> Chronicle has all of them in one text, in order
+
+### Blocks the layout keeps for the Director
+
+- [ ] In Chronicle, set a category's Entry block to Director only -> in Foundry the page's journal shows the player nothing of the text, and the GM reads it in a secret block
+- [ ] As GM, add a line under that secret block -> Chronicle has its own text unchanged plus the line
+- [ ] Set the Picture block to Director only -> the journal's Image page and the actor's picture go, and its map token shows a letter to the player
+- [ ] Show the blocks again -> text and pictures come back without a manual sync
 
 ### GM-only text and pictures
 Needs a player client that can see the journal but does not own its page.
@@ -255,7 +264,8 @@ Needs a Chronicle with weather by place, a place page with its own climate, and 
 - [ ] On a scene set to a place, move the party elsewhere in Chronicle -> the player's edges clear while the GM still sees the weather
 - [ ] Change rain to snow in Chronicle -> the last drops land, then snow begins at the top edge. Set a clear day -> the edges clear bit by bit. Broken: the whole frame blinks out
 - [ ] Try a sandstorm -> warm haze and ragged dust clouds blow across. Hard frost -> pale frost grows in, holds still, and thaws on a warm day. Fog -> grey banks with wispy edges, not round blobs. Frost and fog don't show on Low
-- [ ] Shapes on High: tornado -> a spinning whirl of cloud wanders along the top, bottom or left edge, never under the sidebar (waterspout and dust devil the same, blue-grey and sand). Leviathans -> big soft shadows glide across near an edge. Sky rift -> a jagged violet light flickers near an edge. Eruption -> an orange glow breathes from a left corner and glowing bombs arc in and flash. Meteor shower -> streaks now and then. Luminous sky -> green and violet bands along the top and bottom. A clear day -> each fades away. Broken: a shape in the clear middle or behind the sidebar
+- [ ] Shapes on High: tornado -> a painted whirl of cloud, its inner bands turning faster than the outer, wanders along the top, bottom or left edge, never under the sidebar or the players list (dust devil the same in sand). Waterspout -> a smaller, faster blue-green whirl with a pale spray ring, rings spreading outward and pale flecks flung off, clearly not a tornado. Broken: a funnel that glares pale on a dark map. Leviathans -> big soft shadows glide across near an edge. Sky rift -> a painted violet tear with a white-hot core glows near an edge. Eruption -> an orange glow breathes from a left corner and glowing bombs arc in and flash. Meteor shower -> streaks now and then. Luminous sky -> soft green and violet curtains of light hang in from the top and bottom, drifting through each other. A clear day -> each fades away. Broken: a shape in the clear middle or behind the sidebar
+- [ ] Place the storm (GM, tornado weather on the scene): scene controls -> Director -> the tornado icon -> a note says to click the map, the cursor is a crosshair -> click a spot -> the whirl stands there, not at the edge, and stays put as you pan and zoom (it scales with the map). A player's screen shows it on the same spot. Press the tool again, right-click the map -> it drifts along the edges again. Press the tool, Esc -> nothing changes and clicking the map selects as usual. Broken: the click also selects or moves a token, the whirl jumps back to the edge after a reload, or a player sees it somewhere else.
 - [ ] Thunderstorm on High -> now and then a forked bolt and a double flash, never behind the sidebar or scene controls. On Low or Calm -> neither
 - [ ] In Chronicle, Calendar settings → Your own weather → a weather → More → On Foundry maps, tick **Lightning** and **Darker light** -> that weather gets bolts and a darker frame here
 - [ ] Configure Settings → **Weather quality** High, Medium, Low -> each is thinner than the one before. **Weather at the edges** off -> nothing shows. Motion on Calm -> it looks like Low; Off -> only a tinted edge
@@ -510,12 +520,19 @@ Needs Draw Steel in both Chronicle and Foundry. **Creatures** is on by default
 - [ ] The Abilities tab lists every ability and villain action. Use one on a hero -> one roll, the tier result in chat, Apply Damage and, where it has one, Apply Effect. A burst or cube offers Place Template
 - [ ] Drag a compendium ability onto a synced actor, named like one of the page's, then edit the page -> the actor still has just that one, unchanged
 
-## Build buttons (Actors tab)
+## Building monsters and heroes
 
-- [ ] GM, creature sync on, signed in to Chronicle in this browser: Actors tab -> "Build a monster" sits under Create Actor, with "Opens Chronicle in its own window" below it. Press it -> Chronicle's new page opens on the creature category. Save a monster there -> it appears in "Chronicle: Creatures", marked new, with no Sync Everything Now
-- [ ] Switch creature sync off and reload -> the button is gone
-- [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero". Make one -> with a GM connected it appears, is theirs, and the button goes. A player with a hero, or not matched -> no button
-- [ ] Press either while signed out of Chronicle -> its sign-in page, then the builder. With pop-ups blocked -> a notice with a link that opens it
+- [ ] GM, creature sync on: Actors tab -> "Build a monster" sits under Create Actor. Press it -> the first time it asks to allow building, in a Chronicle pop-up; after Allow the maker opens in a Foundry window. Save -> the monster appears in "Chronicle: Creatures", once
+- [ ] In the same window press "Put on the map" -> the window folds up and a token follows the pointer. Press the scene -> it stands there. Esc puts it away. Close a window with unsaved work -> it asks first
+- [ ] Open a synced monster's sheet -> "Pieces" in its header opens the list of parts beside it. Drag a part over the map -> the monsters it can go on are ringed. Drop on one -> "Only this one" or all of them. A hero or an unlinked monster takes nothing
+- [ ] "Only this one" in a fight -> that token alone has the ability, with its own damage numbers, and it is usable from the sheet. End the fight -> it is gone. Damage and conditions on the token did not change
+- [ ] "All" -> every one of its kind has it, and so does its page in Chronicle. Undo in the line at the top takes it off again
+- [ ] During a practice fight -> only "Only this one" is offered
+- [ ] A player matched to a campaign member, with no hero, in a campaign that lets players claim characters -> "Build your hero" opens the hero maker in a window. Make one -> with a GM connected it appears, is theirs, and the button goes
+- [ ] Two players building at once -> a strip across the top shows both heroes and what each has left to pick, on every screen. It goes when both are done
+- [ ] Repeat the first and last in Firefox with its strictest tracking protection
+- [ ] Mark a class "Ask first" in Chronicle, then a player picks it for a new hero -> within seconds Table tools → **Waiting** says who asks for what. **Allow** puts it on the hero; **Suggest another** sends the note the player reads in Chronicle
+- [ ] Switch creature sync off and reload -> "Build a monster" is gone. A player with a hero, or not matched -> no "Build your hero"
 
 ## Token Art on Hover
 
@@ -589,6 +606,13 @@ GM only. The window for the tabs that act on Foundry's scenes and tokens.
 - [ ] **Cast** lists the scene's tokens that belong to a Chronicle page and no player, hidden ones marked Hidden. **Spotlight**, **Talk as** (then **Stop talking**) and **Page** do what the token's own buttons do. A player's hero never appears
 - [ ] **Party** shows each shared stash with its money and items; **Move things** opens a hero's Stashes window; a shop's **Open** opens its shop room. With stashes off in Chronicle, it says so
 - [ ] A refused key, or Chronicle down -> each tab that needs Chronicle says so, with **Try again**; **Cast** still works
+
+### Waiting for you
+
+- [ ] GM: clear a hero's Stamina in Chronicle, then open **Waiting for you** on the screen -> the hero is listed with **Open the sheet here**, **Finish …** and **Not now**. **Finish** opens the page in Chronicle; fill it in and come back -> the line is gone
+- [ ] On a sheet a sync emptied, press **Put them back** -> the values are listed first; **Cancel** writes nothing, **Put them back** fills the sheet in Chronicle and in Foundry
+- [ ] A waiting Homebrew ask -> shown under the list with **Yes**, **No** and **Other**
+- [ ] As a player -> no such panel
 
 ### Table tools: Tables, Trackers and Waiting
 
@@ -682,6 +706,22 @@ Hero styles and shapes. Needs a hero linked to a Chronicle page. The campaign se
 - [ ] Pick **Void** on the hero's page -> violet light; **Wild** -> amber with leaves; **Hallowed** -> pale gold; **Grave** -> teal-grey. Blood stays red. Pick other shapes for healing, ward, judgment and blade -> each plays as named
 - [ ] Offer only Ember and Void in the campaign while the hero has Wild -> the hero plays an offered style. Stop offering a shape -> a hero who never chose plays the first one still offered. Monsters always play the campaign's style
 - [ ] Give an ability one spell pick in Chronicle for the campaign and another on the creature's page -> the creature's wins. A hero's own pick plays only if the campaign offers it to players
+
+
+## Moves on the board (Draw Steel)
+
+Same scene and settings as the spell effects above, Motion on **Full**, a player on a second computer.
+
+- [ ] Use an ability called a leap or a charge, then move its token -> it flies or runs there and the floor cracks; the token stands exactly where it was put. Use one on someone beside it -> it plays at once
+- [ ] A roar, a summons and a villain action -> the floor bends, hands open the floor, and a shadow with the action's name. Afterwards every token looks as it did and the map is not darker
+- [ ] A move behind a wall or in fog -> the player sees none of it
+- [ ] Place an area that lasts from an acid, web or fire ability -> the ground stays in exactly its squares, under the tokens (fog lies over them), until the area is removed. Move the area -> the ground follows
+- [ ] Leave the board alone for ten seconds -> the ground stops moving and stays visible
+- [ ] Right-click a monster → **Show your hand**, drag over squares, **Show the table** -> the player sees them. **Let it land** -> the blow falls on all of them. Mark again and end that monster's turn -> the marks go. Do it for a hidden monster -> only the Director sees them
+- [ ] A player drops an enemy -> **How does it end?** with three choices on that player's screen only; everyone sees the one picked. Press nothing -> one plays by itself after six seconds. The enemy is at 0 as usual either way. Turn off "Heroes choose how an enemy goes" -> none of this
+- [ ] A player right-clicks their hero → **Make this hero's own moves**, draws a line, **Try it on the map** -> the blade follows the line. Use a weapon ability beside an enemy -> everyone sees that line. Build a move for an ability and use it -> that move and its words
+- [ ] A hero's ability gives an ally a strike, and that ally strikes an enemy near both -> the two play it as one, with both names
+- [ ] Motion **Calm** or **Off** -> no moves, endings or swings; ground is a still picture; shown squares still show
 
 ## Conditions on tokens (Draw Steel)
 
@@ -935,15 +975,120 @@ History) and Settings.
 - [ ] Player: **Your tray** on **Bowl**, then roll publicly -> the GM's mat shows a bowl in their colour. **Others' dice** off -> only your own seat and dice show
 - [ ] Type "r" in the chat box -> nothing rolls. Click a die on the mat and press R -> it rolls
 
+## The new screen in ten minutes
+
+Do this before the players arrive, on the computer you run the game from. Each
+person turns it on for themselves, and nobody else's screen changes.
+
+1. **Nothing changed by itself.** After updating and reloading, your table looks
+   as it did. If a new bar floats over the map already, that is wrong.
+2. **Turn it on.** Press the Chronicle tab in the sidebar on the right (the open
+   book), then **Try the new screen** at its top. A bar appears over the map with
+   the date, your trackers and a few pieces, and the sidebar goes back to chat.
+3. **The three sizes.** At the bar's right end, press the second small icon (at
+   the side), then the third (the full screen), then the first (the bar). Press
+   the line to fold it to a pill and the pill to bring it back.
+4. **Open things.** Press the dice piece: the mat hangs under the bar. Press the
+   map: it closes.
+5. **A fight.** Put three tokens in a fight and press Begin. The bar turns to the
+   turn order, and two arrows at its right swap between the two. Press a face,
+   then End turn. End the fight: the arrows go. With Chronicle's Combat tab off,
+   the bar has no turn order; that is a separate setting.
+6. **A player.** In a second browser, join as a player and do step 2. Press the
+   hand at the bar's right end. On your screen their face shows with a hand and a
+   small hand rises on their token. Press the face, then **Go ahead**: they are
+   told so.
+7. **Go back.** Press the pencil, the palette beside it, then **Go back to the
+   old screen**. Your strips and the Chronicle tab are as before.
+
+If the new screen ever breaks, your old one comes back by itself with one line
+at the top. Then press F12, open Console and copy the red lines for us.
+Not good enough for tonight? Do step 7 and play on; nothing is lost.
+
+## The one screen
+
+Needs Draw Steel for the fight parts. Do it once as the Director and once as a player,
+with the new screen on (**Try the new screen**, at the top of the Chronicle tab).
+
+- A bar with a few pieces floats over the map. Press a piece: its
+  panel hangs under it, and pressing away closes it. Press a second piece: the
+  first closes.
+- The icons at its right end swap the bar, the side and the full screen. The line
+  folds it to a small pill; press the pill and it is back. Drag the bar by its
+  dots, the pill, and the side panel by its sky: out onto the map, and back over
+  the sidebar.
+- At the side, press a line: its panel folds out over the map. "Keep open in the
+  list" puts it inside the list instead.
+- Start a fight with the Combat tab on: the bar turns to the turn order, as wide
+  as before, and two arrows appear. Press a face, its effects and its actions, as
+  on the old turn strip. End the fight: the arrows go.
+- Press the pencil: pieces can be taken off, added and dragged, and a palette
+  appears. Try each way to fill the bar, each full screen and each look. Another
+  person's screen does not change. Reload: everything is as you left it.
+- As a player, raise your hand in and out of a fight. A small hand rises on your
+  token for everyone, and the Director sees your face with a hand, even with the
+  screen at the side behind the chat (a notice then). Go ahead tells you so.
+- As a player, look for anything that is the Director's: a hidden foe's name, a
+  Director-only tracker, another hero's Stamina you can't open. None may show.
+- "Go back to the old screen" in the palette brings back the separate strips and
+  the Chronicle tab. **Try the new screen** there turns it on again.
+- With Chronicle open in a browser as the same player, press the hand there: it
+  rises on their token here. Press Go ahead here: Chronicle says so too. Close
+  the player's Foundry and raise it in Chronicle: you still see who.
+
+## The players' screen (Draw Steel)
+
+As a player with a hero in a started fight on a square grid:
+
+- On your turn the strip lists main action, maneuver and move. Rest on an
+  ability: who it reaches lights up. Press it: faces to pick appear in the
+  strip, and no second bar floats over the map. Pick one: the roll's card shows
+  in the strip, its buttons work, and that part is dimmed.
+- Use a second maneuver: the main action dims too. Press Used to put a part back.
+  Reload mid-turn: the same parts are still dimmed. End the turn: all are ready
+  at the next one.
+- On a foe's turn: the strip says who is acting and how many turns until yours.
+  A hidden foe reads "Unseen".
+- With a triggered ability that answers damage, have a hero in its reach take
+  damage: an offer hangs from the screen with the ability's own words. It goes
+  with Not now, with Use it, or when the turn moves on, and isn't offered when
+  you are dazed or have used your triggered action this round.
+- The Director asks you to draw from a deck: the ask hangs from the screen, and
+  Draw sends the card into your hand.
+- The party panel shows another hero's Stamina only if you can open that hero.
+- The Director opens Ask for a roll, picks a test, a skill, a question and who
+  rolls, and presses Ask them. Each of those players sees the ask hang from the
+  screen and in the chat; Roll rolls it, the ask goes, and the Director's list
+  shows the total. Nobody else is shown the ask. Stop asking takes it away.
+- With the dice or another panel open, or the side screen behind the chat tab,
+  an ask stands beside it instead of staying hidden.
+- Shops lists the shops whose journal the player can see, and no others. Go in
+  walks into the shop.
+- Mysteries (needs the Chronicle add-on and a matched player) lists only what
+  the Director has shown. Take a line back in Chronicle: it goes from the
+  player's screen. Hide the page a line came from: its name goes within seconds.
+- Open Dice: the mat holds its size from the start and nothing runs off screen.
+
 ## Companions and riding (Draw Steel)
 
-Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene.
+Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene. As the GM, right-click the size 2 creature and press the horse-head button ("Mark <name> as a mount") first: only marked creatures can be ridden.
 
 - [ ] That player right-clicks their hero -> "Bring out <name>" (a paw). Press it -> the companion lands on the nearest free square, also when players may not create tokens. With none free, that player is told. Again -> "Tuck away <name>". Another player sees neither
 - [ ] A Tiny companion sits in one square, drawn at half size. A hero next to a creature of their own size gets no Mount button
 - [ ] GM: the companion's Chronicle sheet -> a line "Spends <hero>'s Recoveries", and no EV or Malice. A creature that is no companion has EV and Malice and no such line
 - [ ] Stand next to the size 2 mount and right-click -> "Mount <name>". Press it -> your token sits smaller on the mount's top-left square, above it. Move the mount -> the rider goes with it, on every client
 - [ ] Right-click either -> "Dismount <name>" puts the rider beside the mount at full size. Dragging the rider off does the same. Delete the mount -> the rider stays on the map
+- [ ] The marked mount shows a small saddle badge at its lower right, for players too. An unmarked size 2 creature has none and offers no Mount button
+- [ ] As the player, drag your hero over the mount: a gold ring and a lit seat open on it. Drag away -> they close. Let go on it -> the hero climbs on and visibly shrinks into the seat (Foundry animating the size change is not yet proven: broken looks like a jump). Drag the hero over the unmarked creature, or over a marked one too small to carry it -> no ring, and letting go there leaves it standing. Walk the hero across the mount with the arrow keys -> it walks on past
+- [ ] Director tools > Place a wagon: a plain wagon, two squares wide and three long, appears in the middle of the view (if it doesn't, or shows no picture, Foundry refused a token without an actor: right-click any cart token instead, press "Use this token as a wagon", and carry on with that one)
+- [ ] Drag the wagon up beside the marked goat and let go: it turns to face the goat, stands just behind it, and two wooden shafts with a rope knot join them. Beside an unmarked creature nothing happens
+- [ ] Move the goat a few squares, then round a corner: the wagon drives in the goat's tracks and takes the corner where the goat did (it doesn't cut across), and the shafts stay attached while both move, on every client. With Orrin riding the goat, both come along
+- [ ] Right-click the wagon -> "Unhitch from <goat>", or the goat -> "Unhitch Wagon": the shafts vanish and the wagon stays. Hitch again, then drag the wagon away: it comes unhitched where you drop it. Hitch again and box-select both: dragging them together keeps the hitch
+- [ ] As a player, drag your hero into the wagon's bed: it sits there, smaller, and rides along when the goat moves. Add a second token: both sit large. Add more: from three they sit two by two at about half size
+- [ ] Put eight tokens (heroes and NPCs) in the wagon: six show in the bed and a "+2" shows at the back. Right-click the wagon -> "Aboard (8)" lists all eight, the last two marked "on the count"; press "Step off" on one -> it stands beside the wagon at full size and the count drops. A player sees their own hero's Step off and can use it
+- [ ] Drag a rider out of the bed: it climbs down where you let go, at full size. Delete the wagon with riders in it: they stay on the map at full size
+- [ ] Move the goat so the wagon would have to cross a wall: the wagon stays, the shafts vanish and you're told it stopped and came unhitched. The same if the goat goes up or down a floor. Move the goat, then press Ctrl+Z: the goat and the wagon both go back
+- [ ] The mark is kept in Chronicle: unmark and re-mark with the horse-head button, reload Foundry -> the badge is as you left it. On a second scene with another token of the same creature, it is marked too
 - [ ] In Chronicle, Game & features > Table rules > Riding, pick "A mount can be the same size as its rider, or bigger", with Foundry open as the GM. Without reloading, a hero next to a creature of their own size now gets "Mount <name>"; a smaller creature still doesn't. Foundry's Configure Settings > Chronicle Sync > Riding shows the same choice
 - [ ] In Foundry, set Riding back to the book's rule and save. Reload Chronicle's Game & features page: Table rules shows the book's rule, and the Mount button for the same-size creature is gone
 
@@ -955,6 +1100,16 @@ Two browsers: a GM and a player who owns a hero.
 - [ ] **Go to the map**, or Escape -> the map, for this person only. GM: **Begin the night** -> the picture opens out and is gone for everyone, also after a reload
 - [ ] A player on another computer -> the painted camp instead of a picture
 - [ ] End a night by mistake -> **Keep playing after all** takes it away for everyone
+
+### The evening panel
+
+Needs a game night today in Chronicle, and a fight played or a test rolled since noon.
+- [ ] GM: **The evening** on the DM Screen -> the fight and the test stand on a line in order, each asking how it went. In the side panel the line stands up
+- [ ] Answer one -> the next is asked. Press a moment, **Leave it out of the recap** -> it is struck through. Reload -> both are kept
+- [ ] **End the night** with nowhere written -> it asks for the place. Write it and end -> everyone's map is a picture, and Chronicle's calendar shows the night played. A weekly night has one next night, not two
+- [ ] **Keep playing after all**, on the panel or the picture -> the picture goes and the panel asks again
+- [ ] **Just mark it played** -> played in Chronicle, and no picture
+- [ ] No game night today -> the panel says so and still offers just the picture
 
 ## The respite round the fire
 

@@ -20,7 +20,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = join(REPO_ROOT, 'vendor', 'chronicle');
 const SKY_FILES = ['sky_world.js', 'sky_looks.js', 'sky_moon.js', 'sky_events.js', 'sky_2d.js', 'sky_shaders.js', 'gl_shared.js', 'sky_real.js', 'sky_gl.js', 'sky_pane.js'];
 // The realistic sky's pictures, kept in vendor/chronicle/sky_tex/.
-const SKY_TEX = ['fx_bits.webp', 'fx_blades.webp', 'fx_bleed.webp', 'fx_bloodmoon.webp', 'fx_bolts.webp', 'fx_comet.webp', 'fx_corona.webp', 'fx_door.webp', 'fx_funnel.webp', 'fx_ghosts.webp', 'fx_giant.webp', 'fx_lens.webp', 'fx_levi.webp', 'fx_pages.webp', 'fx_rift.webp', 'fx_shoal.webp', 'fx_smoke.webp', 'fx_volcano.webp', 'land_city.webp', 'land_coast.webp', 'land_desert.webp', 'land_forest.webp', 'land_mountains.webp', 'land_swamp.webp', 'milky.webp', 'sky_aether.webp', 'sky_altocu.webp', 'sky_aurora.webp', 'sky_blood.webp', 'sky_cirrus.webp', 'sky_cumulus.webp', 'sky_dust.webp', 'sky_flames.webp', 'sky_fog.webp', 'sky_ink.webp', 'sky_mammatus.webp', 'sky_nlc.webp', 'sky_overcast.webp', 'sky_rain.webp', 'sky_sand.webp', 'sky_storm.webp', 'sky_strato.webp'];
+const SKY_TEX = ['fx_bits.webp', 'fx_blades.webp', 'fx_bleed.webp', 'fx_bloodmoon.webp', 'fx_bolts.webp', 'fx_comet.webp', 'fx_corona.webp', 'fx_door.webp', 'fx_funnel.webp', 'fx_ghosts.webp', 'fx_giant.webp', 'fx_lens.webp', 'fx_levi.webp', 'fx_pages.webp', 'fx_rift.webp', 'fx_shoal.webp', 'fx_smoke.webp', 'fx_volcano.webp', 'land_city.webp', 'land_city_autumn.webp', 'land_city_winter.webp', 'land_coast.webp', 'land_coast_autumn.webp', 'land_coast_winter.webp', 'land_desert.webp', 'land_desert_autumn.webp', 'land_desert_winter.webp', 'land_forest.webp', 'land_forest_autumn.webp', 'land_forest_winter.webp', 'land_mountains.webp', 'land_mountains_autumn.webp', 'land_mountains_winter.webp', 'land_swamp.webp', 'land_swamp_autumn.webp', 'land_swamp_winter.webp', 'milky.webp', 'sky_aether.webp', 'sky_altocu.webp', 'sky_aurora.webp', 'sky_blood.webp', 'sky_cirrus.webp', 'sky_cumulus.webp', 'sky_dust.webp', 'sky_flames.webp', 'sky_fog.webp', 'sky_ink.webp', 'sky_mammatus.webp', 'sky_nlc.webp', 'sky_overcast.webp', 'sky_rain.webp', 'sky_sand.webp', 'sky_storm.webp', 'sky_strato.webp'];
 const free = { left: 50, top: 0, right: 1000, bottom: 800 };
 
 test('corners sit inside the free screen, clear of the sidebar and tool bar', () => {
@@ -102,10 +102,18 @@ test('the calendar\'s kind of sun reaches the sky', () => {
   assert.equal(SC.skyCalendar(view).sun, undefined, 'no sun on the calendar means the ordinary one');
 });
 
+test('the land\'s seasons and a sky the Director is showing reach the sky', () => {
+  const sky_seasons = [{ season: 'winter', start_month: 1, start_day: 1, end_month: 2, end_day: 28 }];
+  const sky_now = { label: 'Blood moon', event: 'blood', moons: [1], hour: 22, ends_at: '2099-01-01T00:00:00Z' };
+  const cal = SC.skyCalendar({ ...view, calendar: { ...view.calendar, sky_seasons, sky_now } });
+  assert.deepEqual([cal.sky_seasons, cal.sky_now], [sky_seasons, sky_now]);
+  assert.equal(SC.skyCalendar(view).sky_now, undefined);
+});
+
 test('the day\'s own weather reading wins over the current weather', () => {
   assert.equal(SC.skyWeather(view).preset_label, 'Snow');
   const day = { year: 1247, month: 1, day: 14, icon: 'rain', preset_id: 'drizzle', label: 'Drizzle' };
-  assert.deepEqual(SC.skyWeather({ ...view, dayWeather: [{ ...day, day: 13, icon: 'fog' }, day] }), { preset_id: 'drizzle', preset_label: 'Drizzle', icon: 'rain', precipitation: undefined });
+  assert.deepEqual(SC.skyWeather({ ...view, dayWeather: [{ ...day, day: 13, icon: 'fog' }, day] }), { preset_id: 'drizzle', preset_label: 'Drizzle', icon: 'rain', precipitation: undefined, wind: undefined, look: undefined });
   assert.equal(SC.skyWeather({ ...view, weather: null }), null);
 });
 

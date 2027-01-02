@@ -12,9 +12,14 @@
  * circle opens the bar of that face's effects, and the + beside them opens
  * the picker. Everything it changes goes through the Combat tab's asks, so
  * the same checks apply; it writes no document of its own.
+ *
+ * The one screen (screen-shell.mjs) borrows it: while that screen is on, the
+ * same faces, panels and actions are drawn inside it (hostTurnOrder) and no
+ * ribbon of their own floats over the map.
  */
 
 import { escapeHtml as esc } from './_escape-html.mjs';
+import { icon } from './_screen-icons.mjs';
 import { getSetting, setSetting } from './settings.mjs';
 import { currentMotion } from './motion.mjs';
 import { clampPlace } from './_calendar-view-model.mjs';
@@ -53,6 +58,11 @@ let barOpen = false;
 let openFx = null;
 const FX_SHOWN = 2;
 let drag = null;
+/**
+ * Where the one screen wants the turn order drawn, or null.
+ * @type {{strip: HTMLElement, drop: HTMLElement, draw?: (model: object) => string, onDraw?: (state: {open: string, key: string}) => void}|null}
+ */
+let host = null;
 
 function savedPlace() {
   const p = getSetting('turnRibbonPlace');
@@ -93,10 +103,11 @@ function faceImg(src) {
   return src ? `<img src="${esc(src)}" alt="">` : '<span class="cs-trnoface" aria-hidden="true"><i class="fa-solid fa-question"></i></span>';
 }
 
-function faceHtml(face) {
+/** One face in turn order with its effects; pressing either opens what hangs under it. */
+export function faceHtml(face) {
   const pill = face.when === 'now' ? `<span class="cs-trpill now">${esc(t('Now'))}</span>`
     : face.when === 'next' ? `<span class="cs-trpill">${esc(t('Next'))}</span>` : '';
-  const badges = [face.hand ? '✋' : '', face.armed ? '↪' : ''].filter(Boolean).join('');
+  const badges = [face.hand ? (host ? `<span class="scr-hnd">${icon('hand')}</span>` : '✋') : '', face.armed ? '↪' : ''].filter(Boolean).join('');
   const label = [face.name, face.when === 'now' ? t('Now') : face.when === 'next' ? t('Next') : face.when === 'done' ? t('Done') : '',
     face.minions ? t('Minions', { n: face.minions }) : ''].filter(Boolean).join(', ');
   return `<div class="cs-trcol${openFx?.key === face.key ? ' is-fx' : ''}" role="listitem">`
@@ -210,7 +221,8 @@ function barHtml(combat, v) {
   return `<div class="cs-trbar">${who}<span class="cs-tracts">${acts.join('')}</span></div>`;
 }
 
-function ribbonHtml(combat, place) {
+/** The round as this person may see it: the view, the faces in order, and the words over them. */
+function turnModel(combat) {
   const v = buildView(combat);
   const units = unitsOf(combat);
   const user = game.user;
@@ -242,24 +254,55 @@ function ribbonHtml(combat, place) {
   const pick = v.acting ? t('Turn', { name: v.acting.name })
     : v.roundOver ? t('RoundOver')
       : game.i18n.localize(`CHRONICLE.Fight.${v.pick === 'heroes' ? 'HeroesPick' : (v.gm ? 'YourPick' : 'DirectorsPick')}`);
+  return { combat, v, units, faces, pick };
+}
+
+/** Hero tokens for everyone, and Malice for the Director. */
+function countsHtml(v) {
+  return [v.tokens != null ? `<span data-explain="tokens">${esc(t('Tokens', { n: v.tokens }))}</span>` : '',
+    v.gm && v.malice != null ? `<span data-explain="malice">${esc(t('Malice', { n: v.malice }))}</span>` : ''].filter(Boolean).join('');
+}
+
+const trackHtml = (faces) => `<button type="button" class="cs-trnav" data-tr="scroll" data-d="-1" aria-label="${esc(t('Back'))}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>`
+  + `<div class="cs-trtrack" role="list">${faces.map(faceHtml).join('')}</div>`
+  + `<button type="button" class="cs-trnav" data-tr="scroll" data-d="1" aria-label="${esc(t('Forward'))}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>`;
+
+const toolsHtml = (shape = 'arrow') => `<button type="button" class="cs-trq${explaining() ? ' is-on' : ''}" data-tr="explain" aria-pressed="${explaining() ? 'true' : 'false'}" title="${esc(t('Explain'))}" aria-label="${esc(t('Explain'))}">?</button>`
+  + `<button type="button" class="cs-trq" data-tr="bar" aria-expanded="${barOpen ? 'true' : 'false'}" title="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}" aria-label="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}"><i class="fa-solid fa-${shape}-${barOpen ? 'up' : 'down'}" aria-hidden="true"></i></button>`;
+
+const headHtml = ({ v, pick }) => `<div class="cs-trhead"><b>${esc(t('Round', { n: v.round }))}</b><span>${esc(pick)}</span></div>`;
+
+/** What hangs under the faces: a face's details, its effects, and the quick actions. */
+function dropsHtml({ combat, v, units, faces }) {
+  const open = openFace ? faces.find((f) => f.key === openFace) : null;
+  return (open ? panelHtml(combat, v, open) : '') + (openFx ? fxBar(combat, units, faces) : '') + (barOpen ? barHtml(combat, v) : '');
+}
+
+/** The one thing this person would do next: end the turn, start the next one, or start the round. */
+export function nextStepHtml({ v }) {
+  const btn = (attrs, label) => `<button type="button" class="scr-go" ${attrs}>${esc(label)}</button>`;
+  if (v.acting) return v.acting.canEnd ? btn('data-tr="end"', t('EndTurn')) : '';
+  if (v.roundOver) return v.gm ? btn('data-tr="round"', t('NextRound')) : '';
+  const next = [...v.heroes, ...v.foes].find((u) => u.id === v.next && u.canGo);
+  return next ? btn(`data-tr="ask" data-op="start" data-id="${esc(next.id)}"`, game.i18n.format('CHRONICLE.Fight.StartName', { name: next.name })) : '';
+}
+
+/** The whole turn order as one row, for the one screen's bar and side. */
+export function turnStripHtml(model) {
+  return `${headHtml(model)}${trackHtml(model.faces)}<div class="cs-trres">${countsHtml(model.v).replace(/(\d+)(?=<)/g, '<b>$1</b>')}</div>${nextStepHtml(model)}${toolsHtml('chevron')}`;
+}
+
+/** Hero tokens and Malice in words, and the tools at the end of the row, for a layout that places them itself. */
+export const turnExtras = ({ v }) => ({ counts: countsHtml(v), tools: toolsHtml('chevron') });
+
+function ribbonHtml(combat, place) {
+  const model = turnModel(combat);
+  const { v, pick, faces } = model;
   if (place.mini) {
     return `<button type="button" class="cs-trmini" data-tr="grow" title="${esc(t('Show'))}"><b>${esc(t('Round', { n: v.round }))}</b> · ${esc(pick)}</button>${rail(place)}`;
   }
-  const res = [v.tokens != null ? `<span data-explain="tokens">${esc(t('Tokens', { n: v.tokens }))}</span>` : '',
-    v.gm && v.malice != null ? `<span data-explain="malice">${esc(t('Malice', { n: v.malice }))}</span>` : ''].filter(Boolean).join('');
-  const open = openFace ? faces.find((f) => f.key === openFace) : null;
   const grip = place.locked ? '' : `<span class="cs-trgrip" title="${esc(t('Drag'))}" aria-hidden="true">&#8942;&#8942;</span>`;
-  return `<div class="cs-trib">${grip}<div class="cs-trhead"><b>${esc(t('Round', { n: v.round }))}</b><span>${esc(pick)}</span></div>`
-    + `<button type="button" class="cs-trnav" data-tr="scroll" data-d="-1" aria-label="${esc(t('Back'))}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>`
-    + `<div class="cs-trtrack" role="list">${faces.map(faceHtml).join('')}</div>`
-    + `<button type="button" class="cs-trnav" data-tr="scroll" data-d="1" aria-label="${esc(t('Forward'))}"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>`
-    + `<div class="cs-trres">${res}</div>`
-    + `<button type="button" class="cs-trq${explaining() ? ' is-on' : ''}" data-tr="explain" aria-pressed="${explaining() ? 'true' : 'false'}" title="${esc(t('Explain'))}" aria-label="${esc(t('Explain'))}">?</button>`
-    + `<button type="button" class="cs-trq" data-tr="bar" aria-expanded="${barOpen ? 'true' : 'false'}" title="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}" aria-label="${esc(t(barOpen ? 'LessActions' : 'MoreActions'))}"><i class="fa-solid fa-arrow-${barOpen ? 'up' : 'down'}" aria-hidden="true"></i></button>`
-    + `${rail(place)}</div>`
-    + (open ? panelHtml(combat, v, open) : '')
-    + (openFx ? fxBar(combat, units, faces) : '')
-    + (barOpen ? barHtml(combat, v) : '');
+  return `<div class="cs-trib">${grip}${headHtml(model)}${trackHtml(faces)}<div class="cs-trres">${countsHtml(v)}</div>${toolsHtml()}${rail(place)}</div>${dropsHtml(model)}`;
 }
 
 /** The open face's effects bar, and its picker while adding. */
@@ -286,9 +329,69 @@ function rail(place) {
 
 // ---- Drawing ---------------------------------------------------------------------
 
+/** The fight the one screen should show, or null: none, or Chronicle's Combat tab is off. */
+export function screenFight() {
+  return fightTabOn() ? shownCombat() : null;
+}
+
+/** The round for the one screen's chips and faces, or null without a fight. */
+export function turnOrder() {
+  const combat = screenFight();
+  return combat ? turnModel(combat) : null;
+}
+
+/** Whether the one screen is out of sight, at the side behind another tab; the ribbon floats meanwhile. */
+let screenAway = () => false;
+export function whenScreenAway(fn) { screenAway = fn; }
+
+/** Everything of a host's that is pressed: the faces, what hangs from them, and the next step where it stands apart. */
+const hostParts = () => [host.strip, host.drop, host.step].filter(Boolean);
+
+/** Draw the turn order inside the one screen; null takes it out again. */
+export function hostTurnOrder(next) {
+  if (host) {
+    for (const el of hostParts()) { el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); }
+  }
+  if (!next || next.strip !== host?.strip) closeDrops();
+  host = next;
+  if (!host) return;
+  for (const el of hostParts()) { el.addEventListener('click', onClick); el.addEventListener('change', onChange); }
+  renderTurnRibbon();
+}
+
+/** Close whatever hangs under the faces. */
+export function closeDrops() {
+  openFace = null; openFx = null; barOpen = false;
+}
+
+function drawHosted() {
+  const combat = screenFight();
+  if (!combat) { closeDrops(); host.strip.replaceChildren(); host.drop.replaceChildren(); host.onDraw?.({ open: '', key: '' }); return; }
+  const model = turnModel(combat);
+  const was = host.strip.querySelector('.cs-trtrack')?.scrollLeft ?? 0;
+  host.strip.innerHTML = (host.draw ?? turnStripHtml)(model);
+  host.drop.innerHTML = dropsHtml(model);
+  keepInView(host.strip, was);
+  host.onDraw?.({ open: openFace ? 'face' : openFx ? 'effects' : barOpen ? 'actions' : '', key: openFace ?? openFx?.key ?? '' });
+}
+
+/** Keep whoever is acting (or next) in view in the carousel. */
+function keepInView(root, scroll) {
+  const track = root.querySelector('.cs-trtrack');
+  const nowFace = track?.querySelector('.is-now') ?? track?.querySelector('.is-next');
+  const now = nowFace?.closest('.cs-trcol') ?? nowFace;
+  if (track && now) {
+    // The face before stays whole beside it, never half a face at the edge.
+    const before = now.previousElementSibling ?? now;
+    track.scrollLeft = Math.max(0, before.offsetLeft - (track.firstElementChild?.offsetLeft ?? 0));
+  } else if (track && scroll != null) track.scrollLeft = scroll;
+}
+
 /** Draw (or remove) the ribbon from the fight as it stands. */
 export function renderTurnRibbon() {
-  const combat = fightTabOn() && getSetting('turnRibbon') ? shownCombat() : null;
+  const away = getSetting('screenOn') && screenAway();
+  if (host && !away) { wid?.remove(); wid = null; drawHosted(); return; }
+  const combat = fightTabOn() && getSetting('turnRibbon') && (away || !getSetting('screenOn')) ? shownCombat() : null;
   if (!combat) {
     wid?.remove(); wid = null; openFace = null; openFx = null; barOpen = false;
     return;
@@ -313,12 +416,7 @@ export function renderTurnRibbon() {
   applyPlace();
   armRail(wid);
   restoreRailFocus(wid, focused);
-  // Keep whoever is acting (or next) in view in the carousel.
-  const track = wid.querySelector('.cs-trtrack');
-  const nowFace = track?.querySelector('.is-now') ?? track?.querySelector('.is-next');
-  const now = nowFace?.closest('.cs-trcol') ?? nowFace;
-  if (track && now) track.scrollLeft = Math.max(0, now.offsetLeft - 70);
-  else if (track && scroll != null) track.scrollLeft = scroll;
+  keepInView(wid, scroll);
   if (fresh && currentMotion() !== 'off') {
     wid.classList.add('cs-peek');
     wid.addEventListener('animationend', () => wid?.classList.remove('cs-peek'), { once: true });
@@ -338,7 +436,7 @@ async function onClick(ev) {
   try {
     switch (b.dataset.tr) {
       case 'grow': savePlace({ mini: false }); return;
-      case 'face': openFace = openFace === b.dataset.key ? null : b.dataset.key; openFx = null; break;
+      case 'face': openFace = openFace === b.dataset.key ? null : b.dataset.key; openFx = null; if (host) barOpen = false; break;
       case 'fxopen': {
         const same = openFx?.key === b.dataset.key;
         openFx = { key: b.dataset.key, id: b.dataset.id, sel: b.dataset.fx ?? (same ? openFx.sel : null), adding: same ? openFx.adding : null };
@@ -370,10 +468,10 @@ async function onClick(ev) {
         if (b.dataset.tr === 'fxoff' && openFx) openFx.sel = null;
         break;
       }
-      case 'bar': barOpen = !barOpen; break;
+      case 'bar': barOpen = !barOpen; if (host) { openFace = null; openFx = null; } break;
       case 'explain': toggleExplain(); break;
       case 'scroll': {
-        const track = wid?.querySelector('.cs-trtrack');
+        const track = (host?.strip ?? wid)?.querySelector('.cs-trtrack');
         track?.scrollBy({ left: Number(b.dataset.d) * 160, behavior: currentMotion() === 'off' ? 'auto' : 'smooth' });
         return;
       }
@@ -402,7 +500,7 @@ function actingActor(combat) {
  * the same question first, then the system's spend, and the surges only when
  * the spend was not refused.
  */
-async function spendForSurges(actor) {
+export async function spendForSurges(actor) {
   if (!actor || actor.type !== 'hero') return;
   const tokens = game.actors?.heroTokens;
   if (!tokens?.spendToken) return;
@@ -470,7 +568,7 @@ export function registerTurnRibbon() {
   Hooks.on('chronicleTurnRibbonChanged', redraw);
   // A click outside an open face, or its effects bar, closes it.
   document.addEventListener('pointerdown', (ev) => {
-    if ((!openFace && !openFx) || !wid || ev.target.closest?.('.cs-trpanel, .cs-trface, .cs-trfxbar, .cs-trfx')) return;
+    if ((!openFace && !openFx) || (!wid && !host) || ev.target.closest?.('.cs-trpanel, [data-tr="face"], .cs-trfxbar, .cs-trfx')) return;
     openFace = null;
     openFx = null;
     redraw();

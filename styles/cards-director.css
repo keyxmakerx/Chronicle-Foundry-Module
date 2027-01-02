@@ -1,0 +1,85 @@
+/* The Director's cards on the one screen (cards-director.mjs). The screen sets
+   the surface and its --cs-* colours; this sizes by its own box, from the
+   narrow side to the full screen. */
+.cs-dc { container: csdc / inline-size; color: var(--cs-text); font-size: 14px; line-height: 1.4; }
+.cs-dc :is(p, h4, ul, li) { margin: 0; padding: 0; border: 0; list-style: none; text-shadow: none; }
+.cs-dc small { display: block; font-size: 12.5px; color: var(--cs-text-2); }
+.cs-dc img { border: 0; }
+.cs-dc button { box-sizing: border-box; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; font: inherit; line-height: 1.3; cursor: pointer; }
+.cs-dc button:hover { background: none; box-shadow: none; }
+.cs-dc button:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 2px; }
+.cs-dc button:disabled { opacity: .4; cursor: default; }
+.cs-dc[data-busy] { cursor: progress; }
+.cs-dc .dk-wrap { pointer-events: none; }
+.cs-dc-dim, .cs-dc-lab { font-size: 12.5px; color: var(--cs-text-2); }
+.cs-dc-err { color: var(--cs-bad); }
+.cs-dc-news:not(:empty) { padding: 4px 0; }
+.cs-dc-sec { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--cs-line); }
+.cs-dc h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-bottom: 6px; font: inherit; font-size: 12.5px; color: var(--cs-text-2); }
+.cs-dc-words { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 6px; }
+.cs-dc-words > :is(p, small) { flex: 1 1 100%; }
+.cs-dc button.cs-dc-word { min-height: 28px; color: var(--cs-text); text-decoration: underline; text-decoration-color: var(--cs-line); text-underline-offset: 4px; }
+.cs-dc button.cs-dc-word:not(:disabled):hover { text-decoration-color: currentColor; }
+.cs-dc button.cs-dc-go { min-height: 34px; padding: 6px 16px; background: var(--cs-accent); color: var(--cs-on-accent); font-weight: 600; }
+.cs-dc button.cs-dc-go:not(:disabled):hover { background: var(--cs-accent-strong); }
+.cs-dc button:not(:disabled):active { opacity: .8; }
+.cs-dc button.cs-dc-room { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; color: var(--cs-text); }
+.cs-dc-words small { color: var(--cs-text-2); }
+.cs-dc-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 0; }
+.cs-dc-sure p { flex: 1 1 100%; }
+
+.cs-dc-decks { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.cs-dc button.cs-dc-deck { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 3px 0 6px; border-bottom: 2px solid transparent; border-radius: 0; text-align: left; color: var(--cs-text-2); }
+.cs-dc-deck b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.cs-dc button.cs-dc-deck:is(:hover, [aria-pressed="true"]) { color: var(--cs-text); }
+.cs-dc button.cs-dc-deck[aria-pressed="true"] { border-bottom-color: var(--cs-accent); }
+.cs-dc-back, .cs-dc-mini { flex: none; display: block; width: 34px; height: 46px; overflow: hidden; border-radius: 4px; }
+:is(.cs-dc-back, .cs-dc-mini) .dk-wrap { zoom: .37; }
+
+.cs-dc-held { display: flex; align-items: center; gap: 14px; }
+.cs-dc-row { flex: none; display: flex; align-items: flex-end; gap: 8px; max-width: 60cqi; padding: 3px 3px 8px; margin: -3px 0 -3px -3px; overflow-x: auto; scrollbar-width: thin; }
+.cs-dc-mine { flex: none; }
+.cs-dc-mine .dk-wrap { zoom: .55; }
+.cs-dc-mine[aria-pressed="true"] .dk-wrap { zoom: 1.1; }
+.cs-dc button.cs-dc-mine:hover { box-shadow: 0 0 0 2px var(--cs-accent); }
+.cs-dc-text { min-width: 0; }
+.cs-dc-text b { display: block; font-size: 16px; }
+.cs-dc-text p { white-space: pre-line; overflow-wrap: anywhere; }
+
+.cs-dc-line { display: flex; align-items: center; gap: 4px 10px; margin-top: 6px; }
+.cs-dc-lab { flex: 0 0 68px; }
+.cs-dc-faces { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.cs-dc button.cs-dc-who { display: grid; justify-items: center; gap: 3px; width: 52px; padding: 4px 0 2px; font-size: 12px; color: var(--cs-text-2); }
+.cs-dc-who > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-dc-face { flex: none; display: grid; place-items: center; width: 38px; height: 38px; overflow: hidden; border-radius: 50%; background: var(--cs-surface-2); color: var(--cs-text); font-weight: 600; }
+.cs-dc-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.cs-dc button.cs-dc-who:is(:hover, [aria-checked="true"]) { color: var(--cs-text); }
+.cs-dc-who:hover .cs-dc-face { box-shadow: 0 0 0 1px var(--cs-accent); }
+.cs-dc-who[aria-checked="true"] .cs-dc-face { box-shadow: 0 0 0 2px var(--cs-surface), 0 0 0 4px var(--cs-accent); }
+.cs-dc-hows { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.cs-dc button.cs-dc-how { min-height: 32px; border-bottom: 2px solid transparent; border-radius: 0; color: var(--cs-text-2); }
+.cs-dc button.cs-dc-how:is(:hover, [aria-checked="true"]) { color: var(--cs-text); }
+.cs-dc button.cs-dc-how[aria-checked="true"] { border-bottom-color: var(--cs-accent); }
+
+.cs-dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 340px; margin: 6px 0 0 -4px; padding: 4px; overflow-y: auto; scrollbar-width: thin; }
+.cs-dc button.cs-dc-pick { display: grid; align-content: start; justify-items: center; gap: 2px; padding: 6px 2px; font-size: 12.5px; text-align: center; overflow-wrap: anywhere; }
+.cs-dc-pick .dk-wrap { zoom: .78; margin-bottom: 4px; }
+.cs-dc button.cs-dc-pick:not(:disabled):hover { background: var(--cs-accent-soft); }
+.cs-dc button.cs-dc-pick[aria-checked="true"] { background: var(--cs-accent-soft); box-shadow: inset 0 0 0 2px var(--cs-accent); }
+
+.cs-dc-out { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; }
+.cs-dc-out > .cs-dc-face { margin-top: 5px; }
+.cs-dc-out > ul, .cs-dc-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cs-dc-what { align-self: center; }
+.cs-dc-minis { display: flex; gap: 4px; }
+.cs-dc button.cs-dc-copy { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; padding: 2px 4px; text-align: left; }
+.cs-dc button.cs-dc-copy:hover { background: var(--cs-accent-soft); }
+.cs-dc-out .cs-dc-words { margin: 0 0 4px; padding-left: 48px; }
+
+@container csdc (max-width: 400px) {
+  .cs-dc-line { flex-direction: column; align-items: flex-start; }
+  .cs-dc-lab { flex: none; }
+  .cs-dc-held { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .cs-dc-row { max-width: 100cqi; }
+  .cs-dc-out { flex-wrap: wrap; }
+}

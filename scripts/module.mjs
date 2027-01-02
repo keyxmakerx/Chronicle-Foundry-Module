@@ -17,6 +17,7 @@ import { registerCalendarBar } from './calendar-bar.mjs';
 import { SceneWeather, registerSceneWeather } from './scene-weather.mjs';
 import { registerContextEntries } from './context-entries.mjs';
 import { registerEdgeWeather, toggleEdgeWeather } from './edge-weather.mjs';
+import { placeStorm, registerStormSpot } from './storm-spot.mjs';
 import { registerWeatherSettings } from './weather-settings.mjs';
 import { registerWeatherWindow } from './weather-window.mjs';
 import { ActorSync } from './actor-sync.mjs';
@@ -46,6 +47,7 @@ import { fightTabOn, registerFightSocket, registerFightTab } from './fight-tab.m
 import { registerTurnRibbon } from './turn-ribbon.mjs';
 import { registerPlayerApply } from './player-apply.mjs';
 import { registerAim } from './aim.mjs';
+import { registerScreenSwitch, toggleNewScreen } from './screen-switch.mjs';
 import { registerExplain } from './fight-explain.mjs';
 import { registerFlourish } from './fight-flourish.mjs';
 import { registerCharacterClaimIndicator } from './character-claim-indicator.mjs';
@@ -58,6 +60,9 @@ import { fightRecorder } from './fight-record.mjs';
 import { registerMapSheetItems } from './map-sheet-items.mjs';
 import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './hover-art.mjs';
 import { registerCreatureForms } from './creature-forms.mjs';
+import { registerPieces, setBuildSources } from './build-windows.mjs';
+import { registerHeroParty } from './hero-party.mjs';
+import { registerPieceDrop } from './piece-drop.mjs';
 import { publishHeroMaking, refreshBuildButtons, registerBuildButtons } from './build-buttons.mjs';
 import { surfaceManifestRecoveryIfNeeded } from './update-info.mjs';
 import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-window.mjs';
@@ -71,6 +76,7 @@ import { refollowBorrowers, registerNpcStatBlockDrop } from './npc-stat-block.mj
 import { registerTokenSizes } from './token-size.mjs';
 import { registerCompanions } from './companions.mjs';
 import { registerRiding } from './riding.mjs';
+import { placeWagon, registerWagons } from './wagon.mjs';
 import { registerAskerNotices } from './asker-notice.mjs';
 import { registerNegotiationArguments } from './negotiation-argument.mjs';
 import { registerTableView } from './table-view.mjs';
@@ -85,12 +91,17 @@ import { registerHitFeel } from './hit-feel.mjs';
 import { registerCritNote } from './crit-rule.mjs';
 import { registerConditionLooks } from './condition-looks.mjs';
 import { registerSpellFx } from './spell-fx.mjs';
+import { registerGroundFx } from './ground-fx.mjs';
+import { registerShowHand } from './show-hand.mjs';
+import { registerEndings, registerEndingsSetting } from './endings.mjs';
+import { registerOwnMoves } from './own-moves.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
 import { registerChronicleDiceHooks, registerChronicleDiceSettings } from './chronicle-dice.mjs';
 import { questLive, registerQuestBoard } from './quest-board.mjs';
 import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
+import { HeroRequests } from './hero-requests.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
@@ -174,11 +185,13 @@ Hooks.once('init', () => {
   registerCritNote();
   registerConditionLooks();
   registerSpellFx();
+  registerGroundFx();
+  registerEndingsSetting();
   registerScreenTab();
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {
       openDashboard,
-      openDMScreen: () => { openScreenTab(); },
+      openDMScreen: screenButton,
       openSatchel: () => { openSatchel(); },
       openCalendar: () => { openCalendarWindow(); },
       toggleHoverArt: () => { toggleHoverArt(); },
@@ -251,6 +264,7 @@ Hooks.once('init', () => {
   try {
     registerCompanions();
     registerRiding();
+    registerWagons();
     registerAskerNotices();
   } catch (err) {
     console.warn('Chronicle Sync | companions and riding unavailable', err);
@@ -324,6 +338,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(new TrackersRelay());
   syncManager.registerModule(new DecksRelay());
   syncManager.registerModule(new HomebrewAsks());
+  syncManager.registerModule(new HeroRequests());
 
   // Create UI first so it's always available, even if start() fails.
   dashboard = new SyncDashboard();
@@ -375,6 +390,13 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Combat tab asks unavailable', err);
   }
   try {
+    registerShowHand();
+    registerEndings();
+    registerOwnMoves();
+  } catch (err) {
+    console.warn('Chronicle Sync | Shown blows, endings and own moves unavailable', err);
+  }
+  try {
     // A player hears when Chronicle didn't take their sheet change.
     registerPicksHeldSocket();
   } catch (err) {
@@ -411,6 +433,7 @@ Hooks.once('ready', async () => {
     // GM's client reads it, players draw what it shares.
     registerSceneWeather(sceneWeather);
     registerEdgeWeather(sceneWeather);
+    registerStormSpot();
     registerWeatherSettings();
     registerWeatherWindow();
   } catch (err) {
@@ -448,6 +471,12 @@ Hooks.once('ready', async () => {
     registerTrackerRibbon(() => syncManager?.api ?? null);
   } catch (err) {
     console.warn('Chronicle Sync | Tracker ribbon unavailable', err);
+  }
+  try {
+    // The new screen, for whoever has turned it on; off, only its switch is here.
+    registerScreenSwitch(() => syncManager?.api ?? null);
+  } catch (err) {
+    console.warn('Chronicle Sync | The screen is unavailable', err);
   }
   try {
     // Draw Steel montages run on the scene and counted into their Chronicle test.
@@ -526,6 +555,12 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Creature forms unavailable', err);
   }
   try {
+    setBuildSources({ creatures: () => creatureSync });
+    registerHeroParty();
+    if (game.user.isGM) {
+      registerPieces();
+      registerPieceDrop({ api: () => syncManager?.api ?? null, creatures: () => creatureSync });
+    }
     registerBuildButtons({ creatureTypeId: () => creatureSync.pageTypeId });
     refreshBuildButtons();
   } catch (err) {
@@ -670,6 +705,11 @@ async function _runtimeValidateDescriptor() {
   }
 }
 
+/** The screen's button and key: the new screen, shown or folded away, or the old one. */
+function screenButton() {
+  if (!toggleNewScreen()) openScreenTab();
+}
+
 /** Find a rule: the screen on its Rules card, with the cursor in the search. */
 function findRule() {
   openScreenTab({ section: 'rules', focus: 'search' });
@@ -701,7 +741,8 @@ async function syncEverythingNow() {
  */
 function openEncounters() {
   if (syncManager?.api && getSetting('apiUrl') && getSetting('campaignId') && getSetting('apiKey')) {
-    openDMScreen(() => syncManager?.api ?? null, { tab: 'encounters' });
+    if (getSetting('screenOn') && fightTabOn()) openScreenTab({ section: 'fight' });
+    else openDMScreen(() => syncManager?.api ?? null, { tab: 'encounters' });
   } else {
     openScreenTab({ section: 'fight' });
   }
@@ -725,9 +766,9 @@ Hooks.on('getSceneControlButtons', (controls) => {
       syncNow: () => { syncEverythingNow(); },
       problems: () => { openDashboard('problems'); },
       settings: () => { openDashboard('settings'); },
-      dmScreen: () => { openScreenTab(); },
+      dmScreen: screenButton,
       encounters: openEncounters,
-      screen: () => { openScreenTab(); },
+      screen: screenButton,
       findRule,
       tableTools: () => { openDMScreen(() => syncManager?.api ?? null); },
       satchel: () => { openSatchel(); },
@@ -739,6 +780,8 @@ Hooks.on('getSceneControlButtons', (controls) => {
       montage: isDrawSteel() ? () => { openMontage(); } : undefined,
       respite: () => { openRespite(); },
       night: () => { openNight(); },
+      storm: () => { placeStorm(); },
+      wagon: () => { placeWagon(); },
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
@@ -751,6 +794,8 @@ Hooks.on('getSceneControlButtons', (controls) => {
       montage: game.i18n.localize('CHRONICLE.SceneControl.Montage'),
       respite: game.i18n.localize('CHRONICLE.SceneControl.Respite'),
       night: game.i18n.localize('CHRONICLE.SceneControl.Night'),
+      storm: game.i18n.localize('CHRONICLE.SceneControl.Storm'),
+      wagon: game.i18n.localize('CHRONICLE.SceneControl.Wagon'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),

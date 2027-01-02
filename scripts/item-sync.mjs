@@ -64,6 +64,15 @@ const heldItemUpdate = (item, userId) => ({
   label: `${item.name} (${item.parent.name})`, data: { actorId: item.parent.id, itemId: item.id, userId },
 });
 
+/**
+ * A waiting new item. A player's waits with its author, so sending it later
+ * checks it as a live one is.
+ */
+const heldItemCreate = (item, userId) => ({
+  key: `item:${item.parent.id}:${item.id}`, part: 'characters', kind: 'item.create',
+  label: `${item.name} (${item.parent.name})`, data: { actorId: item.parent.id, itemId: item.id, ...(userId !== game.user.id ? { userId } : {}) },
+});
+
 /** An item still waiting to be sent whole carries its later changes too. */
 const mergeHeldItem = (before, next) => (before.kind === 'item.create' ? before.data : next.data);
 
@@ -192,8 +201,12 @@ export class ItemSync {
     const item = game.actors.get(actorId)?.items?.get(itemId);
     if (!item) return;
     if (change.kind === 'item.create') {
-      if (!item.getFlag(FLAG_SCOPE, 'relationId')) await this._pushNewItem(item, userId ?? game.user.id, { rethrow: true });
-      return;
+      const linked = item.getFlag(FLAG_SCOPE, 'relationId') || (change.data.unsent && await this._takeUpLine(item));
+      if (!linked) {
+        await this._pushNewItem(item, userId ?? game.user.id, { rethrow: true });
+        return;
+      }
+      // The line may have been made with the count the item had at the first try.
     }
     await this._pushItemMeta(item, userId ?? game.user.id, { rethrow: true });
   }
@@ -278,17 +291,11 @@ export class ItemSync {
     return run;
   }
 
-  /** @private */
-  async _reconcileNow(actor, { removeItemIds = [] } = {}) {
-    const entityId = actor.getFlag(FLAG_SCOPE, 'entityId');
-    if (!entityId) return;
-    const relations = await this._api.get(`/entities/${entityId}/relations`);
-    // Asked before each write: a player's link change can land during any
-    // await here, and the relations read are the page they chose
-    // (_link-fence.mjs).
-    const holds = () => linkFence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entityId);
-    if (!holds()) return;
-    const list = Array.isArray(relations) ? relations : (relations?.data || []);
+  /**
+   * What would bring the actor's items in line with these relations.
+   * @private
+   */
+  _planFor(actor, list) {
     const items = actor.items.contents.map((i) => ({
       id: i.id,
       relationId: i.getFlag(FLAG_SCOPE, 'relationId') ?? null,
@@ -302,7 +309,44 @@ export class ItemSync {
     // Director-only link, or one to a page players cannot open, adds none.
     const L = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS;
     const playerEyes = seenByPlayers(actor.ownership, (id) => !!game.users?.get(id)?.isGM, L?.LIMITED ?? 1);
-    const plan = planInventory(list, items, { playerEyes });
+    return { items, playerEyes, plan: planInventory(list, items, { playerEyes }) };
+  }
+
+  /**
+   * Link a new item to the line its first try made, when only the answer was
+   * lost. Nothing else on the actor changes, so this is safe for a part that
+   * takes nothing from Chronicle.
+   * @param {Item} item
+   * @returns {Promise<boolean>} true when there was such a line.
+   * @private
+   */
+  async _takeUpLine(item) {
+    const actor = item.parent;
+    const entityId = actor.getFlag(FLAG_SCOPE, 'entityId');
+    if (!entityId) return false;
+    const relations = await this._api.get(`/entities/${entityId}/relations`);
+    if (!linkFence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entityId)) return false;
+    // The line's own event may have linked it while this was read.
+    if (item.getFlag(FLAG_SCOPE, 'relationId')) return true;
+    const { plan } = this._planFor(actor, Array.isArray(relations) ? relations : (relations?.data || []));
+    const line = plan.adopt.find((a) => a.id === item.id);
+    if (!line) return false;
+    await item.update({ [`flags.${FLAG_SCOPE}.relationId`]: line.relationId }, { [APPLY_OPTION]: true });
+    return true;
+  }
+
+  /** @private */
+  async _reconcileNow(actor, { removeItemIds = [] } = {}) {
+    const entityId = actor.getFlag(FLAG_SCOPE, 'entityId');
+    if (!entityId) return;
+    const relations = await this._api.get(`/entities/${entityId}/relations`);
+    // Asked before each write: a player's link change can land during any
+    // await here, and the relations read are the page they chose
+    // (_link-fence.mjs).
+    const holds = () => linkFence.holds(actor.id, actor.getFlag(FLAG_SCOPE, 'entityId'), entityId);
+    if (!holds()) return;
+    const list = Array.isArray(relations) ? relations : (relations?.data || []);
+    const { items, playerEyes, plan } = this._planFor(actor, list);
     // Its item was just deleted here and the GM is being asked about the line.
     // Or the GM said to keep the line in Chronicle: it stays off this sheet.
     const keptOff = this._keptOff(actor);
@@ -459,11 +503,7 @@ export class ItemSync {
     if (gate === 'drop') return;
     if (gate === 'hold') {
       if (!item.parent.getFlag(FLAG_SCOPE, 'entityId') || !item.getFlag(FLAG_SCOPE, 'entityId')) return;
-      // A player's item waits with its author, so "Sync now" checks it as a live one is.
-      this._syncManager.holdChange({
-        key: `item:${item.parent.id}:${item.id}`, part: 'characters', kind: 'item.create',
-        label: `${item.name} (${item.parent.name})`, data: { actorId: item.parent.id, itemId: item.id, ...(userId !== game.user.id ? { userId } : {}) },
-      });
+      this._syncManager.holdChange(heldItemCreate(item, userId));
       return;
     }
     await this._pushNewItem(item, userId);
@@ -519,6 +559,7 @@ export class ItemSync {
       console.warn(`Chronicle: Failed to push new item "${item.name}" to Chronicle`, err);
       this._syncManager?.recordUserOutcome?.(userId, err);
       if (rethrow) throw err;
+      this._syncManager?.keepUnsent?.(heldItemCreate(item, userId), err);
     }
   }
 

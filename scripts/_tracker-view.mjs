@@ -59,6 +59,9 @@ export function cleanTracker(raw) {
       .filter((s) => s.name),
     now: str(raw.now).trim(),
     players,
+    // Chronicle says this to a Director only: the page's layout keeps the
+    // block, so players don't see the tracker whatever its own setting is.
+    layoutKeeps: raw.layoutKeeps === true,
   };
 }
 
@@ -74,6 +77,7 @@ function lit(on, total) {
  * @returns {{key: string, data?: {n: number}}}
  */
 export function whoLabel(t) {
+  if (t.layoutKeeps && t.visibility !== 'directors') return { key: 'LayoutKeeps' };
   if (t.visibility === 'everyone') return { key: 'Everyone' };
   if (t.visibility === 'players') {
     return Number.isInteger(t.players) && t.players > 0
@@ -93,7 +97,7 @@ export function trackerModel(t) {
     id: t.id,
     name: t.name,
     shape: t.shape,
-    dm: t.visibility === 'directors',
+    dm: t.visibility === 'directors' || t.layoutKeeps === true,
     who: whoLabel(t),
     value: String(t.value),
     ring: null,

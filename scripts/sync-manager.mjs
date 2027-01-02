@@ -28,7 +28,7 @@ import { rideChoiceOf, shouldSaveRideRule } from './_riding.mjs';
 import { flagRemoval } from './_flag-removal.mjs';
 import { LINK_FLAGS } from './_set-aside.mjs';
 import LinkRecord from './link-record.mjs';
-import { unlinkCreature } from './creature-sync.mjs';
+import { CREATURE_FLAG, unlinkCreature } from './creature-sync.mjs';
 import { fetchChronicleVersion } from './_chronicle-version.mjs';
 import { checkVendoredAssets } from './_vendor-check.mjs';
 import { connectionAction } from './_connection-change.mjs';
@@ -576,6 +576,28 @@ export class SyncManager {
         if (undo) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, back);
       }
     });
+  }
+
+  /**
+   * Keep the Director's mount mark on the creature's Chronicle page, where it
+   * lives. A creature that follows no page keeps it in this world only. On a
+   * failure the flag stays (the table keeps playing) and the GM is told it
+   * will not survive the next pull.
+   */
+  async saveMountMark(actor, on) {
+    const entityId = actor?.getFlag?.(FLAG_SCOPE, CREATURE_FLAG);
+    if (!game.user?.isGM || !entityId) return;
+    // One after another, so a quick on-then-off reaches Chronicle in order.
+    const step = (this._markChain ?? Promise.resolve()).then(async () => {
+      try {
+        await this.api.put(`/entities/${entityId}/fields`, { fields_data: { rideable: on ? true : null } });
+      } catch (err) {
+        console.warn('Chronicle: could not save the mount mark', err);
+        ui.notifications?.warn(game.i18n.format('CHRONICLE.Riding.Mark.NotSaved', { name: noticeText(actor.name) }));
+      }
+    });
+    this._markChain = step;
+    return step;
   }
 
   /**

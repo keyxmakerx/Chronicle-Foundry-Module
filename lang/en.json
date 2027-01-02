@@ -1,5 +1,6 @@
 {
   "CHRONICLE": {
+    "Unanswered": "Chronicle did not answer. This may have gone through, so check before you try again.",
     "Sheet": {
       "Name": "Chronicle page",
       "OpenInChronicle": "Open in Chronicle",
@@ -358,6 +359,297 @@
       }
     },
     "Table": {
+      "Screen": {
+        "Name": "DM Screen",
+        "NamePlayer": "My screen",
+        "Failed": "That didn't work. Try it once more.",
+        "Switch": {
+          "Broke": "The new screen stopped working, so your old one is back. Nothing was lost."
+        },
+        "Winded": "Winded",
+        "OwnWindow": "Open in a window",
+        "Connect": {
+          "why": "This comes from Chronicle. Connect once and Chronicle asks you to press Allow.",
+          "go": "Connect"
+        },
+        "Edit": "Change what is here",
+        "Done": "Done",
+        "Fold": "Fold away",
+        "Unfold": "Show the screen",
+        "Drag": "Drag to move",
+        "Dock": "Put back in the sidebar",
+        "More": "More",
+        "Close": "Close",
+        "Add": "Add",
+        "TakeOff": "Take off {name}",
+        "KeepInList": "Keep open in the list",
+        "NotInList": "{n} more",
+        "ToBar": "Show the bar",
+        "ToTurns": "Show the turn order",
+        "Size": {
+          "label": "Size",
+          "bar": "Bar",
+          "side": "Side",
+          "full": "Full screen"
+        },
+        "Hand": {
+          "IsUp": "{name} has a hand up",
+          "GoAheadToYou": "Go ahead, the Director is listening",
+          "Raise": "Raise your hand",
+          "Lower": "Lower your hand",
+          "Up": "Hands up: {names}",
+          "Row": "{name} has a hand up",
+          "GoAhead": "Go ahead",
+          "LowerIt": "Lower",
+          "None": "Nobody has a hand up"
+        },
+        "Palette": {
+          "label": "How it fills and looks",
+          "bar": "The bar",
+          "full": "The full screen",
+          "look": "The look",
+          "see": "See it",
+          "yours": "These are yours alone; nobody else's screen changes.",
+          "old": "Go back to the old screen"
+        },
+        "Fill": {
+          "auto": "Fills itself",
+          "autoHint": "Shows what matters right now, and what you add.",
+          "template": "From a template",
+          "templateHint": "A ready-made set that stays put.",
+          "hand": "By hand",
+          "handHint": "Only what you put there, in your order.",
+          "startFrom": "Start again from"
+        },
+        "Template": {
+          "table": "At the table",
+          "fights": "Fights",
+          "exploring": "Exploring",
+          "talking": "Talking",
+          "hero": "My hero",
+          "between": "Between adventures"
+        },
+        "Full": {
+          "dial": "Dial",
+          "horizon": "Horizon",
+          "leaves": "Folding screen"
+        },
+        "Look": {
+          "quiet": "Quiet",
+          "glass": "Glass",
+          "leather": "Leather"
+        },
+        "Tray": {
+          "auto": "The bar fills itself. What you add stays on it, what you take off stays off, and what doesn't fit waits under the +.",
+          "all": "Everything there is, is here already.",
+          "list": "Everything is in the list.",
+          "full": "Nothing is taken off."
+        },
+        "Tab": {
+          "now": "Now",
+          "play": "Cards and dice",
+          "world": "The world"
+        },
+        "World": {
+          "Hour": "+1 hour",
+          "Hours": "+8 hours",
+          "Day": "Next day",
+          "Open": "Open the calendar",
+          "None": "No calendar to show"
+        },
+        "Party": {
+          "Grow": "Victories and growth",
+          "Respite": "Take a respite"
+        },
+        "Hurt": {
+          "None": "Nobody is badly hurt"
+        },
+        "Person": {
+          "Surges": "Surges",
+          "Recoveries": "Recoveries",
+          "Victories": "Victories",
+          "Sheet": "Open the sheet",
+          "Find": "Show on the map"
+        },
+        "Fight": {
+          "Round": "Round {n}",
+          "Tokens": "Hero tokens",
+          "Malice": "Malice",
+          "TokenLess": "One hero token less",
+          "TokenMore": "One hero token more",
+          "MaliceLess": "One Malice less",
+          "MaliceMore": "One Malice more",
+          "End": "End the fight",
+          "Off": "Turn order, Malice and planned fights live here once Chronicle runs the Combat tab.",
+          "TurnOn": "Turn it on",
+          "Foundry": "Fights run in Foundry's own Combat tab."
+        },
+        "Rules": {
+          "Find": "Find a rule",
+          "NoMatch": "No rule by that name",
+          "Start": "Type to find a rule. In a fight, the conditions in play wait here."
+        },
+        "Waiting": {
+          "Chip": "Waiting",
+          "Sheet": "Open the sheet here",
+          "Writes": "This is written back, and nothing else changes:",
+          "NothingLeft": "There is nothing left to put back.",
+          "Yes": "Put them back",
+          "No": "Cancel",
+          "Done": "Put back.",
+          "Asked": "Asked.",
+          "Reading": "Reading the list from Chronicle…",
+          "Empty": "Nothing is waiting for you.",
+          "Failed": "The list could not be read from Chronicle just now.",
+          "Error": "That did not work. Try again in a moment."
+        },
+        "Panel": {
+          "world": "Date and weather",
+          "party": "The party",
+          "hurt": "Who is hurt",
+          "fight": "Fight",
+          "trackers": "Trackers",
+          "acting": "Acting now",
+          "rules": "Rules",
+          "reveal": "Show the players",
+          "notes": "Notes",
+          "cards": "Cards",
+          "tables": "Rolling tables",
+          "cast": "Who is here",
+          "stashes": "Stashes",
+          "waiting": "Waiting for you",
+          "quests": "Quests",
+          "adventures": "Adventures",
+          "worldturn": "World turn",
+          "mysteries": "Mysteries",
+          "homebrew": "Homebrew"
+        },
+        "Line": {
+          "cards": "Draw, deal or ask",
+          "chronicle": "From Chronicle",
+          "on": "{name}: {what}",
+          "party": "{n} heroes, all well",
+          "fight": "Plan or start one",
+          "fightReady": "Ready to start",
+          "rules": "{names}",
+          "find": "Find one",
+          "waiting": "{n} to do",
+          "nothing": "Nothing",
+          "nobody": "Nobody yet",
+          "cast": "{name} and {n} more",
+          "quests": "The board",
+          "trackers": "None yet",
+          "tables": "Roll one",
+          "stashes": "Shared and hidden"
+        }
+      },
+      "Player": {
+        "Turn": "My turn",
+        "Me": "My hero",
+        "Party": "The party",
+        "Abilities": "Abilities",
+        "Rules": "Rules",
+        "Calendar": "Calendar",
+        "Dice": "Dice",
+        "Asks": "Asked of you",
+        "Shops": "Shops",
+        "Mysteries": "Mysteries",
+        "WorkedOut": "{n} things worked out",
+        "WorkedOutOne": "1 thing worked out",
+        "NothingWorkedOut": "Nothing worked out yet",
+        "FromPage": "From {page}",
+        "GoIn": "Go in",
+        "GoInTo": "Go in to {shop}",
+        "AskedToRoll": "Your Director asks you to roll",
+        "AskedToRollFor": "Your Director asks {hero} to roll",
+        "Roll": "Roll",
+        "RollAsk": {
+          "Name": "Ask for a roll",
+          "Test": "What they roll",
+          "Skill": "Skill, for those who have it",
+          "NoSkill": "No skill",
+          "WithSkill": "{test} with {skill}",
+          "Question": "What it is for",
+          "QuestionHint": "Who hears the bell?",
+          "QuestionNote": "Keep secrets out of it: Foundry only hides a whisper from the others.",
+          "OldScreen": "A player still on the old screen gets the ask in the chat and rolls from their sheet. Their result shows in the chat, not here.",
+          "Who": "Who rolls",
+          "Nobody": "No hero belongs to a player yet",
+          "Send": "Ask them",
+          "Close": "Stop asking",
+          "Waiting": "Not yet",
+          "Hidden": "Rolled in private",
+          "Result": "{total}, tier {tier}",
+          "Landed": "{n} of {count} rolled",
+          "ChatTitle": "Your Director asks for a roll."
+        },
+        "Action": {
+          "main": "Main action",
+          "maneuver": "Maneuver",
+          "move": "Move"
+        },
+        "Plain": {
+          "catch": "Catch Breath",
+          "advance": "Advance",
+          "disengage": "Disengage"
+        },
+        "PlainSay": {
+          "catch": "Spend a Recovery",
+          "advance": "Mark your move as used, then move your token",
+          "disengage": "Mark your move as used, then move your token"
+        },
+        "Ready": "Ready",
+        "Used": "Used",
+        "MarkUsed": "Mark it used",
+        "PutBack": "Put it back",
+        "UsedRound": "Used this round",
+        "Free": "Free",
+        "Short": "This costs more than you have",
+        "Left": "{n} things left to do",
+        "OneLeft": "1 thing left to do",
+        "AllDone": "Nothing left to do",
+        "WhatElse": "What else can I do?",
+        "EndMine": "End my turn",
+        "StartMine": "Start my turn",
+        "PickOne": "Pick one here or on the map",
+        "PickSome": "Pick {n} here or on the map",
+        "Picked": "{n} of {count} picked",
+        "NobodyNear": "Nobody it can reach from here",
+        "Someone": "Someone",
+        "UseIt": "Use it",
+        "Without": "Without a target",
+        "Cancel": "Cancel",
+        "YouAreNext": "You are next",
+        "TurnsAway": "{n} turns until yours, as the order stands",
+        "Went": "You have acted this round",
+        "Down": "You are down",
+        "NotInFight": "Your hero isn't in this fight",
+        "Resource": "Resource",
+        "Surge": "Surge",
+        "Surges": "Surges",
+        "Recoveries": "Recoveries",
+        "Victories": "Victories",
+        "HeroTokens": "hero tokens",
+        "SpendRecovery": "Spend a Recovery",
+        "SpendToken": "Hero token: 2 surges",
+        "OpenSheet": "Open my sheet",
+        "Winded": "Winded",
+        "AreWinded": "Winded: {names}",
+        "OfMax": "of {max} Stamina",
+        "OfMaxWinded": "of {max} Stamina, winded",
+        "FindRule": "Find a rule",
+        "NoRule": "No rule by that name",
+        "NoCalendar": "No calendar to show",
+        "OpenCalendar": "Open the calendar",
+        "AskedToDraw": "Your Director asks you to draw",
+        "FromDeckFor": "{deck}, for {hero}",
+        "Draw": "Draw",
+        "Later": "Later",
+        "AllyHurt": "{name} is hurt",
+        "YouHurt": "You are hurt",
+        "LetIt": "Not now",
+        "NoHero": "Your hero shows here once your Director gives you one"
+      },
       "Name": "At this table",
       "Find": "Find a page",
       "InScene": "In this scene",
@@ -395,6 +687,12 @@
       "PlayerEditNotAllowed": "Chronicle: a player's edit of \"{name}\" wasn't sent, because Chronicle doesn't let that player edit the page. Match the player to their Chronicle member and give them editing there, or make the edit yourself.",
       "ShownNotRead": "Chronicle now shows \"{name}\", but who may read it could not be checked, so its journal stays closed here. In Chronicle Sync, open Linked, Pages and press Sync all again.",
       "PageKept": "Chronicle: {pages} in \"{name}\" is hidden from players, so its text stays in Foundry only. If Chronicle already had that text, it is taken out of the Chronicle page."
+    },
+    "Kept": {
+      "TakenOut": "Chronicle: \"{name}\" has parts its layout shows only to you, so they were taken out of its journal. A player who has Foundry open keeps the old copy until they reload.",
+      "CopyStays": "Chronicle: a picture \"{name}\" keeps from players is still in this world's files, because something else here shows it or it couldn't be blanked.",
+      "NoReveal": "Chronicle: the layout of \"{name}\" keeps this text for you, so Reveal shows players nothing. To share it, change the block in the page's layout in Chronicle.",
+      "TextGone": "Chronicle: your edit of \"{name}\" wasn't sent, because the line that stands for Chronicle's text is gone from it. Bring the page in from the sync dashboard, then edit again."
     },
     "ShopRoom": {
       "OpenShop": "Open Chronicle Shop",
@@ -595,6 +893,10 @@
         "Name": "Cards on the table",
         "Hint": "Show your cards from Chronicle's card decks fanned above the hotbar, with the decks you may draw from beside them. It shows only when you hold a card or may draw. Card pictures show in Chronicle only, not here."
       },
+      "ScreenOn": {
+        "Name": "Use the new screen",
+        "Hint": "The new DM Screen, or your own screen as a player: a bar over the map, a panel at the side or the whole window. Off keeps the strips and the Chronicle tab you know. For you only."
+      },
       "TrackerRibbon": {
         "Name": "Show the tracker ribbon",
         "Hint": "A slim bar of the trackers you may see, which you can drag anywhere or shrink to a pill. For you only."
@@ -707,13 +1009,64 @@
     "Build": {
       "Monster": "Build a monster",
       "Hero": "Build your hero",
-      "Where": "Opens Chronicle in its own window",
-      "MonsterNext": "Build your monster in the Chronicle window. Once it's saved there, it appears in the Chronicle: Creatures folder here.",
-      "MonsterNextUsed": "Build your monster in the Chronicle window. This world brings in only the monsters you use, so press \u201cAdd to Foundry\u201d on its page when you're done.",
-      "HeroNext": "Build your hero in the Chronicle window. Once it's made, it appears in this tab while your GM is connected.",
+      "MonsterNamed": "Build a monster: {name}",
+      "PutOnMap": "Put on the map",
+      "HoldHint": "Press where {name} stands. Esc puts it away.",
+      "NotPlaced": "The monster couldn't be put there. Try again.",
+      "NoScene": "Open a scene first, so there is a map to put it on.",
+      "NotSaved": "The monster isn't saved yet.",
+      "NotArrived": "The monster is saved in Chronicle, but it hasn't come into Foundry yet. Look for it in the Actors tab, then drag it from there.",
+      "SyncOff": "The monster is saved in Chronicle. Creatures are switched off here, so it can't come in. Turn them on in Chronicle Sync, Settings, What syncs.",
+      "SavedUsed": "Saved in Chronicle. This world brings in only the monsters you use, so press “Put on the map” to bring this one in.",
+      "HeroMade": "{name} has joined the party. They appear in the Actors tab in a moment.",
+      "HeroMadeNoGM": "{name} is made. They appear in the Actors tab once your GM is in Foundry.",
+      "LeaveTitle": "Close without saving?",
+      "LeaveAsk": "This monster has changes that aren't saved. Closing throws them away.",
+      "NoAnswer": "Chronicle didn't answer. Try again.",
+      "NotReady": "The builder is still opening. Try again in a moment.",
+      "OpenSite": "Open Chronicle's page instead",
       "Blocked": "Your browser stopped the Chronicle window from opening. Open it here instead:",
       "BlockedLink": "Open Chronicle's builder",
-      "Close": "Close"
+      "Pieces": "Pieces",
+      "PiecesTitle": "Pieces from Chronicle",
+      "PiecesClosed": "Open Pieces again first.",
+      "PickFirst": "Pick a monster's token first, or drag the piece onto one.",
+      "DropOnToken": "Drop it on the token of a monster from Chronicle.",
+      "Who": "Who gets {piece}?",
+      "OnlyThis": "Only this one",
+      "OnlyThisNote": "For this fight. {name}'s page stays as it is",
+      "OnlyThisNoFight": "Until you take it off. {name}'s page stays as it is",
+      "All": "All {n} of them",
+      "AllOne": "Every {name}",
+      "AllNote": "Changes {name}'s page in Chronicle",
+      "LinkedPractice": "This token shares its sheet with {name}, and a practice fight never changes that.",
+      "OneHas": "{name} now has {piece}.",
+      "AllHave": "All {n} now have {piece}.",
+      "Written": "Some of its damage is as written, so check it.",
+      "HasIt": "{name} already has {piece}.",
+      "Changed": "{piece} changed on its page since you picked it up. Open Pieces again.",
+      "Hidden": "{piece} is hidden from players on its page, so it can't go on a token.",
+      "Gone": "{piece} isn't in Chronicle's book any more.",
+      "TokenGone": "That token is no longer on this map.",
+      "NotGiven": "Nothing was changed. Try again.",
+      "PutBack": "Put back.",
+      "Undo": "Undo",
+      "Party": {
+        "Title": "Heroes being made",
+        "Yours": "Your hero",
+        "Starting": "Starting",
+        "Left": "{n} left to pick",
+        "Done": "All picked",
+        "Ready": "Ready",
+        "Homebrew": "Homebrew {label}",
+        "Pick": "pick",
+        "Kit": "Kit",
+        "Skills": "Skills",
+        "NotYet": "Not picked yet",
+        "NoKit": "Needs none",
+        "You": "you",
+        "Too": "({names} too)"
+      }
     },
     "Creatures": {
       "Folder": "Chronicle: Creatures",
@@ -1440,6 +1793,8 @@
       "Montage": "Run a montage",
       "Respite": "Take a respite round the fire",
       "Night": "End the night, or go back to its picture",
+      "Storm": "Place the storm: pin today's funnel to a spot on the map",
+      "Wagon": "Place a wagon",
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
@@ -1729,8 +2084,10 @@
       "Cancel": "Cancel",
       "Paid": "Paid",
       "PayFailed": "Not paid",
+      "PayUnsure": "Check",
       "StoppedAfter": "Handed out {n}, then stopped.",
-      "PressAgain": "Press Hand out again to finish; nothing that went through is given twice. If the connection dropped, check the character in Chronicle first: the last one may have gone through.",
+      "MayHavePaid": "Could not tell whether {step} went through. Check their page in Chronicle, and pay it from the Armory there if it is missing.",
+      "PressAgain": "Press Hand out again for the rest; nothing is given twice.",
       "DueToday": "Due today",
       "DayLeft": "{n} day left",
       "DaysLeft": "{n} days left",
@@ -1839,12 +2196,12 @@
       "TurnOver": "Turn over",
       "Play": "Play",
       "AskToPlay": "Ask to play",
-      "Show": "Show the table",
+      "Show": "Show the others with this deck",
       "Waiting": "Waiting for the Director",
       "InPlay": "In front of them",
       "PartyHand": "The party's hand · {deck}",
       "Used": "Used",
-      "OnTable": "On the table",
+      "OnTable": "Everyone sees",
       "Others": "Other heroes",
       "Holds": "{n} from {deck}",
       "DrawFrom": "Draw a card",
@@ -1860,8 +2217,75 @@
       "OpenWorkshop": "Open the deck workshop in Chronicle",
       "Deal": "Deal",
       "DealTo": "Deal to which hero",
-      "ToTable": "To the table",
-      "PutBack": "Put back"
+      "ToTable": "Show every player",
+      "PutBack": "Put back",
+      "Dir": {
+        "Deck": "Deck",
+        "Left": "{n} left",
+        "Gather": "Take them all back and shuffle",
+        "GatherSure": "Every card of this deck comes back, and anyone asked to draw no longer is.",
+        "GatherYes": "Take them back",
+        "GatherNo": "Leave them out",
+        "SameRoom": "We're in the same room",
+        "SameRoomOn": "Nobody is offered a peek at a face-down card.",
+        "SameRoomOff": "Players may peek at a face-down card where the deck lets them, and you see who did.",
+        "Whole": "{deck} is whole again and shuffled.",
+        "WithYou": "With you. Nobody else sees it.",
+        "GiveLabel": "Give to",
+        "GiveTo": "Give it to {hero}",
+        "ShowAll": "Show every player",
+        "PutBack": "Put it back",
+        "HasNow": "{hero} has {card} now.",
+        "BackInDeck": "{card} is back in the deck.",
+        "EveryoneSees": "Everyone sees {card}.",
+        "Me": "Me",
+        "All": "All",
+        "WhoDraws": "Who draws",
+        "WhichCard": "Which card",
+        "Cards": "Cards",
+        "OpeningDeck": "Opening the deck…",
+        "Asked": "Asked: {names}.",
+        "Given": "A new card for {names}, face down.",
+        "OutNow": "Out now",
+        "Reveal": "Turn over for every player",
+        "RevealAll": "Turn them all over for every player",
+        "RevealWho": "Every player in the campaign sees it, and the hero keeps it.",
+        "TurnedOver": "{n} cards turned over at once.",
+        "TakeBack": "Take it back",
+        "How": {
+          "any": "Any card",
+          "one": "A card I choose",
+          "three": "They pick one of three"
+        },
+        "Go": {
+          "Draw": "Draw",
+          "Take": "Take {card}",
+          "Ask": "Ask {hero} to draw",
+          "AskAll": "Ask everyone to draw",
+          "AskPick": "Ask {hero} to pick",
+          "AskAllPick": "Ask everyone to pick",
+          "GiveOne": "Give {hero} one",
+          "GiveCard": "Give {card} to {hero}",
+          "GiveAll": "Give everyone a card"
+        },
+        "Just": {
+          "GiveOne": "Just give {hero} one",
+          "GiveCard": "Just give it to {hero}",
+          "GiveAll": "Just give everyone a card"
+        },
+        "Line": {
+          "PressACard": "Press a card.",
+          "ComesToYou": "It comes straight to you. The deck stays shuffled.",
+          "OnlyYou": "Only you see it first.",
+          "NobodyPlays": "Nobody plays {hero} yet, so nobody can be asked.",
+          "NobodyPlaysAny": "Nobody plays these heroes yet, so nobody can be asked.",
+          "Picks": "{hero} sees three cards face up and keeps one.",
+          "EachPicks": "Each player sees three cards and keeps one.",
+          "NotTold": "{hero} draws as usual and is not told you chose it.",
+          "Draws": "{hero} draws on their own screen.",
+          "EachDraws": "Each player draws one on their own screen."
+        }
+      }
     },
     "Trackers": {
       "Tab": "Trackers",
@@ -1869,7 +2293,8 @@
         "Everyone": "Everyone sees this",
         "Directors": "Director only",
         "Players": "Shown to chosen players",
-        "PlayersN": "Shown to {n} players"
+        "PlayersN": "Shown to {n} players",
+        "LayoutKeeps": "Players don't see this: the page's layout keeps it"
       },
       "ChangeInChronicle": "Change in Chronicle",
       "PinToRibbon": "Keep on my ribbon",
@@ -1902,10 +2327,20 @@
       "AskedPile": "Your Director asks you to draw from {deck}",
       "AskedTitle": "Your Director asks you to draw from {deck}",
       "DrawForHero": "Draw for {hero}",
+      "PickTitle": "Your Director lets you pick a card from {deck}",
+      "PickTitleFor": "Your Director lets you pick a card from {deck}, for {hero}",
+      "PickOne": "Pick one card",
+      "PressToRead": "Press a card to read it.",
+      "OfferGone": "Not in the pile any more",
+      "TakeThis": "Take this one",
       "Later": "Later",
       "DrawFor": "Draw from {deck} for",
       "DealTo": "Deal to",
       "BackToHand": "Back to hand",
+      "FaceDownCard": "A face-down card from {deck}",
+      "Peek": "Peek at it",
+      "OnlyYouSaw": "Only you have seen it. Your Director knows you looked.",
+      "LeaveDown": "Leave it face down",
       "ChooseDeck": "Choose a deck to draw from",
       "ChooseThis": "Draw from {deck}",
       "OtherDecks": "Other decks"
@@ -1931,6 +2366,26 @@
       "RollEveryone": "roll for everyone",
       "RollMe": "roll for me only",
       "Close": "close"
+    },
+    "HeroRequest": {
+      "Someone": "A player",
+      "AsksFor": "{who} asks for {entry}",
+      "AsHeros": "As {hero}’s {field}",
+      "AsTheir": "As their {field}",
+      "Allow": "Allow",
+      "Suggest": "Suggest another",
+      "Reads": "What {who} reads",
+      "NoteHint": "Such as which entry fits better (optional)",
+      "Send": "Send",
+      "Allowed": "{entry} allowed for {who}.",
+      "AllowedOn": "{entry} allowed for {who} and put on {hero}.",
+      "NoteSent": "Your note went to {who}.",
+      "Error": {
+        "missing": "Chronicle doesn't have that request any more.",
+        "off": "Chronicle refused the answer for this sync key. It needs the campaign owner's or a co-DM's key.",
+        "answered": "Someone already answered that request.",
+        "unreachable": "Chronicle couldn't be reached. Try again in a moment."
+      }
     },
     "HomebrewAsk": {
       "Tab": "Waiting",
@@ -2333,7 +2788,9 @@
       "PopOut": "Pop out to a window",
       "Pull": "Drag onto the table for a window of its own",
       "Close": "Close",
-      "Dock": "Put back in the sidebar"
+      "Dock": "Put back in the sidebar",
+      "TryNew": "Try the new screen",
+      "TryNewHint": "A bar over the map, a panel at the side or the whole window. Only yours changes, and you can go back at any time."
     },
     "Notebook": {
       "Title": "Notebook",
@@ -2342,6 +2799,10 @@
       "ScreenTitle": "Chronicle screen",
       "ScreenNotConnected": "Your Chronicle screen isn't connected to Foundry yet. Connect once and Chronicle will ask you to press Allow.",
       "ScreenNeedsUpdate": "Chronicle needs updating for this. The screen comes with a newer Chronicle; once the site is updated, close this and open it again.",
+      "BuildNotConnected": "Foundry isn't connected to your Chronicle account yet. Connect once, and Chronicle will ask you to press Allow.",
+      "BuildNotAllowed": "Chronicle hasn't been told that Foundry may build for you. Allow it once, and you can build here from then on.",
+      "AllowBuilding": "Allow building too",
+      "BuildNeedsUpdate": "Chronicle can't show its builder here. The site may need updating for this.",
       "TabHint": "Click to open or close. Drag to move.",
       "DragToMove": "Drag to move",
       "Close": "Close jot notes",
@@ -2478,6 +2939,7 @@
       "FallbackName": "Someone at the table"
     },
     "DiceMat": {
+      "Looks": "Change the look",
       "Title": "Dice mat",
       "LoadFailed": "The dice mat could not start.",
       "Level": {
@@ -2766,6 +3228,76 @@
         "spectral": "Bound by the caster"
       }
     },
+    "ShowHand": {
+      "Title": "Show your hand",
+      "Hint": "Drag over the squares it is about to strike. Drag again to clear them.",
+      "Full": "{n} squares is the most one creature can mark.",
+      "Show": "Show the table",
+      "Cancel": "Cancel",
+      "Out": "The table can see it coming. It goes by itself when this creature's turn ends.",
+      "Land": "Let it land",
+      "CallOff": "Call it off",
+      "OnlyYou": "Only you see these marks: the creature is hidden or the fight is a practice one."
+    },
+    "Endings": {
+      "Name": "Heroes choose how an enemy goes",
+      "SettingHint": "When a hero drops an enemy, that hero's player gets a few seconds to choose how it looks. It changes nothing but the picture, and plays by itself if nobody chooses.",
+      "Ask": "How does it end?",
+      "stone": "Breaks like stone",
+      "under": "Dragged under",
+      "ash": "Burns to ash"
+    },
+    "OwnMoves": {
+      "Title": "{name}'s own moves",
+      "Open": "Make this hero's own moves",
+      "Swing": "Draw your swing",
+      "SwingHint": "Drag a line across the enemy. From then on your blade follows it, every time you cut something beside you.",
+      "Enemy": "Enemy",
+      "You": "You",
+      "Try": "Try it on the map",
+      "Clear": "Go back to the usual cut",
+      "SwingKept": "Kept. Your blade follows this line now.",
+      "SwingCleared": "Your blade cuts the usual way again.",
+      "TooShort": "That was too short to read as a cut. Drag a longer line.",
+      "DrawFirst": "Draw a line first.",
+      "Build": "Build a move",
+      "BuildHint": "Choose an ability, then how it starts, how it hits and what it leaves.",
+      "For": "For this ability",
+      "Part": {
+        "start": "Starts with",
+        "hit": "Hits with",
+        "after": "Leaves"
+      },
+      "start": {
+        "crouch": "A crouch",
+        "stamp": "A stamp",
+        "breath": "A breath",
+        "vanish": "Gone"
+      },
+      "hit": {
+        "cut": "A cut",
+        "smash": "A smash",
+        "drop": "A drop from above",
+        "rush": "A rush"
+      },
+      "after": {
+        "cracks": "Hot cracks",
+        "thorns": "Thorns",
+        "acid": "Acid",
+        "crows": "Crows"
+      },
+      "Say": "Words on the map",
+      "SayHint": "Leave empty for none",
+      "Keep": "Keep this move",
+      "Drop": "Take it away",
+      "Kept": "Kept for {name}.",
+      "Dropped": "{name} looks the usual way again.",
+      "NotSaved": "That could not be saved. Try again.",
+      "NoAbilities": "This hero has no melee abilities to build a move for.",
+      "NoOne": "Trying it out needs this hero and someone else on the map.",
+      "NeedsFull": "Trying it out needs Motion at Full and spell effects on.",
+      "Done": "Done"
+    },
     "SpellFx": {
       "Client": {
         "Name": "Spell effects on my screen",
@@ -2829,7 +3361,7 @@
       "Failed": "Chronicle's 3D dice couldn't start. Rolls still show in chat.",
       "Crits": {
         "Name": "Crit animations",
-        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Only with Chronicle's dice."
+        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Also a small flourish when any d10 lands on 10 and a small fumble when one lands on 1, just for show. Only with Chronicle's dice."
       }
     },
     "Moments": {
@@ -2978,6 +3510,56 @@
         "NotSecure": "Letters open only when Foundry's address starts with https, so nobody else can read them. Ask your Director."
       }
     },
+    "StormSpot": {
+      "Arm": "Click the map where the funnel should stand. Right-click lets it drift along the edges again. Esc cancels.",
+      "Pinned": "Spot saved. The funnel stands there for everyone until you move it, whenever the weather has one.",
+      "OffMap": "That is off the map. Click on the scene itself.",
+      "Drifting": "The funnel drifts along the edges again.",
+      "Cancelled": "Placing the storm cancelled.",
+      "NoScene": "Open a scene to place the storm on.",
+      "Failed": "The storm's spot could not be saved."
+    },
+    "Evening": {
+      "Name": "The evening",
+      "Night": "Night {n}",
+      "Line": "What happened tonight, and ending it",
+      "NoneShort": "No game night today",
+      "Quiet": "Nothing noted yet tonight",
+      "SinceOpen": "Since {time}, {n} left open",
+      "SinceReady": "Since {time}, ready to end",
+      "Played": "Night {n} is played",
+      "From": "{from} to {to}",
+      "Rolls": "{n} rolls",
+      "Hint": "Press a moment to leave it out of the recap.",
+      "LeaveOut": "Leave it out of the recap",
+      "PutBack": "Put it back in the recap",
+      "LeftOut": "Left out",
+      "HowGo": "How did it go?",
+      "AskFight": "How did “{name}” end?",
+      "AskTest": "How did “{name}” go?",
+      "OneLine": "A line from a player",
+      "Lines": "{n} lines from players",
+      "NoMoments": "No fights, tests or players' lines yet tonight.",
+      "Where": "The party is at",
+      "WhereHint": "Where everyone stopped",
+      "Next": "For next time",
+      "NextHint": "One line everyone sees",
+      "NeedWhere": "Say where the party is first.",
+      "Opens": "Open next time from tonight's picture",
+      "Skip": "Just mark it played",
+      "LeftOpen": "{n} left open, that's fine",
+      "AllAnswered": "Everything answered",
+      "After": "The evening is kept as it was. You can still answer it from the game night's page.",
+      "AfterPicture": "Everyone's map is a picture now.",
+      "OpenPage": "Open the game night's page",
+      "Loading": "Looking up tonight…",
+      "None": "No game night is on today in Chronicle.",
+      "Old": "This Chronicle is too old to keep the evening. Update it, or end the night with just the picture.",
+      "Error": "Chronicle couldn't be reached.",
+      "Again": "Try again",
+      "OnlyPicture": "End with just the picture",
+      "Failed": "That couldn't be saved. Try again."
+    },
     "Night": {
       "Label": "The night's picture",
       "EndsN": "Night {n} ends here",
@@ -2997,9 +3579,9 @@
         "Number": "Night",
         "When": "When it is",
         "Where": "Where the party is",
-        "WhereEg": "The ridge above Lastwell",
+        "WhereEg": "The ridge above the ferry",
         "Line": "One line for next time",
-        "LineEg": "The well was dry, and something under it knew Peistos by name.",
+        "LineEg": "The ferry was gone, and someone had left the lamp burning.",
         "Opens": "Open the next session from the picture, until I press Begin the night",
         "Hint": "Everyone's map freezes into a picture, kept only on their own computer. Everyone sees what you write here.",
         "Go": "End the night"
@@ -3162,10 +3744,33 @@
       "NoRoom": "There is no free square near the hero for {name}.",
       "NoGM": "A GM needs to be connected to bring out a companion."
     },
+    "Wagon": {
+      "Name": "Wagon",
+      "Hitch": "Hitch to {mount}",
+      "Unhitch": "Unhitch from {mount}",
+      "UnhitchWagon": "Unhitch {wagon}",
+      "UseAsWagon": "Use this token as a wagon",
+      "NotWagon": "This token is a wagon: click to stop",
+      "NotPlaced": "The wagon couldn't be placed on this scene.",
+      "Stuck": "{wagon} can't follow {mount} there (a wall, or another floor or height), so it stopped and came unhitched.",
+      "NoGM": "A GM needs to be connected to climb down from the wagon.",
+      "Aboard": "Aboard ({n})",
+      "AboardTitle": "Aboard the wagon",
+      "AboardCount": "{n} aboard. The first six sit in the bed; the rest ride on the count at the back.",
+      "StepOff": "Step off the wagon",
+      "StepOffName": "Step off: {name}",
+      "StepOffCounted": "Step off: {name} (on the count)",
+      "Close": "Close"
+    },
     "Riding": {
       "Mount": "Mount {mount}",
       "Dismount": "Dismount {rider}",
       "NoGM": "A GM needs to be connected to mount or dismount.",
+      "Mark": {
+        "On": "Mark {name} as a mount",
+        "Off": "{name} can be ridden: click to unmark",
+        "NotSaved": "Chronicle didn't save {name}'s mount mark. It holds in this world until Foundry next reads the creature from Chronicle."
+      },
       "Rule": {
         "Name": "Riding",
         "Hint": "Which creatures can carry a rider. This is the same setting as Table rules on Chronicle's Game & features page: change it in either place and the other follows.",

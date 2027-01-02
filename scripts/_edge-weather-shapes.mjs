@@ -7,7 +7,9 @@
  * mask leaves.
  *
  * Each drawer is pure canvas work on numbers it is given: no Foundry, no
- * sprites of its own beyond the cloud sprite the caller lends it.
+ * pictures of its own. The caller lends the cloud sprite and, once they have
+ * loaded, the painted pictures (`art(name, rgb)`, tinted); until then, or if
+ * one fails, the shape draws in code alone.
  */
 
 const TAU = Math.PI * 2;
@@ -48,6 +50,21 @@ function glow(g, x, y, rx, ry, rot, c, a) {
   g.restore();
 }
 
+/**
+ * A painted picture centred on (x, y), turned by rot and drawn wide by tall;
+ * `flip` mirrors it top to bottom.
+ */
+function stamp(g, img, x, y, wide, tall, rot, a, flip = false) {
+  if (!img || a <= 0) return;
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  if (flip) g.scale(1, -1);
+  g.globalAlpha = Math.min(1, a);
+  g.drawImage(img, -wide / 2, -tall / 2, wide, tall);
+  g.restore();
+}
+
 /** A point along one side of the view, inset into the edge band; side 0 top, 1 right, 2 bottom, 3 left. */
 export function onSide(side, u, inset, w, h) {
   if (side === 0) return [u * w, inset];
@@ -64,8 +81,11 @@ export function onSide(side, u, inset, w, h) {
 export function funnelCentre(s, t, w, h) {
   const side = openSide(hash(s.seed, 1));
   const wander = 0.5 + 0.5 * Math.sin(t * 0.045 + hash(s.seed, 2) * TAU);
-  if (side === 3) return [w * 0.07, h * (0.15 + 0.7 * wander)];
-  return [w * (0.08 + 0.4 * wander), side === 0 ? h * 0.08 : h * 0.92];
+  // Foundry's players list sits in the bottom-left corner, so the eye
+  // keeps above it on the left and right of it along the bottom.
+  if (side === 3) return [w * 0.07, h * (0.12 + 0.6 * wander)];
+  if (side === 2) return [w * (0.22 + 0.3 * wander), h * 0.92];
+  return [w * (0.08 + 0.4 * wander), h * 0.08];
 }
 
 /**
@@ -73,15 +93,29 @@ export function funnelCentre(s, t, w, h) {
  * flung outward. Coming, it spins up from a point; going, it lifts and
  * shrinks away.
  */
-function funnel(g, s, t, w, h, fade, sprite) {
-  const R = Math.min(w, h) * (0.14 + 0.1 * s.w) * (0.35 + 0.65 * fade);
-  const [cx, cy] = funnelCentre(s, t, w, h);
+function funnel(g, s, t, w, h, fade, sprite, art) {
+  if (s.water) { waterspout(g, s, t, w, h, fade, art); return; }
+  // Pinned by the Director (`at`, screen pixels), it stands on its spot at map scale.
+  const R = (s.at ? s.at.r : Math.min(w, h) * (0.14 + 0.1 * s.w)) * (0.35 + 0.65 * fade);
+  const [cx, cy] = s.at ? [s.at.x, s.at.y] : funnelCentre(s, t, w, h);
   const spin = t * (1.1 + 0.9 * s.w);
-  const k = s.k * fade;
+  // On the open map nothing fades it as the edge frame does, so it is lighter there and the ground shows through.
+  const k = s.k * fade * (s.at ? 0.7 : 1);
   // Seen from above, the arms are lit cloud and dust round a dark eye, so a
   // dark funnel still shows on a dark map.
   const arm = mix(s.rgb, [214, 210, 204], 0.5);
   glow(g, cx, cy, R * 1.25, R * 1.25, 0, s.rgb, 0.5 * k);
+  // Only lightly lit: a storm's funnel is dark cloud, and a pale one glares on a dark map.
+  const tex = art ? art('vortex', mix(s.rgb, [196, 192, 186], 0.32)) : null;
+  if (tex) {
+    // Two copies of the painted vortex, the inner one smaller and turning
+    // faster, so the bands shear against each other as a real one does and
+    // the paint never reads as one stamp going round.
+    stamp(g, tex, cx, cy, R * 2.5, R * 2.5, -spin * 0.55 + hash(s.seed, 3) * TAU, 0.85 * k);
+    if (!s.lite) stamp(g, tex, cx, cy, R * 1.6, R * 1.6, -spin * 1.1 + 2.1, 0.6 * k);
+    funnelCore(g, s, cx, cy, R, spin, k);
+    return;
+  }
   g.lineCap = 'round';
   g.lineJoin = 'round';
   // Each band is one soft path per layer, wound outward; the cloud sprite
@@ -118,6 +152,53 @@ function funnel(g, s, t, w, h, fade, sprite) {
       g.globalAlpha = 1;
     }
   }
+  funnelCore(g, s, cx, cy, R, spin, k);
+}
+
+/**
+ * A waterspout seen from above: a tight, fast blue-green column over water,
+ * a skirt of white spray where it meets the sea, rings spreading out on the
+ * water, and spray flung off instead of debris. Tighter and wetter than a
+ * tornado, so the two never read as the same thing.
+ */
+function waterspout(g, s, t, w, h, fade, art) {
+  const R = (s.at ? s.at.r * 0.6 : Math.min(w, h) * (0.09 + 0.06 * s.w)) * (0.35 + 0.65 * fade);
+  const [cx, cy] = s.at ? [s.at.x, s.at.y] : funnelCentre(s, t, w, h);
+  const spin = t * 2.4;
+  const k = s.k * fade * (s.at ? 0.8 : 1);
+  const sea = mix(s.rgb, [24, 44, 52], 0.5);
+  const foam = [196, 220, 226];
+  glow(g, cx, cy, R * 2.6, R * 2.6, 0, sea, 0.45 * k);
+  // Rings on the water, spreading and fading, one after another.
+  g.lineWidth = Math.max(1, R * 0.04);
+  for (let i = 0; i < (s.lite ? 2 : 4); i++) {
+    const p = (t * 0.22 + i / 4 + hash(s.seed, 300 + i) * 0.1) % 1;
+    g.strokeStyle = rgba(foam, 0.32 * (1 - p) * k);
+    g.beginPath();
+    g.arc(cx, cy, R * (0.9 + 1.9 * p), 0, TAU);
+    g.stroke();
+  }
+  // The spray skirt: a soft pale ring round the foot of the column.
+  glow(g, cx, cy, R * 1.25, R * 1.25, 0, foam, 0.3 * k);
+  const tex = art ? art('vortex', mix(s.rgb, [150, 190, 200], 0.35)) : null;
+  if (tex) {
+    stamp(g, tex, cx, cy, R * 1.9, R * 1.9, -spin * 0.8 + hash(s.seed, 3) * TAU, 0.8 * k);
+    if (!s.lite) stamp(g, tex, cx, cy, R * 1.15, R * 1.15, -spin * 1.5 + 1.3, 0.6 * k);
+  }
+  glow(g, cx, cy, R * 0.35, R * 0.35, 0, mix(s.rgb, [10, 24, 30], 0.6), 0.8 * k);
+  // Spray flung off the skirt, pale flecks that stream outward as they turn.
+  g.fillStyle = rgba(foam, 0.7 * k);
+  const bits = s.lite ? 20 : 40;
+  for (let i = 0; i < bits; i++) {
+    const r = R * (0.7 + ((hash(s.seed, 10 + i) + t * 0.3) % 1) * 1.1);
+    const a = hash(s.seed, 70 + i) * TAU + spin * (R / r) * 0.9;
+    const z = 1 + hash(s.seed, 130 + i) * 1.6;
+    g.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z, z);
+  }
+}
+
+/** The funnel's dark eye and the debris flung round it. */
+function funnelCore(g, s, cx, cy, R, spin, k) {
   glow(g, cx, cy, R * 0.22, R * 0.22, 0, s.debris, 0.85 * k);
   g.fillStyle = rgba(s.debris, 0.85 * k);
   const bits = s.lite ? 24 : 48;
@@ -194,7 +275,7 @@ export function riftPath(seed, w, h) {
  * the ground under a jagged, flickering line, and now and then a short crack
  * of light off it.
  */
-function rift(g, s, t, w, h, fade) {
+function rift(g, s, t, w, h, fade, sprite, art) {
   const pts = riftPath(s.seed, w, h);
   // Calm motion and Low draw it steady, without the flicker or the cracks.
   const flick = s.lite ? 0.9 : 0.8 + 0.12 * Math.sin(t * 7.3) + 0.08 * Math.sin(t * 17.1);
@@ -205,6 +286,17 @@ function rift(g, s, t, w, h, fade) {
   g.save();
   g.globalCompositeOperation = 'lighter';
   glow(g, mid[0], mid[1], span * 0.62, span * 0.26, rot, s.rgb, 0.22 * k);
+  const tex = art ? art('rift', s.rgb) : null;
+  if (tex) {
+    // The painted tear, its colour wide and soft, then a whiter, narrower
+    // copy for the hot core; it breathes a little rather than holding still.
+    const wide = span * 1.3 * (s.lite ? 1 : 1 + 0.03 * Math.sin(t * 0.9));
+    const tall = wide * (tex.height / tex.width);
+    stamp(g, tex, mid[0], mid[1], wide, tall, rot, 0.9 * k);
+    stamp(g, art('rift', mix(s.rgb, [255, 255, 255], 0.7)), mid[0], mid[1], wide * 0.92, tall * 0.55, rot, 0.6 * k, true);
+    g.restore();
+    return;
+  }
   const line = (width, c, a) => {
     g.strokeStyle = rgba(c, a);
     g.lineWidth = width;
@@ -319,9 +411,55 @@ function meteors(g, s, t, w, h, fade) {
 }
 
 /** An aurora's light on the ground: wide bands of its two colours rolling slowly along the top and bottom edges. */
-function aurora(g, s, t, w, h, fade) {
+function aurora(g, s, t, w, h, fade, sprite, art) {
   g.save();
   g.globalCompositeOperation = 'lighter';
+  const a0 = art ? art('aurora', s.c0) : null;
+  if (a0) {
+    // Painted curtains hanging in from the top and bottom edges, the second
+    // colour a wider copy drifting the other way, so they fold through each
+    // other and never line up the same twice.
+    const a1 = s.lite ? null : art('aurora', s.c1);
+    // Each curtain is a large blended picture, so they stop short of the
+    // sidebar and stay inside the band the mask shows. Where the caller
+    // lends a layer they are painted there at a third of the size and
+    // enlarged in two strips: the light is soft enough not to show it, and a
+    // frame blends a ninth of the pixels.
+    const reach = w * 0.84;
+    const depth = h * 0.3;
+    const K = 3;
+    const layer = art.layer ? art.layer('aurora', Math.ceil(w / K), Math.ceil(h / K)) : null;
+    const d = layer ? layer.getContext('2d') : g;
+    if (layer) {
+      d.setTransform(1, 0, 0, 1, 0, 0);
+      d.clearRect(0, 0, layer.width, layer.height);
+      d.setTransform(1 / K, 0, 0, 1 / K, 0, 0);
+      d.globalCompositeOperation = 'lighter';
+    }
+    const pass = (img, tileW, speed, phase, a, deep) => {
+      if (!img) return;
+      const tall = Math.min(tileW * (img.height / img.width), h * deep);
+      const step = tileW * 0.9;
+      const off = (((t * speed + phase) % step) + step) % step;
+      for (const top of [true, false]) {
+        const y = top ? tall / 2 : h - tall / 2;
+        for (let x = -step + off, i = 0; x < reach; x += step, i++) {
+          const pulse = 0.8 + 0.2 * Math.sin(t * 0.5 + i * 1.7 + (top ? 0 : 2));
+          stamp(d, img, x + tileW / 2, y, tileW, tall, 0, a * pulse * s.k * fade, top);
+        }
+      }
+    };
+    pass(a0, Math.max(420, w * 0.42), 9, 0, 0.65, 0.3);
+    pass(a1, Math.max(520, w * 0.55), -6, 230, 0.45, 0.2);
+    if (layer) {
+      d.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1;
+      g.drawImage(layer, 0, 0, reach / K, depth / K, 0, 0, reach, depth);
+      g.drawImage(layer, 0, (h - depth) / K, reach / K, depth / K, 0, h - depth, reach, depth);
+    }
+    g.restore();
+    return;
+  }
   g.lineCap = 'round';
   for (let b = 0; b < 4; b++) {
     const top = b < 2;
@@ -667,10 +805,12 @@ const DRAW = { funnel, leviathan, rift, eruption, meteors, aurora, giant, heldra
 
 /**
  * Draw every shape in the plan. `fade` is how present the weather is
- * (0 gone, 1 full); `sprite(rgb)` lends the cloud sprite for funnel arms.
+ * (0 gone, 1 full); `sprite(rgb)` lends the cloud sprite for funnel arms,
+ * and `art(name, rgb)` a painted picture tinted that colour, or null while it
+ * is not loaded.
  */
-export function drawShapes(g, shapes, t, w, h, fade, sprite) {
+export function drawShapes(g, shapes, t, w, h, fade, sprite, art = null) {
   if (!shapes?.length || fade <= 0) return;
-  for (const s of shapes) DRAW[s.kind]?.(g, s, t, w, h, fade, sprite);
+  for (const s of shapes) DRAW[s.kind]?.(g, s, t, w, h, fade, sprite, art);
   g.globalAlpha = 1;
 }

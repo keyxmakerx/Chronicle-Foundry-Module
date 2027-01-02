@@ -64,7 +64,7 @@ function sceneTokens() {
   }));
 }
 
-function gridOf(scene) {
+export function gridOf(scene) {
   const d = scene.dimensions ?? {};
   const size = d.size || scene.grid?.size || 100;
   return {

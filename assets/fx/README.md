@@ -74,3 +74,13 @@ plainer stand-ins in code when it is missing:
 | `hero-shapes.png` | `fxTex1` | a ring of invented glyphs | curved bones for the cage | a heavy chain in a double loop |
 
 Plain 512 by 512 RGB, one mask per channel, no alpha.
+
+The moves' atlases (`scripts/move-fx.mjs`; repeat, used through PIXI with the other sheets). A move waits
+900 ms for them and doesn't play without them:
+
+| File | Red | Green | Blue |
+|---|---|---|---|
+| `moves-a.png` | a looming silhouette | reaching bone hands | a rose window |
+| `moves-b.png` | a pool of slime | the same | the same |
+
+512 by 512, one mask per channel, no alpha.

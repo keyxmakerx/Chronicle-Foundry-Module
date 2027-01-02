@@ -481,3 +481,28 @@ test('WS dispatch: a campaign entry change reaches its handler', () => {
     assert.equal(got?.payload?.fieldKey, 'kit');
   } finally { uninstallWebSocketStub(); }
 });
+
+// A connection that drops as Chronicle answers looks like one that never
+// reached it. A read is tried again without the version header; a write is
+// not, because Chronicle may already have made the change.
+test('a write that gets no answer goes out once and says it may have gone through', async () => {
+  const modules = globalThis.game.modules;
+  globalThis.game.modules = { get: () => ({ version: '9.9.9' }) };
+  const sent = [];
+  globalThis.fetch = async (_url, options) => { sent.push(options.method); throw new TypeError('Failed to fetch'); };
+  try {
+    const api = makeApi();
+    for (const call of [() => api.post('/quests/pay', { amount: 1 }), () => api.put('/x', {}), () => api.delete('/x'), () => api.uploadMedia(new Blob(['x']), 'x.png')]) {
+      sent.length = 0;
+      await assert.rejects(call, TypeError);
+      assert.equal(sent.length, 1);
+    }
+    await assert.rejects(() => api.post('/quests/pay', { amount: 1 }), (err) => err.unanswered === true && /Unanswered/.test(err.serverMessage));
+    sent.length = 0;
+    await assert.rejects(() => api.get('/quests/homes'), (err) => err.unanswered === undefined);
+    assert.deepEqual(sent, ['GET', 'GET'], 'an older Chronicle that refuses the header is found out by a read');
+  } finally {
+    restoreFetch();
+    globalThis.game.modules = modules;
+  }
+});

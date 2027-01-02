@@ -170,7 +170,7 @@ test('the die, the asks chip and quick roll are drawn only for a GM, and a playe
   const src = read('scripts/tracker-ribbon.mjs');
   assert.match(src, /const extras = gm\s*\?/);
   assert.match(src, /const asks = gm \?/);
-  assert.match(src, /if \(!game\.user\.isGM \|\| !wid\) return false;/);
+  assert.match(src, /if \(!game\.user\.isGM \|\| !\(wid \|\| screenEl\(\)\)\) return false;/);
   assert.match(read('scripts/trackers-store.mjs'), /viewer === 'player'[\s\S]*askTrackers\(\)/);
   assert.match(read('scripts/_tracker-view.mjs'), /viewer === 'gm' \|\| t\.visibility !== 'directors'/);
 });

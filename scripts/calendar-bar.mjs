@@ -44,6 +44,9 @@ const t = (key, data) => (data
   ? game.i18n.format(`CHRONICLE.CalendarBar.${key}`, data)
   : game.i18n.localize(`CHRONICLE.CalendarBar.${key}`));
 
+/** Fired on this client when the date, sky or events it shows may have changed. */
+export const CALENDAR_HOOK = 'chronicleCalendarChanged';
+
 /** Time without a pointer or key before the mini sky comes to rest. */
 const REST_AFTER_MS = 20000;
 
@@ -91,6 +94,7 @@ export function calendarView() {
         weather: w ? {
           label: w.preset_label || w.description, icon: w.icon, temperature_celsius: w.temperature_celsius,
           preset_id: w.preset_id, preset_label: w.preset_label, precipitation: w.precipitation,
+          wind: w.wind, look: w.look,
         } : null,
         moons: (info.current_moon_phases || []).map((m) => ({ name: m.moon_name, phase_name: m.phase_name, phase_icon: m.phase_icon })),
         events: v.events,
@@ -106,6 +110,15 @@ export function calendarView() {
     gm: false, ...snap, events: snapshotEntries(snap.calendar, snap.events),
     dayWeather: snap.dayWeather || [], readOnly: true,
   };
+}
+
+/** Move Chronicle's date on for the one screen (GM): false when it could not. */
+export async function stepCalendar(unit, n) {
+  const v = calendarView();
+  if (!v?.gm || v.readOnly || !source) return false;
+  const ok = await source.step(unit, n);
+  if (!ok) ui.notifications.warn(t('StepRefused'));
+  return ok;
 }
 
 function particlesHtml(kind) {
@@ -913,8 +926,8 @@ function registerRest() {
  */
 export function registerCalendarBar(calendarSync) {
   source = game.user.isGM ? calendarSync : null;
-  source?.onChange(() => { extraMonths.clear(); renderCalendarBar(); });
-  Hooks.on('chronicleSyncCalendarSnapshot', () => renderCalendarBar());
+  source?.onChange(() => { extraMonths.clear(); renderCalendarBar(); Hooks.callAll(CALENDAR_HOOK); });
+  Hooks.on('chronicleSyncCalendarSnapshot', () => { renderCalendarBar(); Hooks.callAll(CALENDAR_HOOK); });
   window.addEventListener('resize', () => applyPlace());
   registerRest();
   renderCalendarBar();

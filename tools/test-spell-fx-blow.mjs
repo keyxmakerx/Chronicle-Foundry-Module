@@ -37,7 +37,9 @@ test('the name picks the blow', () => {
     'Claw': 'claw', 'Talons': 'claw', 'Rake': 'claw',
     'Grab': 'grab', 'Grapple': 'grab',
     'Dagger': 'dagger', 'Knife Work': 'dagger', 'Stab': 'dagger',
-    'Bite': 'bite', 'Crushing Jaws': 'bite', 'Fangs': 'bite',
+    'Bite': 'bite', 'Crushing Jaws': 'bite', 'Fangs': 'bite', 'Nip': 'bite', 'Charging Chomp': 'bite',
+    'Shield Bash': 'blunt', 'Goring Horns': 'blunt', 'Gore': 'blunt', 'Spinous Tail Swing': 'blunt', 'Stomp': 'blunt',
+    'Tonguelash': 'grab', 'Tentacle': 'grab', 'Spear Charge': 'dagger', 'Infernal Pike': 'dagger', 'Rapier Flunge': 'dagger',
   };
   for (const [name, blow] of Object.entries(cases)) assert.equal(melee(name), blow, name);
   const far = {
@@ -172,5 +174,12 @@ test('pictures: two clamped module files with allowed names, both in the release
     assert.ok(p && !p.repeat, 'clamped');
     assert.match(p.url, /^modules\/chronicle-sync\/assets\/fx\/marks-[ab]\.png$/);
     assert.ok(existsSync(fileURLToPath(new URL(`../assets/fx/${p.name}`, import.meta.url))), p.name);
+  }
+});
+
+test('a melee blow Chronicle calls a blade is one here too, and the other way round', async () => {
+  const { lookOf } = await import('../vendor/chronicle/hero_styles.js');
+  for (const name of ['Shield Bash', 'Gore', 'Nip', 'Tonguelash', 'Spear Charge', 'Stomp', 'Hammer', 'Claw', 'Longsword', 'Cleave', 'Zweihander']) {
+    assert.equal(lookOf({ name, keywords: ['Melee', 'Strike', 'Weapon'], distanceType: 'melee' }) === 'blade', melee(name) === 'blade', name);
   }
 });

@@ -38,6 +38,8 @@ test('addresses keep a sub-path and encode the origin', () => {
     allowUrl('https://c.example/sub/', CID, 'https://foundry.example:30000'),
     `https://c.example/sub/campaigns/${CID}/notes/allow-app?origin=https%3A%2F%2Ffoundry.example%3A30000`,
   );
+  assert.match(allowUrl('https://c.example', CID, 'https://f.example', { build: true }), /&build=1$/, 'building is asked for by name');
+  assert.equal(embedUrl('https://c.example', CID, 'hero'), `https://c.example/embed/campaigns/${CID}/notes/hero`);
   assert.equal(embedUrl('https://c.example', CID, 'jots'), `https://c.example/embed/campaigns/${CID}/notes/jots`);
 });
 
@@ -120,7 +122,7 @@ test('the jot window hears where a new jot goes, again when its frame is ready',
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../scripts/player-notebook.mjs', import.meta.url), 'utf8');
   assert.match(src, /_post\(\{ type: 'chronicle:jot-target', \.\.\.target \}\)/);
-  assert.match(src, /chronicle:notes-token[\s\S]{0,300}chronicle:jot-target/, 'resent after the token, for a frame that loaded later');
+  assert.match(src, /this\._giveToken\(grant\);[\s\S]{0,300}chronicle:jot-target/, 'resent after the token, for a frame that loaded later');
   for (const hook of ['controlToken', 'canvasReady', 'updateScene', 'updateUser']) {
     assert.match(src, new RegExp(`Hooks\\.on\\('${hook}'`), hook);
   }

@@ -37,7 +37,7 @@ test('message types and the live message name', () => {
   assert.equal(DECKS_MSG.ASK, 'decks:ask');
   assert.equal(DECKS_WS, 'decks.changed');
   assert.ok(isDecksMessage({ type: 'decks:reply' }) && !isDecksMessage({ type: 'trackers:list' }) && !isDecksMessage(null));
-  assert.deepEqual([...PLAYER_VERBS], ['turn', 'show', 'play', 'discard']);
+  assert.deepEqual([...PLAYER_VERBS], ['turn', 'peek', 'show', 'play', 'discard']);
 });
 
 test('the call runs as the member the sender is matched to, never one the request names', async () => {
@@ -60,6 +60,11 @@ test('only a player\'s moves and a draw are relayed, with checked ids', () => {
   assert.equal(deckCall({ op: 'move', verb: 'play', deckId: '../x', copyId: 'c2' }, 'm'), null);
   assert.equal(deckCall({ op: 'move', verb: 'play', deckId: 'd1', copyId: 'c2?user=gm' }, 'm'), null);
   assert.equal(deckCall({ op: 'draw', deckId: 'd1' }, 'm'), null);
+  // A pick from an offer names a place and the ask, and nothing else gets through.
+  assert.deepEqual(deckCall({ op: 'draw', deckId: 'd1', heroId: 'h1', pick: 2, askKey: 'a1', cardId: 'k9' }, 'm').body, { heroId: 'h1', pick: 2, askKey: 'a1' });
+  for (const bad of [{ pick: 0, askKey: 'a1' }, { pick: 9, askKey: 'a1' }, { pick: '2', askKey: 'a1' }, { pick: 2, askKey: '../x' }, { pick: 2 }]) {
+    assert.equal(deckCall({ op: 'draw', deckId: 'd1', heroId: 'h1', ...bad }, 'm'), null, JSON.stringify(bad));
+  }
   assert.equal(deckCall({ op: 'screen' }, 'm'), null);
 });
 
@@ -143,6 +148,16 @@ test('round trip: the GM seals, the player opens and rebuilds', async () => {
   assert.equal(forged.hand.mine[0].hand[0].face, null);
   assert.deepEqual(readDeckReply({ ok: false, error: { code: 'conflict', message: 'Gone.' } }), { ok: false, error: { code: 'conflict', message: 'Gone.' } });
   assert.deepEqual(deckReply('move', { body: { copyIds: ['c1'], deck: { secret: 1 } } }), { ok: true });
+});
+
+test('only a peek\'s answer carries a face, cut to what is drawn', () => {
+  const body = { copyIds: ['c1'], face: { cardId: 'x', name: 'Moon', words: 'Dark.', picture: 'secret-file' } };
+  for (const verb of ['turn', 'show', 'play', 'discard']) assert.deepEqual(deckReply('move', { body }, verb), { ok: true });
+  const got = readDeckReply(deckReply('move', { body }, 'peek'));
+  assert.equal(got.face.name, 'Moon');
+  assert.ok(!JSON.stringify(got).includes('secret-file'));
+  const h = cleanHand({ decks: { d1: { name: 'A', canPeek: true, showAll: 'yes' } } });
+  assert.deepEqual([h.decks.d1.canPeek, h.decks.d1.showAll], [true, false]);
 });
 
 test('wiring: sealed answers, GM-only notices, the tab is the player\'s', () => {

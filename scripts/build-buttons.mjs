@@ -1,11 +1,11 @@
 /**
  * "Build a monster" (GM) and "Build your hero" (a player with none) at the top
- * of the Actors tab. Each opens Chronicle's own builder in its own window;
- * what is made there comes in through creature and character sync.
+ * of the Actors tab. Each opens Chronicle's own builder in a window here
+ * (build-windows.mjs); what is made there comes in through creature and character sync.
  * Who sees what: `_build-buttons.mjs`.
  */
-import { buildKind, buildUrl, openAlone } from './_build-buttons.mjs';
-import { bringsAll } from './_creature-bring-in.mjs';
+import { buildKind, buildUrl } from './_build-buttons.mjs';
+import { openBuilder } from './build-windows.mjs';
 import { escapeHtml } from './_escape-html.mjs';
 import { getSetting, getUserMappings, setSetting } from './settings.mjs';
 
@@ -32,18 +32,7 @@ function current() {
 
 async function press() {
   const { kind, url } = current();
-  if (!url) return;
-  if (!openAlone(url, (...args) => window.open(...args))) {
-    // The link is pressed by hand, which no pop-up blocker stops.
-    await foundry.applications.api.DialogV2.prompt({
-      window: { title: t(kind === 'hero' ? 'Hero' : 'Monster') },
-      content: `<p>${escapeHtml(t('Blocked'))}</p><p><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('BlockedLink'))}</a></p>`,
-      ok: { label: t('Close') },
-      rejectClose: false,
-    });
-    return;
-  }
-  ui.notifications.info(t(kind === 'hero' ? 'HeroNext' : bringsAll(getSetting('creatureBringIn')) ? 'MonsterNext' : 'MonsterNextUsed'));
+  if (url) await openBuilder(kind);
 }
 
 function draw(html) {
@@ -54,11 +43,8 @@ function draw(html) {
   if (!url) return;
   const box = document.createElement('div');
   box.className = CLASS;
-  box.innerHTML = `<button type="button"><i class="fa-solid ${kind === 'hero' ? 'fa-user-plus' : 'fa-dragon'}" aria-hidden="true"></i> ${escapeHtml(t(kind === 'hero' ? 'Hero' : 'Monster'))}</button>
-    <small id="cs-build-where">${escapeHtml(t('Where'))}</small>`;
-  const button = box.querySelector('button');
-  button.setAttribute('aria-describedby', 'cs-build-where');
-  button.addEventListener('click', () => {
+  box.innerHTML = `<button type="button"><i class="fa-solid ${kind === 'hero' ? 'fa-user-plus' : 'fa-dragon'}" aria-hidden="true"></i> ${escapeHtml(t(kind === 'hero' ? 'Hero' : 'Monster'))}</button>`;
+  box.querySelector('button').addEventListener('click', () => {
     press().catch((err) => console.warn('Chronicle Sync | Could not open the builder', err));
   });
   const header = root.querySelector('.directory-header');

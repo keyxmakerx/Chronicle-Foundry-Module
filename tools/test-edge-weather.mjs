@@ -422,6 +422,11 @@ test('weathers whose main feature is a shape get it on the map; sky-only shapes 
   assert.equal(edgePlan(recipe('tornado'), null, 'low').shapes[0].lite, true, 'Low keeps the funnel with fewer pieces');
   assert.equal(edgePlan(recipe('leviathans'), null, 'high').empty, false);
   assert.deepEqual(shapesOf(null), []);
+  // The waterspout is drawn as its own picture (spray, rings), never as a tornado.
+  const spout = (id) => edgePlan(recipe(id), null, 'high').shapes.find((x) => x.kind === 'funnel');
+  assert.equal(spout('waterspout').water, true, 'waterspout is drawn over water');
+  assert.equal(spout('tornado').water, false, 'tornado keeps the dark funnel');
+  assert.equal(spout('dust-devil').water, false, 'dust devil keeps the dark funnel');
   assert.deepEqual(shapesOf({ funnel: { c: 'not a colour' }, shapes: [{ s: 'rift' }] }), [], 'bad colours draw nothing');
   // Every built-in weather's recipe: any shape the map can show is planned.
   for (const id of Object.keys(L.PRESET_EFFECT)) {
@@ -470,4 +475,49 @@ test('a funnel\'s eye stays in the edge band at every reach, clear of the sideba
   }
   const sides = new Set(['tornado', 'waterspout', 'dust-devil', 'sky-rift', 'eruption'].map((id) => preparePlan(edgePlan(recipe(id), { preset_id: id }, 'high'), W, H).shapes[0].seed));
   assert.equal(sides.size, 5, 'each weather seeds its own place');
+});
+
+test('funnels, the rift and the aurora draw their painted pictures once loaded, and in code until then', () => {
+  const W = 1600;
+  const H = 900;
+  for (const [id, name] of [['tornado', 'vortex'], ['waterspout', 'vortex'], ['dust-devil', 'vortex'], ['sky-rift', 'rift'], ['luminous-sky', 'aurora']]) {
+    for (const quality of ['high', 'low']) {
+      const P = preparePlan(edgePlan(recipe(id), null, quality), W, H);
+      const asked = [];
+      const pic = { width: 1024, height: 512 };
+      const art = (n, rgb) => { asked.push(n); assert.equal(rgb.length, 3, 'tinted one colour'); return pic; };
+      const drawn = [];
+      const { g } = recorder(W, H);
+      g.drawImage = (img) => { drawn.push(img); };
+      drawShapes(g, P.shapes, 4.2, W, H, 1, null, art);
+      assert.ok(asked.includes(name), `${id} (${quality}) asks for ${name}`);
+      assert.ok(drawn.includes(pic), `${id} (${quality}) draws the picture`);
+      drawn.length = 0;
+      drawShapes(g, P.shapes, 4.2, W, H, 0, null, art);
+      assert.equal(drawn.length, 0, `${id} draws no picture once gone`);
+    }
+  }
+});
+
+test('the painted pictures ship with the module, one per name the shapes ask for', async () => {
+  const { existsSync } = await import('node:fs');
+  const src = readFileSync(join(ROOT, 'scripts/_edge-weather-draw.mjs'), 'utf8');
+  const names = [...src.match(/SHAPE_ART = \{([^}]*)\}/)[1].matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(names.sort(), ['aurora', 'rift', 'vortex']);
+  for (const n of names) assert.ok(existsSync(join(ROOT, `assets/weather/${n}.webp`)), `assets/weather/${n}.webp`);
+});
+
+test('a funnel along the bottom keeps clear of the players list in the bottom-left corner', () => {
+  const W = 1920;
+  const H = 1080;
+  let bottoms = 0;
+  for (let salt = 0; salt < 60; salt++) {
+    const s = { seed: 7919 + salt * 101 };
+    for (let t = 0; t < 150; t += 5) {
+      const [x, y] = funnelCentre(s, t, W, H);
+      if (y > H * 0.5) bottoms++;
+      assert.ok(!(x < W * 0.2 && y > H * 0.75), `seed ${s.seed} at ${t}s sits under the players list`);
+    }
+  }
+  assert.ok(bottoms > 0, 'some funnels run along the bottom');
 });

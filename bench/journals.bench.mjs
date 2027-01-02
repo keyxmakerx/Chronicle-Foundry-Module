@@ -338,8 +338,9 @@ test('a reopen reads only what changed (change feed), and its own pushes do not 
   await closeWorld(world);
 
   // Nothing changed since: a third open reads the feed and fetches no page.
+  // The list of kept parts is asked each time, as no feed says a layout changed.
   const again = await recordRequests(async () => { await openWorld(world); });
-  assert.deepEqual(again.filter((r) => r.url.startsWith('/entities')).map((r) => `${r.method} ${r.url}`), [], 'third open touched no page');
+  assert.deepEqual(again.filter((r) => r.url.startsWith('/entities') && r.url !== '/entities/kept-from-players').map((r) => `${r.method} ${r.url}`), [], 'third open touched no page');
 }));
 
 test('a journal deleted in Foundry (page kept in Chronicle) does not come back on reopen', () => scenario('fvtt-delete-keep', async ({ seed, world }) => {

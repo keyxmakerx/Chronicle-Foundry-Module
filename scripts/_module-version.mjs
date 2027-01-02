@@ -47,11 +47,14 @@ export function moduleVersionHeaders() {
 /**
  * Whether a fetch failure should be retried once without the version header:
  * a network-level TypeError (what a refused CORS preflight looks like) on a
- * request that carried it.
+ * read that carried it. A write is never sent again: a dropped connection
+ * looks the same, and Chronicle may already have done what it asked. Every
+ * session starts with reads, so an older Chronicle is found out by one.
  *
  * @param {unknown} err - What fetch threw.
  * @param {Object<string,string>} headers - The headers that request sent.
+ * @param {string} method - The HTTP method of that request.
  */
-export function shouldRetryWithoutVersionHeader(err, headers) {
-  return !refusedByServer && err instanceof TypeError && !!headers && MODULE_VERSION_HEADER in headers;
+export function shouldRetryWithoutVersionHeader(err, headers, method) {
+  return method === 'GET' && !refusedByServer && err instanceof TypeError && !!headers && MODULE_VERSION_HEADER in headers;
 }

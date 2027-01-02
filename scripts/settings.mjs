@@ -429,6 +429,22 @@ export function registerSettings() {
     onChange: () => Hooks.callAll('chronicleTurnRibbonChanged'),
   });
 
+  // The new screen in its three sizes. Off keeps the older strips and the Chronicle tab, and runs none of it.
+  game.settings.register(MODULE_ID, 'screenOn', {
+    name: game.i18n.localize('CHRONICLE.Settings.ScreenOn.Name'),
+    hint: game.i18n.localize('CHRONICLE.Settings.ScreenOn.Hint'),
+    scope: 'client',
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: () => {
+      for (const h of ['chronicleScreenChanged', 'chronicleTurnRibbonChanged', 'chronicleTrackerRibbonChanged']) Hooks.callAll(h);
+    },
+  });
+
+  // What this person keeps on that screen and how it looks, one record for each role.
+  game.settings.register(MODULE_ID, 'screenState', { scope: 'client', config: false, type: Object, default: {} });
+
   // Where this person put the turn ribbon, and whether it is folded.
   game.settings.register(MODULE_ID, 'turnRibbonPlace', {
     scope: 'client',

@@ -34,8 +34,9 @@ Authorization: Bearer <api-key>
 owner when the module is out of date. Chronicle keeps a value of 1 to 32 letters,
 digits, `.`, `+` and `-`. The module omits it when it can't read its version. An
 older Chronicle's CORS refuses the header; the module retries that request once
-without it and drops it for the session (`scripts/_module-version.mjs`). The
-socket does not send it.
+without it and drops it for the session (`scripts/_module-version.mjs`). Only a
+read is retried: a write that got no answer may have gone through, and its error
+carries `unanswered`. The socket does not send it.
 
 **One Foundry world per key.** The module makes a random identity for the world
 once (hidden world setting `worldIdentity`) and sends it on every request:
@@ -455,6 +456,18 @@ answers; `""` clears it. Any other id or a path is a 400 ("invalid image path").
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `UpdateEntityImage`)
 
+**`kept_from_players`** comes to an owner or co-DM, on a page, in a list and on the
+`entity.*` messages: the parts of `picture`, `words`, `notes` and `fields` the page's layout
+shows only to the Director's team, `[]` for none. Absent from an older Chronicle. Other
+readers get the page without those parts and without the key.
+
+#### GET /entities/kept-from-players
+Owner or co-DM key only (403). `{"data":[{"id", "parts":[…]}],"total":N}`: every page that
+keeps something. A layout change leaves `updated_at` alone, so the module asks on connect
+and on `entity_type.updated`. 404 on an older Chronicle.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/egress_sanitize.go`, `internal/plugins/entities/layout_audience.go`)
+
 #### GET /entities/:entityId/permissions
 `{visibility, is_private, permissions, tag_grants}`. Owner or Co-DM only.
 `permissions` is `[]` unless `visibility` is `custom`.
@@ -651,10 +664,22 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `L
 ### Shared rolls
 
 #### GET /rolls/settings
-The campaign's dice pick: `{"diceSet":"<slug>","diceColour":"<colour id>"}`.
+The campaign's dice:
+`{"diceSet":"<slug>","diceColour":"<colour id>","critSucc":"<crit id>","critFail":"<crit id>"}`.
+A crit kept to another set's theme reads empty. An older Chronicle answers only the
+first two.
 
-**Used by:** `dice-look-sync.mjs`, active GM only, for the "Sync with Chronicle"
-dice in Dice So Nice
+**Used by:** `dice-look-sync.mjs`, active GM only: the look for a roller with none
+of their own
+
+#### GET /rolls/dice
+The members who picked their own dice, a bare array (`{"data":[…]}` is read too):
+`[{"userId":"<Chronicle user id>","set":"","colour":"","critSucc":"","critFail":""}]`.
+A member not listed throws the campaign's. A 404 (older Chronicle) leaves the module
+using the look learned from each player's rolls.
+
+**Used by:** `dice-look-sync.mjs`, active GM only, on connect and every 5 minutes;
+`userId` is matched to a Foundry user through `userMappings`
 
 #### POST /rolls
 Records a roll made in Foundry chat so Chronicle shows it. One request per roll,
@@ -664,9 +689,9 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
 
 ```json
 { "originId": "<chat message id>", "foundryUserId": "<Foundry user id of the roller>",
-  "rollerName": "<speaker alias or user name>", "label": "<flavor, may be empty>",
+  "rollerName": "<hero, speaker alias or user name>", "label": "<ability or test name, then any flavor; may be empty>",
   "formula": "<roll.formula>", "dice": [{"sides": 20, "value": 14}],
-  "total": 17, "mode": "public", "critTags": ["main-action"] }
+  "total": 17, "mode": "public", "critTags": ["main-action"], "outcome": "Tier 3" }
 ```
 
 - `originId` is required, at most 80 characters. A message with several rolls sends
@@ -682,11 +707,15 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
   sends it only for a Draw Steel ability roll whose ability is a main action.
   Chronicle's crit rule judges the natural 19 or 20 itself. A lowered crit number
   (a strained talent's 17) is not sent. Without tags the roll is judged untagged.
+- `outcome` is the result in the game system's words, cut at 160 characters. The module
+  sends it for a Draw Steel roll of two d10. Blind rolls hide it with the total. A
+  Chronicle that doesn't know the field ignores it.
 - Chronicle maps `foundryUserId` to a member through `POST /sync/players`.
 
 Answers 201 `{"id", "duplicate": false}`, or 200 `{"id", "duplicate": true}` when
 that `originId` is already recorded, so a replay is harmless. A 400 is logged and
-never retried. A 404 stops rolls for the session.
+never retried. A 404 stops rolls for the session. The answer carries no dice look:
+the module takes that from the `roll.made` Chronicle then sends.
 
 #### WebSocket `roll.made`
 
@@ -712,6 +741,10 @@ never retried. A 404 stops rolls for the session.
 - `characterId` comes only on a roll of a hero's own numbers, after Chronicle checked
   that the roller claimed that hero or is a Director and, for a public roll, that
   every player may see the page. It is not in the roll log.
+- `rollerDice` is on every roll, whichever app made it, when Chronicle can read the
+  campaign's dice. A themed set's crits (Vampire, Singularity) are picked at random
+  once, when the roll is made, unless the roller picked their own; the Vampire crits
+  come only with set `vampire`.
 - Rolls are not in the change feed, so a reconnect never replays them.
 
 **In Foundry.** The active GM's client posts a roll with `origin` `chronicle`, not `hidden`
@@ -720,7 +753,12 @@ again. A fate card that changes a roll sends it again under the same id with `be
 that chat message is updated. `gm` is whispered to the GMs and the roller, `blind` to the
 GMs only. Only a `public` roll also goes to players' Dice mats, which take it only from a GM.
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`)
+For a roll with `origin` `foundry`, the module relies on `originId` (as it sent it)
+and `rollerDice`: the GM's client writes the look on that chat message, and every
+client throws a crit roll in it, waiting up to 2.5 seconds. The GM's socket must get
+the `roll.made` for every roll the module posts.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`, `CampaignDice`, `MembersDice`)
 
 ### Fight records
 
@@ -777,6 +815,28 @@ Answers `{"id", "status"}`.
   the world setting `fightRecords` is off.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/encounters/fight_record.go`, `internal/plugins/syncapi/encounter_api_handler.go`)
+
+### Ending a game night
+
+Owner or co-DM keys only, always as the key's own user; the campaign needs the
+Calendar and Game nights switched on. An older Chronicle answers 404. Every
+change answers `{"evening": …}` as it now is.
+
+#### GET /evening
+
+The night under way: `{"evening": null}` when there is none today, else
+`sessionId`, `date`, `name`, `number`, `endedAt` (left out while open), `open`
+(how many moments have no answer), `rolls`, `where`, `forNextTime` and
+`moments`, in order: `key`, `kind` (`fight`, `test` or `lines`), `name`, `at`,
+`to`, `choices`, `answer`, `count` (for `lines`) and `leftOut`. A moment
+without `choices` asks nothing.
+
+#### /game-nights/:sessionId/evening
+
+- `GET ?date=` reads one night; `PUT {date, leftOut?, where?, forNextTime?}` changes only what it names
+- `POST …/answer {date, key, answer}`: one of the moment's `choices`, or `""` to take it back
+- `POST …/end {date}` marks the night played and makes a series' next night. Safe to repeat: `already` is true when it had ended before
+- `POST …/keep-playing {date}` opens the evening again. The night stays played, because its series has gone on
 
 ### Sync Mappings
 
@@ -1212,6 +1272,13 @@ The calendar with everything on it:
 - `cycles [{id, name, cycle_length, type, sort_order, entries}]`
 - `festivals [{id, name, month?, day?, after_month?, sort_order, …}]`
 - `weather`, `sky_land`, `era_look`, `sun`
+- `sky_seasons [{season, start_month, start_day, end_month, end_day}]`: when the land behind
+  the sky wears its `autumn` or its `winter`; absent where it is always warm
+- `sky_place {id, label, when?, weather?, event?}`: the sky the party's place always has,
+  absent for the world's own; like `sky_now` below it changes only what the sky draws
+- `sky_now {label, weather?, event?, moons?, hour?, minute?, ends_at}`: the sky the Director
+  is showing everyone right now, absent when none. It changes what the sky draws, never
+  the date or the weather, and the sky drops it by itself after `ends_at`
 
 `GET /calendars` answers `{data, total}` with every calendar the key may see; the
 module does not call it.
@@ -1314,6 +1381,9 @@ the date and the body (`tools/test-partial-put-contract.mjs`).
 - `extras` (`{"lightning":true,"dark":true}`, each left out when off) comes from an
   owner's own kind of weather: on the weather itself in the first route, inside
   `reading` in the third. The module flashes lightning and darkens the frame.
+- `look` (`{"like":"sandstorm","effect":"dust-wall","tint":"#a03020"}`, `effect` and `tint`
+  left out when not picked) is how the sky draws an owner's own kind: on every weather
+  above that is one. The module hands it, with `wind`, to its copy of Chronicle's sky.
 - A place's `reading` is absent when there is none. `region_id`, the zone and the lock
   are in the GM's view only. With `audience=players` there is a reading only when the
   party's weather today is that place's.
@@ -1393,6 +1463,13 @@ the setting stays as it is.
 `PUT /table-rules` `{ride_same_size: bool}` saves a GM's change to the module's Riding
 setting back to Chronicle (owner key; a missing field is a 400). It answers the stored
 `{ride_same_size}`. On a refusal the module puts the setting back to Chronicle's rule.
+
+A creature page's `fields_data.rideable` is the mount mark: `true` or absent. It is a core
+key no category declares, so `PUT /entities/:id/fields` takes it on any page (false is
+stored as absent; anything else is a 400). The module copies it to the actor flag
+`rideable` on every creature pull and saves the Director's saddle button with
+`PUT /entities/:id/fields {fields_data: {rideable: true|null}}`. An older Chronicle
+refuses the key as undeclared; the flag then holds in that world only.
 
 | Key | Meaning |
 |---|---|
@@ -1570,8 +1647,8 @@ player would see. Pay and give also need the Armory add-on.
 | GET | `/quests/:entityID` | One quest sheet, below |
 | PUT | `/quests/:entityID` | Partial: `{version, …changed fields}`; `steps` is sent whole. **409** when `version` is out of date (the module reloads). Answers the DM view. Body at most 256 KiB |
 | GET | `/quests/party` | `[{id, name, player?, imageUrl?}]`, who rewards can go to. DM only: `audience=players` is 403, and the module never relays it |
-| POST | `/quests/pay` | `{characterId, amount, reason}`, `amount` in the sheet's main unit, two decimals, 0.01 to 1,000,000. One character per call |
-| POST | `/quests/give` | `{characterId, itemId}`: one item to one character. Answers `{itemName, characterName}` |
+| POST | `/quests/pay` | `{characterId, amount, reason, questId, rewardId}`, `amount` in the sheet's main unit, two decimals, 0.01 to 1,000,000. One character per call |
+| POST | `/quests/give` | `{characterId, itemId, questId, rewardId}`: one item to one character. Answers `{itemName, characterName}` |
 
 **A board item** has `id, kind, x, y, w, r` (percentages and degrees), `mine`, `byDm`,
 `ownerName`, `ownerInitial`, and by kind:
@@ -1594,8 +1671,13 @@ done}]` (shown ones)`, hiddenSteps, showTag, layout, looks, map, due:{label, day
 
 `status` is `not_started`, `active`, `done` or `failed`.
 
-The module sends hand-outs one at a time and remembers the ones that worked, so a retry
-never pays or gives twice. It then saves the quest with `handedOut: true`, and
+The module reads the quest again, leaves out what `paid:[{rewardId,characterId,amount?}]`
+already holds, then sends hand-outs one at a time. One that worked, or got no answer and may
+have worked, is not sent again; only a 4xx is. With `questId` and `rewardId` Chronicle
+records the step in `paid` before it pays, and answers `{alreadyPaid: true}` for one it
+already recorded; an older Chronicle ignores both and pays. Recording moves the quest's
+`version` on, so the module reads the quest again. It then saves the quest with
+`handedOut: true`, and
 `status: "done"` when asked.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/quest_api_handler.go`, `internal/app/quests_api_adapter.go`, `internal/plugins/quests/model.go`)
@@ -1691,18 +1773,37 @@ exactly what that member may see (404 when not a member).
 
 `{"data":[{"page":{id,name},"trackers":[{id, kindId, name, shape, visibility, value, min,
 max, steps:[{name, text}], bands:[{at, text}], now, logCount, canChange, players?,
-alsoSeenBy?}]}],"total":N}`
+alsoSeenBy?, layoutKeeps?}]}],"total":N}`
 
 - `shape` is `count`, `steps` or `clock`. For `steps`, `value` is the index of the current
   step; a clock's `max` is its number of segments. `min` and `max` are null when
   unbounded.
 - `visibility` is `directors`, `everyone` or `players`. `now` is the value in words.
+- `layoutKeeps` comes to a Director only: the page's layout keeps its trackers, so no player
+  sees this one whatever `visibility` says.
 - The module reads an unknown shape as a count and an unknown visibility as `directors`.
 - For a player, the GM's client asks for the member the sender is matched to. It rebuilds
   the answer from `name, shape, visibility, value, min, max, steps, now` only and must drop
   every `directors` tracker, whatever the answer holds.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/trackers_board_api_handler.go`, `internal/plugins/trackers/model.go`)
+
+### What players have worked out (Mysteries)
+
+#### GET /worked-out?user=<chronicleUserId>
+Owner or co-DM key only (403). `user` is required (400). Exactly what Chronicle's "What we've
+worked out" block shows that member, by their own role.
+
+`{"data":[{"heading", "lines":[{"body", "page"?, "at"}]}]}`
+
+- `page` is a page's name, and only when that member can open it.
+- 404 for anyone who is not a member, and when the Mysteries add-on is off; an older
+  Chronicle answers 404 too. The module clears the player's panel on any of them.
+- There is no count of what is still hidden, and the module must not invent one.
+- For a player, the GM's client asks for the member the sender is matched to and seals the
+  answer to that player's one-off key. It is kept in memory only.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/worked_out_api_handler.go`, `internal/app/sync_worked_out.go`)
 
 ### Montage tests
 
@@ -1728,6 +1829,8 @@ The DM Screen's respite, taken from Foundry (`scripts/respite.mjs`). Owner or co
 | GET | `/dm-screen/respite` | What it would do: `{"heroes":[{id,name,changes:[string]}],"projects":N,"has_projects":bool,"days":N,"date_label"}`. `changes` are lines for the GM, such as `Stamina 12→34` |
 | POST | `/dm-screen/respite` | `{"leave":["<hero id>"],"moveDate":bool}`. Answers what happened: `message`, `rested` (names), `failed`, `warnings`, `undo`. Not safe to repeat: projects get their roll and the date moves each time, so the module never queues or resends it |
 | POST | `/dm-screen/respite/undo` | `{"undo":[…]}` exactly as the POST above answered it. A value changed since is left alone |
+| GET | `/dm-screen/hands` | The raised hands, oldest first: `{"hands":[{userId,name,hero,heroId,portrait,at}]}`. Kept in memory, two hours at most |
+| PUT | `/dm-screen/hands/:userID` | `{"up":bool,"go":bool}`: a player's hand moved here; `go` with a lowered one tells them to go ahead. Saying what is already so changes nothing and sends no message |
 
 Re-verify by: 2027-03-30 (Chronicle `internal/plugins/syncapi/dm_screen_api.go`, `internal/plugins/dmscreen/respite.go`)
 
@@ -1755,26 +1858,33 @@ for the campaign. The GM's client relays a player's ask with the sender's own me
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/decks/hand[?user=]` | What the member holds and sees, below |
-| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name}], "total"}`. `?user=` is 400 |
-| POST | `/decks/:deckID/draw[?user=]` | Director: `{count}`, 1 to 5, to the shown spot. Player: `{heroId}`, one card into that hero's hand; `count` is ignored. 409 when nothing is left, no draws are left or five cards are already shown |
-| POST | `/decks/:deckID/ask` | `{heroId, cardId?}`: asks that hero's player to draw one card, spending none of their draws. The key's own user only (`?user=` is 400). The module sends `heroId` alone |
+| GET | `/decks/screen` | The Director's decks: `{"decks":[{id, name, kind, kinds, look, pile, drawn:[{copyId, face}], picked, askable:[{heroId, userId, hero, player}], asked:[{userId, player}]}], "heroes":[{id, name, player}], "asks":[{deckId, userId, heroId, words, cards:[face]}], "out":[{heroId, name, cards:[{deckId, copyId, face, status, canReveal}]}], "total", "peeks", "sameRoom"}`. `peeks` says some deck lets players peek; `sameRoom` that the group plays in one room, which stops every peek. `player` says somebody plays the hero; `out` with no `heroId` is the party's hand and what everyone sees. `?user=` is 400 |
+| POST | `/decks/:deckID/draw[?user=]` | Director: `{count}`, 1 to 5, to the shown spot. Player: `{heroId}`, one card into that hero's hand; `count` is ignored. Answering an ask that offers cards adds `pick` (the offered card's `place`) and `askKey` (the ask's `key`). 409 when nothing is left, no draws are left or five cards are already shown |
+| POST | `/decks/:deckID/ask` | `{heroId, cardId?, offer?}`: asks that hero's player to draw one card, spending none of their draws. `cardId` is the card they will get, never told to them; `offer: 3` lets them pick one of three. The key's own user only (`?user=` is 400) |
+| GET | `/decks/:deckID/chooser` | The whole deck face up: `{"cards":[{cardId, face, left, where}]}`; `where` says where a card with none left is. Key's own user only |
+| POST | `/decks/:deckID/deal-card` | `{cardId, to, heroId?}`: a card by name from the pile, `to` `hand`, `table` (every player) or `me` (the shown spot). Key's own user only |
+| POST | `/decks/:deckID/gather` | Every card back in the pile, open asks withdrawn. Key's own user only |
 | DELETE | `/decks/:deckID/ask/:userID` | Takes that ask back; same rule |
-| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | A player may `turn`, `show`, `play` or `discard`; a Director also `deal` (`{to:"hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`. Any other verb is 404 |
+| PUT | `/decks/room` | `{sameRoom}`, 204. Key's own user only |
+| POST | `/decks/:deckID/copies/:copyID/:verb[?user=]` | A player may `turn`, `peek`, `show`, `play` or `discard`; a Director also `deal` (`{to:"hand"\|"table", heroId}`), `put-back`, `another`, `take-off`, `take-back`, `reveal` (turns a held card over for every member). Any other verb is 404 |
 
-Every write answers `{"copyIds":[…]}`, empty for the ask routes. A 409 or 422 carries a
+Every write answers `{"copyIds":[…]}`, empty for the ask routes; a `peek` adds the card's `face` and
+`look`, for its holder only, and the card stays face down. A 409 or 422 carries a
 sentence the module shows as it is.
 
 **The hand** is `{decks, mine, party, table, others, draws, asks}`, every list present:
 
-- `decks`: `{id:{name, kind?, kinds:[{key, name, colour}], look, discard}}`. `look` is the
+- `decks`: `{id:{name, kind?, kinds:[{key, name, colour}], look, discard, canPeek, showAll}}`. `look` is the
   deck's card look, read by Chronicle's card markup. The module offers "Put back" only
-  where `discard` is true, and Chronicle checks again.
+  where `discard` is true and "Peek" on a face-down card where `canPeek` is, and Chronicle
+  checks again. `showAll` means the holder's `show` reaches every member.
 - `mine`: `[{heroId, name, acts, hand:[{deckId, copy}], play:[…]}]`
 - `party`: `[{deckId, pile, hand, used}]`; `table`: `[{deckId, cards:[{copyId, face}]}]`
 - `others`: `[{heroId, heroName, deckId, count, faces}]`
 - `draws`: `[{deckId, pile, kinds:[{kindKey, count}], drawsLeft, canDraw, invited,
   heroes:[{id, name}]}]`
-- `asks`: `[{deckId, deckName, heroId, key}]`, the asks waiting for this member. `key` is
+- `asks`: `[{deckId, deckName, heroId, offer, key, cards:[{place, gone, face?}]}]`, the asks
+  waiting for this member; `cards` are the offered ones, empty for a blind draw. `key` is
   new for each ask, and the asked deck is in `draws` with `invited: true`.
 - A **copy** is `{id, deckId, faceUp, waiting, open?, askFirst?, face?}`; a face-down one
   has only the first four.
@@ -1785,6 +1895,25 @@ A played card's effect on a hero is applied by Chronicle and reaches the actor t
 actor sync.
 
 Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/decks_api_handler.go`, `internal/app/sync_decks.go`, `internal/plugins/decks/model.go`)
+
+### Waiting for you
+
+What somebody has to fix or answer. Owner or co-DM key only (403); an older Chronicle answers 404.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/waiting` | `{"lines":[line],"total":N}`. A line is `{key, title, why, count, actions:[{kind, label, url?}]}`; `kind` is `link`, `remind`, `putback` or `hide`. `url` is a path on Chronicle's own site |
+| POST | `/waiting/hide` | `{"key"}`, 204. "Not now" |
+| POST | `/waiting/remind` | `{"key"}`, 204. Asks the hero's player |
+| GET | `/waiting/put-back/:entityID/:row` | `{"name", "values":[{"label","value"}]}`: what a put-back would write |
+| POST | `/waiting/put-back/:entityID/:row` | 204. Writes it; a value changed since the sync is left alone |
+
+The module reads the page a line is about from its `key` (`hero:<id>`, `creature:<id>`) and the
+two path parts from a `putback` action's `url`. It leaves out the line `request:asks`, because the
+asks below are answered in the same panel. The list names every hero, so it is never stored or
+sent to players.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/waiting_api.go`, `internal/plugins/waiting/lines.go`, `model.go`)
 
 ### Homebrew asks
 
@@ -1799,7 +1928,15 @@ The module keeps only runs with an `ask`, and reads `id`, `recipe`, `ask.asker`,
 and `ask.later[].label`. It sends `reply` only with `other`, and never `steps`. The ask's
 words go to GMs only, never into a document players can read.
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/homebrew_ask_api_handler.go`, `internal/plugins/homebrew/ask.go`, `run.go` `RunView`)
+Hero picks marked "Ask first" wait in the same tab. Owner or co-DM key only.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/hero-requests` | `{"data":[{id, entryName, fieldLabel, playerName, entityName, …}],"total":N}` |
+| POST | `/hero-requests/:requestID/allow` | `{"heroUpdated":bool}`; **409** when already answered |
+| POST | `/hero-requests/:requestID/suggest` | `{"message"?}`, at most 300 characters; **204**, or **409** when already answered |
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/homebrew_ask_api_handler.go`, `hero_request_api_handler.go`, `internal/plugins/homebrew/ask.go`, `run.go` `RunView`)
 
 ### System state
 
@@ -1850,10 +1987,12 @@ must never use the GM's sync key.
 
 | Page | Address |
 |---|---|
-| Allow window | `/campaigns/:id/notes/allow-app?origin=<Foundry origin>`: a pop-up where the signed-in player presses Allow |
+| Allow window | `/campaigns/:id/notes/allow-app?origin=<Foundry origin>`: a pop-up where the signed-in player presses Allow. `&build=1` asks for a grant that may also build; it ends that player's older grants at this origin |
 | Notebook | `/embed/campaigns/:id/notes/journal` |
 | Jot notes | `/embed/campaigns/:id/notes/jots` |
 | Calendar | `/embed/campaigns/:id/notes/calendar`, the default calendar as this player sees it |
+| Monster builder | `/embed/campaigns/:id/notes/monster`, for the owner and co-DMs |
+| Hero builder | `/embed/campaigns/:id/notes/hero` |
 | Screen | `/embed/campaigns/:id/screen`, the Director's or the players' screen, chosen by Chronicle from the grant holder's live role |
 
 - The origin must be on Chronicle's allowed list (see "CORS Requirements"), both to get a
@@ -1865,21 +2004,38 @@ must never use the GM's sync key.
 
 | Message | From, to | Fields |
 |---|---|---|
-| `chronicle:notes-grant` | Allow window to module | `token` (starts `cnt_`), `userId`, `campaignId` |
+| `chronicle:notes-grant` | Allow window to module | `token` (starts `cnt_`), `userId`, `campaignId`. `mayBuild` is sent too and not read: the frame says `build-needed` |
 | `chronicle:notes-grant-declined` | Allow window to module | none |
 | `chronicle:embed-ready` | frame to module | `mode`; answered with the token |
 | `chronicle:grant-rejected` | frame to module | none; the stored grant is dropped |
 | `chronicle:open-note` | both ways | `noteId` |
-| `chronicle:notes-token` | module to frame | `token`, `entityId?` |
+| `chronicle:notes-token` | module to frame | `token`, `entityId?`; `view: "pieces"` for the builder's list of parts alone |
 | `chronicle:jots-page` | module to frame | `entityId`, the page in view |
 | `chronicle:jot-target` | module to frame | `entityId`, `source` (`sheet`, `token`, `scene`, `hero`, or both empty): where a new jot goes |
 | `chronicle:theme` | module to screen frame | `dark`, a boolean. Until it arrives the frame is dark |
 | `chronicle:screen-open` | module to screen frame | `section` (`^[a-z-]{1,32}$`), `focus?: "search"` |
 
+The builder frames add these:
+
+| Message | From, to | Fields |
+|---|---|---|
+| `chronicle:build-needed` | frame to module | none; the grant may not build, so the window asks for one that may |
+| `chronicle:built` | frame to module | `kind`, `entityId`, `name` |
+| `chronicle:build-dirty` | frame to module | `dirty`, whether closing would lose work |
+| `chronicle:build-close` | frame to module | none |
+| `chronicle:hero-draft` | frame to module | `name`, `picks: [{key, label, name, hidden}]`, `knows`, `left`, `picture` (a small `data:` picture) |
+| `chronicle:piece` | frame to module | `phase` (`lift`, `move`, `drop`, `cancel`, `plus`), `id`, `name`, `kind`, `from`, `picture`, `x`, `y` in the frame's own pixels |
+| `chronicle:build-ask` | module to frame | `key`, `act`: `save`, `for {entityId}`, `fit {piece, entityId}`, `give {piece, entityId}`, `undo {of}` |
+| `chronicle:build-answer` | frame to module | `key`, `ok`, `text`, and the act's own fields (`save`: `entityId`, `name`; `fit`: `figures`; `give`: `written`) |
+
+`from` says where the part's words are: `{book: slug}` in the system's ability list,
+`{book, field, name, nth}` for a book monster's own part, or `{page, field, name, nth,
+print}` on a campaign page, where `print` is a checksum of the words the GM saw.
+
 The module keeps a grant only when `campaignId` matches and the GM has matched the
 returned `userId` to this Foundry login (Chronicle Sync → Settings → Players).
 
-Re-verify by: 2027-03-22 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `routes.go`, `allow_app.templ`; `static/js/notes_embed.js`; `internal/plugins/dmscreen/app_routes.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/widgets/notes/app_grants_handler.go`, `routes.go`, `allow_app.templ`; `static/js/notes_embed.js`; `internal/plugins/dmscreen/app_routes.go`; `internal/systems/build_handler.go`; `internal/plugins/syncapi/build_handler.go`)
 
 ---
 
@@ -2047,6 +2203,7 @@ are whispers to the GMs, never public.
 | `calendar.date.advanced` | `{year, month, day, hour, minute}`, for the default calendar only | The date and the months around it are read again |
 | `calendar.event.created`, `.updated` | The full event; `resourceId` is the event | The months are read again |
 | `calendar.event.deleted` | `{id}` | As above |
+| `calendar.sky.changed` | none; the Director shows everyone another sky for a while, or stops | `GET /calendar` is read again; the sky itself is its `sky_now` |
 | `calendar.weather.changed` | none | One `GET /calendar/weather`, then a GM whisper (`calendarAnnounceWeather`, on) |
 | `calendar.structure.updated` | none | `GET /calendar` is read again |
 | `calendar.cycle.changed`, `calendar.festival.changed` | none; always followed by `structure.updated` | As above |
@@ -2065,6 +2222,8 @@ are whispers to the GMs, never public.
 | `quest.updated` | `{version}`; `resourceId` is the quest page | Everyone, or DM for a DM-only change |
 | `notice_boards.updated` | `{home}` (`page` or `category`); `resourceId` is the page or type id | As above |
 | `trackers.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
+| `hand.changed` | `{userId, up, go}` | DM and that player; the active GM's client moves the same hand here |
+| `worked_out.changed` | `{campaignId}` | DM; the active GM's client tells players' clients to ask again |
 | `decks.changed` | none | Everyone, named players and Directors, or DM; relayed the same way |
 | `homebrew.ask` | `{id, state}`, `state` being `waiting` or `roll` | DM and the asker |
 | `homebrew.answered` | `{id, state}`: `yes`, `no`, `other`, `taken_back`, `rolled`, `missed` or `set_aside` | As above |

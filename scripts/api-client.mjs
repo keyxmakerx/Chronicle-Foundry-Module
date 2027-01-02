@@ -45,6 +45,21 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 export const TRANSFER_TIMEOUT_MS = 120_000;
 
 /**
+ * Mark a change that got no answer. Chronicle may have made it before the
+ * connection dropped, so nothing sends it again by itself, and whoever
+ * pressed for it is told to check first rather than that it failed.
+ * @param {any} err - What fetch threw.
+ * @param {string} method
+ * @returns {any} the same error
+ */
+function noteUnanswered(err, method) {
+  if (method === 'GET' || !err || typeof err !== 'object') return err;
+  err.unanswered = true;
+  err.serverMessage = globalThis.game?.i18n?.localize?.('CHRONICLE.Unanswered') || 'No answer from Chronicle.';
+  return err;
+}
+
+/**
  * Fetch options that give a stalled request up after `ms`, so one hung call
  * (a proxy holding the connection open) cannot stop everything queued behind
  * it. A caller's own signal is kept.
@@ -90,6 +105,9 @@ const ALLOWED_WS_TYPE_PREFIXES = Object.freeze([
   // A page tracker changed (no payload), and a Homebrew ask was made or
   // answered (the run id and state only): screens read the lists again.
   'trackers.',
+  'worked_out.',
+  // A player's hand went up or came down (member id, up, go).
+  'hand.',
   'homebrew.',
   // Someone's view of the card decks changed (no payload): hands are read again.
   'decks.',
@@ -317,13 +335,14 @@ export class ChronicleAPI {
         try {
           response = await fetch(url, withTimeout({ ...options, headers }, REQUEST_TIMEOUT_MS));
         } catch (err) {
-          if (!shouldRetryWithoutVersionHeader(err, headers)) throw err;
+          if (!shouldRetryWithoutVersionHeader(err, headers, method)) throw err;
           markModuleVersionHeaderRefused();
           const { [MODULE_VERSION_HEADER]: _dropped, ...withoutVersion } = headers;
           response = await fetch(url, withTimeout({ ...options, headers: withoutVersion }, REQUEST_TIMEOUT_MS));
         }
       } catch (err) {
         // Network error (no response at all).
+        noteUnanswered(err, method);
         this.health.restErrorCount++;
         this.health.lastRestError = Date.now();
         this._logError('error', method, path, null, err.message || 'Network error');
@@ -379,7 +398,7 @@ export class ChronicleAPI {
     if (response.status === 204) return null;
 
     // Parse JSON response safely.
-    const text = await response.text();
+    const text = await response.text().catch((err) => { throw noteUnanswered(err, method); });
     if (!text) return null;
     try {
       return JSON.parse(text);
@@ -522,7 +541,7 @@ export class ChronicleAPI {
       try {
         response = await fetch(url, withTimeout({ method: 'GET', headers }, TRANSFER_TIMEOUT_MS));
       } catch (err) {
-        if (!shouldRetryWithoutVersionHeader(err, headers)) throw err;
+        if (!shouldRetryWithoutVersionHeader(err, headers, 'GET')) throw err;
         markModuleVersionHeaderRefused();
         const { [MODULE_VERSION_HEADER]: _dropped, ...withoutVersion } = headers;
         response = await fetch(url, withTimeout({ method: 'GET', headers: withoutVersion }, TRANSFER_TIMEOUT_MS));
@@ -565,16 +584,8 @@ export class ChronicleAPI {
 
     const url = `${baseUrl}/api/v1/campaigns/${campaignId}/media`;
     const headers = { 'Authorization': `Bearer ${apiKey}`, ...moduleVersionHeaders(), ...worldIdentityHeaders() };
-    let response;
     await this.rateLimit.wait();
-    try {
-      response = await fetch(url, withTimeout({ method: 'POST', headers, body: formData }, TRANSFER_TIMEOUT_MS));
-    } catch (err) {
-      if (!shouldRetryWithoutVersionHeader(err, headers)) throw err;
-      markModuleVersionHeaderRefused();
-      const { [MODULE_VERSION_HEADER]: _dropped, ...withoutVersion } = headers;
-      response = await fetch(url, withTimeout({ method: 'POST', headers: withoutVersion, body: formData }, TRANSFER_TIMEOUT_MS));
-    }
+    const response = await fetch(url, withTimeout({ method: 'POST', headers, body: formData }, TRANSFER_TIMEOUT_MS));
 
     if (!response.ok) {
       this._noteRateLimit(response);

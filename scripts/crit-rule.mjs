@@ -34,6 +34,15 @@ export function abilityActionType(uuid) {
   }
 }
 
+/** The ability's name, or undefined. */
+export function abilityName(uuid) {
+  try {
+    return globalThis.fromUuidSync?.(uuid)?.name;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The text of an ability that can name a lower crit number. */
 function textOf(item) {
   const s = item?.system ?? {};

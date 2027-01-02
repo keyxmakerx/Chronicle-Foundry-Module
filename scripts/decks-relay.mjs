@@ -44,8 +44,8 @@ function isActiveGM() {
 
 /**
  * A player's ask, answered through the active GM's client.
- * @param {{op: 'hand'|'move'|'draw', deckId?: string, copyId?: string, verb?: string, heroId?: string}} ask
- * @returns {Promise<{ok: true, hand?: object}|{ok: false, error: {code: string, message?: string}}>}
+ * @param {{op: 'hand'|'move'|'draw', deckId?: string, copyId?: string, verb?: string, heroId?: string, pick?: number, askKey?: string}} ask
+ * @returns {Promise<{ok: true, hand?: object, face?: object, look?: object}|{ok: false, error: {code: string, message?: string}}>}
  */
 export async function askDecks(ask) {
   if (!game.users.activeGM) return { ok: false, error: { code: 'no_gm' } };
@@ -63,6 +63,7 @@ export async function askDecks(ask) {
   game.socket.emit(CHANNEL, {
     type: DECKS_MSG.ASK, requestId: id, publicKey: pair.publicJwk,
     op: ask.op, deckId: ask.deckId, copyId: ask.copyId, verb: ask.verb, heroId: ask.heroId,
+    pick: ask.pick, askKey: ask.askKey,
   });
   return readDeckReply(await promise);
 }
@@ -130,7 +131,7 @@ export class DecksRelay {
         if ([403, 404, 409, 422].includes(err?.status)) this._api.dropLastErrorLogEntry?.({ path, status: err.status });
         result = { error: err };
       }
-      body = deckReply(data.op, result);
+      body = deckReply(data.op, result, data.op === 'move' ? data.verb : '');
     }
     try {
       const envelope = await encryptReply(data.publicKey, body);

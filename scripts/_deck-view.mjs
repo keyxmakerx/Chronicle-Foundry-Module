@@ -87,7 +87,8 @@ export function cleanHand(body) {
   const raw = body?.decks && typeof body.decks === 'object' ? body.decks : {};
   for (const [k, d] of Object.entries(raw).slice(0, LIST_CAP)) {
     if (!id(k)) continue;
-    decks[k] = { name: str(d?.name).trim() || '…', kinds: cleanKinds(d?.kinds), look: cleanLook(d?.look), discard: d?.discard === true };
+    decks[k] = { name: str(d?.name).trim() || '…', kinds: cleanKinds(d?.kinds), look: cleanLook(d?.look), discard: d?.discard === true,
+      canPeek: d?.canPeek === true, showAll: d?.showAll === true };
   }
   const heroes = (v) => list(v).map((h) => ({ id: id(h?.id), name: str(h?.name).trim() })).filter((h) => h.id && h.name);
   return {
@@ -114,8 +115,11 @@ export function cleanHand(body) {
       invited: d.invited === true, heroes: heroes(d.heroes),
     })),
     // The Director's asks to draw waiting for this player; `key` is the ask's
-    // own id, new for each ask, so a client pops each one up once.
-    asks: list(body?.asks).map((a) => ({ deckId: id(a?.deckId), deckName: str(a?.deckName).trim(), heroId: id(a?.heroId), key: id(a?.key) }))
+    // own id, new for each ask, so a client pops each one up once. `cards` are
+    // the few an ask lets them pick from, by place; empty for a blind draw.
+    asks: list(body?.asks).map((a) => ({ deckId: id(a?.deckId), deckName: str(a?.deckName).trim(), heroId: id(a?.heroId), key: id(a?.key),
+      cards: list(a?.cards).slice(0, 5).filter((c) => Number.isInteger(c?.place) && c.place > 0)
+        .map((c) => ({ place: c.place, face: c.gone === true ? null : cleanFace(c.face) })) }))
       .filter((a) => a.deckId && a.heroId && a.key),
   };
 }

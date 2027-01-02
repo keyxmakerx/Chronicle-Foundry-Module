@@ -9,7 +9,9 @@
  * Only tokens this person can see take part, never a secret token. The spell
  * is drawn on one canvas laid over the board and sized to just the spell,
  * so a quiet board costs nothing. Spells play one at a time; a crowd waits
- * its turn. Which spell plays is _spell-fx.mjs. A person turns spells down
+ * its turn. An ability with several targets plays in full at the first and
+ * then just the landing at each of the others; one that fills an area is one
+ * picture, and everyone in it rocks. Which spell plays is _spell-fx.mjs. A person turns spells down
  * or off for their own screen in settings; the Motion level turns them down
  * further; a computer without WebGL2 shows none. The comet, the lance, the
  * painted bolt, the blast and the spray (spell-fx-strike.mjs) play on the
@@ -19,44 +21,60 @@
  * play their code-only version. A weapon ability that plays no spell plays a
  * blow (_spell-fx-blow.mjs) on the same canvas, at Full motion only; its
  * hit-stop, shake and knock-back are drawn, and no token moves. An ability
- * on Chronicle's own list (_spell-fx-named.mjs) plays the look it names.
+ * on Chronicle's own list (_spell-fx-named.mjs) plays the look it names. One
+ * that none of these draws may play a move (_move-fx.mjs): a leap, a roar, a
+ * summons, a villain's shadow. Moves wait in the same line but are drawn in
+ * Foundry's own canvas (move-fx.mjs), at Full motion only.
  */
 
 import { MODULE_ID } from './constants.mjs';
 import { currentMotion } from './motion.mjs';
 import { loadStandalone } from './vendor-chronicle.mjs';
-import { EFFECT_LOOKS_FLAG } from './_condition-variants.mjs';
+import { EFFECT_LOOKS_FLAG, abilityLookKey } from './_condition-variants.mjs';
 import { heroLook } from './_hero-styles.mjs';
 import { EFFECT_LOOKS_SETTING } from './condition-looks.mjs';
 import { spellShader } from './_spell-fx-shader.mjs';
 import SpellStrike from './spell-fx-strike.mjs';
 import { spellImpact } from './hit-feel.mjs';
-import { BLOWS, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowProgram, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
+import { BLOWS, BLOW_KEY, BLOW_LENGTH, abilityText, blowClock, blowFor, blowFrame, blowHitAt, blowProgram, blowUniforms, pickBlow } from './_spell-fx-blow.mjs';
 import { BLOW_PREFIX, LEVEL1_PREFIX } from './_spell-fx-strike-shader.mjs';
-import { ALLY_LOOKS, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
+import { ALLY_LOOKS, LEVEL1_CLOCKS, LEVEL1_KEY, LEVEL1_LENGTH, LEVEL1_LOOKS, MOVE_LOOKS, level1Clock, level1For, level1Frame, level1Uniforms, pickLevel1 } from './_spell-fx-level1.mjs';
 import { namedLook } from './_spell-fx-named.mjs';
-import { ALL_LOOKS, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from './_spell-fx.mjs';
+import { MOVE_KEY, OWN_MOVES, TRAVEL_MOVES, borrowed, clearSpot, moveFor, pickMove } from './_move-fx.mjs';
+import { playMoveCast } from './move-fx.mjs';
+import { CUTTING, OWN_FLAG, lendsAStrike, madeFor, swingLine } from './_own-moves.mjs';
+import { ALL_LOOKS, SPELL_KEY, ELEMENTS, LOOKS, PAINTED_LOOKS, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, abilityUuidOf, strikeFallback, strikeProgram, backingScale, cardVisible, damageTypesIn, MATTER_HIT, areaAim, partUniforms, pickSpell, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt, turnFade, turnSpan } from './_spell-fx.mjs';
 
 const CLIENT_SETTING = 'spellEffects';
 const LOOK_SETTING = 'spellLook';
 const BLOW_SETTING = 'blowLook';
 const LEVEL1_SETTING = 'level1Look';
 const ENGINE_FILES = ['core.js', 'score.js'];
-/** Spells waiting behind the one playing; a crowd past this drops its oldest. */
+/** Abilities waiting behind the one playing; a crowd past this drops its oldest. */
 const MAX_WAITING = 4;
+/** The most targets of one ability that are each shown their own hit. */
+const MAX_TURNS = 6;
+/** The most enemies one ability shows a hero's drawn swing on. */
+const MAX_SWINGS = 2;
 /** A spell that has run this long on a stalled frame loop is given up on. */
 const GIVE_UP_S = 9;
 /** The shared canvas and its graphics context are let go this long after the last spell. */
 const IDLE_MS = 10000;
 /** How long after a teleport's card its caster may still be moved for the look to follow it. */
 const MOVE_WAIT_MS = 10000;
+/** How long after one hero hands another a strike the two are still shown striking as one. */
+const LENT_MS = 90000;
+/** How near the two and their enemy must stand for it, edge to edge in squares. */
+const LENT_NEAR = 4;
 
 let stage = null;
 const waiting = [];
 let playing = false;
 let engineFailed = false;
-/** Teleports waiting for their token to move, by token id: where it stood, and the look to play. */
+/** Teleports and travelling moves waiting for their token to move, by token id: where it stood, and the look to play. */
 const moves = new Map();
+/** Heroes another hero has just handed a strike, by token id: who, and until when. */
+const lent = new Map();
 /** Strike programs (strikeProgram) this computer can't build; each look plays its fallback (strikeFallback) there from then on. */
 const strikeBroken = new Set();
 /** How long a cast waits for its pictures on first use: the painted bolt then throws a comet, the rest play without. */
@@ -117,7 +135,7 @@ export function registerSpellFx() {
   });
   Hooks.on('createChatMessage', (message) => safely(() => onMessage(message)));
   Hooks.on('updateToken', (doc, changes) => safely(() => onMoved(doc, changes)));
-  Hooks.on('canvasTearDown', () => { waiting.length = 0; moves.clear(); safely(release); });
+  Hooks.on('canvasTearDown', () => { waiting.length = 0; moves.clear(); lent.clear(); safely(release); });
 }
 
 /** The ability a chat card is about, or null when it is not an ability's card. */
@@ -166,22 +184,38 @@ function onMessage(message) {
   const caster = tokenOf(message.speaker?.token ? canvas.tokens.get(message.speaker.token) : item.actor);
   if (!shown(caster)) return;
   const targets = targetsOf(message).filter(shown);
-  // A spell aimed at something needs something to aim at; one that fills the space round the caster does not.
-  const target = targets[0] ?? null;
+  // Help that reaches only its user lands on them.
+  if (!targets.length && item.system?.distance?.type === 'self') targets.push(caster);
   const owner = item.actor;
   // Chronicle's list first. Where its look can't play (an ally's look with an
   // enemy as the target, or below Full motion) the ability's own spell or blow does.
-  const named = namedLook(item.name, {
+  const from = {
+    abilityNames: [item.name],
     caster: { looks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: owner.type === 'hero' },
     campaign: setting(EFFECT_LOOKS_SETTING) || null,
-  });
-  if (named && queueLevel1(item, named, caster, target, motion, level)) return;
+  };
+  const damageTypes = damageTypesIn(item.system);
+  const friend = (t) => t !== caster && t.document?.disposition === caster.document?.disposition;
+  const { move, picked } = pickMove(moveFor({ name: item.name, text, distanceType: item.system?.distance?.type, damageTypes, type: item.system?.type, onAlly: targets.some(friend) }), from);
+  const moved = () => queueMove(item, move, caster, targets, motion);
+  if (picked && moved()) return;
+  if (queueOwn(item, caster, targets, motion, from.campaign)) return;
+  if (owner.type === 'hero' && lendsAStrike(text)) for (const t of targets.filter(friend)) lent.set(t.id, { by: caster, until: Date.now() + LENT_MS });
+  const named = namedLook(item.name, from);
+  if (named && queueLevel1(item, named, caster, targets, motion, level)) return;
   // A psionic strike of psychic damage is a mind spike, not the shadow comet its damage type would draw.
-  if (guess === 'mind') return named ? undefined : queueLevel1(item, guess, caster, target, motion, level);
-  if (!base) return queueBlow(item, caster, target, motion, level) || (!named && queueLevel1(item, guess, caster, target, motion, level));
+  if (guess === 'mind') return named ? undefined : queueLevel1(item, guess, caster, targets, motion, level);
+  if (!base) {
+    if (queueMob(item, caster, targets, motion, text)) return;
+    return queueBlow(item, caster, targets, motion, level) || (!named && queueLevel1(item, guess, caster, targets, motion, level)) || moved();
+  }
+  // Holy and sonic have no spell of their own, so the move made for them comes first unless someone chose a spell.
+  if (borrowed(damageTypes) && !choseSpell(item.name, from) && moved()) return;
   const { shape, element } = base;
   const ownArea = shape === 'ring' || shape === 'aura';
-  if (!target && !ownArea) return;
+  // A spell aimed at something needs something to aim at; one that fills the space round the caster does not.
+  const others = targets.filter((t) => t !== caster);
+  if (!others.length && !ownArea) return;
 
   const spell = pickSpell({ shape, element }, {
     abilityNames: [item.name],
@@ -189,7 +223,77 @@ function onMessage(message) {
     campaign: setting(EFFECT_LOOKS_SETTING) || null,
     worldLook: setting(LOOK_SETTING),
   });
-  waiting.push({ spell: standIn(spell, motion), caster, target: ownArea ? caster : target, level, at: Date.now() });
+  const cast = { spell: standIn(spell, motion), caster, level };
+  if (spell.shape === 'bolt') queue(others.map((target) => ({ ...cast, target, struck: [target] })));
+  else queue([{ ...cast, target: ownArea ? caster : areaAim(spell.shape, caster, others), struck: others }]);
+}
+
+/** Whether the campaign or the user picked a spell look for this ability. */
+function choseSpell(name, { caster, campaign }) {
+  const key = abilityLookKey(name);
+  return !!(campaign?.abilities?.[key]?.[SPELL_KEY] || caster?.looks?.[key]?.[SPELL_KEY]);
+}
+
+/** Every token on the map this person can see but these. */
+const seenBut = (...not) => (canvas.tokens?.placeables ?? []).filter((t) => shown(t) && !not.includes(t));
+
+/**
+ * A move for an ability nothing else draws. One that travels waits for its
+ * user's token to be moved, unless its target is already beside them.
+ * @returns {boolean} whether it will play
+ */
+function queueMove(item, move, caster, targets, motion) {
+  if (!move || motion !== 'full') return false;
+  const others = targets.filter((t) => t !== caster);
+  const cast = { move, caster, targets: others };
+  const grid = canvas.grid?.size ?? 100;
+  if (TRAVEL_MOVES.includes(move)) {
+    const near = others.find((t) => gapBetween(caster, t) < 0.6);
+    if (near && move !== 'burrow') {
+      // A charge that has already arrived is seen stepping back to ram; a leap goes straight up.
+      const g = Math.atan2(caster.center.y - near.center.y, caster.center.x - near.center.x), back = move === 'charge' ? grid : 0;
+      queue([{ ...cast, from: { x: caster.center.x + Math.cos(g) * back, y: caster.center.y + Math.sin(g) * back } }]);
+    } else {
+      moves.set(caster.id, { from: { x: caster.center.x, y: caster.center.y }, cast, until: Date.now() + MOVE_WAIT_MS });
+    }
+    return true;
+  }
+  if (move === 'guard') {
+    const ally = others.find((t) => t.document?.disposition === caster.document?.disposition);
+    if (!ally) return false;
+    const foes = seenBut(caster, ally).filter((t) => t.document?.disposition !== caster.document?.disposition && gapBetween(ally, t) < 3);
+    const foe = foes.reduce((a, b) => (a && gapBetween(ally, a) <= gapBetween(ally, b) ? a : b), null);
+    queue([{ ...cast, targets: [ally], foe }]);
+    return true;
+  }
+  if (move === 'rise') {
+    const squares = (t) => ({ x: t.center.x / grid, y: t.center.y / grid, r: tokenSize(t) * 0.46 });
+    const spot = clearSpot(squares(caster), seenBut(caster).map(squares));
+    cast.spot = { x: spot.x * grid, y: spot.y * grid };
+  }
+  // The glass comes down on an enemy, never on a friend it heals.
+  if (move === 'window') cast.targets = others.filter((t) => t.document?.disposition !== caster.document?.disposition);
+  if (move === 'shadow') cast.words = item.name;
+  else if (!cast.targets.length && !OWN_MOVES.includes(move)) return false;
+  queue([cast]);
+  return true;
+}
+
+/** A squad of minions striking one target: each takes its own cut, instead of one token doing it for all. */
+function queueMob(item, caster, targets, motion, text) {
+  if (motion !== 'full' || targets.length !== 1 || targets[0] === caster || !item.actor.system?.isMinion) return false;
+  if (!blowFor({ distanceType: item.system?.distance?.type, keywords: item.system?.keywords, name: item.name, text, near: true })) return false;
+  const ids = new Set([...(caster.document?.combatant?.group?.system?.minions ?? [])].map((m) => m.token?.id ?? m.tokenId).filter(Boolean));
+  const squad = seenBut(caster, targets[0]).filter((t) => ids.has(t.document?.id) && gapBetween(t, targets[0]) < 1.6);
+  if (!squad.length || gapBetween(caster, targets[0]) >= 1.6) return false;
+  queue([{ move: 'mob', caster, targets, squad: squad.slice(0, 7) }]);
+  return true;
+}
+
+/** Wait behind whatever is playing: one ability's casts, one for each target it shows. */
+function queue(casts) {
+  if (!casts.length) return;
+  waiting.push(casts.slice(0, MAX_TURNS));
   while (waiting.length > MAX_WAITING) waiting.shift();
   if (!playing) next();
 }
@@ -213,38 +317,83 @@ function heroLookOf(item, look) {
 }
 
 /**
- * A weapon ability with no spell: its blow, struck at the first target. It
+ * A weapon ability with no spell: its blow, struck at each target. It
  * holds still on the hit and shakes, so it plays at Full motion only; below
  * that the hit's own flash is the whole of it.
  */
-function queueBlow(item, caster, target, motion, level) {
+function queueBlow(item, caster, targets, motion, level) {
   const system = item.system?.toObject?.() ?? item.system;
-  const near = target ? gapBetween(caster, target) < 0.6 : true;
-  const guess = blowFor({ distanceType: item.system?.distance?.type, keywords: item.system?.keywords, name: item.name, text: abilityText(system), near });
-  if (!guess) return false;
-  if (motion !== 'full' || !target || target === caster) return true;
+  const text = abilityText(system);
   const owner = item.actor;
-  const blow = pickBlow(guess, {
-    abilityNames: [item.name],
-    caster: { looks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: owner.type === 'hero' },
-    campaign: setting(EFFECT_LOOKS_SETTING) || null,
-    worldBlow: setting(BLOW_SETTING),
-  });
-  if (!blow) return true;
-  waiting.push({ blow, ...heroLookOf(item, blow), caster, target, level, at: Date.now() });
-  while (waiting.length > MAX_WAITING) waiting.shift();
-  if (!playing) next();
+  const guessAt = (target) => blowFor({ distanceType: item.system?.distance?.type, keywords: item.system?.keywords, name: item.name, text, near: target ? gapBetween(caster, target) < 0.6 : true });
+  if (!guessAt(targets[0])) return false;
+  if (motion !== 'full') return true;
+  const casts = [], swings = [], chosen = directed(item.name, setting(EFFECT_LOOKS_SETTING));
+  let together = null;
+  const own = owner.type === 'hero' ? swingLine(owner.getFlag?.(MODULE_ID, OWN_FLAG)?.swing) : null;
+  for (const target of targets) {
+    if (target === caster) continue;
+    const blow = pickBlow(guessAt(target), {
+      abilityNames: [item.name],
+      caster: { looks: owner.getFlag?.(MODULE_ID, EFFECT_LOOKS_FLAG) ?? null, hero: owner.type === 'hero' },
+      campaign: setting(EFFECT_LOOKS_SETTING) || null,
+      worldBlow: setting(BLOW_SETTING),
+    });
+    if (!blow) continue;
+    // One blow a cast, each its own turn in the line.
+    const near = gapBetween(caster, target) < 1.6, pair = near && !casts.length && !together && friendFor(caster, target);
+    if (pair) { together = { move: 'together', caster, targets: [target], friend: pair, words: `${pair.document?.name ?? ''} + ${caster.document?.name ?? ''}` }; continue; }
+    if (own && near && CUTTING.includes(blow) && !chosen) { swings.push({ move: 'swing', caster, targets: [target], swing: own }); continue; }
+    casts.push({ blow, ...heroLookOf(item, blow), caster, target, level });
+  }
+  if (together) queue([together]);
+  for (const swing of swings.slice(0, MAX_SWINGS)) queue([swing]);
+  queue(casts);
+  return true;
+}
+
+/** The hero who has just handed this one a strike, if both and the enemy are close enough to show it; used up by one blow. */
+function friendFor(caster, target) {
+  const was = lent.get(caster.id);
+  lent.delete(caster.id);
+  return was && Date.now() < was.until && shown(was.by) && !was.by.destroyed && gapBetween(caster, was.by) < LENT_NEAR && gapBetween(target, was.by) < LENT_NEAR ? was.by : null;
+}
+
+/** A move the hero's player built for this ability, unless the Director picked a look for it. */
+function queueOwn(item, caster, targets, motion, campaign) {
+  if (motion !== 'full' || item.actor.type !== 'hero' || directed(item.name, campaign)) return false;
+  const made = madeFor(item.actor.getFlag?.(MODULE_ID, OWN_FLAG), item.name), target = targets.find((t) => t !== caster && gapBetween(caster, t) < 1.6);
+  if (!made || !target) return false;
+  queue([{ move: 'made', caster, targets: [target], made }]);
+  return true;
+}
+
+/** Whether the Director picked any look for this ability in Chronicle. */
+function directed(name, campaign) {
+  const looks = campaign?.abilities?.[abilityLookKey(name)];
+  return [SPELL_KEY, BLOW_KEY, LEVEL1_KEY, MOVE_KEY].some((k) => !!looks?.[k]);
+}
+
+/**
+ * Play something that isn't from an ability's card, behind whatever is
+ * playing: how an enemy goes, a shown blow landing. At Full motion only, and
+ * only while this person has spell effects on.
+ */
+export function queueShown(cast) {
+  const motion = currentMotion();
+  if (motion !== 'full' || spellLevel(setting(CLIENT_SETTING), motion) === 'off' || !globalThis.canvas?.ready || !shown(cast.caster)) return false;
+  queue([cast]);
   return true;
 }
 
 /**
  * A level 1 look (mend, rally, judge, mind) for an ability no spell or blow
- * draws, landed on the first target. Like a blow it plays at Full motion
- * only. An ally's look needs another token of the caster's own side; one on
- * the caster alone plays nothing. A teleport (ash) needs no target: it
- * is played when the caster's token moves.
+ * draws, landed on each target of the right side. Like a blow it plays at
+ * Full motion only. An ally's look needs a token of the caster's own side,
+ * the caster included; the rest need another side's. A teleport (ash) needs
+ * no target: it is played when the caster's token moves.
  */
-function queueLevel1(item, guess, caster, target, motion, level) {
+function queueLevel1(item, guess, caster, targets, motion, level) {
   if (!guess || motion !== 'full') return false;
   const owner = item.actor;
   const look = pickLevel1(guess, {
@@ -259,12 +408,11 @@ function queueLevel1(item, guess, caster, target, motion, level) {
     moves.set(caster.id, { from: { x: caster.center.x, y: caster.center.y }, look, ...heroLookOf(item, look), level, until: Date.now() + MOVE_WAIT_MS });
     return true;
   }
-  if (!target || target === caster) return false;
-  const friendly = target.document?.disposition === caster.document?.disposition;
-  if (ALLY_LOOKS.includes(look) !== friendly) return false;
-  waiting.push({ level1: look, ...heroLookOf(item, look), caster, target, level, at: Date.now() });
-  while (waiting.length > MAX_WAITING) waiting.shift();
-  if (!playing) next();
+  const ally = ALLY_LOOKS.includes(look);
+  const fits = targets.filter((t) => ally === (t.document?.disposition === caster.document?.disposition));
+  if (!fits.length) return false;
+  const hero = heroLookOf(item, look);
+  queue(fits.map((target) => ({ level1: look, ...hero, caster, target, level })));
   return true;
 }
 
@@ -273,10 +421,14 @@ function FXPossible() {
 }
 
 async function next() {
-  const cast = waiting.shift();
-  if (!cast) return;
+  const casts = waiting.shift();
+  if (!casts) return;
   playing = true;
   try {
+    if (casts[0].move) {
+      try { await playMoveCast(casts[0]); } catch (err) { console.warn('Chronicle Sync | move not played', err); }
+      return;
+    }
     let s;
     try {
       s = await ensureStage();
@@ -288,7 +440,11 @@ async function next() {
       return;
     }
     // One spell that throws is only that spell.
-    try { await play(cast, s); } catch (err) { console.warn('Chronicle Sync | spell effect not played', err); s.canvas.style.display = 'none'; }
+    for (const [i, cast] of casts.entries()) {
+      if (!canvas.ready) break;
+      try { await play({ ...cast, turn: [i, casts.length] }, s); } catch (err) { console.warn('Chronicle Sync | spell effect not played', err); s.canvas.style.display = 'none'; }
+      s.canvas.style.opacity = '';
+    }
   } finally {
     playing = false;
     if (waiting.length) next(); else scheduleRelease();
@@ -349,6 +505,19 @@ function view() {
   return { w: globalThis.innerWidth, h: globalThis.innerHeight };
 }
 
+/** Start a cast's clock for its turn: its first moment, and a check that fades it out and says when it is over. */
+function turnOf(cast, s, hitAt, length) {
+  const [from, to] = turnSpan(hitAt, length, ...(cast.turn ?? [0, 1]));
+  return {
+    from,
+    over(t) {
+      if (t >= to || t > GIVE_UP_S) return true;
+      if (to < length) s.canvas.style.opacity = String(turnFade(t, to));
+      return false;
+    },
+  };
+}
+
 function geometry(cast, scale, rect) {
   const m = canvas.stage.worldTransform;
   return spellGeometry({
@@ -382,14 +551,16 @@ async function play(cast, s) {
   player.play(scoreFor(s, spell.shape, spell.look), {});
   const el = ELEMENTS.indexOf(spell.element), look = LOOKS.indexOf(spell.look);
   const rect = first.rect;
-  let last = performance.now(), t = 0;
+  const turn = turnOf(cast, s, MATTER_HIT, GIVE_UP_S);
+  let last = performance.now(), t = turn.from;
+  if (t) player.step(t);
 
   await new Promise((resolve) => {
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now; t += dt;
       // The token may have moved or the board been panned: put the spell back where they are.
-      if (!canvas.ready || t > GIVE_UP_S) return resolve();
+      if (!canvas.ready || turn.over(t)) return resolve();
       const geo = geometry(cast, scale, rect);
       const u = partUniforms(player.step(dt));
       Object.assign(u, { t, res: [s.hdr.w, s.hdr.h], uOrg: geo.org, uPpu: geo.ppu, A: [0, 0], B: geo.B, BP: geo.B, AP: spell.shape === 'aura' ? [0, 0] : geo.B, look, el });
@@ -440,13 +611,14 @@ async function playStrike(cast, s) {
   const hitAt = strikeHitAt(spell.look);
   const seed = 1 + Math.random() * 40;
   const rect = first.rect;
-  let last = performance.now(), t = 0, struck = false;
+  const turn = turnOf(cast, s, hitAt, STRIKE_LENGTH);
+  let last = performance.now(), t = turn.from, struck = false;
 
   await new Promise((resolve) => {
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now; t += dt;
-      if (!canvas.ready || t >= STRIKE_LENGTH || t > GIVE_UP_S) return resolve();
+      if (!canvas.ready || turn.over(t)) return resolve();
       try {
         // The token may have moved or the board been panned: put the spell back where they are.
         const geo = geometry(cast, scale, rect);
@@ -458,8 +630,8 @@ async function playStrike(cast, s) {
       }
       if (!struck && t >= hitAt) {
         struck = true;
-        // The target rocks back as a hit rocks it; the token itself never moves.
-        if (cast.target !== cast.caster) safely(() => spellImpact(cast.target, cast.caster.center));
+        // Everyone it reaches rocks back as a hit rocks them; no token itself moves.
+        for (const token of cast.struck ?? []) safely(() => spellImpact(token, cast.caster.center));
       }
       globalThis.requestAnimationFrame(frame);
     };
@@ -499,13 +671,14 @@ async function playBlow(cast, s) {
   const radii = { caster: tokenSize(cast.caster), target: tokenSize(cast.target) };
   const seed = 1 + Math.random() * 40;
   const rect = first.rect;
-  let last = performance.now(), t = 0;
+  const turn = turnOf(cast, s, blowHitAt(program), BLOW_LENGTH);
+  let last = performance.now(), t = turn.from;
 
   await new Promise((resolve) => {
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now; t += dt;
-      if (!canvas.ready || t >= BLOW_LENGTH || t > GIVE_UP_S) return resolve();
+      if (!canvas.ready || turn.over(t)) return resolve();
       try {
         // The tokens may have moved or the board been panned: put the blow back where they are.
         const frameAt = blowFrame(geometry(cast, scale, rect), s.hdr.h, radii, blow);
@@ -521,7 +694,7 @@ async function playBlow(cast, s) {
   s.canvas.style.display = 'none';
 }
 
-/** The caster of a waiting teleport has moved: play its look from where it stood to where it landed. */
+/** The caster of a waiting teleport or travelling move has moved: play it from where it stood to where it landed. */
 function onMoved(doc, changes) {
   const m = moves.get(doc.id);
   if (!m) return;
@@ -532,9 +705,11 @@ function onMoved(doc, changes) {
   const w = (doc.width ?? 1) * grid, h = (doc.height ?? 1) * grid;
   const to = { x: doc.x + w / 2, y: doc.y + h / 2 };
   if (Math.hypot(to.x - m.from.x, to.y - m.from.y) < grid * 0.75) return;
-  waiting.push({ level1: m.look, style: m.style, shape: m.shape, caster: { center: m.from, w, h }, target: { center: to, w, h }, level: m.level, at: Date.now() });
-  while (waiting.length > MAX_WAITING) waiting.shift();
-  if (!playing) next();
+  if (m.cast) {
+    if (shown(m.cast.caster)) queue([{ ...m.cast, from: m.from, to, targets: m.cast.targets.filter(shown) }]);
+    return;
+  }
+  queue([{ level1: m.look, style: m.style, shape: m.shape, caster: { center: m.from, w, h }, target: { center: to, w, h }, level: m.level }]);
 }
 
 /** A level 1 look: the blow player's passes with the look's own clock. */
@@ -562,13 +737,14 @@ async function playLevel1(cast, s) {
   const radii = { caster: tokenSize(cast.caster), target: tokenSize(cast.target) };
   const seed = 1 + Math.random() * 40;
   const rect = first.rect;
-  let last = performance.now(), t = 0;
+  const turn = turnOf(cast, s, LEVEL1_CLOCKS[level1].hit, LEVEL1_LENGTH);
+  let last = performance.now(), t = turn.from;
 
   await new Promise((resolve) => {
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now; t += dt;
-      if (!canvas.ready || t >= LEVEL1_LENGTH || t > GIVE_UP_S) return resolve();
+      if (!canvas.ready || turn.over(t)) return resolve();
       try {
         // The tokens may have moved or the board been panned: put the look back where they are.
         const frameAt = level1Frame(geometry(cast, scale, rect), s.hdr.h, radii);

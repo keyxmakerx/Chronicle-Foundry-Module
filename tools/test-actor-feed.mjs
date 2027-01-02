@@ -70,7 +70,7 @@ test('delta: only listed characters with an actor are fetched; at-version actors
     },
   });
   await as.onInitialSync({ feed: { mode: 'delta', changes: [ch(1, 'e-same'), ch(2, 'e-changed'), ch(3, 'e-nobody')] } });
-  assert.deepEqual(gets, ['/entities/e-same', '/entities/e-changed'], 'no list walk, no issue listing, no fetch without an actor');
+  assert.deepEqual(gets, ['/entities/e-same', '/entities/e-changed', '/entities/kept-from-players'], 'no list walk, no issue listing, no fetch without an actor');
   assert.deepEqual(same.writes, []);
   assert.ok(changed.writes.some((w) => w.includes('"system.hp":3')));
   assert.equal(changed.flags.chronicleUpdatedAt, T2);

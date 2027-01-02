@@ -26,6 +26,7 @@ import { PIN_ICONS } from './map-sync.mjs';
 import { getUserMappings } from './settings.mjs';
 import { _isAllowedImageHost, _describeRejection } from './_url-validation.mjs';
 import { confirmDialog } from './_dialogs.mjs';
+import { copyIdOf } from './_inline-pictures.mjs';
 import { userCanSeeMarker } from './_map-flag-filter.mjs';
 import { socketPinNote, splitPins } from './_local-pins.mjs';
 import { pagePins, savePagePins, moveUnsharedPinsOut } from './local-pins.mjs';
@@ -501,6 +502,27 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     if (shift) card.style.setProperty('--cs-card-shift', `${shift}px`);
   }
 
+  /**
+   * Draw each token's picture over its letter once it has loaded; one that
+   * can't be had leaves the letter.
+   * @private
+   */
+  _showTokenPictures(viewer) {
+    for (const el of viewer.querySelectorAll('.chronicle-token')) {
+      const show = (src) => {
+        if (!src || !el.isConnected) return;
+        const img = document.createElement('img');
+        img.className = 'token-image';
+        img.alt = '';
+        img.draggable = false;
+        img.addEventListener('load', () => el.querySelector('.token-letter')?.replaceWith(img), { once: true });
+        img.src = src;
+      };
+      if (el.dataset.image) show(el.dataset.image);
+      else if (el.dataset.picture) Promise.resolve(_getMapSync()?.tokenPictureFor?.(el.dataset.picture)).then(show).catch(() => {});
+    }
+  }
+
   _prepareToken(t, layersById) {
     const layer = t.layer_id ? layersById.get(t.layer_id) : null;
     const size = typeof t.size === 'number' ? Math.max(1, Math.min(40, t.size)) : 4;
@@ -508,24 +530,16 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     const max = Number(t.bar1_max ?? t.max_hp) || 0;
     const cur = Number(t.bar1_value ?? t.current_hp) || 0;
     const hpPct = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : null;
-    // Token image surfaces in the overlay as `<img src="{{image}}">`.
-    // Host allowlist: a full URL must match apiUrl's host;
-    // anything else (relative path, empty) passes through unchanged.
-    const rawImage = t.image || t.image_url || '';
-    let image = rawImage;
-    if (typeof rawImage === 'string' && /^https?:/i.test(rawImage)) {
-      const apiUrl = game.settings.get(MODULE_ID, 'apiUrl') || '';
-      if (!_isAllowedImageHost(rawImage, apiUrl)) {
-        console.warn(_describeRejection('token_image', rawImage, apiUrl));
-        image = '';
-      }
-    }
     return {
+      // The world's own copy, there only when every player may see it. The
+      // GM's screen asks for the rest once drawn (_showTokenPictures).
+      image: copyIdOf(t.picture_src) ? t.picture_src : '',
+      picture: game.user.isGM ? t.image_path || '' : '',
+      letter: ([...(t.name || '?').trim()][0] || '?').toUpperCase(),
       id: t.id,
       x: Number(t.x) || 0,
       y: Number(t.y) || 0,
       size,
-      image,
       name: t.name || '',
       max_hp: max,
       current_hp: cur,
@@ -563,6 +577,7 @@ export class MapViewerSheet extends HandlebarsApplicationMixin(_JournalEntryPage
     this._cardMarkerId = null;
     this._applyTransform();
     this._paintDrawings();
+    this._showTokenPictures(viewer);
     // The picture's size arrives after the render, and the window can resize.
     this._sizeWatch?.disconnect();
     const surface = viewer.querySelector('.map-surface');

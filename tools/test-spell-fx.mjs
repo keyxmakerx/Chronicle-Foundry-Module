@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abilityItem } from '../scripts/_creature-abilities.mjs';
 import { readFileSync } from 'node:fs';
-import { abilityUuidOf, cardVisible, ALL_LOOKS, ELEMENTS, LOOKS, PAINTED_LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, strikeFallback, STRIKE_TOKEN, TOKEN_RADIUS, backingScale, damageTypesIn, elementOf, guessLook, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFrame, strikeHitAt } from '../scripts/_spell-fx.mjs';
+import { ALL_LOOKS, ELEMENTS, LOOKS, MATTER_HIT, PAINTED_LOOKS, SHAPES, STRIKE_ELEMENTS, STRIKE_LENGTH, STRIKE_LOOKS, STRIKE_TOKEN, TOKEN_RADIUS, abilityUuidOf, areaAim, backingScale, cardVisible, damageTypesIn, elementOf, guessLook, parseSpellPick, partUniforms, pickSpell, shapeOf, spellFor, spellGeometry, spellLevel, spellScore, standIn, strikeClock, strikeFallback, strikeFrame, strikeHitAt, turnFade, turnSpan } from '../scripts/_spell-fx.mjs';
 import { spellShader } from '../scripts/_spell-fx-shader.mjs';
 import { strikeShaders } from '../scripts/_spell-fx-strike-shader.mjs';
 
@@ -422,4 +422,27 @@ test('SpellStrike fetches its pictures from where its caller says, else from the
   const module = new SpellStrike({}, '');
   module.loadPictures('l', ['level-one.png']);
   assert.equal(module.slots.l[0].url, 'modules/chronicle-sync/assets/fx/level-one.png');
+});
+
+test('several targets: the first plays in full, the others just the landing, and only the last lingers', () => {
+  assert.deepEqual(turnSpan(0.8, 2.8, 0, 1), [0, 2.8], 'one target plays the whole of it');
+  const [a, b, c] = [0, 1, 2].map((i) => turnSpan(0.8, 2.8, i, 3));
+  assert.equal(a[0], 0);
+  assert.ok(a[1] > 0.8 && a[1] < 2, 'the first lands, then gives way');
+  for (const turn of [b, c]) assert.ok(turn[0] > 0 && turn[0] < 0.8, 'the next starts just before its hit');
+  assert.equal(c[1], 2.8);
+  assert.ok(b[1] - b[0] < 1, 'a later target takes under a second');
+  assert.equal(turnSpan(0.1, 2.8, 1, 2)[0], 0, 'never before the start');
+  assert.equal(turnFade(1, 1.42), 1);
+  assert.equal(turnFade(1.42, 1.42), 0);
+  assert.ok(MATTER_HIT > 0.5 && MATTER_HIT < 1.2);
+});
+
+test('an area with several targets is aimed at all of them', () => {
+  const at = (x, y) => ({ center: { x, y } });
+  const caster = at(0, 0), near = at(100, 0), far = at(300, 200);
+  assert.equal(areaAim('burst', caster, [near]), near);
+  assert.deepEqual(areaAim('burst', caster, [near, far]).center, { x: 200, y: 100 });
+  assert.equal(areaAim('cone', caster, [near, far]), far);
+  assert.equal(areaAim('beam', caster, [far, near]), far);
 });

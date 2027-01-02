@@ -14,6 +14,7 @@
 
 import { log } from './logger.mjs';
 import { inPracticeFight } from './_fight-practice.mjs';
+import { tierOf } from './_fight-record.mjs';
 import { FLAG_SCOPE, syncOptions } from './constants.mjs';
 import { findLinked } from './_link-fence.mjs';
 import {
@@ -25,13 +26,15 @@ import {
   characterIdOf,
   hasRollMessage,
   heroSpeaker,
+  PICK_FLAG,
   isRouteMissing,
   judgeIncoming,
+  pickOf,
   postBodies,
   rollMessage,
 } from './_roll-relay.mjs';
 import { feedDiceMat } from './dice-mat.mjs';
-import { abilityActionType } from './crit-rule.mjs';
+import { abilityActionType, abilityName } from './crit-rule.mjs';
 import { learnRollerLook } from './chronicle-dice.mjs';
 
 /** True on the one client that should relay: the active GM. */
@@ -45,6 +48,17 @@ function practiceSpeaker(message) {
     return !!actor && inPracticeFight(actor, game.combats ?? [], FLAG_SCOPE, { setUp: true });
   } catch {
     return false;
+  }
+}
+
+/** The name of the hero a message speaks for, or '' for anyone else: a monster's token may be renamed to hide what it is. */
+function heroNameOf(message) {
+  try {
+    const actor = message?.speakerActor ?? ChatMessage.getSpeakerActor?.(message?.speaker);
+    if (actor?.type !== 'hero' && actor?.type !== 'character') return '';
+    return actor.hasPlayerOwner ? String(actor.name ?? '') : '';
+  } catch {
+    return '';
   }
 }
 
@@ -82,6 +96,7 @@ export const rollRelay = {
     const bent = !!bentNote(msg.payload);
     if (!bent) this._feedMat(msg.payload);
     if (!_isActiveGM()) return;
+    if (msg.payload?.origin === 'foundry') return this._keepPick(msg.payload);
     return bent ? this._bendIncoming(msg.payload) : this._postIncoming(msg.payload);
   },
 
@@ -110,6 +125,18 @@ export const rollRelay = {
       await message.update(change, syncOptions());
     } catch (err) {
       log.warn('Could not show a bent Chronicle roll in chat', err);
+    }
+  },
+
+  /** Chronicle's answer for a Foundry roll: keep its dice on the message for every client. */
+  async _keepPick(payload) {
+    const pick = pickOf(payload);
+    const message = pick && game.messages.get(pick.messageId);
+    if (!message) return;
+    try {
+      await message.update({ [`flags.${FLAG_SCOPE}.${PICK_FLAG}.${pick.index}`]: pick.look }, syncOptions());
+    } catch (err) {
+      log.warn('Could not keep Chronicle\'s dice for a Foundry roll', err);
     }
   },
 
@@ -170,6 +197,9 @@ export const rollRelay = {
       foundryUserId: userId,
       userName: author?.name ?? '',
       abilityTypeOf: abilityActionType,
+      abilityNameOf: abilityName,
+      heroName: heroNameOf(message),
+      tierFor: game.system?.id === 'draw-steel' ? tierOf : undefined,
     });
     for (const body of bodies) {
       if (this._routeMissing) return;

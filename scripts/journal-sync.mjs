@@ -21,7 +21,10 @@ import {
   toFoundrySecrets, toChronicleSecrets, secretBlockRanges, PART_ATTR,
   hideSecrets, withoutSecrets, letterWords, restoreSecrets, secretKeyer, hasClearSecrets, DEFAULT_PLACEHOLDER_TEXT,
   applyReveals, carryReveals, revealableSecrets, hasSecretBlock, piecesOwnedBy,
+  hideWhole, wholePlaceholder,
 } from './_gm-secrets.mjs';
+import { retireOrTell } from './_kept-pictures.mjs';
+import { keptParts, keepsUnknown, sameParts, readKeptPages } from './_kept-parts.mjs';
 import { watchGMSecrets } from './gm-secret-view.mjs';
 import { newJournalSheetFlags } from './chronicle-sheet.mjs';
 import { playerSafeFacts } from './_chronicle-sheet-model.mjs';
@@ -145,6 +148,9 @@ const STORED_SECRET_PULLS_PER_CONNECT = 20;
 const SYNCED_PAGES_FLAG = 'syncedPages';
 /** How long another GM's sharing change gets to reach Chronicle before a pull may set sharing again. */
 const OTHERS_OWNERSHIP_MS = 15000;
+/** Journal flag: the parts its page kept from players when last written. */
+const KEPT_FLAG = 'keptParts';
+
 const LEAD_CONTENT = 'Content';
 const LEAD_OVERVIEW = 'Overview';
 const LEAD_PAGE_NAMES = new Set([LEAD_CONTENT, LEAD_OVERVIEW]);
@@ -211,6 +217,8 @@ export class JournalSync {
     this._secretLoads = new Map();
     /** Journals already warned about this session, by id. */
     this._warnedUnrestored = new Set();
+    /** Journals the GM was told keep parts back this session, by what was said. */
+    this._toldKept = new Set();
     /** Entities whose GM-only content the view has read this session. */
     this._secretViewLoaded = new Set();
     this._stopGMSecrets = null;
@@ -318,6 +326,7 @@ export class JournalSync {
       case 'entity_type.created':
       case 'entity_type.updated':
         await this._onEntityTypeChanged(msg.payload);
+        if (msg.type === 'entity_type.updated') await this._refreshKept();
         break;
       case 'entity_type.deleted':
         // Folders remain but lose their Chronicle link. The category may have
@@ -452,6 +461,7 @@ export class JournalSync {
         await this._hideDmOnlyPages(walked.entities);
         if (!walked.truncated) await this._placeAll(walked.entities);
       }
+      await this._refreshKept();
       await this._hideStoredSecrets();
       return;
     }
@@ -461,6 +471,7 @@ export class JournalSync {
     if (relayout && this._lastWalk) await this._hideDmOnlyPages(this._lastWalkEntities);
     if (relayout && this._lastWalk && !this._lastWalk.truncated) await this._placeAll(this._lastWalkEntities);
     await this._setAsideMissing();
+    await this._refreshKept();
     await this._hideStoredSecrets();
   }
 
@@ -516,6 +527,39 @@ export class JournalSync {
       }
     }
     if (errors > 0) throw new Error(`journal catch-up: ${errors} page(s) failed`);
+  }
+
+  /**
+   * Pull again each linked journal whose page now keeps other parts from
+   * players than when it was last written. A layout change leaves a page's
+   * version alone, so neither the change feed nor a walk shows it. A failed
+   * page keeps its old mark and is tried again on the next connect.
+   * @private
+   */
+  async _refreshKept() {
+    if (!this._api) return;
+    const kept = await readKeptPages(this._api);
+    if (!kept) return;
+    for (const journal of [...(game.journal?.contents ?? [])]) {
+      const entityId = journal.getFlag(FLAG_SCOPE, 'entityId');
+      if (!entityId || this._ownedElsewhere(journal)) continue;
+      if (sameParts(journal.getFlag(FLAG_SCOPE, KEPT_FLAG), kept.get(entityId))) continue;
+      try {
+        const entity = await this._api.get(`/entities/${entityId}`);
+        if (entity?.id) await this._onEntityUpdated(entity);
+      } catch (err) {
+        console.warn(`Chronicle: could not refresh "${journal.name}" after its layout changed`, err);
+      }
+    }
+  }
+
+  /**
+   * What a page keeps from players: as this copy says, else as its journal
+   * last heard.
+   * @private
+   */
+  _keptOf(entity, journal = this._findJournal(entity?.id)) {
+    return keptParts(entity, journal?.getFlag(FLAG_SCOPE, KEPT_FLAG));
   }
 
   /**
@@ -1074,12 +1118,16 @@ export class JournalSync {
       return;
     }
 
-    const wanted = this._followsVisibility() ? await this._buildOwnership(entity) : null;
+    const kept = this._keptOf(entity, journal);
+    const before = keptParts({ kept_from_players: journal.getFlag(FLAG_SCOPE, KEPT_FLAG) ?? [] });
+    const newlyKept = kept.filter((p) => !before.includes(p));
+    const wanted = this._followsVisibility() || keepsUnknown(entity) ? await this._buildOwnership(entity) : null;
     const ownership = wanted && !this._sendingOwnership(journal) ? this._ownershipUpdate(journal, wanted) : undefined;
     // An edit Chronicle could not be reached for waits longer. It keeps the
     // version it was made against, so sending it meets the conflict setting.
     if (this._pushGate() !== 'drop' && this._syncManager?.heldFor?.(`journal:${journal.id}`)?.kind === 'journal.update') {
       if (ownership && this._holdsLink(journal, entity.id)) await journal.update(ownership, syncOptions());
+      if (newlyKept.length) await this._takeOutKeptSides(journal, entity, kept);
       return;
     }
 
@@ -1097,6 +1145,7 @@ export class JournalSync {
           syncOptions(),
         );
       }
+      if (newlyKept.length) await this._takeOutKeptSides(journal, entity, kept);
       console.warn(`Chronicle: kept unsent Foundry edit of "${journal.name}" over an incoming Chronicle change`);
       this._syncManager?.logActivity?.('update', `Kept your Foundry edit of "${journal.name}" over a Chronicle change`);
       return;
@@ -1134,13 +1183,89 @@ export class JournalSync {
       console.warn(`Chronicle: could not sync the Image page of "${journal.name}"`, err);
     }
 
+    const copies = newlyKept.length ? this._copiesInText(journal) : [];
+    const ours = new Set(copies.length ? this._ourCopiesInText(journal, entity) : []);
+
     // Split entity content into pages and sync them.
-    await this._syncPagesToJournal(journal, await this._pullHtml(entity.id, entity.entry_html), entity.id);
+    await this._syncPagesToJournal(journal, await this._pullHtml(entity.id, entity.entry_html, kept.includes('words')), entity.id);
 
     // Sync player notes page.
-    await this._syncPlayerNotesPage(journal, await this._pullHtml(entity.id, entity.player_notes_html), entity.id);
+    await this._syncPlayerNotesPage(journal, await this._pullHtml(entity.id, entity.player_notes_html, kept.includes('notes')), entity.id);
+
+    // Marked last: a write that failed above is then made again.
+    if (!sameParts(before, kept) && this._holdsLink(journal, entity.id)) {
+      await journal.update({ [`flags.${FLAG_SCOPE}.${KEPT_FLAG}`]: kept }, syncOptions());
+    }
+    if (newlyKept.length) {
+      await this._retireTextCopies(journal, copies, ours);
+      this._tellKept(journal, 'TakenOut');
+    }
 
     console.debug(`Chronicle: Updated journal "${journal.name}" from entity`);
+  }
+
+  /**
+   * What can leave a journal whose text waits for an unsent edit: the facts
+   * and the picture. The text follows with that edit's own pull.
+   * @private
+   */
+  async _takeOutKeptSides(journal, entity, kept) {
+    if (!this._holdsLink(journal, entity.id)) return;
+    if (kept.includes('fields')) await journal.update(factsUpdate([]), syncOptions());
+    if (kept.includes('picture')) await this._syncImagePage(journal, entity);
+  }
+
+  /**
+   * The copies in the journal's text that sync wrote: in a page its own note
+   * lists, or the player notes page, and of a picture Chronicle's text names.
+   * @private
+   */
+  _ourCopiesInText(journal, entity) {
+    const noted = journal.getFlag(FLAG_SCOPE, SYNCED_PAGES_FLAG) || [];
+    const pages = [...journal.pages].filter((p) => noted.includes(p.id) || p.getFlag(FLAG_SCOPE, 'isPlayerNotes'));
+    const named = _sanitizeIncomingHTML([entity.entry_html, entity.player_notes_html].join('')).toLowerCase();
+    return this._copiesInText({ pages }).filter((src) => named.includes(copyIdOf(src)));
+  }
+
+  /** World copies of Chronicle pictures the journal's text shows. @private */
+  _copiesInText(journal) {
+    const out = new Set();
+    for (const p of journal.pages) {
+      if (p.type !== 'text') continue;
+      for (const [, src] of String(p.text?.content || '').matchAll(/\ssrc=["']([^"']+)["']/gi)) if (copyIdOf(src)) out.add(src);
+    }
+    return [...out];
+  }
+
+  /** Blank the copies text shown to players no longer names; one sync has no note of is left. @private */
+  async _retireTextCopies(journal, copies, ours) {
+    const gone = copies.filter((src) => !this._copiesInText(journal).includes(src));
+    await retireOrTell(async () => {
+      let all = true;
+      for (const src of gone) if (!ours.has(src) || !(await this._retireKeptCopy({ src }))) all = false;
+      return all;
+    }, () => this._tellKept(journal, 'CopyStays'));
+  }
+
+  /** Blank a copy of a kept picture, unless anything at all in the world still names it. @private */
+  async _retireKeptCopy(gone) {
+    const id = copyIdOf(gone.src);
+    return !id || (!this.pictureInUse(id) && await this._retireImageCopy(gone));
+  }
+
+  /**
+   * Tell the GM once a session per journal what keeping a part back did.
+   * @param {JournalEntry} journal
+   * @param {'TakenOut'|'CopyStays'|'NoReveal'|'TextGone'} what - key under CHRONICLE.Kept
+   * @private
+   */
+  _tellKept(journal, what) {
+    const key = `${what}:${journal.id}`;
+    if (this._toldKept.has(key)) return;
+    this._toldKept.add(key);
+    const text = game.i18n.format(`CHRONICLE.Kept.${what}`, { name: noticeText(journal.name) });
+    (what === 'TakenOut' ? ui.notifications?.info : ui.notifications?.warn)?.call(ui.notifications, text);
+    this._syncManager?.logActivity?.('update', text);
   }
 
   /**
@@ -1490,6 +1615,8 @@ export class JournalSync {
     if (restored) return restored;
     const isMonksActive = game.modules.get('monks-enhanced-journal')?.active;
 
+    const kept = this._keptOf(entity, null);
+
     // Build journal pages.
     const pages = [];
 
@@ -1509,7 +1636,7 @@ export class JournalSync {
 
     // Split entity content into pages by top-level headings.
     // Sanitize at ingress before splitting (defense-in-depth).
-    const sections = this._splitByHeadings(await this._pullHtml(entity.id, entity.entry_html));
+    const sections = this._splitByHeadings(await this._pullHtml(entity.id, entity.entry_html, kept.includes('words')));
 
     let sortIndex = 1;
     for (const section of sections) {
@@ -1535,7 +1662,7 @@ export class JournalSync {
       pages.push({
         name: 'Player Notes',
         type: 'text',
-        text: { content: await this._pullHtml(entity.id, entity.player_notes_html) },
+        text: { content: await this._pullHtml(entity.id, entity.player_notes_html, kept.includes('notes')) },
         sort: sortIndex++,
         ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
         flags: { [FLAG_SCOPE]: { isPlayerNotes: true } },
@@ -1544,7 +1671,7 @@ export class JournalSync {
 
     // Determine ownership from Chronicle permissions.
     // Off: a new journal takes Foundry's own default ownership.
-    const ownership = this._followsVisibility() ? await this._buildOwnership(entity) : undefined;
+    const ownership = this._followsVisibility() || keepsUnknown(entity) ? await this._buildOwnership(entity) : undefined;
 
     // Find or create a folder for this entity type.
     const folder = await this._getOrCreateEntityFolder(entity);
@@ -1561,6 +1688,7 @@ export class JournalSync {
         [FLAG_SCOPE]: {
           ...sheetFlags[FLAG_SCOPE],
           ...(facts && { facts }),
+          ...(kept.length && { [KEPT_FLAG]: kept }),
           entityId: entity.id,
           entityType: entity.type_name || '',
           [TYPE_SLUG_FLAG]: entity.type_slug || '',
@@ -1972,6 +2100,7 @@ export class JournalSync {
   _fillReveals(page, change) {
     const content = change?.text?.content;
     if (typeof content !== 'string' || !page?.parent?.getFlag(FLAG_SCOPE, 'entityId')) return;
+    if (wholePlaceholder(content).revealed && !wholePlaceholder(page.text?.content).revealed) this._tellKept(page.parent, 'NoReveal');
     const next = applyReveals(content, this._piecesOf(page.parent.getFlag(FLAG_SCOPE, 'entityId')), secretPlaceholderText(), _sanitizeIncomingHTML);
     if (next !== null) change.text.content = next;
   }
@@ -2055,7 +2184,7 @@ export class JournalSync {
         // Every page is hidden from players: none of the text is Chronicle's
         // any more, so what was sent before goes too.
         sentPages = [];
-        if (pagesBefore?.length !== 0) body.entry = null;
+        if (pagesBefore?.length !== 0 && entryHtml !== undefined) body.entry = null;
         else delete body.entry;
       }
 
@@ -2358,6 +2487,9 @@ export class JournalSync {
   async _buildOwnership(entity) {
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
 
+    // A part this module can't name could be anywhere in the journal.
+    if (keepsUnknown(entity)) return { default: L.NONE };
+
     // A page in a DM-only category is private whatever its own visibility
     // says, a player grant included: Chronicle never shows it to players.
     if (inDmOnlyCategory(entity, this._tree?.types)) {
@@ -2530,7 +2662,7 @@ export class JournalSync {
       ui.notifications?.warn?.(game.i18n.format('CHRONICLE.Secrets.ShownNotRead', { name: noticeText(journal.name) }));
       throw err;
     }
-    const everyone = !entity?.is_private && entity?.visibility === 'default' && !inDmOnlyCategory(entity, this._tree?.types);
+    const everyone = !entity?.is_private && !keepsUnknown(entity) && entity?.visibility === 'default' && !inDmOnlyCategory(entity, this._tree?.types);
     const ownership = everyone ? { default: L.OBSERVER } : await this._buildOwnership({ ...entity, visibility: entity?.visibility ?? 'custom' });
     await journal.update(this._ownershipUpdate(journal, ownership), syncOptions());
   }
@@ -2817,7 +2949,10 @@ export class JournalSync {
    */
   _sendablePages(journal, ownership = this._openingAs?.get(journal.id) ?? journal.ownership) {
     const players = (game.users?.contents ?? []).filter((u) => !u.isGM).map((u) => u.id);
-    return this._textPages(journal).filter((p) => !pageHiddenInJournal(p.ownership, ownership, players));
+    // A page holding the whole Chronicle text as a placeholder shows players
+    // nothing, so hiding it never means taking the text out of Chronicle.
+    return this._textPages(journal).filter((p) => !pageHiddenInJournal(p.ownership, ownership, players)
+      || wholePlaceholder(p.text?.content).present);
   }
 
   /**
@@ -2839,7 +2974,7 @@ export class JournalSync {
         const content = page.text?.content || '';
         // If the page content already starts with a heading, use it as-is
         // (a GM-only start of that heading may come first).
-        if (startsWithHeading(content)) return content;
+        if (startsWithHeading(content) || wholePlaceholder(content).present) return content;
         // A first page sync named for the text before any heading goes back
         // as that lead text; a heading here would add a section to Chronicle.
         if (i === 0 && LEAD_PAGE_NAMES.has(page.name)) return content;
@@ -2904,7 +3039,7 @@ export class JournalSync {
     if (safe) {
       try {
         const entity = await this._api.get(`/entities/${entityId}`);
-        safe = ![entity?.entry_html, entity?.player_notes_html]
+        safe = !keptParts(entity).some((p) => p === 'words' || p === 'notes') && ![entity?.entry_html, entity?.player_notes_html]
           .some((html) => html && hasSecretBlock(toFoundryPictures(toFoundrySecrets(html), () => undefined)));
       } catch (err) {
         console.warn('Chronicle: could not check a page for GM-only text before sending a player\'s edit', err);
@@ -2966,7 +3101,7 @@ export class JournalSync {
    * @private
    */
   async _entryForPush(journal, entityId, opts) {
-    return this._forPush(journal, this._joinTextPages(journal), entityId, opts);
+    return this._forPush(journal, this._joinTextPages(journal), entityId, { ...opts, part: 'words' });
   }
 
   /**
@@ -2976,11 +3111,12 @@ export class JournalSync {
    */
   async _playerNotesForPush(journal, entityId, opts) {
     const html = this._playerNotesPageHtml(journal);
-    return html === null ? null : this._forPush(journal, html, entityId, opts);
+    return html === null ? null : this._forPush(journal, html, entityId, { ...opts, part: 'notes' });
   }
 
   /** @private */
-  async _forPush(journal, html, entityId, { fetch = true } = {}) {
+  async _forPush(journal, html, entityId, { fetch = true, part } = {}) {
+    if (!(await this._keptTextInPlace(journal, html, entityId, part, fetch))) return undefined;
     const label = secretPlaceholderText();
     const restore = () => {
       const secrets = restoreSecrets(html, this._piecesOf(entityId), label, _sanitizeIncomingHTML);
@@ -3006,6 +3142,23 @@ export class JournalSync {
   }
 
   /**
+   * Whether a kept text may be sent: its placeholder is still there, or
+   * Chronicle has no such text. Without this, clearing what looks like a
+   * leftover line in the editor would empty the Chronicle page.
+   * @private
+   */
+  async _keptTextInPlace(journal, html, entityId, part, fetch) {
+    if (!entityId || !keptParts(null, journal.getFlag(FLAG_SCOPE, KEPT_FLAG)).includes(part)) return true;
+    if (wholePlaceholder(html).present) return true;
+    if (fetch) {
+      const entity = await this._api.get(`/entities/${entityId}`);
+      if (!String((part === 'notes' ? entity?.player_notes_html : entity?.entry_html) || '').trim()) return true;
+    }
+    this._tellKept(journal, 'TextGone');
+    return false;
+  }
+
+  /**
    * The page's facts for the Chronicle sheet: only field values every reader
    * of the journal may see (playerSafeFacts). Null when they can't be worked
    * out (no field values in this copy, or the category's fields not loaded),
@@ -3015,6 +3168,7 @@ export class JournalSync {
    * @private
    */
   _factsFor(entity) {
+    if (this._keptOf(entity).includes('fields')) return [];
     if (!entity?.fields_data || typeof entity.fields_data !== 'object') return null;
     const defs = this._tree.types.get(entity.entity_type_id)?.fields;
     if (!Array.isArray(defs)) return null;
@@ -3029,11 +3183,17 @@ export class JournalSync {
    * memory for the GM's view and the next push.
    * @param {string} entityId
    * @param {string|null|undefined} html
+   * @param {boolean} [whole] - the page's layout keeps this text from players
    * @returns {Promise<string>}
    * @private
    */
-  async _pullHtml(entityId, html) {
+  async _pullHtml(entityId, html, whole = false) {
     if (!html) return '';
+    if (whole) {
+      const hidden = await hideWhole(_sanitizeIncomingHTML(html), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId));
+      this._keepPieces(entityId, hidden.pieces);
+      return hidden.html;
+    }
     // Pictures before hiding: shared ones point at their local copy, and
     // GM-only ones go in a secret block, so they are hidden like GM text.
     const { html: hidden, pieces } = await hideSecrets(
@@ -3060,6 +3220,7 @@ export class JournalSync {
   async playerWords(entityId) {
     if (!this._api) throw new Error('not connected');
     const entity = await this._api.get(`/entities/${encodeURIComponent(entityId)}`);
+    if (this._keptOf(entity).includes('words')) return '';
     const key = secretKeyer(getSetting('apiKey'), entityId);
     const { html } = await hideUnviewableMentions(
       withoutSecrets(entity?.entry_html), (id) => this.playersCanOpenPage(id), hiddenMentionText(), key,
@@ -3104,6 +3265,10 @@ export class JournalSync {
           toFoundryPictures(toFoundrySecrets(html), () => undefined), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
         );
         this._keepPieces(entityId, pieces);
+        // Whichever the layout says now, the saved page may still hold the other.
+        this._keepPieces(entityId, (await hideWhole(
+          _sanitizeIncomingHTML(html), secretPlaceholderText(), secretKeyer(getSetting('apiKey'), entityId),
+        )).pieces);
         // Every mention's original, so a placeholder left in a saved page
         // can be put back whether or not it is hidden now.
         const mentions = await hideUnviewableMentions(
@@ -3154,15 +3319,22 @@ export class JournalSync {
     // older answer; its own push hides it.
     if (this._journalPushDebouncer.has(journal.id)) return;
     const placeholderText = secretPlaceholderText();
-    const clear = (p) => hasClearSecrets(p.text?.content || '', { placeholderText });
+    const kept = this._keptOf(result, journal);
+    if (!sameParts(journal.getFlag(FLAG_SCOPE, KEPT_FLAG), kept)) {
+      // The layout changed while this edit waited: everything follows it now.
+      await this._onEntityUpdated(result);
+      return;
+    }
+    const clear = (p) => (kept.includes(p.getFlag(FLAG_SCOPE, 'isPlayerNotes') ? 'notes' : 'words')
+      ? true : hasClearSecrets(p.text?.content || '', { placeholderText }));
     const textPages = journal.pages.filter((p) => p.type === 'text');
     if (typeof result.entry_html === 'string'
       && textPages.some((p) => !p.getFlag(FLAG_SCOPE, 'isPlayerNotes') && clear(p))) {
-      await this._syncPagesToJournal(journal, await this._pullHtml(result.id, result.entry_html), result.id);
+      await this._syncPagesToJournal(journal, await this._pullHtml(result.id, result.entry_html, kept.includes('words')), result.id);
     }
     if (typeof result.player_notes_html === 'string'
       && textPages.some((p) => p.getFlag(FLAG_SCOPE, 'isPlayerNotes') && clear(p))) {
-      await this._syncPlayerNotesPage(journal, await this._pullHtml(result.id, result.player_notes_html), result.id);
+      await this._syncPlayerNotesPage(journal, await this._pullHtml(result.id, result.player_notes_html, kept.includes('notes')), result.id);
     }
   }
 
@@ -3207,6 +3379,7 @@ export class JournalSync {
    */
   _keepsPictureHome(entity) {
     return !!entity.is_private
+      || this._keptOf(entity).includes('picture')
       || (!!entity.visibility && entity.visibility !== 'default')
       || inDmOnlyCategory(entity, this._tree?.types);
   }
@@ -3221,6 +3394,7 @@ export class JournalSync {
    * @private
    */
   async _entityImageSrc(entity) {
+    if (this._keptOf(entity).includes('picture')) return '';
     const direct = _resolveEntityImageSrc(entity?.image_path);
     if (direct) return direct;
     const id = mediaId(entity?.image_path);
@@ -3261,9 +3435,15 @@ export class JournalSync {
     }
     // No src because the copy failed (a picture is wanted and allowed) keeps the page.
     const wanted = mediaId(entity.image_path) && !this._keepsPictureHome(entity);
-    if (flagged && !wanted) {
-      await journal.deleteEmbeddedDocuments('JournalEntryPage', [flagged.id], syncOptions());
-      await this._retireImageCopy(flagged);
+    const kept = this._keptOf(entity, journal).includes('picture');
+    // A page from before sync marked its own is ours when it shows our copy.
+    const ours = flagged ?? (kept && existing && copyIdOf(existing.src) === mediaId(entity.image_path) ? existing : null);
+    if (ours && !wanted) {
+      await journal.deleteEmbeddedDocuments('JournalEntryPage', [ours.id], syncOptions());
+      if (!kept) { await this._retireImageCopy(ours); return; }
+      // Without the mark there is no note that sync wrote the file.
+      const noted = !!flagged && copyIdOf(ours.src) === mediaId(entity.image_path);
+      await retireOrTell(async () => !copyIdOf(ours.src) || (noted && this._retireKeptCopy(ours)), () => this._tellKept(journal, 'CopyStays'));
     }
   }
 
@@ -3272,18 +3452,20 @@ export class JournalSync {
    * to anyone with the address, so the file would outlive the page's
    * privacy. A copy anything else in the world still shows is left alone;
    * retiring it would break that page, and a failure only leaves the file.
-   * @param {JournalEntryPage} gone the Image page just deleted
+   * @param {{src: string}} gone the Image page just deleted
+   * @returns {Promise<boolean>} false when our copy is still in the world
    * @private
    */
   async _retireImageCopy(gone) {
     try {
       const src = String(gone?.src || '');
       const m = new RegExp(`(?:^|/)${PICTURE_DIR_NAME}/([0-9a-f-]{36})\\.[a-z0-9]+(?:[?#].*)?$`, 'i').exec(src);
-      if (!m || !this._pictures?.retire) return;
-      if (this._copyStillShown(m[1], gone)) return;
-      await this._pictures.retire(src);
+      if (!m || !this._pictures?.retire) return true;
+      if (this._copyStillShown(m[1], gone)) return false;
+      return !!(await this._pictures.retire(src));
     } catch (err) {
       console.warn('Chronicle: could not retire the stored picture', err);
+      return false;
     }
   }
 
