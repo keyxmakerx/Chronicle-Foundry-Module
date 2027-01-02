@@ -7,6 +7,7 @@
 
 import { sizeKey, tokenLook } from './_token-size.mjs';
 import { layoutItems, occupiedCells, pointToCell, cellToPoint } from './_encounter-roster.mjs';
+import { flagRemoval } from './_flag-removal.mjs';
 
 /** Token flag on the rider: `{mount: tokenId, dx, dy, scaleX, scaleY}`; offsets in scene pixels, scales as before mounting. */
 export const RIDING_FLAG = 'riding';
@@ -189,4 +190,35 @@ export function rideReaction(doc, change, tokens) {
     if (seat && seat.x === doc.x && seat.y === doc.y) dismount = false;
   }
   return { dismount, riders };
+}
+
+/**
+ * Actor flag: this creature may carry a rider. Kept on the world actor so it
+ * holds on every token of it, and copied from the creature page's `rideable`
+ * mark in Chronicle, which is where it lives.
+ */
+export const RIDEABLE_FLAG = 'rideable';
+
+/** The actor update that makes the flag match the page's mark, or `{}`. */
+export function rideableChange(fieldsData, current, scope) {
+  const want = fieldsData?.rideable === true;
+  if (want === (current === true)) return {};
+  return want ? { [`flags.${scope}.${RIDEABLE_FLAG}`]: true } : flagRemoval(scope, RIDEABLE_FLAG);
+}
+
+/**
+ * The marked mount a dragged token was let go on: the first whose squares hold
+ * the rider's centre. Unmarked creatures never catch a rider, so a token
+ * dropped near one just stands there.
+ * @param {{id: string, x: number, y: number, width: number, height: number}} rider
+ * @param {Array<{id: string, x: number, y: number, width: number, height: number, marked: boolean}>} tokens
+ * @param {{size: number}} grid
+ */
+export function dropTarget(rider, tokens, grid) {
+  const s = Number(grid?.size) || 100;
+  const cx = rider.x + (Number(rider.width) || 1) * s / 2;
+  const cy = rider.y + (Number(rider.height) || 1) * s / 2;
+  return tokens.find((tk) => tk.marked && tk.id !== rider.id
+    && cx > tk.x && cx < tk.x + (Number(tk.width) || 1) * s
+    && cy > tk.y && cy < tk.y + (Number(tk.height) || 1) * s) ?? null;
 }

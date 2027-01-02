@@ -12,7 +12,7 @@ import {
   COMPANION_MSG, companionIds, companionPlace, isCompanionRequest, mayHandle, sceneGrid,
 } from '../scripts/_companions.mjs';
 import {
-  canRide, dismountPlace, followPlace, footScale, mayMount, mountedPlace, rideChoiceOf, rideReaction, rideRules, RIDER_SCALE, shouldSaveRideRule, sizeRank, touching,
+  canRide, dismountPlace, dropTarget, followPlace, footScale, mayMount, mountedPlace, rideableChange, rideChoiceOf, rideReaction, rideRules, RIDER_SCALE, shouldSaveRideRule, sizeRank, touching,
 } from '../scripts/_riding.mjs';
 
 const grid = { size: 100, originX: 0, originY: 0 };
@@ -171,4 +171,24 @@ test('a riding change goes back to Chronicle only from the active GM, and never 
   assert.equal(shouldSaveRideRule({ activeGM: true, value: 'same', fromChronicle: 'same' }), false, 'Chronicle sent it');
   assert.equal(shouldSaveRideRule({ activeGM: false, value: 'same', fromChronicle: 'book' }), false, 'other clients stay quiet');
   assert.equal(shouldSaveRideRule({ activeGM: true, value: 'huge', fromChronicle: 'book' }), false);
+});
+
+test('a token let go on a marked mount climbs on; near or on an unmarked one, nothing', () => {
+  const goat = { id: 'goat', ...at(3, 3, 2), marked: true };
+  const brute = { id: 'brute', ...at(0, 5, 2), marked: false };
+  const tokens = [goat, brute];
+  assert.equal(dropTarget({ id: 'orrin', ...at(3, 3) }, tokens, grid)?.id, 'goat');
+  assert.equal(dropTarget({ id: 'orrin', ...at(4, 4) }, tokens, grid)?.id, 'goat');
+  assert.equal(dropTarget({ id: 'orrin', ...at(2, 3) }, tokens, grid), null, 'beside the goat is not on it');
+  assert.equal(dropTarget({ id: 'orrin', ...at(0, 5) }, tokens, grid), null, 'the brute is not a mount');
+  assert.equal(dropTarget({ id: 'goat', ...at(3, 3, 2) }, tokens, grid), null, 'a mount never catches itself');
+});
+
+test("the mount flag follows the page's rideable mark", () => {
+  const scope = 'chronicle-sync';
+  assert.deepEqual(rideableChange({ rideable: true }, undefined, scope), { 'flags.chronicle-sync.rideable': true });
+  assert.deepEqual(rideableChange({ rideable: true }, true, scope), {});
+  assert.deepEqual(rideableChange({}, undefined, scope), {});
+  assert.deepEqual(rideableChange(null, undefined, scope), {});
+  assert.deepEqual(Object.keys(rideableChange({}, true, scope)), ['flags.chronicle-sync.-=rideable']);
 });

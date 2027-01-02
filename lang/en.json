@@ -2960,6 +2960,11 @@
       "Mount": "Mount {mount}",
       "Dismount": "Dismount {rider}",
       "NoGM": "A GM needs to be connected to mount or dismount.",
+      "Mark": {
+        "On": "Mark {name} as a mount",
+        "Off": "{name} can be ridden: click to unmark",
+        "NotSaved": "Chronicle didn't save {name}'s mount mark. It holds in this world until Foundry next reads the creature from Chronicle."
+      },
       "Rule": {
         "Name": "Riding",
         "Hint": "Which creatures can carry a rider. This is the same setting as Table rules on Chronicle's Game & features page: change it in either place and the other follows.",

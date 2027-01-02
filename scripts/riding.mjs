@@ -13,7 +13,7 @@ import { sceneGrid } from './_companions.mjs';
 import { tellAsker } from './asker-notice.mjs';
 import { noticeText } from './_escape-html.mjs';
 import {
-  RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction, rideRules, RIDE_CHOICE,
+  RIDEABLE_FLAG, RIDING_FLAG, RIDE_FOLLOW_OPTION, canRide, dropTarget, dismountPlace, followPlace, footScale, mayMount as mayMountBy, mountedPlace, rideReaction, rideRules, RIDE_CHOICE,
 } from './_riding.mjs';
 
 const CHANNEL = `module.${MODULE_ID}`;
@@ -52,6 +52,16 @@ function ridingOf(tokenDoc) {
   return tokenDoc?.getFlag?.(FLAG_SCOPE, RIDING_FLAG) ?? null;
 }
 
+/**
+ * Whether the Director marked this creature as a mount. Read from the world
+ * actor, so the mark holds on every token of it, whatever the token's own
+ * copy of the actor says.
+ */
+function isMarked(tokenDoc) {
+  const actor = tokenDoc?.baseActor ?? tokenDoc?.actor;
+  return actor?.getFlag?.(FLAG_SCOPE, RIDEABLE_FLAG) === true;
+}
+
 /** A token as the riding rules read it. */
 function shape(tokenDoc) {
   return {
@@ -71,8 +81,8 @@ function mayMount(user, rider, mount) {
   });
 }
 
-async function doMount(scene, rider, mount, user) {
-  if (!mayMount(user, rider, mount)) return;
+async function doMount(scene, rider, mount, user, { dragged = false } = {}) {
+  if (!isMarked(mount) || !mayMount(user, rider, mount)) return;
   const ok = canRide(shape(rider), shape(mount), gridOf(scene), rules());
   if (!ok.ok) {
     tellAsker(user, `CHRONICLE.Riding.${NO_KEY[ok.code] ?? 'No.same'}`, { rider: rider.name, mount: mount.name });
@@ -85,7 +95,9 @@ async function doMount(scene, rider, mount, user) {
   };
   // Drawn above its mount where the Foundry version orders tokens by sort.
   if (typeof mount.sort === 'number') update.sort = mount.sort + 1;
-  await rider.update(update, syncOptions({ [RIDE_FOLLOW_OPTION]: true, animate: false }));
+  // Let go on the mount, the rider is already there, so Foundry's animation
+  // only shows it shrinking into the seat; from the button it would slide.
+  await rider.update(update, syncOptions({ [RIDE_FOLLOW_OPTION]: true, animate: dragged }));
 }
 
 async function doDismount(scene, rider, user) {
@@ -128,8 +140,11 @@ function onFoot(rider) {
   return { ...flagRemoval(FLAG_SCOPE, RIDING_FLAG), 'texture.scaleX': foot.scaleX, 'texture.scaleY': foot.scaleY };
 }
 
-/** The mount moved: carry its riders. The rider moved alone: it climbed down. */
-async function onUpdateToken(doc, change, options) {
+/**
+ * The mount moved: carry its riders. The rider moved alone: it climbed down.
+ * A token let go on a marked mount climbs on, as whoever dragged it.
+ */
+async function onUpdateToken(doc, change, options, userId) {
   if (!isActiveGM()) return;
   const moved = change.x !== undefined || change.y !== undefined;
   const scene = doc.parent;
@@ -142,6 +157,12 @@ async function onUpdateToken(doc, change, options) {
     return { _id: id, ...followPlace(doc, ridingOf(rider)) };
   });
   if (updates.length) await scene.updateEmbeddedDocuments('Token', updates, syncOptions({ [RIDE_FOLLOW_OPTION]: true }));
+  if (options?.[RIDE_FOLLOW_OPTION] || plan.dismount || ridingOf(doc)) return;
+  const user = game.users.get(userId);
+  if (!user) return;
+  const others = scene.tokens.contents.map((tk) => ({ ...shape(tk), marked: isMarked(tk) }));
+  const target = dropTarget(shape(doc), others, gridOf(scene));
+  if (target) await doMount(scene, doc, scene.tokens.get(target.id), user, { dragged: true });
 }
 
 /** A mount left the map: its riders are on foot again. */
@@ -167,6 +188,31 @@ function hudButton(col, tag, { icon, label, tooltip, active, onClick }) {
   col.appendChild(el);
 }
 
+/** The Director's saddle button: mark or unmark this creature as a mount. */
+function markButton(hud, col, tag, tokenDoc) {
+  const actor = tokenDoc.baseActor ?? tokenDoc.actor;
+  if (!actor) return;
+  const on = isMarked(tokenDoc);
+  const key = on ? 'Mark.Off' : 'Mark.On';
+  hudButton(col, tag, {
+    icon: 'fa-horse-head', active: on,
+    label: t(key, { name: actor.name }), tooltip: t(key, { name: noticeText(actor.name) }),
+    onClick: () => {
+      setMark(actor, !on).then(() => hud.render?.()).catch((err) => console.warn('Chronicle Sync | riding', err));
+    },
+  });
+}
+
+/**
+ * Mark or unmark a creature. The flag is set here so the table sees it at
+ * once; a creature that follows a Chronicle page also keeps the mark there,
+ * which is what brings it back after a reconnect.
+ */
+async function setMark(actor, on) {
+  await (on ? actor.setFlag(FLAG_SCOPE, RIDEABLE_FLAG, true) : actor.unsetFlag(FLAG_SCOPE, RIDEABLE_FLAG));
+  await game.modules.get(MODULE_ID)?.api?.syncManager?.saveMountMark?.(actor, on);
+}
+
 function onRenderHud(hud, html) {
   const root = html instanceof HTMLElement ? html : html?.[0];
   const col = root?.querySelector('.col.right');
@@ -185,18 +231,113 @@ function onRenderHud(hud, html) {
       onClick: () => { hud.close?.(); request({ ...base, type: MSG.DISMOUNT, riderId: rider.id }); },
     });
   }
+  if (game.user.isGM) markButton(hud, col, tag, tokenDoc);
   if (ridingOf(tokenDoc) || !(game.user.isGM || tokenDoc.isOwner)) return;
   const grid = gridOf(scene);
   const me = shape(tokenDoc);
   const house = rules();
   for (const mount of scene.tokens) {
-    if (!mayMount(game.user, tokenDoc, mount) || !canRide(me, shape(mount), grid, house).ok) continue;
+    if (!isMarked(mount) || !mayMount(game.user, tokenDoc, mount) || !canRide(me, shape(mount), grid, house).ok) continue;
     hudButton(col, tag, {
       icon: 'fa-horse', active: false,
       label: t('Mount', { mount: mount.name }), tooltip: t('Mount', { mount: noticeText(mount.name) }),
       onClick: () => { hud.close?.(); request({ ...base, type: MSG.MOUNT, riderId: tokenDoc.id, mountId: mount.id }); },
     });
   }
+}
+
+/* ---------- On the map: the saddle mark and the seat that opens on a drag ---------- */
+
+const BADGE = Symbol('chronicleSaddle');
+const SEAT = Symbol('chronicleSeat');
+const GOLD = 0xd9c39a;
+const DARK = 0x1b1712;
+/** The mount showing an open seat for the token being dragged, if any. */
+let seatOn = null;
+
+/** Fill a shape in either drawing style Foundry's PIXI may speak. */
+function shapeOn(g, draw, fill, alpha = 1, line = null) {
+  if (typeof g.beginFill === 'function') {
+    if (line) g.lineStyle(line.width, line.color, line.alpha ?? 1); else g.lineStyle(0);
+    g.beginFill(fill, alpha); draw(g, 'v7'); g.endFill();
+  } else {
+    draw(g, 'v8'); if (fill !== null) g.fill({ color: fill, alpha });
+    if (line) g.stroke({ width: line.width, color: line.color, alpha: line.alpha ?? 1 });
+  }
+}
+
+function circle(x, y, r) { return (g, v) => (v === 'v7' ? g.drawCircle(x, y, r) : g.circle(x, y, r)); }
+function ellipse(x, y, rx, ry) { return (g, v) => (v === 'v7' ? g.drawEllipse(x, y, rx, ry) : g.ellipse(x, y, rx, ry)); }
+
+/** A small saddle seen from above, on a dark disc: the mark everyone sees on a mount. */
+function saddleBadge() {
+  const g = new PIXI.Graphics();
+  shapeOn(g, circle(0, 0, 10), DARK, 0.9, { width: 1.5, color: GOLD });
+  shapeOn(g, ellipse(0, 1.5, 5, 3.6), GOLD);
+  shapeOn(g, ellipse(0, 2.2, 2.6, 1.7), DARK);
+  shapeOn(g, circle(0, -4, 1.8), GOLD);
+  g.eventMode = 'none';
+  return g;
+}
+
+/** The open seat: a soft ring round the mount and a lit seat on its back. */
+function seatMark(w, h) {
+  const g = new PIXI.Graphics();
+  const r = Math.min(w, h) / 2;
+  shapeOn(g, circle(w / 2, h / 2, r + 3), null, 0, { width: 3, color: GOLD, alpha: 0.9 });
+  shapeOn(g, ellipse(w / 2, h * 0.42, r * 0.34, r * 0.24), GOLD, 0.35, { width: 2, color: GOLD, alpha: 0.9 });
+  g.eventMode = 'none';
+  return g;
+}
+
+function dropChild(token, key) {
+  const c = token?.[key];
+  if (c && !c.destroyed) c.destroy();
+  if (token) token[key] = null;
+}
+
+/** Keep a token's saddle mark in step with its actor's flag. */
+function drawBadge(token) {
+  if (token.isPreview || !isMarked(token.document)) return dropChild(token, BADGE);
+  let b = token[BADGE];
+  if (!b || b.destroyed) b = token[BADGE] = token.addChild(saddleBadge());
+  const r = Math.max(8, Math.min(token.w, token.h) * 0.1);
+  b.scale.set(r / 10);
+  b.position.set(token.w - r, token.h - r);
+}
+
+/** Open the seat on the marked mount under a dragged token, and close the last one. */
+function showSeat(preview) {
+  const doc = preview.document;
+  const scene = doc?.parent;
+  let target = null;
+  if (scene && !ridingOf(doc) && (game.user.isGM || doc.isOwner)) {
+    const others = scene.tokens.contents.filter((tk) => tk.id !== doc.id).map((tk) => ({ ...shape(tk), marked: isMarked(tk) }));
+    target = dropTarget({ ...shape(doc), x: preview.x, y: preview.y }, others, gridOf(scene));
+  }
+  const mount = target ? canvas.tokens?.get(target.id) : null;
+  if (seatOn && seatOn !== mount) { dropChild(seatOn, SEAT); seatOn = null; }
+  if (mount && !mount[SEAT]) { mount[SEAT] = mount.addChildAt(seatMark(mount.w, mount.h), 0); seatOn = mount; }
+}
+
+function onRefreshToken(token) {
+  try {
+    if (token.isPreview) showSeat(token);
+    else drawBadge(token);
+  } catch (err) {
+    // A mark that can't be drawn is left off; riding still works without it.
+    console.debug('Chronicle Sync | riding mark', err);
+  }
+}
+
+function onDestroyToken(token) {
+  if (token?.isPreview && seatOn) { dropChild(seatOn, SEAT); seatOn = null; }
+}
+
+/** Redraw a creature's tokens once its mark changes. */
+function onUpdateActor(actor, change) {
+  if (!foundry.utils.hasProperty(change, `flags.${FLAG_SCOPE}`)) return;
+  for (const token of actor.getActiveTokens?.() ?? []) onRefreshToken(token);
 }
 
 /** Hooks for every client. */
@@ -215,8 +356,11 @@ export function registerRiding() {
     onChange: (value) => { game.modules.get(MODULE_ID)?.api?.syncManager?.saveRideRule?.(value)?.catch?.(() => {}); },
   });
   Hooks.on('renderTokenHUD', onRenderHud);
-  Hooks.on('updateToken', (doc, change, options) => {
-    onUpdateToken(doc, change, options).catch((err) => console.warn('Chronicle Sync | riding', err));
+  Hooks.on('refreshToken', onRefreshToken);
+  Hooks.on('destroyToken', onDestroyToken);
+  Hooks.on('updateActor', onUpdateActor);
+  Hooks.on('updateToken', (doc, change, options, userId) => {
+    onUpdateToken(doc, change, options, userId).catch((err) => console.warn('Chronicle Sync | riding', err));
   });
   Hooks.on('deleteToken', (doc) => {
     onDeleteToken(doc).catch((err) => console.warn('Chronicle Sync | riding', err));

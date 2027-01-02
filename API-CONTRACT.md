@@ -1394,6 +1394,13 @@ the setting stays as it is.
 setting back to Chronicle (owner key; a missing field is a 400). It answers the stored
 `{ride_same_size}`. On a refusal the module puts the setting back to Chronicle's rule.
 
+A creature page's `fields_data.rideable` is the mount mark: `true` or absent. It is a core
+key no category declares, so `PUT /entities/:id/fields` takes it on any page (false is
+stored as absent; anything else is a 400). The module copies it to the actor flag
+`rideable` on every creature pull and saves the Director's saddle button with
+`PUT /entities/:id/fields {fields_data: {rideable: true|null}}`. An older Chronicle
+refuses the key as undeclared; the flag then holds in that world only.
+
 | Key | Meaning |
 |---|---|
 | `defaults` | Condition to look; `style` is the campaign's style |
