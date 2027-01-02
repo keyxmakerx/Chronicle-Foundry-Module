@@ -35,19 +35,22 @@ function base(apiUrl) {
 
 /**
  * The Allow window's address. `origin` is this Foundry's own address: the
- * window posts the token only back to it.
+ * window posts the token only back to it. `build` asks for building too.
  */
-export function allowUrl(apiUrl, campaignId, origin) {
+export function allowUrl(apiUrl, campaignId, origin, { build = false } = {}) {
   return `${base(apiUrl)}/campaigns/${encodeURIComponent(campaignId)}/notes/allow-app`
-    + `?origin=${encodeURIComponent(origin)}`;
+    + `?origin=${encodeURIComponent(origin)}${build ? '&build=1' : ''}`;
 }
 
 /** The frame modes; anything else would make up an address Chronicle doesn't serve. */
-export const FRAME_MODES = Object.freeze(['journal', 'jots', 'calendar', 'screen']);
+export const FRAME_MODES = Object.freeze(['journal', 'jots', 'calendar', 'screen', 'monster', 'hero']);
+
+/** The frames that build, which the grant must have been allowed. */
+export const BUILD_MODES = Object.freeze(['monster', 'hero']);
 
 /**
  * The frame page for the notebook ('journal'), the jot notes ('jots'), the
- * calendar or the screen. The screen sits outside /notes because Chronicle
+ * calendar, the screen or a builder. The screen sits outside /notes because Chronicle
  * decides from the grant's user whether it is the DM Screen or the players'.
  * @returns {string} '' for an unknown mode
  */

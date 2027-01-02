@@ -791,6 +791,9 @@ export class CreatureSync {
     return new Set([...pageGmOnlyKeys(entity), ...defs.filter((f) => f.gm_only).map((f) => f.key)]);
   }
 
+  /** The same rule for a page read outside a sync pass (a piece dropped on a token). */
+  hiddenFieldsOf(page) { return this._hiddenFields(page); }
+
   /**
    * Brings the actor's Chronicle-made ability items in line with the page.
    * Never throws: the stat block still lands, and the next change retries.

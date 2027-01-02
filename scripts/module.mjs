@@ -59,6 +59,9 @@ import { fightRecorder } from './fight-record.mjs';
 import { registerMapSheetItems } from './map-sheet-items.mjs';
 import { registerHoverArt, registerHoverArtSettings, toggleHoverArt } from './hover-art.mjs';
 import { registerCreatureForms } from './creature-forms.mjs';
+import { registerPieces, setBuildSources } from './build-windows.mjs';
+import { registerHeroParty } from './hero-party.mjs';
+import { registerPieceDrop } from './piece-drop.mjs';
 import { publishHeroMaking, refreshBuildButtons, registerBuildButtons } from './build-buttons.mjs';
 import { surfaceManifestRecoveryIfNeeded } from './update-info.mjs';
 import { registerShopRoomSocket, registerShopJournalButton } from './shop-room-window.mjs';
@@ -97,6 +100,7 @@ import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDic
 import { registerChronicleDiceHooks, registerChronicleDiceSettings } from './chronicle-dice.mjs';
 import { questLive, registerQuestBoard } from './quest-board.mjs';
 import { CutsceneRelay, registerCutscenes } from './cutscenes.mjs';
+import { HeroRequests } from './hero-requests.mjs';
 import { HomebrewAsks } from './homebrew-asks.mjs';
 import { registerHomebrewAsksChat } from './homebrew-asks-chat.mjs';
 import { TrackersRelay, registerTrackers } from './trackers-relay.mjs';
@@ -333,6 +337,7 @@ Hooks.once('ready', async () => {
   syncManager.registerModule(new TrackersRelay());
   syncManager.registerModule(new DecksRelay());
   syncManager.registerModule(new HomebrewAsks());
+  syncManager.registerModule(new HeroRequests());
 
   // Create UI first so it's always available, even if start() fails.
   dashboard = new SyncDashboard();
@@ -543,6 +548,12 @@ Hooks.once('ready', async () => {
     console.warn('Chronicle Sync | Creature forms unavailable', err);
   }
   try {
+    setBuildSources({ creatures: () => creatureSync });
+    registerHeroParty();
+    if (game.user.isGM) {
+      registerPieces();
+      registerPieceDrop({ api: () => syncManager?.api ?? null, creatures: () => creatureSync });
+    }
     registerBuildButtons({ creatureTypeId: () => creatureSync.pageTypeId });
     refreshBuildButtons();
   } catch (err) {
