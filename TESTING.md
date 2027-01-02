@@ -60,6 +60,8 @@ again.
 - [ ] Roll `/r 2d10` as GM and as a player -> Chronicle's dice fly across the screen in your Chronicle set, and Dice So Nice throws nothing for that roll
 - [ ] In a Draw Steel world, roll until the two d10 show a natural 19 or 20 -> the crit effect plays. Turn "Crit animations" off -> it doesn't
 - [ ] Roll from Chronicle's Table -> Foundry throws it in the roller's set, with the crit Chronicle showed
+- [ ] As a matched player, pick your own dice in Chronicle (My dice), reload Foundry as the GM, then roll as that player -> their own set and colour. A player with no pick gets the campaign's
+- [ ] Set the campaign's dice to Vampire and roll in Foundry until an ability crits -> the crit plays after a short pause at most, and it is the same one Chronicle's open Table plays as the roll arrives there. With Chronicle stopped, the dice still fly within about 3 seconds
 - [ ] Whisper a roll to the GM -> the GM sees dice, another player sees none. Pick "No 3D dice" -> only the chat card, and Dice So Nice throws nothing either
 - [ ] In Chronicle pick Polished stones, then Spellglass, and roll in Foundry -> painted stone, then a flame inside, never a plain colour. The Dice mat on Detailed throws 3D dice too
 - [ ] Turn hardware acceleration off in Chrome and roll -> one toast says Chronicle's 3D dice couldn't start, once per session, and rolls still show in chat
@@ -691,6 +693,22 @@ Hero styles and shapes. Needs a hero linked to a Chronicle page. The campaign se
 - [ ] Offer only Ember and Void in the campaign while the hero has Wild -> the hero plays an offered style. Stop offering a shape -> a hero who never chose plays the first one still offered. Monsters always play the campaign's style
 - [ ] Give an ability one spell pick in Chronicle for the campaign and another on the creature's page -> the creature's wins. A hero's own pick plays only if the campaign offers it to players
 
+
+## Moves on the board (Draw Steel)
+
+Same scene and settings as the spell effects above, Motion on **Full**, a player on a second computer.
+
+- [ ] Use an ability called a leap or a charge, then move its token -> it flies or runs there and the floor cracks; the token stands exactly where it was put. Use one on someone beside it -> it plays at once
+- [ ] A roar, a summons and a villain action -> the floor bends, hands open the floor, and a shadow with the action's name. Afterwards every token looks as it did and the map is not darker
+- [ ] A move behind a wall or in fog -> the player sees none of it
+- [ ] Place an area that lasts from an acid, web or fire ability -> the ground stays in exactly its squares, under the tokens (fog lies over them), until the area is removed. Move the area -> the ground follows
+- [ ] Leave the board alone for ten seconds -> the ground stops moving and stays visible
+- [ ] Right-click a monster → **Show your hand**, drag over squares, **Show the table** -> the player sees them. **Let it land** -> the blow falls on all of them. Mark again and end that monster's turn -> the marks go. Do it for a hidden monster -> only the Director sees them
+- [ ] A player drops an enemy -> **How does it end?** with three choices on that player's screen only; everyone sees the one picked. Press nothing -> one plays by itself after six seconds. The enemy is at 0 as usual either way. Turn off "Heroes choose how an enemy goes" -> none of this
+- [ ] A player right-clicks their hero → **Make this hero's own moves**, draws a line, **Try it on the map** -> the blade follows the line. Use a weapon ability beside an enemy -> everyone sees that line. Build a move for an ability and use it -> that move and its words
+- [ ] A hero's ability gives an ally a strike, and that ally strikes an enemy near both -> the two play it as one, with both names
+- [ ] Motion **Calm** or **Off** -> no moves, endings or swings; ground is a still picture; shown squares still show
+
 ## Conditions on tokens (Draw Steel)
 
 On a Draw Steel scene with a hero and a monster, as the GM, with a player on a second browser. Turn conditions on from the token's right-click condition menu.
@@ -945,13 +963,26 @@ History) and Settings.
 
 ## Companions and riding (Draw Steel)
 
-Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene.
+Needs a creature page that players can see, owned by a player with a hero, its actor in Foundry (**Add to Foundry**), and a size 2 creature on the scene. As the GM, right-click the size 2 creature and press the horse-head button ("Mark <name> as a mount") first: only marked creatures can be ridden.
 
 - [ ] That player right-clicks their hero -> "Bring out <name>" (a paw). Press it -> the companion lands on the nearest free square, also when players may not create tokens. With none free, that player is told. Again -> "Tuck away <name>". Another player sees neither
 - [ ] A Tiny companion sits in one square, drawn at half size. A hero next to a creature of their own size gets no Mount button
 - [ ] GM: the companion's Chronicle sheet -> a line "Spends <hero>'s Recoveries", and no EV or Malice. A creature that is no companion has EV and Malice and no such line
 - [ ] Stand next to the size 2 mount and right-click -> "Mount <name>". Press it -> your token sits smaller on the mount's top-left square, above it. Move the mount -> the rider goes with it, on every client
 - [ ] Right-click either -> "Dismount <name>" puts the rider beside the mount at full size. Dragging the rider off does the same. Delete the mount -> the rider stays on the map
+- [ ] The marked mount shows a small saddle badge at its lower right, for players too. An unmarked size 2 creature has none and offers no Mount button
+- [ ] As the player, drag your hero over the mount: a gold ring and a lit seat open on it. Drag away -> they close. Let go on it -> the hero climbs on and visibly shrinks into the seat (Foundry animating the size change is not yet proven: broken looks like a jump). Drag the hero over the unmarked creature, or over a marked one too small to carry it -> no ring, and letting go there leaves it standing. Walk the hero across the mount with the arrow keys -> it walks on past
+- [ ] Director tools > Place a wagon: a plain wagon, two squares wide and three long, appears in the middle of the view (if it doesn't, or shows no picture, Foundry refused a token without an actor: right-click any cart token instead, press "Use this token as a wagon", and carry on with that one)
+- [ ] Drag the wagon up beside the marked goat and let go: it turns to face the goat, stands just behind it, and two wooden shafts with a rope knot join them. Beside an unmarked creature nothing happens
+- [ ] Move the goat a few squares, then round a corner: the wagon drives in the goat's tracks and takes the corner where the goat did (it doesn't cut across), and the shafts stay attached while both move, on every client. With Orrin riding the goat, both come along
+- [ ] Right-click the wagon -> "Unhitch from <goat>", or the goat -> "Unhitch Wagon": the shafts vanish and the wagon stays. Hitch again, then drag the wagon away: it comes unhitched where you drop it. Hitch again and box-select both: dragging them together keeps the hitch
+- [ ] As a player, drag your hero into the wagon's bed: it sits there, smaller, and rides along when the goat moves. Add a second token: both sit large. Add more: from three they sit two by two at about half size
+- [ ] Put eight tokens (heroes and NPCs) in the wagon: six show in the bed and a "+2" shows at the back. Right-click the wagon -> "Aboard (8)" lists all eight, the last two marked "on the count"; press "Step off" on one -> it stands beside the wagon at full size and the count drops. A player sees their own hero's Step off and can use it
+- [ ] Drag a rider out of the bed: it climbs down where you let go, at full size. Delete the wagon with riders in it: they stay on the map at full size
+- [ ] Move the goat so the wagon would have to cross a wall: the wagon stays, the shafts vanish and you're told it stopped and came unhitched. The same if the goat goes up or down a floor. Move the goat, then press Ctrl+Z: the goat and the wagon both go back
+- [ ] The mark is kept in Chronicle: unmark and re-mark with the horse-head button, reload Foundry -> the badge is as you left it. On a second scene with another token of the same creature, it is marked too
+- [ ] In Chronicle, Game & features > Table rules > Riding, pick "A mount can be the same size as its rider, or bigger", with Foundry open as the GM. Without reloading, a hero next to a creature of their own size now gets "Mount <name>"; a smaller creature still doesn't. Foundry's Configure Settings > Chronicle Sync > Riding shows the same choice
+- [ ] In Foundry, set Riding back to the book's rule and save. Reload Chronicle's Game & features page: Table rules shows the book's rule, and the Mount button for the same-size creature is gone
 
 ## The night's picture
 

@@ -1447,6 +1447,7 @@
       "Respite": "Take a respite round the fire",
       "Night": "End the night, or go back to its picture",
       "Storm": "Place the storm: pin today's funnel to a spot on the map",
+      "Wagon": "Place a wagon",
       "Dashboard": "Open Chronicle Sync",
       "SyncNow": "Sync everything now",
       "DMScreen": "Open the DM Screen",
@@ -2774,6 +2775,76 @@
         "spectral": "Bound by the caster"
       }
     },
+    "ShowHand": {
+      "Title": "Show your hand",
+      "Hint": "Drag over the squares it is about to strike. Drag again to clear them.",
+      "Full": "{n} squares is the most one creature can mark.",
+      "Show": "Show the table",
+      "Cancel": "Cancel",
+      "Out": "The table can see it coming. It goes by itself when this creature's turn ends.",
+      "Land": "Let it land",
+      "CallOff": "Call it off",
+      "OnlyYou": "Only you see these marks: the creature is hidden or the fight is a practice one."
+    },
+    "Endings": {
+      "Name": "Heroes choose how an enemy goes",
+      "SettingHint": "When a hero drops an enemy, that hero's player gets a few seconds to choose how it looks. It changes nothing but the picture, and plays by itself if nobody chooses.",
+      "Ask": "How does it end?",
+      "stone": "Breaks like stone",
+      "under": "Dragged under",
+      "ash": "Burns to ash"
+    },
+    "OwnMoves": {
+      "Title": "{name}'s own moves",
+      "Open": "Make this hero's own moves",
+      "Swing": "Draw your swing",
+      "SwingHint": "Drag a line across the enemy. From then on your blade follows it, every time you cut something beside you.",
+      "Enemy": "Enemy",
+      "You": "You",
+      "Try": "Try it on the map",
+      "Clear": "Go back to the usual cut",
+      "SwingKept": "Kept. Your blade follows this line now.",
+      "SwingCleared": "Your blade cuts the usual way again.",
+      "TooShort": "That was too short to read as a cut. Drag a longer line.",
+      "DrawFirst": "Draw a line first.",
+      "Build": "Build a move",
+      "BuildHint": "Choose an ability, then how it starts, how it hits and what it leaves.",
+      "For": "For this ability",
+      "Part": {
+        "start": "Starts with",
+        "hit": "Hits with",
+        "after": "Leaves"
+      },
+      "start": {
+        "crouch": "A crouch",
+        "stamp": "A stamp",
+        "breath": "A breath",
+        "vanish": "Gone"
+      },
+      "hit": {
+        "cut": "A cut",
+        "smash": "A smash",
+        "drop": "A drop from above",
+        "rush": "A rush"
+      },
+      "after": {
+        "cracks": "Hot cracks",
+        "thorns": "Thorns",
+        "acid": "Acid",
+        "crows": "Crows"
+      },
+      "Say": "Words on the map",
+      "SayHint": "Leave empty for none",
+      "Keep": "Keep this move",
+      "Drop": "Take it away",
+      "Kept": "Kept for {name}.",
+      "Dropped": "{name} looks the usual way again.",
+      "NotSaved": "That could not be saved. Try again.",
+      "NoAbilities": "This hero has no melee abilities to build a move for.",
+      "NoOne": "Trying it out needs this hero and someone else on the map.",
+      "NeedsFull": "Trying it out needs Motion at Full and spell effects on.",
+      "Done": "Done"
+    },
     "SpellFx": {
       "Client": {
         "Name": "Spell effects on my screen",
@@ -2837,7 +2908,7 @@
       "Failed": "Chronicle's 3D dice couldn't start. Rolls still show in chat.",
       "Crits": {
         "Name": "Crit animations",
-        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Only with Chronicle's dice."
+        "Hint": "Play Chronicle's crit effect when a die crits: a natural 20, or in Draw Steel a natural 19 or 20 on a main action's two d10. Also a small flourish when any d10 lands on 10 and a small fumble when one lands on 1, just for show. Only with Chronicle's dice."
       }
     },
     "Moments": {
@@ -3179,16 +3250,47 @@
       "NoRoom": "There is no free square near the hero for {name}.",
       "NoGM": "A GM needs to be connected to bring out a companion."
     },
+    "Wagon": {
+      "Name": "Wagon",
+      "Hitch": "Hitch to {mount}",
+      "Unhitch": "Unhitch from {mount}",
+      "UnhitchWagon": "Unhitch {wagon}",
+      "UseAsWagon": "Use this token as a wagon",
+      "NotWagon": "This token is a wagon: click to stop",
+      "NotPlaced": "The wagon couldn't be placed on this scene.",
+      "Stuck": "{wagon} can't follow {mount} there (a wall, or another floor or height), so it stopped and came unhitched.",
+      "NoGM": "A GM needs to be connected to climb down from the wagon.",
+      "Aboard": "Aboard ({n})",
+      "AboardTitle": "Aboard the wagon",
+      "AboardCount": "{n} aboard. The first six sit in the bed; the rest ride on the count at the back.",
+      "StepOff": "Step off the wagon",
+      "StepOffName": "Step off: {name}",
+      "StepOffCounted": "Step off: {name} (on the count)",
+      "Close": "Close"
+    },
     "Riding": {
       "Mount": "Mount {mount}",
       "Dismount": "Dismount {rider}",
       "NoGM": "A GM needs to be connected to mount or dismount.",
+      "Mark": {
+        "On": "Mark {name} as a mount",
+        "Off": "{name} can be ridden: click to unmark",
+        "NotSaved": "Chronicle didn't save {name}'s mount mark. It holds in this world until Foundry next reads the creature from Chronicle."
+      },
+      "Rule": {
+        "Name": "Riding",
+        "Hint": "Which creatures can carry a rider. This is the same setting as Table rules on Chronicle's Game & features page: change it in either place and the other follows.",
+        "Book": "A mount must be bigger than its rider (the book's rule)",
+        "Same": "A mount can be the same size as its rider, or bigger",
+        "NotSaved": "Chronicle didn't save the riding rule, so it is back to what Chronicle has. Check the connection and try again.",
+        "NotSavedYet": "Chronicle didn't save the riding rule. It only holds in this world until Foundry next connects to Chronicle, which then sets it to Chronicle's rule."
+      },
       "No": {
         "same": "A creature can't ride itself.",
         "riding": "{rider} is already riding.",
         "mount_riding": "{mount} is carrying a rider of its own.",
         "no_size": "{rider} or {mount} has no size, so riding can't be checked.",
-        "too_small": "{mount} must be bigger than {rider} to carry them.",
+        "too_small": "{mount} is too small to carry {rider}. A mount must be bigger than its rider unless the Riding rule in the module settings (or Table rules in Chronicle) allows the same size.",
         "too_far": "{rider} must be next to {mount} to climb on."
       }
     }

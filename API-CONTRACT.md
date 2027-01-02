@@ -663,10 +663,22 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `L
 ### Shared rolls
 
 #### GET /rolls/settings
-The campaign's dice pick: `{"diceSet":"<slug>","diceColour":"<colour id>"}`.
+The campaign's dice:
+`{"diceSet":"<slug>","diceColour":"<colour id>","critSucc":"<crit id>","critFail":"<crit id>"}`.
+A crit kept to another set's theme reads empty. An older Chronicle answers only the
+first two.
 
-**Used by:** `dice-look-sync.mjs`, active GM only, for the "Sync with Chronicle"
-dice in Dice So Nice
+**Used by:** `dice-look-sync.mjs`, active GM only: the look for a roller with none
+of their own
+
+#### GET /rolls/dice
+The members who picked their own dice, a bare array (`{"data":[…]}` is read too):
+`[{"userId":"<Chronicle user id>","set":"","colour":"","critSucc":"","critFail":""}]`.
+A member not listed throws the campaign's. A 404 (older Chronicle) leaves the module
+using the look learned from each player's rolls.
+
+**Used by:** `dice-look-sync.mjs`, active GM only, on connect and every 5 minutes;
+`userId` is matched to a Foundry user through `userMappings`
 
 #### POST /rolls
 Records a roll made in Foundry chat so Chronicle shows it. One request per roll,
@@ -698,7 +710,8 @@ at most 16 KB, and only a key may send one (a signed-in browser gets 403).
 
 Answers 201 `{"id", "duplicate": false}`, or 200 `{"id", "duplicate": true}` when
 that `originId` is already recorded, so a replay is harmless. A 400 is logged and
-never retried. A 404 stops rolls for the session.
+never retried. A 404 stops rolls for the session. The answer carries no dice look:
+the module takes that from the `roll.made` Chronicle then sends.
 
 #### WebSocket `roll.made`
 
@@ -724,6 +737,10 @@ never retried. A 404 stops rolls for the session.
 - `characterId` comes only on a roll of a hero's own numbers, after Chronicle checked
   that the roller claimed that hero or is a Director and, for a public roll, that
   every player may see the page. It is not in the roll log.
+- `rollerDice` is on every roll, whichever app made it, when Chronicle can read the
+  campaign's dice. A themed set's crits (Vampire, Singularity) are picked at random
+  once, when the roll is made, unless the roller picked their own; the Vampire crits
+  come only with set `vampire`.
 - Rolls are not in the change feed, so a reconnect never replays them.
 
 **In Foundry.** The active GM's client posts a roll with `origin` `chronicle`, not `hidden`
@@ -732,7 +749,12 @@ again. A fate card that changes a roll sends it again under the same id with `be
 that chat message is updated. `gm` is whispered to the GMs and the roller, `blind` to the
 GMs only. Only a `public` roll also goes to players' Dice mats, which take it only from a GM.
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`)
+For a roll with `origin` `foundry`, the module relies on `originId` (as it sent it)
+and `rollerDice`: the GM's client writes the look on that chat message, and every
+client throws a crit roll in it, waiting up to 2.5 seconds. The GM's socket must get
+the `roll.made` for every roll the module posts.
+
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/rolls_api.go`, `internal/plugins/rolls/model.go`, `service.go` `Report`, `publish`, `CampaignDice`, `MembersDice`)
 
 ### Fight records
 
@@ -1404,9 +1426,24 @@ Re-verify by: 2027-03-22 (Chronicle `internal/plugins/entities/token_fields.go`,
 
 #### GET / (the campaign)
 `GET /api/v1/campaigns/:id` answers `{id, name, slug, description, is_public,
-created_at, updated_at, effect_looks?}`. The module reads only `effect_looks`, on every
-connect and on each `effect_looks.changed`, into the world setting `effectLooks`. It is
-absent when the owner chose nothing.
+created_at, updated_at, effect_looks?, table_rules}`. The module reads `effect_looks` and
+`table_rules` on every connect (held pulls included) and on each `effect_looks.changed` or
+`table_rules.changed`, into the world settings `effectLooks` and `rideRule`. `effect_looks`
+is absent when the owner chose nothing. `table_rules` is always sent by a Chronicle that
+has Game & features > Table rules: `{ride_same_size: bool}`, true when a mount may carry a
+rider of its own size (the book says it must be bigger). An older Chronicle sends none and
+the setting stays as it is.
+
+`PUT /table-rules` `{ride_same_size: bool}` saves a GM's change to the module's Riding
+setting back to Chronicle (owner key; a missing field is a 400). It answers the stored
+`{ride_same_size}`. On a refusal the module puts the setting back to Chronicle's rule.
+
+A creature page's `fields_data.rideable` is the mount mark: `true` or absent. It is a core
+key no category declares, so `PUT /entities/:id/fields` takes it on any page (false is
+stored as absent; anything else is a 400). The module copies it to the actor flag
+`rideable` on every creature pull and saves the Director's saddle button with
+`PUT /entities/:id/fields {fields_data: {rideable: true|null}}`. An older Chronicle
+refuses the key as undeclared; the flag then holds in that world only.
 
 | Key | Meaning |
 |---|---|
@@ -1417,7 +1454,7 @@ absent when the owner chose nothing.
 | `no_guess` | True turns off guessing a restrained look from the ability's name |
 | `token_frame` | Chronicle's default token frame; not read |
 
-Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`; `internal/plugins/campaigns/effect_looks.go`)
+Re-verify by: 2027-03-22 (Chronicle `internal/plugins/syncapi/api_handler.go` `GetCampaign`; `internal/plugins/campaigns/effect_looks.go`, `table_rules.go`)
 
 #### Stand-in picture (`standin`)
 An entity in `GET /entities` and `GET /entities/:id` may carry `standin` when its page
@@ -2033,6 +2070,7 @@ Upgrade: websocket
 | `npc.spotlight` | none; `resourceId` is the NPC page. Not in the feed | DM | The active GM's client spotlights that NPC's token on the current scene |
 | `system_entry.changed` | `{fieldKey}`. Not in the feed | DM | That field's entries are read again |
 | `effect_looks.changed` | `{campaignId}`. Not in the feed | DM | `GET /` is read again |
+| `table_rules.changed` | `{campaignId}`. Not in the feed | DM | `GET /` is read again |
 
 **Maps**
 

@@ -10,10 +10,12 @@
  *
  * A Chronicle roll is thrown in the dice Chronicle threw it in, with
  * Chronicle's verdict on which dice crit (the GM's relay writes both on the
- * message). A Foundry roll is thrown in its player's Chronicle dice, learned
- * from the rolls they make in Chronicle, else the campaign's; in a Draw
+ * message). A Foundry roll is thrown in the own look of its player's member,
+ * else the campaign's (an older Chronicle that can't list members' looks:
+ * the one learned from their rolls, else the campaign's); in a Draw
  * Steel world the two d10 crit only on a main action's natural 19 or 20
- * (crit-rule.mjs).
+ * (crit-rule.mjs). A Foundry roll that crits and is shared waits briefly for
+ * Chronicle's answer, and is thrown in the dice and crit Chronicle settled.
  *
  * Every failure leaves the roll without its dice, never the chat broken.
  */
@@ -21,19 +23,23 @@
 import { MODULE_ID } from './constants.mjs';
 import { log } from './logger.mjs';
 import { loadVendored } from './vendor-chronicle.mjs';
-import { readLook } from './_dice-look.mjs';
-import { rollFlag } from './_roll-relay.mjs';
+import { memberLookFor, readLook } from './_dice-look.mjs';
+import { picksOf, rollFlag, sharedRolls } from './_roll-relay.mjs';
 import { messageDieVerdicts } from './crit-rule.mjs';
 import {
-  DICE_MODES, SRC_ELEMENT_ID, cleanMode, defaultMode, engineUrls, groupsFromRolls, readLooks,
+  DICE_MODES, SRC_ELEMENT_ID, cleanMode, critRolls, defaultMode, engineUrls, groupsFromRolls, readLooks,
   rememberLook, tableFor,
 } from './_dice-engine.mjs';
 
 export const MODE_SETTING = 'diceMode';
 export const CRITS_SETTING = 'diceCrits';
 export const LOOKS_SETTING = 'diceLooks';
+/** World setting: members' own looks by Chronicle user id, '' until Chronicle lists them. */
+export const MEMBER_LOOKS_SETTING = 'diceMemberLooks';
 /** Called when this client's Thrown dice choice changes, so the Dice mat redraws. */
 export const DICE_MODE_HOOK = 'chronicleSyncDiceMode';
+/** Longest a crit waits for Chronicle's pick before it is thrown without it. */
+const PICK_WAIT_MS = 2500;
 
 /** World setting holding the campaign's dice look (set and colour), written by dice-look-sync.mjs. */
 export const LOOK_SETTING = 'diceLook';
@@ -137,6 +143,13 @@ export function registerChronicleDiceSettings() {
     type: String,
     default: '{}',
   });
+  // Members' own picks, as every screen at the table already shows them.
+  game.settings.register(MODULE_ID, MEMBER_LOOKS_SETTING, {
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+  });
   // The campaign's own pick, the fallback for a roller with no look of theirs.
   // Not secret: every player's Chronicle table already shows it.
   game.settings.register(MODULE_ID, LOOK_SETTING, {
@@ -183,11 +196,57 @@ function throwPlan(message) {
     const verdicts = Array.isArray(flag.throw.crits) ? flag.throw.crits : [];
     return { groups: groupsFromRolls(rolls, verdicts), table: tableFor(flag.throw.look, { crits }) };
   }
-  // In Draw Steel the ability decides which roll crits (a main action's natural 19 or 20), not the dice alone.
-  const groups = groupsFromRolls(rolls, game.system?.id === 'draw-steel' ? messageDieVerdicts(rolls) : undefined);
-  const own = readLooks(setting(LOOKS_SETTING, '{}'))[message.author?.id];
-  const look = own ?? readLook(setting(LOOK_SETTING, ''));
+  const picks = picksOf(message);
+  const groups = groupsFromRolls(rolls, verdictsOf(rolls), picks);
+  // Chronicle's own answer for this roll beats anything remembered here.
+  const picked = critRolls(rolls, verdictsOf(rolls)).map((i) => picks[i]).find(Boolean) ?? Object.values(picks)[0];
+  const look = picked ?? ownLook(message.author?.id) ?? readLook(setting(LOOK_SETTING, ''));
   return { groups, table: tableFor(look, { crits }) };
+}
+
+/** A Foundry user's own dice, or nothing when the campaign's apply. */
+function ownLook(userId) {
+  const member = memberLookFor(setting(MEMBER_LOOKS_SETTING, ''), setting('userMappings', '{}'), userId);
+  return member === undefined ? readLooks(setting(LOOKS_SETTING, '{}'))[userId] : member;
+}
+
+/** In Draw Steel the ability decides which roll crits (a main action's natural 19 or 20), not the dice alone. */
+function verdictsOf(rolls) {
+  return game.system?.id === 'draw-steel' ? messageDieVerdicts(rolls) : undefined;
+}
+
+/** The rolls of a message whose crit Chronicle is about to pick. */
+function awaitedRolls(message) {
+  // No stored campaign look means this Chronicle has never answered for rolls.
+  if (rollFlag(message) || !setting(CRITS_SETTING, true) || !setting(LOOK_SETTING, '') || !game.users?.activeGM) return [];
+  const rolls = message.rolls.map((r) => r.toJSON?.() ?? r);
+  const crits = critRolls(rolls, verdictsOf(rolls));
+  if (!crits.length) return [];
+  const shared = sharedRolls(message, {
+    isGM: (id) => !!game.users.get(id)?.isGM,
+    foundryUserId: message.author?.id,
+  });
+  return crits.filter((i) => shared.includes(i));
+}
+
+/**
+ * Resolves once the GM's client has written Chronicle's pick for these rolls
+ * on the message, or after PICK_WAIT_MS: offline, the dice still fly.
+ */
+function waitForPicks(message, indexes) {
+  const has = (m) => indexes.every((i) => picksOf(m)[i]);
+  if (has(message)) return Promise.resolve();
+  return new Promise((resolve) => {
+    let hook = null;
+    let timer = null;
+    const done = () => {
+      clearTimeout(timer);
+      Hooks.off('updateChatMessage', hook);
+      resolve();
+    };
+    hook = Hooks.on('updateChatMessage', (m) => { if (m.id === message.id && has(m)) done(); });
+    timer = setTimeout(done, PICK_WAIT_MS);
+  });
 }
 
 let warned = false;
@@ -200,9 +259,12 @@ function warnOnce(err) {
   ui.notifications?.warn(game.i18n.localize('CHRONICLE.ThrownDice.Failed'));
 }
 
-async function throwMessage(message) {
+/** Throw one message here; `load` is how Chronicle.dice is got. */
+export async function throwMessage(message, load = loadChronicleDice) {
+  const waiting = awaitedRolls(message);
+  if (waiting.length) await waitForPicks(message, waiting);
   const { groups, table } = throwPlan(message);
-  const dice = await loadChronicleDice();
+  const dice = await load();
   const opts = { table, results: groups.map((g) => g.dice.map((d) => d.value)), describe: () => '' };
   await dice.roll(groups, opts);
 }

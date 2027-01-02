@@ -25,8 +25,10 @@ import {
   characterIdOf,
   hasRollMessage,
   heroSpeaker,
+  PICK_FLAG,
   isRouteMissing,
   judgeIncoming,
+  pickOf,
   postBodies,
   rollMessage,
 } from './_roll-relay.mjs';
@@ -82,6 +84,7 @@ export const rollRelay = {
     const bent = !!bentNote(msg.payload);
     if (!bent) this._feedMat(msg.payload);
     if (!_isActiveGM()) return;
+    if (msg.payload?.origin === 'foundry') return this._keepPick(msg.payload);
     return bent ? this._bendIncoming(msg.payload) : this._postIncoming(msg.payload);
   },
 
@@ -110,6 +113,18 @@ export const rollRelay = {
       await message.update(change, syncOptions());
     } catch (err) {
       log.warn('Could not show a bent Chronicle roll in chat', err);
+    }
+  },
+
+  /** Chronicle's answer for a Foundry roll: keep its dice on the message for every client. */
+  async _keepPick(payload) {
+    const pick = pickOf(payload);
+    const message = pick && game.messages.get(pick.messageId);
+    if (!message) return;
+    try {
+      await message.update({ [`flags.${FLAG_SCOPE}.${PICK_FLAG}.${pick.index}`]: pick.look }, syncOptions());
+    } catch (err) {
+      log.warn('Could not keep Chronicle\'s dice for a Foundry roll', err);
     }
   },
 

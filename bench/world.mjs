@@ -68,7 +68,10 @@ async function loadModule() {
     import('../scripts/creature-sync.mjs'),
     import('../scripts/player-asks.mjs'),
     import('../scripts/cutscenes.mjs'),
-  ]).then(([settings, sm, js, as, is, ms, cs, pa, cut]) => ({
+    import('../scripts/roll-relay.mjs'),
+    import('../scripts/dice-look-sync.mjs'),
+    import('../scripts/chronicle-dice.mjs'),
+  ]).then(([settings, sm, js, as, is, ms, cs, pa, cut, relay, looks, dice]) => ({
     registerSettings: settings.registerSettings,
     SyncManager: sm.SyncManager,
     JournalSync: js.JournalSync,
@@ -78,6 +81,9 @@ async function loadModule() {
     CreatureSync: cs.CreatureSync,
     PlayerAsks: pa.PlayerAsks,
     CutsceneRelay: cut.CutsceneRelay,
+    rollRelay: relay.rollRelay,
+    diceLookSync: looks.diceLookSync,
+    registerChronicleDiceSettings: dice.registerChronicleDiceSettings,
   }));
   return modulesLoaded;
 }
@@ -278,6 +284,7 @@ export async function openWorld(world, { modules = ['journals'], itemFields = nu
   traffic.files = world.files;
   if (!world.settingsRegistered) {
     m.registerSettings();
+    m.registerChronicleDiceSettings();
     world.settingsRegistered = true;
   }
   const sm = new m.SyncManager();
@@ -312,6 +319,10 @@ export async function openWorld(world, { modules = ['journals'], itemFields = nu
   if (modules.includes('playerAsks')) sm.registerModule(world.playerAsks = new m.PlayerAsks());
   if (modules.includes('maps')) sm.registerModule(new m.MapSync());
   if (modules.includes('cutscenes')) sm.registerModule(world.cutscenes = new m.CutsceneRelay());
+  if (modules.includes('rolls')) {
+    sm.registerModule(m.rollRelay);
+    sm.registerModule(m.diceLookSync);
+  }
   world.syncManager = sm;
   await sm.start();
   await waitFor(() => sm._initialSyncDone, 20000, 'initial sync');

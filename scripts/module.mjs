@@ -72,6 +72,7 @@ import { refollowBorrowers, registerNpcStatBlockDrop } from './npc-stat-block.mj
 import { registerTokenSizes } from './token-size.mjs';
 import { registerCompanions } from './companions.mjs';
 import { registerRiding } from './riding.mjs';
+import { placeWagon, registerWagons } from './wagon.mjs';
 import { registerAskerNotices } from './asker-notice.mjs';
 import { registerNegotiationArguments } from './negotiation-argument.mjs';
 import { registerTableView } from './table-view.mjs';
@@ -86,6 +87,10 @@ import { registerHitFeel } from './hit-feel.mjs';
 import { registerCritNote } from './crit-rule.mjs';
 import { registerConditionLooks } from './condition-looks.mjs';
 import { registerSpellFx } from './spell-fx.mjs';
+import { registerGroundFx } from './ground-fx.mjs';
+import { registerShowHand } from './show-hand.mjs';
+import { registerEndings, registerEndingsSetting } from './endings.mjs';
+import { registerOwnMoves } from './own-moves.mjs';
 import { diceLookSync } from './dice-look-sync.mjs';
 import { registerDiceTray, registerDiceTraySetting } from './dice-tray.mjs';
 import { openDiceMat, registerDiceMatHooks, registerDiceMatSettings, registerDiceMatSocket } from './dice-mat.mjs';
@@ -175,6 +180,8 @@ Hooks.once('init', () => {
   registerCritNote();
   registerConditionLooks();
   registerSpellFx();
+  registerGroundFx();
+  registerEndingsSetting();
   registerScreenTab();
   registerShortcuts(game.keybindings, MODULE_ID, {
     run: {
@@ -252,6 +259,7 @@ Hooks.once('init', () => {
   try {
     registerCompanions();
     registerRiding();
+    registerWagons();
     registerAskerNotices();
   } catch (err) {
     console.warn('Chronicle Sync | companions and riding unavailable', err);
@@ -374,6 +382,13 @@ Hooks.once('ready', async () => {
     }
   } catch (err) {
     console.warn('Chronicle Sync | Combat tab asks unavailable', err);
+  }
+  try {
+    registerShowHand();
+    registerEndings();
+    registerOwnMoves();
+  } catch (err) {
+    console.warn('Chronicle Sync | Shown blows, endings and own moves unavailable', err);
   }
   try {
     // A player hears when Chronicle didn't take their sheet change.
@@ -742,6 +757,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       respite: () => { openRespite(); },
       night: () => { openNight(); },
       storm: () => { placeStorm(); },
+      wagon: () => { placeWagon(); },
     },
     titles: {
       dashboard: game.i18n.localize('CHRONICLE.SceneControl.Dashboard'),
@@ -755,6 +771,7 @@ Hooks.on('getSceneControlButtons', (controls) => {
       respite: game.i18n.localize('CHRONICLE.SceneControl.Respite'),
       night: game.i18n.localize('CHRONICLE.SceneControl.Night'),
       storm: game.i18n.localize('CHRONICLE.SceneControl.Storm'),
+      wagon: game.i18n.localize('CHRONICLE.SceneControl.Wagon'),
       satchel: game.i18n.localize('CHRONICLE.SceneControl.Satchel'),
       calendar: game.i18n.localize('CHRONICLE.SceneControl.Calendar'),
       diceMat: game.i18n.localize('CHRONICLE.SceneControl.DiceMat'),

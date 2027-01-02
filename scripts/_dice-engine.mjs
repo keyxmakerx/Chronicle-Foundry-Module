@@ -11,18 +11,20 @@ export const DICE_SET_FILES = Object.freeze([
   'agate', 'amber', 'arcana', 'bone', 'botanical', 'cage', 'clockwork', 'cloisonne', 'damascus',
   'dichroic', 'gem', 'gothic', 'heartlight', 'kintsugi', 'leather', 'liquidcore', 'machined', 'moonstone',
   'nebula', 'neon', 'oak', 'obsidian', 'opal', 'relic', 'runestone', 'rutile', 'scale',
-  'singularity', 'spellglass', 'stones',
+  'singularity', 'spellglass', 'stones', 'vampire',
 ]);
 
 /**
  * Chronicle's crit effects (static/js/dice/crits/). kit holds what the painted ones share; fx3d and
- * stage3d what the 3D ones share, which twenties, ones, feybloom and blackhole register for their key files.
+ * stage3d what the 3D ones share, which twenties, ones, feybloom, blackhole, vampcrits and eyes register for
+ * their key files. bat is the bat the vampire set and its crits share.
  */
 export const DICE_CRIT_FILES = Object.freeze([
-  'anvil', 'blackhole', 'bodies', 'brokentable', 'candles', 'chains', 'constellation', 'dragoneye',
-  'duel', 'feybloom', 'fx3d', 'geode', 'godlight', 'goldhoard', 'halo', 'hawking', 'holeout', 'kit',
-  'maelstrom', 'ones', 'pit', 'rift', 'rot', 'seal', 'silk', 'stage3d', 'thunder', 'twenties', 'void',
-  'voidhunger', 'whitehole', 'wilt', 'wyrm',
+  'anvil', 'bat', 'blackhole', 'bleeding', 'bloodcrown', 'bloodeyes', 'bodies', 'brokentable', 'candles',
+  'chains', 'coffin', 'constellation', 'dragoneye', 'duel', 'eyes', 'feybloom', 'fx3d', 'geode', 'godlight',
+  'goldhoard', 'gorgon', 'halo', 'hawking', 'holeout', 'kit', 'maelstrom', 'nightcloak', 'ones', 'pit', 'rift',
+  'rot', 'seal', 'silk', 'stage3d', 'thunder', 'twenties', 'vampcrits', 'void', 'voidhunger', 'whitehole',
+  'wilt', 'wyrm',
 ]);
 
 /** The painted pictures the crits lay on the table (static/js/dice/tex/grim/). */
@@ -30,7 +32,7 @@ export const DICE_CRIT_PICTURES = Object.freeze(['cracks', 'eye', 'pit', 'rays',
 
 /** The pictures the 3D crits build with (static/js/dice/tex/fx3d/). */
 export const DICE_CRIT_3D_PICTURES = Object.freeze([
-  'bark', 'blossoms', 'burst_crack', 'feather', 'flame', 'leaves', 'mist', 'petal', 'starring', 'tentacle', 'void',
+  'bark', 'batskin', 'batskin_h', 'blossoms', 'burst_crack', 'feather', 'flame', 'leaves', 'mist', 'petal', 'starring', 'tentacle', 'void',
 ]);
 
 /** The painted slabs the stones, and the blood in Spellglass, are drawn from (static/js/dice/tex/stone/). */
@@ -122,11 +124,13 @@ export function hasLook(l) {
  * Terms Chronicle has no die for are left out; null when nothing is left.
  * With `crits` (one verdict per die result, in order, as chronicleThrowFlag
  * gives), each die carries its own, so a die left out never shifts the rest;
- * without, dice carry none and dice.js applies its rule.
+ * without, dice carry none and dice.js applies its rule. With `picks` (looks
+ * by roll index), a roll's dice carry that roll's own crit effects.
  * @param {object[]} rolls
  * @param {string[]} [crits]
+ * @param {object} [picks]
  */
-export function groupsFromRolls(rolls, crits) {
+export function groupsFromRolls(rolls, crits, picks) {
   const groups = [];
   let n = 0;
   let k = 0;
@@ -135,7 +139,9 @@ export function groupsFromRolls(rolls, crits) {
     const c = crits[i];
     return { crit: c === 'succ' || c === 'fail' ? c : 'none' };
   };
-  for (const roll of Array.isArray(rolls) ? rolls : []) {
+  for (const [ri, roll] of (Array.isArray(rolls) ? rolls : []).entries()) {
+    const own = cleanLook(picks?.[ri]);
+    const fx = { ...(own.succ && { succ: own.succ }), ...(own.fail && { fail: own.fail }) };
     for (const term of Array.isArray(roll?.terms) ? roll.terms : []) {
       if (groups.length >= MAX_GROUPS) break;
       const faces = Number(term?.faces);
@@ -145,7 +151,7 @@ export function groupsFromRolls(rolls, crits) {
       if (!results.length || (!SIDES.includes(faces) && faces !== 100)) continue;
       const dice = [];
       for (const [j, r] of results.entries()) {
-        const c = critOf(at + j);
+        const c = { ...critOf(at + j), ...fx };
         const v = Number(r?.result);
         if (n >= MAX_DICE || !Number.isInteger(v) || v < 1 || v > faces) continue;
         const counts = r.active !== false && !r.discarded;
@@ -164,6 +170,30 @@ export function groupsFromRolls(rolls, crits) {
     }
   }
   return groups.length ? groups : null;
+}
+
+/**
+ * Which of a message's rolls play a crit effect. `verdicts` is one per die
+ * result, as for groupsFromRolls; without it, a kept d20's natural 20 or 1.
+ * @returns {number[]} roll indexes
+ */
+export function critRolls(rolls, verdicts) {
+  const out = [];
+  let k = 0;
+  for (const [ri, roll] of (Array.isArray(rolls) ? rolls : []).entries()) {
+    let crit = false;
+    for (const term of Array.isArray(roll?.terms) ? roll.terms : []) {
+      for (const r of Array.isArray(term?.results) ? term.results : []) {
+        const v = Array.isArray(verdicts)
+          ? verdicts[k]
+          : Number(term.faces) === 20 && r.active !== false && !r.discarded && (r.result === 20 || r.result === 1) && 'succ';
+        crit ||= v === 'succ' || v === 'fail';
+        k++;
+      }
+    }
+    if (crit) out.push(ri);
+  }
+  return out;
 }
 
 /** The table look dice.js takes (`opts.table`) from a cleaned look, crits off when asked. */
