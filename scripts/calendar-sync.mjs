@@ -245,12 +245,14 @@ export class CalendarSync {
   }
 
   /**
-   * Re-read the date, world state and nearby events, tell the built-in
+   * Re-read the calendar (its sky can change with the date, the party's place
+   * or the Director's wish), the date and nearby events, tell the built-in
    * calendar, and publish the players' snapshot. GM only: players have no key.
    */
   async refresh() {
     if (!this._api || !game.user?.isGM || !getSetting('syncCalendar') || !this._chronicleCalendar) return;
     try {
+      this._chronicleCalendar = (await this._api.get('/calendar')) || this._chronicleCalendar;
       const info = await this._api.get('/calendar/date');
       if (info) {
         this._dateInfo = info;
@@ -473,6 +475,11 @@ export class CalendarSync {
       // chat line.
       case 'calendar.weather.changed':
         await this._onChronicleWeatherChanged(msg.payload);
+        this.scheduleRefresh();
+        break;
+      // The Director shows everyone another sky for a while, or stops: the
+      // calendar read carries it as `sky_now`.
+      case 'calendar.sky.changed':
         this.scheduleRefresh();
         break;
       case 'calendar.worldstate.changed':

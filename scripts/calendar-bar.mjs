@@ -91,6 +91,7 @@ export function calendarView() {
         weather: w ? {
           label: w.preset_label || w.description, icon: w.icon, temperature_celsius: w.temperature_celsius,
           preset_id: w.preset_id, preset_label: w.preset_label, precipitation: w.precipitation,
+          wind: w.wind, look: w.look,
         } : null,
         moons: (info.current_moon_phases || []).map((m) => ({ name: m.moon_name, phase_name: m.phase_name, phase_icon: m.phase_icon })),
         events: v.events,

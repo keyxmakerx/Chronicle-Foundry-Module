@@ -22,7 +22,7 @@
 
 import { loadVendored } from './vendor-chronicle.mjs';
 import { SKY_FILES } from './sky-clock.mjs';
-import { skyCalendar, skyEvents } from './_sky-clock.mjs';
+import { FPS, skyCalendar, skyEvents } from './_sky-clock.mjs';
 import {
   L, NECK, SAND, THREE_FILE, TURN_MS, absoluteHour, coneZ, daySpan, fraction, hoursPerDay, momentsOf,
   pilePeak, planSteps, rAt, stepMs, stoneSpot, topSurface,
@@ -38,8 +38,11 @@ const CAMERA_Z = 14.3;
 const GLASS_WIDEN = 1.25;
 /** Where the hour marks' arc starts round the bulb, in radians from its right side towards the viewer. */
 const MARK_FROM = 0.69;
-/** Between pours, the sky (its clouds, its stars) moves on this often. */
-const IDLE_MS = 250;
+/** Between pours the sky moves on this often: rain or a comet needs more frames than drifting clouds. */
+const SKY_MS = { 2: 1000 / FPS.falling, 1: 1000 / FPS.idle };
+/** With nobody at the screen for this long, a few frames a second are enough. */
+const REST_AFTER_MS = 60_000;
+const REST_MS = 250;
 
 let threeLoad = null;
 /** three.js, loaded once from the module's own copy. */
@@ -104,6 +107,10 @@ export class Hourglass {
     this.S = window.SkyPane.Scene;
     this.build();
     this.onVisible = () => this.pace();
+    this.lastInput = performance.now();
+    this.onInput = () => { this.lastInput = performance.now(); };
+    document.addEventListener('pointermove', this.onInput, { passive: true });
+    document.addEventListener('keydown', this.onInput, { passive: true });
     document.addEventListener('visibilitychange', this.onVisible);
     if (this.view) this.show(this.view, true);
   }
@@ -364,6 +371,8 @@ export class Hourglass {
 
   /** Paint the sky at the hour shown, and let its colour fall on the brass. */
   paintSky(now) {
+    const dt = this.skyAt ? Math.min(0.5, (now - this.skyAt) / 1000) : 0;
+    this.skyAt = now;
     const g = this.sg;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, SKY_PX, SKY_PX);
     if (this.model) {
@@ -373,7 +382,9 @@ export class Hourglass {
       cal.current_hour = Math.min(this.H - 1, Math.floor(within));
       cal.current_minute = Math.min(mph - 1, Math.floor((within - cal.current_hour) * mph));
       try {
-        this.S.paint(g, this.hold, this.S.state(this.model, this.still() ? 0 : now / 1000, 0.016), 1, 0, true);
+        const st = this.S.state(this.model, this.still() ? 0 : now / 1000, dt);
+        this.S.paint(g, this.hold, st, 1, 0, true);
+        this.skyPace = this.S.pace?.(st) ?? 0;
       } catch (err) {
         console.debug('Chronicle Sync | hourglass sky frame failed', err?.message);
       }
@@ -500,7 +511,7 @@ export class Hourglass {
     for (const g of this.gems) g.visible = g.userData.glow.visible = false;
   }
 
-  /** Run a frame now, and keep running: every frame while sand moves, a few a second for the sky otherwise. */
+  /** Run a frame now, and keep running: every frame while sand moves, at the sky's own pace otherwise. */
   pace(now = false) {
     if (this.dead || !this.renderer) return;
     cancelAnimationFrame(this.raf); clearTimeout(this.idle);
@@ -509,13 +520,20 @@ export class Hourglass {
       this.frame(t);
       if (this.dead) return;
       if (this.seg || this.queue.length) this.raf = requestAnimationFrame(tick);
-      else if (!this.still()) this.idle = setTimeout(() => { this.raf = requestAnimationFrame(tick); }, IDLE_MS);
+      else if (!this.still()) this.idle = setTimeout(() => { this.raf = requestAnimationFrame(tick); }, this.skyWait());
     };
     if (now) tick(performance.now()); else this.raf = requestAnimationFrame(tick);
   }
 
+  /** How long the sky may wait for its next frame. */
+  skyWait() {
+    return performance.now() - this.lastInput > REST_AFTER_MS ? REST_MS : SKY_MS[this.skyPace] ?? REST_MS;
+  }
+
   destroy() {
     this.dead = true;
+    document.removeEventListener('pointermove', this.onInput);
+    document.removeEventListener('keydown', this.onInput);
     cancelAnimationFrame(this.raf); clearTimeout(this.idle);
     if (this.onVisible) document.removeEventListener('visibilitychange', this.onVisible);
     this.scene?.traverse((obj) => {
