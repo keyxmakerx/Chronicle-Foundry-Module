@@ -3071,6 +3071,10 @@
       "LinkHero": "{name} is a hero kept in step by character sync, so it stays linked to its own page.",
       "LinkFailed": "Chronicle: couldn't link the token to that page."
     },
+    "Sayings": {
+      "Hidden": "{name} is hidden, so nothing was said. Reveal the token first.",
+      "NotHere": "Chronicle asked someone to speak, but no token for them is on the scene you're viewing."
+    },
     "ConnectionTest": {
       "Missing": "Fill in the Chronicle address, API key and campaign first, or paste a connect line.",
       "Cors": "Foundry couldn't reach Chronicle. Check the address and that Chronicle is running. If Foundry opens with https://, Chronicle's address must start with https:// too. If both are right, ask your Chronicle admin to allow {origin}.",

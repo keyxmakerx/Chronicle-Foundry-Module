@@ -127,6 +127,11 @@ function _tokenPage(tokenDoc, pages = syncedPages()) {
   return page ? { entityId, journal: page.journal } : null;
 }
 
+/** The id of the Chronicle page a token belongs to, or null. */
+export function tokenPageId(tokenDoc) {
+  return _tokenPage(tokenDoc)?.entityId ?? null;
+}
+
 function _pagePrivate(journal) {
   return (journal?.ownership?.default ?? 0) < CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER;
 }

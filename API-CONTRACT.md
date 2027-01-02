@@ -1805,6 +1805,23 @@ worked out" block shows that member, by their own role.
 
 Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/worked_out_api_handler.go`, `internal/app/sync_worked_out.go`)
 
+### What a character may say in passing
+
+Owner or co-DM key only (403). There is no `?user=`, and the module never asks for a player. An
+older Chronicle answers 404 and the module then offers nothing.
+
+| Route | Answer |
+|---|---|
+| `GET /sayings?pages=<id>,<id>` | `{"pages":[{entityId, byHand, sayings:[{id, line, moment, once, said, lastSaid?}]}]}`; at most 100 pages a call (400), and a page with nothing is left out |
+| `POST /sayings/:id/said` | 204, one more time said; 404 when the line is gone |
+
+- `line` is plain text. Foundry draws a bubble as HTML, so the module escapes it.
+- `moment` is `any`, `near` or `fight`. `once` with `said` above 0 is used up. `byHand` means the
+  character speaks only when a Director presses.
+- The list is the Directors'. Players' clients are sent one line at a time, as it is said.
+
+Re-verify by: 2027-04-02 (Chronicle `internal/plugins/syncapi/sayings_api_handler.go`, `internal/plugins/sayings/model.go`)
+
 ### A talk with an NPC
 
 Owner or co-DM key only (403). Every route answers 404 when the campaign's game system has no
@@ -2201,6 +2218,8 @@ Upgrade: websocket
 | `hero_layers.changed` | none; `resourceId` is the page | DM | The hero's layers are read again |
 | `creature_add.requested` | none; `resourceId` is the creature page | DM | The page's actor is made if it has none |
 | `npc.spotlight` | none; `resourceId` is the NPC page. Not in the feed | DM | The active GM's client spotlights that NPC's token on the current scene |
+| `npc.say` | `{sayingId}`, never the words; `resourceId` is the page. Not in the feed | DM | The active GM's client says that line over the character's token on the current scene |
+| `sayings.changed` | none; `resourceId` is the page. Not in the feed | DM | That page's lines are read again |
 | `system_entry.changed` | `{fieldKey}`. Not in the feed | DM | That field's entries are read again |
 | `effect_looks.changed` | `{campaignId}`. Not in the feed | DM | `GET /` is read again |
 | `table_rules.changed` | `{campaignId}`. Not in the feed | DM | `GET /` is read again |
