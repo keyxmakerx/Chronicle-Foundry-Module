@@ -524,40 +524,58 @@ export class SyncManager {
   }
 
   /**
+   * Run one riding-rule step after the ones before it. Reads from Chronicle
+   * and saves to it go through this one chain, so an answer that arrives late
+   * can never undo a newer choice, and "is this Chronicle's value already?"
+   * is decided only once the step before has finished.
+   */
+  _rideStep(step) {
+    const run = (this._rideChain ?? Promise.resolve()).then(step, step);
+    this._rideChain = run.catch(() => {});
+    return run;
+  }
+
+  /**
    * Copy the campaign's table rules (house rules such as riding size) into
    * the world setting every client's Mount button reads. A Chronicle too old
    * to send `table_rules` leaves the setting as it is. The value is noted as
    * Chronicle's first, so the setting's onChange does not send it back.
    */
-  async _keepTableRules(campaign) {
+  _keepTableRules(campaign) {
     const rules = campaign?.table_rules;
-    if (!rules || typeof rules !== 'object') return;
+    if (!rules || typeof rules !== 'object') return Promise.resolve();
     const next = rideChoiceOf(rules);
-    this._rideRuleFromChronicle = next;
-    let kept = null;
-    try { kept = game.settings.get(MODULE_ID, RIDE_RULE_SETTING); } catch { return; }
-    if (kept !== next) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, next);
+    return this._rideStep(async () => {
+      this._rideRuleFromChronicle = next;
+      let kept = null;
+      try { kept = game.settings.get(MODULE_ID, RIDE_RULE_SETTING); } catch { return; }
+      if (kept !== next) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, next);
+    });
   }
 
   /**
    * Save a GM's change to the riding rule in Foundry's settings back to
    * Chronicle, so the rule reads the same on both sides. Only the active GM
    * sends it, and a value Chronicle already holds is not sent. A refusal puts
-   * the setting back to Chronicle's rule and says so.
+   * the setting back to Chronicle's rule, when one is known, and says so.
    * @param {string} value
    */
-  async saveRideRule(value) {
+  saveRideRule(value) {
     const activeGM = !!game.user?.isGM && game.users?.activeGM?.id === game.user.id;
-    if (!shouldSaveRideRule({ activeGM, value, fromChronicle: this._rideRuleFromChronicle })) return;
-    try {
-      const saved = await this.api.put('/table-rules', { ride_same_size: value === 'same' });
-      this._rideRuleFromChronicle = rideChoiceOf(saved);
-    } catch (err) {
-      console.warn('Chronicle: could not save the riding rule', err);
-      ui.notifications?.warn(game.i18n.localize('CHRONICLE.Riding.Rule.NotSaved'));
-      const back = this._rideRuleFromChronicle;
-      if (back && back !== value) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, back);
-    }
+    if (!activeGM) return Promise.resolve();
+    return this._rideStep(async () => {
+      if (!shouldSaveRideRule({ activeGM, value, fromChronicle: this._rideRuleFromChronicle })) return;
+      try {
+        const saved = await this.api.put('/table-rules', { ride_same_size: value === 'same' });
+        this._rideRuleFromChronicle = rideChoiceOf(saved);
+      } catch (err) {
+        console.warn('Chronicle: could not save the riding rule', err);
+        const back = this._rideRuleFromChronicle;
+        const undo = !!back && back !== value;
+        ui.notifications?.warn(game.i18n.localize(undo ? 'CHRONICLE.Riding.Rule.NotSaved' : 'CHRONICLE.Riding.Rule.NotSavedYet'));
+        if (undo) await game.settings.set(MODULE_ID, RIDE_RULE_SETTING, back);
+      }
+    });
   }
 
   /**

@@ -2965,7 +2965,8 @@
         "Hint": "Which creatures can carry a rider. This is the same setting as Table rules on Chronicle's Game & features page: change it in either place and the other follows.",
         "Book": "A mount must be bigger than its rider (the book's rule)",
         "Same": "A mount can be the same size as its rider, or bigger",
-        "NotSaved": "Chronicle didn't save the riding rule, so it is back to what Chronicle has. Check the connection and try again."
+        "NotSaved": "Chronicle didn't save the riding rule, so it is back to what Chronicle has. Check the connection and try again.",
+        "NotSavedYet": "Chronicle didn't save the riding rule. It only holds in this world until Foundry next connects to Chronicle, which then sets it to Chronicle's rule."
       },
       "No": {
         "same": "A creature can't ride itself.",

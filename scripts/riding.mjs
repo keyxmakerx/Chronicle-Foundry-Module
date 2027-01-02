@@ -210,8 +210,9 @@ export function registerRiding() {
     choices: { [RIDE_CHOICE.BOOK]: 'CHRONICLE.Riding.Rule.Book', [RIDE_CHOICE.SAME]: 'CHRONICLE.Riding.Rule.Same' },
     default: RIDE_CHOICE.BOOK,
     // Fires on every client; only the active GM's sync saves it to Chronicle,
-    // and it skips a value that came from Chronicle in the first place.
-    onChange: (value) => game.modules.get(MODULE_ID)?.api?.syncManager?.saveRideRule?.(value),
+    // and it skips a value that came from Chronicle in the first place. Not
+    // awaited: the sync's own set runs inside the step this save queues after.
+    onChange: (value) => { game.modules.get(MODULE_ID)?.api?.syncManager?.saveRideRule?.(value)?.catch?.(() => {}); },
   });
   Hooks.on('renderTokenHUD', onRenderHud);
   Hooks.on('updateToken', (doc, change, options) => {
